@@ -26,6 +26,16 @@ that threading needs. It requires WebAssembly SIMD, which every browser we suppo
 (Chrome/Edge 91+, Firefox 89+). The other `ort-wasm-simd-threaded.*` variants in the package
 (asyncify, JSEP/WebGPU, JSPI) are for backends we don't use and are not copied.
 
+### Keeping the second runtime out of the bundle
+
+The microphone uses the CPU runtime. The CommonJS entry point in vad-web
+0.0.31 also imports its offline detector, which pulls a second copy of ONNX
+Runtime with WebGPU support into every content script. `micStreamLifecycle.ts`
+imports the real-time module directly. Type-only imports can use the package
+root. When upgrading vad-web, check that the direct path still exports the same
+`MicVAD` constructor. Run the Chromium bundle check and the Firefox microphone
+smoke test to verify both loading paths.
+
 ## The model, and how it's fed
 
 Every preset runs **Silero v6** (`VADConfigs.ts`). v6 has the same inputs as v5 (512-sample

@@ -38,7 +38,7 @@ const { sendMessage, micVadNew } = vi.hoisted(() => {
   };
 });
 
-vi.mock("@ricky0123/vad-web", () => ({ MicVAD: { new: micVadNew } }));
+vi.mock("@ricky0123/vad-web/dist/real-time-vad.js", () => ({ MicVAD: { new: micVadNew } }));
 vi.mock("../../src/LoggingModule.js", () => ({
   logger: { log: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), reportError: vi.fn() },
 }));

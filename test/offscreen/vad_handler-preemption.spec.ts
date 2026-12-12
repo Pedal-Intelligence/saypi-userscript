@@ -34,7 +34,7 @@ const { fakeVad, sendMessage } = vi.hoisted(() => {
   };
 });
 
-vi.mock("@ricky0123/vad-web", () => ({
+vi.mock("@ricky0123/vad-web/dist/real-time-vad.js", () => ({
   MicVAD: { new: vi.fn(async () => fakeVad) },
 }));
 vi.mock("../../src/LoggingModule.js", () => ({

@@ -33,7 +33,7 @@ const { micVadNew, fakeVad, track, getUserMedia, contexts } = vi.hoisted(() => {
   return { micVadNew: vi.fn(async (_opts?: any) => fakeVad), fakeVad, track, getUserMedia, contexts };
 });
 
-vi.mock("@ricky0123/vad-web", () => ({ MicVAD: { new: micVadNew } }));
+vi.mock("@ricky0123/vad-web/dist/real-time-vad.js", () => ({ MicVAD: { new: micVadNew } }));
 vi.mock("../../src/LoggingModule.js", () => ({
   logger: { log: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), reportError: vi.fn() },
 }));

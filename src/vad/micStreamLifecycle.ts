@@ -1,4 +1,6 @@
-import { MicVAD, type RealTimeVADOptions } from "@ricky0123/vad-web";
+// The pinned package's CommonJS index also loads the offline detector and
+// a second ONNX runtime. Import the same MicVAD constructor directly (#663).
+import { MicVAD, type RealTimeVADOptions } from "@ricky0123/vad-web/dist/real-time-vad.js";
 
 /**
  * Audio ownership for MicVAD, shared by both VAD clients (offscreen `vad_handler.ts` and
