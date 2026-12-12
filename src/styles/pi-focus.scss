@@ -113,7 +113,17 @@ html.immersive-view body.pi {
     z-index: 85;
 
     .lock-button svg path { fill: currentColor; }
-    #saypi-touch-absorber { background-color: var(--focus-paper); opacity: 0.8; }
+    #saypi-touch-absorber {
+      inset: 0;
+      height: auto;
+      background-color: var(--focus-paper);
+      opacity: 0.8;
+    }
+    #saypi-unlockButton {
+      background-color: var(--focus-paper);
+      animation: none;
+      box-shadow: 0 0 0 2px var(--focus-ink);
+    }
     #saypi-locked-text {
       color: var(--focus-ink);
       z-index: 101;

@@ -34,7 +34,7 @@ function visible(element: HTMLElement | null): element is HTMLElement {
 
 function dialogOpen() {
   return Array.from(document.querySelectorAll<HTMLElement>(
-    'dialog[open], [role="dialog"], [role="alertdialog"], .saypi-auth-prompt'
+    'dialog[open], [role="dialog"], [role="alertdialog"]'
   )).some(visible);
 }
 
@@ -43,11 +43,13 @@ function dialogOpen() {
 function cycleControls(event: KeyboardEvent) {
   if (event.key !== "Tab" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || dialogOpen()) return;
   const unlock = document.getElementById("saypi-unlockButton");
-  const controls = visible(unlock) ? [unlock] :
-    ["saypi-exit-button", "saypi-themeToggleButton", "saypi-lockButton", "saypi-callButton"]
-      .map(id => document.getElementById(id))
-      .filter(visible)
-      .filter(button => !button.matches(":disabled"));
+  const controls = visible(unlock) ? [unlock] : [
+    document.getElementById("saypi-exit-button"),
+    document.getElementById("saypi-themeToggleButton"),
+    document.getElementById("saypi-lockButton"),
+    document.getElementById("saypi-callButton"),
+    ...document.querySelectorAll<HTMLElement>(".saypi-auth-toast button"),
+  ].filter(visible).filter(button => !button.matches(":disabled"));
   if (!controls.length) return;
   if (event.shiftKey) controls.reverse();
   const index = controls.findIndex(button => button === document.activeElement);

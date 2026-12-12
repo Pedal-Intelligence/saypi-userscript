@@ -1,4 +1,5 @@
-html.immersive-view:not(.mobile-device) body.focus button {
+// Pi dims just its two corner controls. Keep dialogs and reminders readable.
+html.immersive-view:not(.mobile-device) body.focus:not(.pi) button {
     opacity: 0; 
     transition: opacity 0.5s ease-out;
 }

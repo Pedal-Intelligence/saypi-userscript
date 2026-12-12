@@ -62,7 +62,9 @@ test("Pi Focus fills the window, follows the system until toggled and restores c
   await expect(page.locator("dialog button").last()).toBeFocused();
   await page.locator("dialog").evaluate((dialog: HTMLDialogElement) => dialog.close());
   await page.evaluate(() => {
+    document.body.classList.add("focus"); // Idle while a confirmation is open.
     const auth = document.createElement("div");
+    auth.className = "saypi-auth-prompt";
     auth.setAttribute("role", "dialog");
     auth.setAttribute("aria-modal", "true");
     auth.innerHTML = '<button>Sign in</button><button>Dismiss</button>';
@@ -71,7 +73,24 @@ test("Pi Focus fills the window, follows the system until toggled and restores c
   });
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", {name: "Dismiss"})).toBeFocused();
+  await expect(page.getByRole("button", {name: "Dismiss"})).toHaveCSS("opacity", "1");
   await page.locator('[aria-modal="true"]').evaluate(dialog => dialog.remove());
+
+  // A non-modal reminder joins the controls instead of releasing Tab into chat.
+  await page.evaluate(() => {
+    const toast = document.createElement("div");
+    toast.className = "saypi-auth-prompt saypi-auth-toast visible";
+    toast.innerHTML = "<button>Later</button>";
+    document.body.append(toast);
+    document.body.insertAdjacentHTML("beforeend", '<button id="behind-focus">Chat</button>');
+  });
+  const later = page.locator(".saypi-auth-toast button");
+  await later.focus();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(later).toBeFocused();
+  await page.locator(".saypi-auth-toast").evaluate(toast => toast.remove());
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(scene).toHaveCount(0);
@@ -97,8 +116,13 @@ test("Pi Focus fills the window, follows the system until toggled and restores c
   await lock.press("Enter");
   const unlock = page.locator("#saypi-unlockButton");
   await expect(unlock).toBeVisible();
+  await expect(unlock).toHaveCSS("animation-name", "none");
   await expect(page.locator("#saypi-touch-absorber")).toHaveCSS("background-color", "rgb(12, 23, 23)");
   await expect(page.locator("#saypi-locked-text")).toHaveCSS("color", "rgb(243, 245, 232)");
+  // A collapsed address bar must not expose the call button beneath the lock.
+  const callBox = (await call.boundingBox())!;
+  expect(await page.evaluate(({x, y, width, height}) =>
+    document.elementFromPoint(x + width / 2, y + height / 2)?.id, callBox)).toBe("saypi-touch-absorber");
   await unlock.click(); // A short pointer tap must leave the screen locked.
   await expect(unlock).toBeVisible();
   await page.keyboard.press("Tab");
