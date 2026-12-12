@@ -11,8 +11,8 @@ import type { TabController } from "../../entrypoints/settings/shared/types";
  * Why they exist: tabs are never destroyed. `SettingsApp` mounts each one on
  * first visit and leaves it mounted for the life of the page, so a tab that
  * owns something ongoing has, until now, had no way to learn whether anybody
- * is looking at it. Four of the five tabs are forms and do not care — a form
- * off-screen is simply a form. Voices is the exception at both ends:
+ * is looking at it. The General tab opens a modal only on first visit when
+ * consent is undecided (#616). Voices uses both hooks:
  *
  *  - `onHidden` — it runs a media player, and `Play all` walks a whole catalog.
  *    Without it a sweep started on Voices goes on sounding while you read
@@ -30,7 +30,8 @@ import type { TabController } from "../../entrypoints/settings/shared/types";
  * Voices-specific, and nothing else had to move.
  *
  * What this file proves: the hooks are declared, the shell calls each for the
- * right tab at the right moment, Voices implements both, and nothing else does.
+ * right tab at the right moment, Voices implements both, and General uses
+ * only the arrival hook for consent.
  * It is a source contract for `entrypoints/settings/index.ts` because that
  * module bootstraps itself on import — the *behaviour* they wire up (the rail
  * going quiet, and the rail taking the keyboard) is proved on the real DOM in
@@ -138,7 +139,7 @@ describe("TabController.onShown", () => {
   });
 });
 
-describe("only the tab that needed them implements them", () => {
+describe("tabs implement only the lifecycle hooks they need", () => {
   it("is implemented by Voices, and delegates straight to the player", () => {
     const voices = read(TABS.voices);
     expect(voices).toMatch(/onHidden\(\):\s*void\s*\{/);
@@ -147,7 +148,13 @@ describe("only the tab that needed them implements them", () => {
     expect(voices).toMatch(/this\.voicesController\?\.onShown\(\)/);
   });
 
-  it.each(["general", "chat", "dictation", "about"] as const)(
+  it("gives General an arrival hook for first-run consent only", () => {
+    const general = read(TABS.general);
+    expect(general).toMatch(/onShown\(\):\s*void\s*\{/);
+    expect(general).not.toMatch(/onHidden/);
+  });
+
+  it.each(["chat", "dictation", "about"] as const)(
     "leaves the %s tab untouched — a form off-screen is simply a form",
     (tab) => {
       expect(read(TABS[tab])).not.toMatch(/onHidden|onShown/);

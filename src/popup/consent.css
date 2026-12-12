@@ -1,19 +1,29 @@
       /* consent */
-      #analytics-consent {
+      #analytics-consent[open] {
         position: fixed;
         inset: 0;
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        box-sizing: border-box;
+        border: 0;
         background: rgba(255,255,255,0.95);
         backdrop-filter: saturate(180%) blur(6px);
-        z-index: 1000;
         display: flex;
         align-items: stretch;
         justify-content: center;
         padding: 16px; /* provide a small frame around the card */
         overflow-y: auto; /* allow page scroll when content is taller than viewport */
       }
-      /* Higher specificity to override display: flex when hidden */
-      #analytics-consent.hidden {
-        display: none !important;
+      #analytics-consent::backdrop {
+        background: transparent;
+      }
+      #analytics-consent :focus-visible,
+      #analytics-consent-preference-item .switch-wrap:focus-within {
+        outline: 2px solid rgb(11, 87, 208);
+        outline-offset: 4px;
       }
       #analytics-consent .consent-card {
         width: 720px;

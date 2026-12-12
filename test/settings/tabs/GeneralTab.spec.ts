@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { GeneralTab } from '../../../entrypoints/settings/tabs/general';
 import { setupChromeMock, createTestContainer, cleanupTestContainer, mockUserAgent, restoreUserAgent, setupLocationMock } from '../setup';
 
@@ -235,6 +235,53 @@ describe('GeneralTab', () => {
   });
 
   describe('analytics consent', () => {
+    it('never takes focus from the sidebar after the decision is saved', async () => {
+      await chromeMock.storage.set({ shareData: false });
+      await generalTab.init();
+      const sidebar = document.createElement('button');
+      container.before(sidebar);
+      try {
+        sidebar.focus();
+        generalTab.onShown();
+        expect(document.activeElement).toBe(sidebar);
+      } finally {
+        sidebar.remove();
+      }
+    });
+
+    it('keeps the prompt available to retry if the decision cannot be saved', async () => {
+      await generalTab.init();
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        chromeMock.storage.set.mockRejectedValueOnce(new Error('Storage unavailable'));
+        const dialog = container.querySelector<HTMLElement>('#analytics-consent')!;
+        dialog.querySelector<HTMLButtonElement>('#opt-in')!.click();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(dialog.classList.contains('hidden')).toBe(false);
+        expect(chromeMock.storage._getState().shareData).toBeUndefined();
+        dialog.querySelector<HTMLButtonElement>('#opt-out')!.click();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(chromeMock.storage._getState().shareData).toBe(false);
+        expect(dialog.classList.contains('hidden')).toBe(true);
+      } finally {
+        log.mockRestore();
+      }
+    });
+
+    it.each([
+      ['opt-in', true],
+      ['opt-out', false],
+    ] as const)('shows the saved %s choice on the focused analytics switch immediately', async (id, value) => {
+      await generalTab.init();
+      const input = container.querySelector<HTMLInputElement>('#share-data')!;
+      container.querySelector<HTMLButtonElement>(`#${id}`)!.click();
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      expect(input.checked).toBe(value);
+      expect(input.parentElement!.classList.contains('checked')).toBe(value);
+      expect(document.activeElement).toBe(input);
+    });
+
     it('should show consent dialog when shareData is undefined', async () => {
       // Don't set shareData in storage
 

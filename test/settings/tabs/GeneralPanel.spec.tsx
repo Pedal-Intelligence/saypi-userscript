@@ -68,7 +68,10 @@ describe("GeneralPanel", () => {
 
   it("renders the consent card (hidden) with its hero, opt-in/opt-out, and clear-preferences", () => {
     const { container } = render(<GeneralPanel />);
-    expect(container.querySelector("section#analytics-consent.hidden")).toBeTruthy();
+    const dialog = container.querySelector("dialog#analytics-consent.hidden");
+    expect(dialog).toBeTruthy();
+    expect(dialog!.getAttribute("aria-labelledby")).toBe(dialog!.querySelector("h1")!.id);
+    expect(dialog!.getAttribute("aria-describedby")).toBe(dialog!.querySelector("p")!.id);
     expect(container.querySelector("#analytics-consent .consent-hero")).toBeTruthy();
     expect(container.querySelector("button#opt-in")).toBeTruthy();
     expect(container.querySelector("button#opt-out")).toBeTruthy();
