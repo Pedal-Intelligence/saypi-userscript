@@ -46,6 +46,12 @@ test("SayPi's Pi action buttons are seamless with native (copy hidden, telemetry
     // builds), so the shipped CSS styles it exactly as on a real message.
     const bar = document.createElement("div");
     bar.className = "message-action-bar";
+    bar.style.cssText = "display: flex; height: 48px; align-items: flex-start";
+    // Chromium 160 serializes flex-end as flow-end. Compare with a known
+    // bottom-aligned sibling in the same engine, including its rendered edge.
+    const native = document.createElement("div");
+    native.style.cssText = "align-self: flex-end; width: 32px; height: 32px";
+    bar.appendChild(native);
     const ctrls = document.createElement("div");
     ctrls.className = "saypi-tts-controls";
     const copy = document.createElement("button");
@@ -69,6 +75,9 @@ test("SayPi's Pi action buttons are seamless with native (copy hidden, telemetry
     return {
       containerBg: csCtrls.backgroundColor,
       ctrlsAlignSelf: csCtrls.alignSelf,
+      nativeAlignSelf: getComputedStyle(native).alignSelf,
+      nativeBottom: native.getBoundingClientRect().bottom,
+      telemetryBottom: tel.getBoundingClientRect().bottom,
       copyDisplay: csCopy.display,
       telWidth: csTel.width,
       telHeight: csTel.height,
@@ -99,7 +108,8 @@ test("SayPi's Pi action buttons are seamless with native (copy hidden, telemetry
   expect(
     result.ctrlsAlignSelf,
     `controls must bottom-align with native buttons (was ${result.ctrlsAlignSelf})`
-  ).toBe("flex-end");
+  ).toBe(result.nativeAlignSelf);
+  expect(result.telemetryBottom).toBe(result.nativeBottom);
 
   // Telemetry button: native size / radius / padding / full strength.
   expect(result.telWidth, "telemetry width must match native 32px").toBe("32px");
