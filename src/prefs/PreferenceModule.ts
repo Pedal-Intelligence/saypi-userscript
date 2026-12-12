@@ -45,6 +45,7 @@ export const MIGRATION_FLAG = 'prefs_migration_completed';
 
 class UserPreferenceModule {
   private cache: UserPreferenceCache = UserPreferenceCache.getInstance();
+  private readonly themeReady: Promise<void>;
 
   private static instance: UserPreferenceModule;
   public static getInstance(): UserPreferenceModule {
@@ -125,10 +126,11 @@ class UserPreferenceModule {
    */
   private constructor() {
     // Run migration before loading cached preferences and setting listeners
-    this.migrateStorage().then(() => {
+    this.themeReady = this.migrateStorage().then(() => {
       this.reloadCache();
       this.registerMessageListeners();
       this.registerJwtClaimsListener();
+      return this.primeTheme();
     });
   }
 
@@ -146,10 +148,6 @@ class UserPreferenceModule {
     this.getStoredValue("soundEffects", true, 'local').then((value) => {
       this.cache.setCachedValue("soundEffects", value);
       EventBus.emit("userPreferenceChanged", { soundEffects: value });
-    });
-    this.getStoredValue("theme", "light", 'local').then((value) => {
-      this.cache.setCachedValue("theme", value);
-      EventBus.emit("userPreferenceChanged", { theme: value });
     });
     this.getStoredValue("shareData", false, 'local').then((value) => {
       this.cache.setCachedValue("shareData", value);
@@ -471,7 +469,7 @@ class UserPreferenceModule {
                     eventData = { soundEffects: newValue }; 
                     break;
                   case "theme": 
-                    this.cache.setCachedValue("theme", newValue);
+                    this.cache.setCachedValue("theme", newValue ?? null);
                     eventData = { theme: newValue }; 
                     break;
                   case "shareData": 
@@ -882,12 +880,19 @@ class UserPreferenceModule {
   }
 
 
-  public async getTheme(): Promise<string> {
-    const cachedTheme = this.cache.getCachedValue("theme", null);
-    if (cachedTheme !== null) return Promise.resolve(cachedTheme as string);
-    const stored = await this.getStoredValue("theme", "light", 'local') as string; // Changed to 'local'
-    this.cache.setCachedValue("theme", stored);
-    return stored;
+  private async primeTheme(): Promise<void> {
+    // Keep an absent preference distinct from an explicit light theme. The
+    // toggle or a change from another tab can also beat this startup read.
+    const stored = await this.getStoredValue("theme", null, 'local');
+    const theme = this.cache.getCachedValue("theme", stored);
+    this.cache.setCachedValue("theme", theme);
+    EventBus.emit("userPreferenceChanged", { theme });
+  }
+
+  public async getTheme(fallback: "system" | "light" = "light"): Promise<string> {
+    await this.themeReady;
+    const theme = this.cache.getCachedValue("theme", null);
+    return theme === "light" || theme === "dark" ? theme : fallback;
   }
 
   public setTheme(theme: string): Promise<void> {

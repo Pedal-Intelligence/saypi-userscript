@@ -11,6 +11,7 @@ import {
 import { resolveVadStream, type SyntheticAudioLatch } from "./synthetic-audio";
 import { createWarmMicVad, destroyMicVad, openVadAudio, releaseVadAudio, type VadAudio } from "../vad/micStreamLifecycle";
 import { configureSingleThreadedOrt } from "../vad/ortRuntime";
+import { createFocusLevelSampler, FOCUS_LEVEL_BATCH_SIZE } from "../vad/focusLevel";
 
 const globalScope = globalThis as Record<PropertyKey, unknown>;
 const HANDLER_LOADED = Symbol.for("saypi.vad.handlerLoaded");
@@ -39,14 +40,8 @@ function logMessageDelay(captureTimestamp: number, description: string = "messag
   }
 }
 
-interface MyRealTimeVADCallbacks {
-  onSpeechStart?: () => any;
-  onSpeechEnd?: (audio: Float32Array) => any;
-  onVADMisfire?: () => any;
-  onFrameProcessed?: (probabilities: { isSpeech: number; notSpeech: number }) => any;
-}
-
 let currentVadTabId: number | null = null;
+let sampleFocusLevel: ReturnType<typeof createFocusLevelSampler> | undefined;
 let vadInstance: MicVAD | null = null;
 // The mic (or DEV synthetic) stream and AudioContext the VAD runs on. We open and release
 // them ourselves so the mic stays open across pause/resume, as it did before vad-web 0.0.27
@@ -82,7 +77,7 @@ const debouncedSendFrameProcessed = debounce(
 );
 
 // Callback-only portion of the VAD options (no tuning parameters)
-const vadCallbackOptions: Partial<RealTimeVADOptions> & MyRealTimeVADCallbacks = {
+const vadCallbackOptions: Partial<RealTimeVADOptions> = {
   onSpeechStart: () => {
     logger.debug("[SayPi VAD Handler] Speech started.");
     speechStartTime = Date.now();
@@ -172,10 +167,11 @@ const vadCallbackOptions: Partial<RealTimeVADOptions> & MyRealTimeVADCallbacks =
       });
     }
   },
-  onFrameProcessed: (probabilities: { isSpeech: number; notSpeech: number }) => {
+  onFrameProcessed: (probabilities, samples) => {
     lastFrameProbabilities = probabilities;
     segmentStats.observe(probabilities.isSpeech);
     debouncedSendFrameProcessed(probabilities);
+    sampleFocusLevel?.(samples);
   },
 };
 
@@ -185,7 +181,7 @@ const EXTENSION_ASSET_BASE = (() => {
   return url.endsWith("/") ? url : `${url}/`;
 })();
 
-const vadBundleOptions: Partial<RealTimeVADOptions> & MyRealTimeVADCallbacks = {
+const vadBundleOptions: Partial<RealTimeVADOptions> = {
   baseAssetPath: EXTENSION_ASSET_BASE,
   onnxWASMBasePath: EXTENSION_ASSET_BASE,
 };
@@ -361,6 +357,7 @@ export async function startVAD(tabId: number, initOptions: { preset?: VADPreset 
     });
   }
 
+  sampleFocusLevel = undefined;
   currentVadTabId = tabId;
   incrementUsage('vad');
   
@@ -398,6 +395,7 @@ export async function stopVAD(sourceTabId?: number) {
     );
     return { success: true, ignored: true };
   }
+  sampleFocusLevel = undefined;
   if (vadInstance) {
     try {
       logger.log("[SayPi VAD Handler] Stopping VAD...");
@@ -417,6 +415,7 @@ export async function stopVAD(sourceTabId?: number) {
 
 /** Destroy the VAD instance and release the mic and AudioContext it ran on. */
 function releaseVadInstance() {
+  sampleFocusLevel = undefined;
   segmentStats.reset(); // #420 — don't carry segment state across a destroy
   if (vadInstance) {
     void destroyMicVad(vadInstance, (error) =>
@@ -456,6 +455,31 @@ function registerVadHandlersOnce() {
 
   registerMessageHandler("VAD_START_REQUEST", (message, sourceTabId) => {
     return startVAD(sourceTabId, message.options || {});
+  });
+
+  // Only the active owner can request levels. Capture its id at opt-in so a delayed
+  // delivery or rejection cannot redirect a sample or disable a subsequent owner.
+  registerMessageHandler("VAD_SET_FOCUS_LEVEL", (message, sourceTabId) => {
+    if (sourceTabId !== currentVadTabId || !vadInstance?.listening) return;
+    if (message.enabled !== true) {
+      sampleFocusLevel = undefined;
+      return;
+    }
+    let remaining = FOCUS_LEVEL_BATCH_SIZE;
+    const detach = () => {
+      if (sampleFocusLevel === sample) sampleFocusLevel = undefined;
+    };
+    const sample = createFocusLevelSampler(focusLevel => {
+      if (--remaining === 0) detach();
+      try {
+        chrome.runtime.sendMessage({
+          type: "VAD_FRAME_PROCESSED", targetTabId: sourceTabId, origin: "offscreen-document", focusLevel,
+        }).catch(detach);
+      } catch {
+        detach();
+      }
+    });
+    sampleFocusLevel = sample;
   });
 
   registerMessageHandler("VAD_STOP_REQUEST", (message, sourceTabId) => {

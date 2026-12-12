@@ -1,6 +1,7 @@
 import type { MicVAD, RealTimeVADOptions } from "@ricky0123/vad-web";
 import { createWarmMicVad, destroyMicVad, openVadAudio, releaseVadAudio, type VadAudio } from "./micStreamLifecycle";
 import { configureSingleThreadedOrt } from "./ortRuntime";
+import { createFocusLevelSampler, hasFocusLevelListeners, reportFocusLevel } from "./focusLevel";
 import { logger } from '../LoggingModule';
 import { VADStatusIndicator } from '../ui/VADStatusIndicator';
 import getMessage from '../i18n';
@@ -78,13 +79,6 @@ function createUserFriendlyVADError(technicalError: string, useShortVersion: boo
   return getMessage(messageKey);
 }
 
-interface MyRealTimeVADCallbacks {
-  onSpeechStart?: () => any;
-  onSpeechEnd?: (audio: Float32Array) => any;
-  onVADMisfire?: () => any;
-  onFrameProcessed?: (probabilities: { isSpeech: number; notSpeech: number }) => any;
-}
-
 export class OnscreenVADClient implements VADClientInterface {
   private vadInstance: MicVAD | null = null;
   // Mic stream + AudioContext, opened at initialize and held until destroy, as before
@@ -95,6 +89,7 @@ export class OnscreenVADClient implements VADClientInterface {
   private speechStartTime: number = 0;
   private isInitialized: boolean = false;
   private isStarted: boolean = false;
+  private sampleFocusLevel = createFocusLevelSampler(reportFocusLevel);
   private preset: VADPreset = "balanced";
 
   // #420 — accumulates each segment's speech-probability stats so the admission gate
@@ -121,7 +116,7 @@ export class OnscreenVADClient implements VADClientInterface {
    * the admission gate must live. The strategies now differ ONLY in their asset-path /
    * model options.
    */
-  private buildSegmentCallbacks(): MyRealTimeVADCallbacks {
+  private buildSegmentCallbacks(): Partial<RealTimeVADOptions> {
     return {
       onSpeechStart: () => {
         logger.debug("[SayPi OnscreenVADClient] Speech started.");
@@ -189,14 +184,15 @@ export class OnscreenVADClient implements VADClientInterface {
         setTimeout(() => this.statusIndicator.updateStatus(getMessage('vadStatusReady'), getMessage('vadDetailWaitingForSpeech')), 1500);
         this.callbacks.onVADMisfire?.();
       },
-      onFrameProcessed: (probabilities: { isSpeech: number; notSpeech: number }) => {
+      onFrameProcessed: (probabilities, samples) => {
         this.statsTracker.observe(probabilities.isSpeech);
         this.debouncedSendFrameProcessed(probabilities);
+        if (this.isStarted && hasFocusLevelListeners()) this.sampleFocusLevel(samples);
       },
     };
   }
 
-  private getVADOptions(): Partial<RealTimeVADOptions> & MyRealTimeVADCallbacks {
+  private getVADOptions(): Partial<RealTimeVADOptions> {
     const presetConfig = VAD_CONFIGS[this.preset] || {};
     return {
       ...this.buildSegmentCallbacks(),
@@ -212,7 +208,7 @@ export class OnscreenVADClient implements VADClientInterface {
       // used; 0.0.27+ no longer falls back, so ask for it explicitly (#655).
       processorType: isFirefox() ? "ScriptProcessor" : "auto",
       ortConfig: configureSingleThreadedOrt,
-    } as Partial<RealTimeVADOptions> & MyRealTimeVADCallbacks;
+    };
   }
 
   public async initialize(options: { preset?: VADPreset } = {}): Promise<{ success: boolean, error?: string, errorLong?: string, mode?: string }> {

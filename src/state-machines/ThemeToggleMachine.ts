@@ -1,123 +1,94 @@
-import { assign, setup, fromPromise } from "xstate";
-import { ThemeManager } from "../themes/ThemeManagerModule";
+import { assign, fromCallback, fromPromise, setup } from "xstate";
+import EventBus from "../events/EventBus";
+import { ThemeManager, type Theme } from "../themes/ThemeManagerModule";
 import { UserPreferenceModule } from "../prefs/PreferenceModule";
 import { AudibleNotificationsModule } from "../NotificationsModule";
 
-type ThemeContext = {
-  theme: string;
-};
+type ThemeContext = { choice: Theme | null };
+type ThemeEvent =
+  | { type: "toggle" }
+  | { type: "schemeChanged" }
+  | { type: "preferenceChanged"; theme: unknown };
 
-type ThemeEvent = { type: "toggle" };
+function savedTheme(value: unknown): Theme | null {
+  return value === "dark" || value === "light" ? value : null;
+}
 
 export function createThemeToggleMachine(themeManager: ThemeManager) {
   const audible = AudibleNotificationsModule.getInstance();
   const userPreferences = UserPreferenceModule.getInstance();
+  const scheme = themeManager.isPi ? window.matchMedia?.("(prefers-color-scheme: dark)") : undefined;
+  const effectiveTheme = ({ choice }: ThemeContext): Theme => choice ?? (scheme?.matches ? "dark" : "light");
 
-  const machine = setup({
+  return setup({
     types: {
       context: {} as ThemeContext,
       events: {} as ThemeEvent,
     },
-    actions: {
-      enterDarkMode: () => {
-        themeManager.applyDarkMode();
-      },
-      enterNormalMode: () => {
-        themeManager.applyNormalMode();
-      },
-      saveMode: (_, params: { theme: string }) => {
-        userPreferences.setTheme(params.theme);
-      },
-      soundEffectOn: () => {
-        audible.themeOn();
-      },
-      soundEffectOff: () => {
-        audible.themeOff();
-      },
-    },
     actors: {
-      getPreferedTheme: fromPromise(async () => userPreferences.getTheme()),
+      readTheme: fromPromise(() => userPreferences.getTheme(themeManager.isPi ? "system" : "light")),
+      watchTheme: fromCallback(({ sendBack }) => {
+        if (!themeManager.isPi) return;
+
+        const onScheme = () => sendBack({ type: "schemeChanged" });
+        const onPreference = (update: { theme?: unknown }) => {
+          if ("theme" in update) sendBack({ type: "preferenceChanged", theme: update.theme });
+        };
+        scheme?.addEventListener("change", onScheme);
+        EventBus.on("userPreferenceChanged", onPreference);
+        return () => {
+          scheme?.removeEventListener("change", onScheme);
+          EventBus.off("userPreferenceChanged", onPreference);
+        };
+      }),
     },
-    guards: {
-      preferLight: ({ context }) => context.theme === "light",
-      preferDark: ({ context }) => context.theme === "dark",
+    actions: {
+      render: ({ context }) => themeManager.setMode(effectiveTheme(context)),
+      saveChoice: ({ context }) => {
+        const theme = effectiveTheme(context);
+        void userPreferences.setTheme(theme).catch((error) => console.warn("Could not save theme", error));
+        if (theme === "dark") audible.themeOn();
+        else audible.themeOff();
+      },
     },
   }).createMachine({
-    /** @xstate-layout N4IgpgJg5mDOIC5QBcAWYC2YAqB7KUANmAHSG4CGEAlgHZQDEA2gAwC6ioADrrNctVy1OIAB6IAzCwAsJAGwAmaQE5lAdjkTlStdICsAGhABPSdLkllLRdK1yAjHr1yAHAF83RtJhz4ipcio6RiZ7DiQQHj4BIRFxBClZG1UNLR19I1MEe3tlEjUFOScXWxYXAoU9Dy90LDwCYhIAOVwAJwwKQgACDFwIMAZkP2JWcO5efkFhCPj7FkKSBRd7BV17FVW5NUzEZZIVVVVK45dC6pBvOuHSABEKVoBrHr6BoYawUZEoydiZxDmciQShI1C4JEsZGoJHIdtk1GpLHoJCspA4tMo9NIPJ4QLQXvAIpdfO8vhMYtNQPEALQwkyIKl6SyHZks5QSc5E+r+MiUGj0UnRKZxRDSBSwuZ5JzKFwpMqg6QuKo4znXZptDrdXr9AU-Clif72Er5FjIpEKexbFjbOnZPZbZSuaTSexqB2ndzK2rE7l3R7PbURb7k4UINRWxZ6FgsewSErqGQuWEY-KFZxW5Qu3JKbFuIA */
-    context: {
-      theme: "light",
-    },
     id: "themeToggle",
+    context: { choice: null },
     initial: "loading",
-    states: {
-      loading: {
-        description: "Determining the initial theme mode.",
-        invoke: {
-          id: "getPreferedTheme",
-          src: "getPreferedTheme",
-          onDone: {
-            target: "loaded",
-            actions: assign({ theme: ({ event }) => event.output }),
-          },
-          onError: {
-            target: "Normal mode",
-          },
-        },
-      },
-      loaded: {
-        description: "The initial theme mode has been determined.",
-        always: [
-          {
-            target: "Normal mode",
-            guard: "preferLight",
-          },
-          {
-            target: "Dark mode",
-            guard: "preferDark",
-          },
+    invoke: { src: "watchTheme" },
+    // An explicit choice supersedes any pending initial read. Theme changes
+    // echoed by storage never replay the sound or write back to storage.
+    on: {
+      toggle: {
+        target: ".ready",
+        actions: [
+          assign({ choice: ({ context }) => effectiveTheme(context) === "dark" ? "light" : "dark" }),
+          "saveChoice",
         ],
       },
-      "Normal mode": {
-        description: "The UI is in normal (default) mode with a light theme.",
-        entry: "enterNormalMode",
-        on: {
-          toggle: {
-            target: "Dark mode",
-            actions: [
-              {
-                type: "saveMode",
-                params: {
-                  theme: "dark",
-                },
-              },
-              {
-                type: "soundEffectOn",
-              },
-            ],
+      preferenceChanged: {
+        target: ".ready",
+        guard: ({ context, event }) => context.choice !== savedTheme(event.theme),
+        actions: assign({ choice: ({ event }) => savedTheme(event.theme) }),
+      },
+    },
+    states: {
+      loading: {
+        invoke: {
+          src: "readTheme",
+          onDone: {
+            target: "ready",
+            actions: assign({ choice: ({ event }) => savedTheme(event.output) }),
           },
+          onError: "ready",
         },
       },
-      "Dark mode": {
-        description: "The UI is in dark mode with a dark theme.",
-        entry: "enterDarkMode",
+      ready: {
+        entry: "render",
         on: {
-          toggle: {
-            target: "Normal mode",
-            actions: [
-              {
-                type: "saveMode",
-                params: {
-                  theme: "light",
-                },
-              },
-              {
-                type: "soundEffectOff",
-              },
-            ],
-          },
+          schemeChanged: { guard: ({ context }) => context.choice === null, actions: "render" },
         },
       },
     },
   });
-  return machine;
 }

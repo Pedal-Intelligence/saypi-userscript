@@ -49,6 +49,7 @@ vi.mock("../../src/chatbots/ChatbotIdentifier", () => ({
 }));
 
 import { OnscreenVADClient } from "../../src/vad/OnscreenVADClient";
+import { subscribeFocusLevel } from "../../src/vad/focusLevel";
 
 const lastOptions = () => micVadNew.mock.calls.at(-1)![0] as any;
 const frame = (isSpeech: number) => ({ isSpeech, notSpeech: 1 - isSpeech });
@@ -65,7 +66,49 @@ describe("#420 OnscreenVADClient admission gate + stat forwarding", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    vi.useRealTimers();
     delete (global as any).chrome;
+  });
+
+  it("meters only subscribed, running frames while leaving speech probabilities untouched", async () => {
+    vi.useFakeTimers();
+    const client = new OnscreenVADClient();
+    await client.initialize();
+    const probabilities = vi.fn();
+    client.on("onFrameProcessed", probabilities);
+    const cb = lastOptions();
+    const level = vi.fn();
+    const stop = subscribeFocusLevel(level);
+    const stopBroken = subscribeFocusLevel(() => { throw new Error("visual detached"); });
+    const samples = new Float32Array([0.1, -0.1]);
+    cb.onFrameProcessed(frame(0.8), samples); // warm-up
+    expect(level).not.toHaveBeenCalled();
+    await client.start();
+    for (let i = 0; i < 30; i++) {
+      cb.onFrameProcessed(frame(0.8), samples);
+      vi.advanceTimersByTime(32);
+    }
+    expect(level).toHaveBeenCalledTimes(10);
+    expect(level.mock.calls[0][0]).toBeGreaterThan(0);
+    expect(level.mock.calls[0][0]).toBeLessThan(1);
+    expect(probabilities).not.toHaveBeenCalled();
+    cb.onFrameProcessed(frame(0.9), new Float32Array([0]));
+    expect(level).toHaveBeenLastCalledWith(0);
+    vi.advanceTimersByTime(100);
+    expect(probabilities).toHaveBeenCalledExactlyOnceWith(frame(0.9));
+    cb.onFrameProcessed(frame(0.9), new Float32Array([1]));
+    expect(level).toHaveBeenLastCalledWith(1);
+    await client.stop();
+    vi.advanceTimersByTime(100);
+    cb.onFrameProcessed(frame(0.9), samples);
+    expect(level).toHaveBeenCalledTimes(12);
+    stop();
+    stopBroken();
+    await client.start();
+    const neverRead = { get length() { throw new Error("unexpected RMS"); } };
+    cb.onFrameProcessed(frame(0.9), neverRead);
+    expect(level).toHaveBeenCalledTimes(12);
+    client.destroy();
   });
 
   it("forwards peak/mean/speechFrameCount on a confident segment", async () => {

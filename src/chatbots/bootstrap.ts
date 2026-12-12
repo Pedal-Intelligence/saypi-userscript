@@ -481,23 +481,20 @@ export class DOMObserver {
       return;
     }
 
-    // Pi surfaces Focus + Voice settings in its sidebar menu, so the standard-view
-    // duplicates (the enter/focus button and the mini settings button) are omitted
-    // from the main control panel. The Exit button and theme toggle still go in:
-    // they are hidden by CSS in standard view, and in immersive mode — when the
-    // sidebar is hidden — the main control panel is the only visible SayPi surface,
-    // so the exit button is Pi's sole way out of focus mode and the theme toggle is
-    // the only theme control. (A blanket early-return like ChatGPT's would trap the
-    // user in focus mode, since Pi has no emergency-exit / Escape fallback.)
+    // Pi's standard controls are in the sidebar. Focus borrows the exit and
+    // theme buttons, so a toolbar remount must not create duplicates behind it.
     const sidebarOwnsStandardControls = chatbotId === 'pi';
 
     const toggleModeBtnPos = 1;
     if (!sidebarOwnsStandardControls) {
       buttonModule.createEnterButton(controlPanel, toggleModeBtnPos);
     }
-    buttonModule.createExitButton(controlPanel, toggleModeBtnPos);
-    const themeManager = ThemeManager.getInstance();
-    themeManager.createThemeToggleButton(controlPanel, toggleModeBtnPos + 2);
+    if (!sidebarOwnsStandardControls || !document.getElementById("saypi-exit-button")) {
+      buttonModule.createExitButton(controlPanel, toggleModeBtnPos);
+    }
+    if (!sidebarOwnsStandardControls || !document.getElementById("saypi-themeToggleButton")) {
+      ThemeManager.getInstance().createThemeToggleButton(controlPanel, toggleModeBtnPos + 2);
+    }
     if (!sidebarOwnsStandardControls) {
       buttonModule.createMiniSettingsButton(controlPanel, toggleModeBtnPos + 3);
     }

@@ -3,6 +3,7 @@ import { VADStatusIndicator } from '../ui/VADStatusIndicator';
 import getMessage from '../i18n';
 import { VADClientInterface, VADClientCallbacks } from './VADClientInterface';
 import { sanitizeMessageForLogs } from '../offscreen/media_coordinator';
+import { FOCUS_LEVEL_BATCH_SIZE, reportFocusLevel, watchFocusLevelDemand } from "./focusLevel";
 
 logger.debug("[SayPi OffscreenVADClient] Client loaded.");
 
@@ -29,6 +30,8 @@ export class OffscreenVADClient implements VADClientInterface {
   // Whether a VAD session is currently active (between start() and stop()/destroy()).
   // Used to tell a genuine mid-call port loss apart from a routine idle recycle.
   private isActive: boolean = false;
+  private stopWatchingLevels?: () => void;
+  private levelsUntilRenewal = 0;
   // The options (preset) of the last initialize(), re-sent with every start: the offscreen
   // document may have auto-shut-down while idle, and the one START re-creates must build the
   // VAD with the same preset rather than a fallback (#655).
@@ -126,7 +129,13 @@ export class OffscreenVADClient implements VADClientInterface {
           break;
         }
         case "VAD_FRAME_PROCESSED":
-          this.callbacks.onFrameProcessed?.(message.probabilities);
+          // Level-only updates have their own cadence. Keep the existing probability
+          // callback and its trailing debounce independent of the animation.
+          if (message.probabilities) this.callbacks.onFrameProcessed?.(message.probabilities);
+          if (this.levelsUntilRenewal > 0 && message.focusLevel !== undefined) {
+            if (--this.levelsUntilRenewal === 0) this.requestFocusLevels(true);
+            reportFocusLevel(message.focusLevel);
+          }
           break;
         case "VAD_ERROR":
           this.statusIndicator.updateStatus(getMessage('vadStatusError'), message.error || getMessage('vadDetailUnknownVADError'));
@@ -137,7 +146,7 @@ export class OffscreenVADClient implements VADClientInterface {
           // orderly handoff, NOT an error: show a calm "voice moved" status and let
           // the call tear down cleanly via onPreempted. Clear isActive so a later
           // idle port recycle isn't misreported as a mid-call failure.
-          this.isActive = false;
+          this.endSession();
           this.statusIndicator.updateStatus(getMessage('vadStatusPreempted'), getMessage('vadDetailVoiceMovedToOtherTab'));
           this.callbacks.onPreempted?.();
           break;
@@ -203,7 +212,7 @@ export class OffscreenVADClient implements VADClientInterface {
     this.port.onDisconnect.addListener(() => {
       this.isPortConnected = false;
       const wasActive = this.isActive;
-      this.isActive = false;
+      this.endSession();
 
       if (wasActive) {
         // The port dropped mid-session (during a live call). This genuinely
@@ -220,6 +229,24 @@ export class OffscreenVADClient implements VADClientInterface {
         this.statusIndicator.hide();
       }
     });
+  }
+
+  private requestFocusLevels(enabled: boolean): void {
+    // Renew only on receipt, with a few frames left for the round trip. No timer.
+    this.levelsUntilRenewal = enabled ? FOCUS_LEVEL_BATCH_SIZE - 8 : 0;
+    try {
+      this.port.postMessage({ type: "VAD_SET_FOCUS_LEVEL", enabled });
+    } catch {
+      // The port disconnect handler owns session errors. This request is optional.
+      this.levelsUntilRenewal = 0;
+    }
+  }
+
+  private endSession(): void {
+    this.isActive = false;
+    this.levelsUntilRenewal = 0;
+    this.stopWatchingLevels?.();
+    this.stopWatchingLevels = undefined;
   }
 
   private sendMessage(message: any): void {
@@ -273,7 +300,10 @@ export class OffscreenVADClient implements VADClientInterface {
       this.callbacks.onStarted = (success, error) => {
         // If the start never succeeded, the session isn't really active. Clear the
         // flag so a later idle port recycle isn't misreported as a mid-call failure.
-        if (!success) this.isActive = false;
+        if (!success) this.endSession();
+        else if (this.isActive) {
+          this.stopWatchingLevels = watchFocusLevelDemand(enabled => this.requestFocusLevels(enabled));
+        }
         resolve({ success, error });
       };
       this.sendMessage({ type: "VAD_START_REQUEST", options: this.initOptions });
@@ -281,7 +311,7 @@ export class OffscreenVADClient implements VADClientInterface {
   }
 
   public stop(): Promise<{ success: boolean, error?: string }> {
-    this.isActive = false;
+    this.endSession();
     this.statusIndicator.updateStatus(getMessage('vadStatusStopping'), getMessage('vadDetailDeactivatingMicrophone'));
     return new Promise((resolve) => {
       this.callbacks.onStopped = (success, error) => resolve({ success, error });
@@ -290,7 +320,7 @@ export class OffscreenVADClient implements VADClientInterface {
   }
 
   public destroy(): void {
-    this.isActive = false;
+    this.endSession();
     this.statusIndicator.updateStatus(getMessage('vadStatusShuttingDown'), getMessage('vadDetailReleasingVADResources'));
     this.sendMessage({ type: "VAD_DESTROY_REQUEST" });
     if (this.isPortConnected && this.port) {
