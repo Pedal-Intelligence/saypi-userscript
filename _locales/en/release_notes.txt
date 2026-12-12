@@ -1,17 +1,15 @@
-Find a voice that feels right for your conversations.
+Take a breath mid-sentence. Say, Pi now gives you more room to pause before sending your message.
 
-✨ More voices, easier to choose
-• Explore the Voices tab, listen to free samples, and compare voices before choosing. Listening never changes the voice you've saved.
-• See which voice is in use and choose it for Pi or Claude. Your choices stay separate for each assistant.
-• Browse the full collection in one place. HD voices are clearly marked, with a reminder of how they use your allowance.
-• Better value voices from OpenAI, so your TTS credits go further.
-• Switch back to Pi's own voices directly from its voice settings or Say, Pi's Voices tab.
-• Settings now open in their own browser tab, so there's room to browse, and a warmer welcome greets you on first install.
+🎙️ In conversation
 
-🐛 More dependable conversations
-• Your saved voice survives temporary catalog problems, and playback follows along when you change voice or sign in mid-conversation.
-• When Say, Pi is speaking for Pi, Pi's own voice stays quiet — and comes back the moment you switch to it.
-• Dictation keeps your text field in view, and voice controls follow the latest Pi, Claude, and ChatGPT layouts.
-• More reliable audio startup and response playback.
+• Adjust the speed and volume of Say, Pi’s voices in Settings. You’ll hear the change on the next reply.
+• Switch tabs while you’re talking and Say, Pi can still send your turn.
+• On a phone, you can get to playback controls beside each reply.
+• Voice settings show when your chosen voice is temporarily unavailable.
 
-Plus the usual under-the-hood work to keep Say, Pi fast and dependable.
+👋 Settling in
+
+• Already have an account? Choose Sign In via Settings on the welcome page and use the same account you subscribed with.
+• You can make your analytics choice with the keyboard and see what you chose in Settings.
+
+We’ve also improved how Say, Pi checks recordings before sending them for transcription.
