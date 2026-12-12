@@ -31,8 +31,16 @@ export class GeneralTab implements TabController {
     await this.setupQuietMode();
     await this.setupVoicePlayback();
     await this.setupAnalytics();
-    await this.setupConsent();
     this.setupClearPreferences();
+  }
+
+  // Wait for the panel to be visible and translated before moving focus. A
+  // native modal makes the whole page, including the sidebar, inert (#616).
+  onShown(): void {
+    const dialog = this.container.querySelector<HTMLDialogElement>('#analytics-consent:not(.hidden)');
+    if (dialog && !dialog.open && !this.container.classList.contains('hidden')) {
+      dialog.showModal();
+    }
   }
 
   /**
@@ -173,46 +181,72 @@ export class GeneralTab implements TabController {
   private async setupAnalytics(): Promise<void> {
     const input = this.container.querySelector<HTMLInputElement>('#share-data');
     if (!input) return;
-    
-    const value = await getStoredValue('shareData', false);
-    input.checked = value;
-    if (value) input.parentElement?.classList.add('checked');
-    
-    input.addEventListener('change', async () => {
-      await setStoredValue('shareData', input.checked);
+
+    let saved = await getStoredValue<boolean | undefined>('shareData', undefined);
+    const showSavedChoice = () => {
+      input.checked = saved === true;
       input.parentElement?.classList.toggle('checked', input.checked);
+    };
+    showSavedChoice();
+
+    const save = async (choice: boolean) => {
+      try {
+        await setStoredValue('shareData', choice);
+        saved = choice;
+        return true;
+      } catch {
+        // Storage logged the failure. Keep the last confirmed state and allow retry.
+        return false;
+      } finally {
+        showSavedChoice();
+      }
+    };
+    input.addEventListener('change', () => void save(input.checked));
+    if (saved !== undefined) return;
+
+    const dialog = this.container.querySelector<HTMLDialogElement>('#analytics-consent')!;
+    const yes = dialog.querySelector<HTMLButtonElement>('#opt-in')!;
+    const no = dialog.querySelector<HTMLButtonElement>('#opt-out')!;
+    const privacy = dialog.querySelector<HTMLAnchorElement>('a')!;
+    const setPromptVisible = (visible: boolean) => {
+      dialog.classList.toggle('hidden', !visible);
+      this.container.querySelectorAll('#premium-status, #upgrade, #devtools')
+        .forEach(section => section.classList.toggle('hidden', visible));
+    };
+    setPromptVisible(true);
+
+    // Neither Escape nor the initial focus on the heading implies an answer.
+    dialog.addEventListener('cancel', event => event.preventDefault());
+    dialog.addEventListener('keydown', event => {
+      // Firefox can close the first-run dialog despite the cancel handler.
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      // Keep Tab inside the card even when the next stop would be browser chrome.
+      if (event.shiftKey && (event.target === privacy || event.target === dialog.querySelector('h1'))) {
+        event.preventDefault();
+        yes.focus();
+      } else if (!event.shiftKey && event.target === yes) {
+        event.preventDefault();
+        privacy.focus();
+      }
     });
-  }
-  
-  private async setupConsent(): Promise<void> {
-    const optInBtn = this.container.querySelector('#opt-in');
-    const optOutBtn = this.container.querySelector('#opt-out');
-    
-    // Check if consent needed
-    const shareData = await getStoredValue<boolean | undefined>('shareData', undefined);
-    if (shareData === undefined) {
-      this.container.querySelector('#analytics-consent')?.classList.remove('hidden');
-      // Hide other sections when showing consent
-      this.container.querySelector('#premium-status')?.classList.add('hidden');
-      this.container.querySelector('#upgrade')?.classList.add('hidden');
-      this.container.querySelector('#devtools')?.classList.add('hidden');
-    }
-    
-    optInBtn?.addEventListener('click', async () => {
-      await setStoredValue('shareData', true);
-      this.container.querySelector('#analytics-consent')?.classList.add('hidden');
-      this.container.querySelector('#premium-status')?.classList.remove('hidden');
-      this.container.querySelector('#upgrade')?.classList.remove('hidden');
-      this.container.querySelector('#devtools')?.classList.remove('hidden');
-    });
-    
-    optOutBtn?.addEventListener('click', async () => {
-      await setStoredValue('shareData', false);
-      this.container.querySelector('#analytics-consent')?.classList.add('hidden');
-      this.container.querySelector('#premium-status')?.classList.remove('hidden');
-      this.container.querySelector('#upgrade')?.classList.remove('hidden');
-      this.container.querySelector('#devtools')?.classList.remove('hidden');
-    });
+
+    let saving = false;
+    const decide = async (choice: boolean) => {
+      if (saving) return;
+      saving = true;
+      if (await save(choice)) {
+        if (dialog.open) dialog.close();
+        setPromptVisible(false);
+        input.focus();
+      }
+      saving = false;
+    };
+    yes.addEventListener('click', () => void decide(true));
+    no.addEventListener('click', () => void decide(false));
   }
   
   private setupClearPreferences(): void {

@@ -21,6 +21,66 @@ import { MOCK_VOICE_CATALOG } from "../support/voice-catalog";
 
 const TABS = ["general", "chat", "dictation", "voices", "about"] as const;
 
+for (const shareData of [false, true]) {
+  test(`first-run consent keeps focus inside until the keyboard choice (shareData=${shareData})`, async ({
+    context,
+    extensionId,
+    serviceWorker,
+  }) => {
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/settings.html`);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("h1")).toBeFocused();
+    await expect(dialog).toHaveAccessibleName(await dialog.locator("h1").innerText());
+    await expect(dialog).toHaveAccessibleDescription(await dialog.locator("p").innerText());
+
+    // Inspect Chromium's actual accessibility tree. A painted overlay alone
+    // leaves the sidebar, sliders and switches available to a screen reader.
+    const cdp = await context.newCDPSession(page);
+    const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+    await cdp.detach();
+    const exposed = nodes.filter(node => !node.ignored);
+    const modal = exposed.find(node => node.role?.value === "dialog");
+    expect(modal?.properties?.find(prop => prop.name === "modal")?.value.value).toBe(true);
+    const roles = exposed.map(node => node.role?.value);
+    for (const role of ["navigation", "slider", "checkbox"]) {
+      expect(roles).not.toContain(role);
+    }
+
+    const readChoice = () => serviceWorker.evaluate(async () =>
+      (await chrome.storage.local.get("shareData")).shareData,
+    );
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+    expect(await readChoice()).toBeUndefined();
+
+    const privacy = dialog.getByRole("link");
+    const yes = dialog.locator("#opt-in");
+    const no = dialog.locator("#opt-out");
+    await page.keyboard.press("Tab");
+    await expect(privacy).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(yes).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(privacy).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(no).toBeFocused();
+    if (shareData) {
+      await page.keyboard.press("Tab");
+      await expect(yes).toBeFocused();
+    }
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeHidden();
+    expect(await readChoice()).toBe(shareData);
+    const toggle = page.locator("#share-data");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toBeChecked({ checked: shareData });
+    await expect(page.getByRole("navigation")).toBeVisible();
+    await page.close();
+  });
+}
+
 test.describe("settings page (Preact migration)", () => {
   test("bootstraps the header and every tab panel without uncaught errors", async ({
     context,

@@ -233,15 +233,19 @@ export function GeneralPanel() {
         </div>
       </section>
 
-      {/* Consent overlay lives here to keep DOM simple */}
-      <section id="analytics-consent" class="hidden">
+      <dialog
+        id="analytics-consent"
+        class="hidden"
+        aria-labelledby="consent-title"
+        aria-describedby="consent-purpose"
+      >
         <div class="consent-card">
           <div class="consent-hero" aria-hidden="true"></div>
           <div class="consent-content">
-            <h1 data-i18n="consentBetterTogether">
+            <h1 id="consent-title" tabIndex={-1} autofocus data-i18n="consentBetterTogether">
               Let's improve Say, Pi together
             </h1>
-            <p data-i18n="consentSharingPurpose">
+            <p id="consent-purpose" data-i18n="consentSharingPurpose">
               Sharing your usage data will help us understand how people use Say,
               Pi so we can make it better for everyone.
             </p>
@@ -296,7 +300,7 @@ export function GeneralPanel() {
             </div>
           </div>
         </div>
-      </section>
+      </dialog>
 
       <section id="premium-upsell" class="hidden">
         <div class="premium-banner">
