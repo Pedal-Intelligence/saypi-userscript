@@ -778,6 +778,16 @@
       }
     }
   },
+  "onboarding_account": {
+    "message": "$signin$ desde Ajustes",
+    "description": "Shortcut to the Settings tab. $signin$ is the localized Sign In button label.",
+    "placeholders": {
+      "signin": {
+        "content": "$1",
+        "example": "Sign In"
+      }
+    }
+  },
   "onboarding_heading": {
     "description": "Encabezado principal en la página de incorporación de la primera ejecución.",
     "message": "Te damos la bienvenida a Say, Pi"

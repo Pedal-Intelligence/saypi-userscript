@@ -778,6 +778,16 @@
       }
     }
   },
+  "onboarding_account": {
+    "message": "Ayarlar → $signin$",
+    "description": "Shortcut to the Settings tab. $signin$ is the localized Sign In button label.",
+    "placeholders": {
+      "signin": {
+        "content": "$1",
+        "example": "Sign In"
+      }
+    }
+  },
   "onboarding_heading": {
     "description": "İlk çalıştırma tanıtım sayfasındaki ana başlık.",
     "message": "Say, Pi'ye hoş geldiniz"
@@ -1046,7 +1056,7 @@
   },
   "signIn": {
     "description": "Text for the sign in button.",
-    "message": "Oturum açmak"
+    "message": "Oturum aç"
   },
   "signInForTTS": {
     "description": "Prompt shown when user needs to authenticate to access text-to-speech features",

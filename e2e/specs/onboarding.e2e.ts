@@ -1,5 +1,28 @@
 import { test, expect } from "../fixtures/extension";
 
+test("returning customers can reach Sign In by keyboard without leaving the guide", async ({
+  context, extensionId, serviceWorker,
+}) => {
+  // Isolate account navigation from the first-run analytics decision.
+  await serviceWorker.evaluate(() => chrome.storage.local.set({ shareData: false }));
+  const guide = await context.newPage();
+  await guide.goto(`chrome-extension://${extensionId}/onboarding.html`);
+  const shortcut = guide.getByRole("button", { name: "Sign In via Settings" });
+  const settings = () => context.pages().filter(p => p.url() === `chrome-extension://${extensionId}/settings.html`);
+  await expect(shortcut).toBeVisible();
+  expect(settings()).toHaveLength(0);
+  await guide.keyboard.press("Tab");
+  await expect(shortcut).toBeFocused();
+  await guide.keyboard.press("Enter");
+  await expect.poll(() => settings().length).toBe(1);
+  await expect(settings()[0].getByRole("button", { name: "Sign In", exact: true })).toBeVisible();
+  await guide.bringToFront();
+  await shortcut.click();
+  await expect.poll(() => settings()[0].evaluate(() => document.hasFocus())).toBe(true);
+  expect(settings()).toHaveLength(1);
+  await expect(guide.getByRole("link", { name: "Open Pi", exact: true })).toBeVisible();
+});
+
 // Exercise the shipped HTML, fonts, localization and browser APIs together.
 // The fixture uses only local mock hosts and a synthetic microphone.
 test("welcome works offline with local artwork, quiet mode and the microphone test", async ({ context, extensionId, serviceWorker }, testInfo) => {

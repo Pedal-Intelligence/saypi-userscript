@@ -778,6 +778,16 @@
       }
     }
   },
+  "onboarding_account": {
+    "message": "从设置中$signin$",
+    "description": "Shortcut to the Settings tab. $signin$ is the localized Sign In button label.",
+    "placeholders": {
+      "signin": {
+        "content": "$1",
+        "example": "Sign In"
+      }
+    }
+  },
   "onboarding_heading": {
     "description": "首次运行引导页上的主标题。",
     "message": "欢迎使用 Say, Pi"
@@ -1046,7 +1056,7 @@
   },
   "signIn": {
     "description": "Text for the sign in button.",
-    "message": "登入"
+    "message": "登录"
   },
   "signInForTTS": {
     "description": "Prompt shown when user needs to authenticate to access text-to-speech features",

@@ -778,6 +778,16 @@
       }
     }
   },
+  "onboarding_account": {
+    "message": "$signin$ via inställningarna",
+    "description": "Shortcut to the Settings tab. $signin$ is the localized Sign In button label.",
+    "placeholders": {
+      "signin": {
+        "content": "$1",
+        "example": "Sign In"
+      }
+    }
+  },
   "onboarding_heading": {
     "description": "Huvudrubrik på introduktionssidan vid första körningen.",
     "message": "Välkommen till Say, Pi"

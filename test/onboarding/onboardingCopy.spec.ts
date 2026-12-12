@@ -68,6 +68,17 @@ describe("onboarding first-run copy", () => {
   });
 
   describe("the promised way back into setup (#613)", () => {
+    it("names the actual sign-in action in every welcome page locale", () => {
+      const locales = new URL("../../_locales/", import.meta.url);
+      for (const locale of readdirSync(locales)) {
+        const catalog = JSON.parse(readFileSync(new URL(`${locale}/messages.json`, locales), "utf8"));
+        const action = catalog.onboarding_account;
+        expect(action?.message, locale).toContain("$signin$");
+        expect(action.placeholders.signin.content, locale).toBe("$1");
+        expect(catalog.signIn.message.trim(), locale).not.toBe("");
+      }
+    });
+
     it("names the tab the return route actually lives on", () => {
       const footer = message("onboarding_footer");
       expect(footer).toMatch(/settings/i);

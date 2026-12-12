@@ -778,6 +778,16 @@
       }
     }
   },
+  "onboarding_account": {
+    "message": "$signin$ cez nastavenia",
+    "description": "Shortcut to the Settings tab. $signin$ is the localized Sign In button label.",
+    "placeholders": {
+      "signin": {
+        "content": "$1",
+        "example": "Sign In"
+      }
+    }
+  },
   "onboarding_heading": {
     "description": "Hlavný nadpis na úvodnej stránke pri prvom spustení.",
     "message": "Vitajte v Say, Pi"

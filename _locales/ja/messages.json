@@ -778,6 +778,16 @@
       }
     }
   },
+  "onboarding_account": {
+    "message": "設定から$signin$",
+    "description": "Shortcut to the Settings tab. $signin$ is the localized Sign In button label.",
+    "placeholders": {
+      "signin": {
+        "content": "$1",
+        "example": "Sign In"
+      }
+    }
+  },
   "onboarding_heading": {
     "description": "初回オンボーディング ページのメイン見出し。",
     "message": "Say, Pi へようこそ"
