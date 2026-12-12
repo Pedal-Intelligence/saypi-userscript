@@ -9,11 +9,15 @@ import { DOMObserver } from "./chatbots/bootstrap";
 import { addChild } from "./dom/DOMModule";
 import { ChatbotService } from "./chatbots/ChatbotService";
 import { logger } from "./LoggingModule";
+import StateMachineService from "./StateMachineService";
+import { bindPiFocus } from "./focus/FocusView";
+import { ThemeManager } from "./themes/ThemeManagerModule";
 
 export class AIChatModule {
   private static instance: AIChatModule;
   private audioModule: AudioModule;
   private isLoaded = false;
+  private releaseFocus?: () => void;
 
   private constructor() {
     this.audioModule = AudioModule.getInstance();
@@ -38,10 +42,11 @@ export class AIChatModule {
       }
       // arguably these two functions are part of the content loading phase,
       // but they need to be called after other content has been loaded
-      this.addVisualisations(document.body);
+      const pi = chatbot.getID() === "pi";
+      this.addVisualisations(pi);
       const controlPanel = document.querySelector("#saypi-control-panel-main");
       const lockPosition = 4; // position of the lock buttons - just before the div.grow separator
-      this.addLockButtons(controlPanel, lockPosition);
+      this.addLockButtons(pi ? null : controlPanel, lockPosition);
 
       submitErrorHandler.initAudioOutputListener();
       submitErrorHandler.checkForRestorePoint();
@@ -56,27 +61,30 @@ export class AIChatModule {
     new DOMObserver(chatbot).observeDOM();
   }
 
-  private addVisualisations(container: HTMLElement | null): void {
-    // Create a containing div
-    var panel = document.createElement("div");
+  private addVisualisations(pi: boolean): void {
+    const panel = document.createElement("div");
     panel.id = "saypi-panel";
-
-    if (container) {
-      container.appendChild(panel);
-    } else {
-      document.body.appendChild(panel);
-    }
+    document.body.appendChild(panel);
 
     // talk "button" is no longer a button, but a div
-    var button = document.createElement("div");
+    const button = document.createElement("div");
     button.id = "saypi-talkButton";
+    panel.appendChild(button);
+
+    if (pi) {
+      this.releaseFocus = bindPiFocus(button, {
+        actor: StateMachineService.conversationActor,
+        exit: () => ImmersionService.exitImmersiveMode(),
+        createThemeButton: slot => ThemeManager.getInstance().createThemeToggleButton(slot),
+      });
+      return;
+    }
 
     const classNames =
       "relative flex mt-1 mb-1 rounded-full px-2 py-3 text-center bg-cream-550 hover:bg-cream-650 hover:text-brand-green-700 text-muted";
     button.classList.add(...classNames.split(" "));
 
     buttonModule.addTalkIcon(button);
-    panel.appendChild(button);
   }
 
   private addLockButtons(container: Element | null, position = 0): void {
@@ -111,7 +119,6 @@ export class AIChatModule {
   }
 
   public destroy(): void {
-    // Cleanup if needed - for symmetry with UniversalDictationModule
-    // Currently no specific cleanup needed for chat mode
+    this.releaseFocus?.();
   }
 }

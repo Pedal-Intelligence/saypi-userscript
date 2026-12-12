@@ -1,10 +1,24 @@
-import { addChild } from "../dom/DOMModule";
+import { addChild, createSVGElement } from "../dom/DOMModule";
 import EventBus from "../events/EventBus";
 import getMessage from "../i18n";
 import { IconModule } from "../icons/IconModule";
 
+export type Theme = "dark" | "light";
+
+// Show the action named by the button. Plain strokes inherit the Focus
+// controls' color without injecting SVG styles or clip IDs into Pi's page.
+function focusThemeIcon(dark: boolean): SVGElement {
+  const glyph = dark
+    ? '<circle cx="12" cy="12" r="4.25"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'
+    : '<path d="M20.75 14A9 9 0 0 1 10 3.25 9 9 0 1 0 20.75 14Z"/>';
+  return createSVGElement(`<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${glyph}</svg>`);
+}
+
 export class ThemeManager {
-  private icons;
+  private icons = new IconModule();
+  private theme: Theme = "light";
+  readonly isPi: boolean;
 
   // singleton
   private static instance: ThemeManager;
@@ -15,28 +29,39 @@ export class ThemeManager {
     return ThemeManager.instance;
   }
 
-  constructor() {
-    this.icons = new IconModule();
+  constructor(hostname = globalThis.location?.hostname) {
+    this.isPi = hostname === "pi.ai";
   }
 
-  private toggleTheme() {
-    EventBus.emit("saypi:theme:toggle");
+  private renderButton(button: HTMLElement) {
+    const dark = this.theme === "dark";
+    const icon = this.isPi
+      ? focusThemeIcon(dark)
+      : (dark ? IconModule.darkMode : IconModule.lightMode).cloneNode(true) as SVGElement;
+    icon.setAttribute("aria-hidden", "true");
+    button.replaceChildren(icon);
+    button.setAttribute("aria-label", getMessage(dark ? "toggleThemeToLightMode" : "toggleThemeToDarkMode"));
   }
 
-  /**
-   * Applies the theme to the button icons
-   * @param {string} theme: "dark" | "light"
-   */
-  private applyTheme(theme: "dark" | "light") {
+  setMode(theme: Theme) {
+    if (!this.isPi) document.body.classList.toggle("dark", theme === "dark");
+    this.applyTheme(theme);
+  }
+
+  applyTheme(theme: Theme) {
+    this.theme = theme;
+    this.refreshTheme();
+  }
+
+  refreshTheme() {
     const button = document.getElementById("saypi-themeToggleButton");
-    if (button) {
-      button.replaceChildren(theme === "dark" ? IconModule.darkMode : IconModule.lightMode);
-      const labelName = theme === "dark" ? "toggleThemeToLightMode" : "toggleThemeToDarkMode";
-      button.setAttribute("aria-label", getMessage(labelName));
-    }
-    const iconContainer = document.querySelector(".saypi-icon");
-    if (iconContainer) {
-      iconContainer.replaceChildren(this.icons.rectangles(theme));
+    if (button) this.renderButton(button);
+    if (this.isPi) {
+      // Focus owns its own visual. Leave Pi's color classes and the live
+      // microphone display alone, including when the OS changes theme.
+      document.documentElement.dataset.saypiTheme = this.theme;
+    } else {
+      document.querySelector(".saypi-icon")?.replaceChildren(this.icons.rectangles(this.theme));
     }
   }
 
@@ -44,30 +69,16 @@ export class ThemeManager {
     container: HTMLElement,
     position = 0
   ): HTMLButtonElement {
-    const label = getMessage("toggleThemeToDarkMode");
     const button = document.createElement("button");
     button.id = "saypi-themeToggleButton";
     button.type = "button";
     button.className =
       "theme-toggle-button saypi-control-button rounded-full bg-cream-550 enabled:hover:bg-cream-650 tooltip";
-    button.setAttribute("aria-label", label);
-    button.replaceChildren(IconModule.lightMode);
+    this.renderButton(button);
     if (container) {
       addChild(container, button, position);
-      button.onclick = () => {
-        this.toggleTheme();
-      };
+      button.onclick = () => EventBus.emit("saypi:theme:toggle");
     }
     return button;
-  }
-
-  applyDarkMode() {
-    document.body.classList.add("dark");
-    this.applyTheme("dark");
-  }
-
-  applyNormalMode() {
-    document.body.classList.remove("dark");
-    this.applyTheme("light");
   }
 }

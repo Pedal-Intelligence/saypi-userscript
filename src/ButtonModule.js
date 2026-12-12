@@ -260,7 +260,7 @@ class ButtonModule {
 
   /**
    * Creates a menu-style button for sidebar navigation
-   * Matches Pi.ai's sidebar button structure: div[role=button] with flex layout
+   * Keep Pi.ai's flex layout with native Enter and Space activation.
    */
   createMenuButton(options) {
     const { label, icon, iconElement, onClick, className = '' } = options;
@@ -270,11 +270,10 @@ class ButtonModule {
     // arbitrary `h-[2.5rem]` we used before is never emitted by the host's Tailwind,
     // so it was a no-op and the button collapsed to ~22px content height, sitting
     // cramped against the 40px native rows. (#350 follow-up)
-    const button = createElement("div", {
+    const button = createElement("button", {
       className: `${className} flex cursor-pointer flex-nowrap items-center rounded-lg text-left h-10 gap-3 px-3 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900`,
-      role: "button",
-      tabindex: 0,
-      ariaLabel: label,
+      type: "button",
+      "aria-label": label,
       onclick: onClick,
       style: "width: 100%"
     });
@@ -351,7 +350,7 @@ class ButtonModule {
       type: "button",
       className:
         "lock-button saypi-control-button rounded-full bg-cream-550 enabled:hover:bg-cream-650 tooltip",
-      ariaLabel: label,
+      "aria-label": label,
       onclick: () => this.screenLockActor.send({ type: "lock" }),
     });
 
@@ -389,6 +388,11 @@ class ButtonModule {
       let pressTimer;
       const originalMessage = getMessage("unlockInstruction");
       const continueUnlockingMessage = getMessage("continueUnlocking");
+
+      // Keyboard and assistive activation have no pointer press to hold.
+      button.onclick = (event) => {
+        if (event.detail === 0) this.screenLockActor.send({ type: "unlock" });
+      };
 
       button.onmousedown = button.ontouchstart = () => {
         const instruction = document.getElementById("saypi-unlock-instruction");

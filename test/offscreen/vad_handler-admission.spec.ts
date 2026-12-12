@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 /**
  * #420 — The offscreen VAD handler now runs the admission gate at the cheapest
@@ -15,7 +15,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
  * bar 0.4, gate floor 0.45.
  */
 
-const { sendMessage, micVadNew } = vi.hoisted(() => {
+const { sendMessage, micVadNew, handlers } = vi.hoisted(() => {
   // The VAD clients open the mic themselves (micStreamLifecycle); JSDOM has no getUserMedia.
   Object.defineProperty(globalThis.navigator, "mediaDevices", {
     configurable: true,
@@ -23,15 +23,21 @@ const { sendMessage, micVadNew } = vi.hoisted(() => {
   });
   // ...and no AudioContext; the clients create one per VAD (micStreamLifecycle).
   (globalThis as any).AudioContext = class { close = async () => {}; };
-  const sendMessage = vi.fn();
+  const sendMessage = vi.fn().mockResolvedValue(undefined);
   (globalThis as any).chrome = {
     runtime: {
       getURL: (p: string) => `chrome-extension://test/${p}`,
       sendMessage,
     },
   };
-  const fakeVad = { start: vi.fn(), pause: vi.fn(), destroy: vi.fn() };
+  const fakeVad = {
+    listening: false,
+    start() { this.listening = true; },
+    pause() { this.listening = false; },
+    destroy: vi.fn(),
+  };
   return {
+    handlers: new Map<string, (message: { enabled: boolean }, tab: number) => void>(),
     fakeVad,
     sendMessage,
     micVadNew: vi.fn(async (_opts?: any) => fakeVad),
@@ -46,17 +52,17 @@ vi.mock("../../src/offscreen/media_coordinator", () => ({
   incrementUsage: vi.fn(),
   decrementUsage: vi.fn(),
   resetUsageCounter: vi.fn(),
-  registerMessageHandler: vi.fn(),
+  registerMessageHandler: handlers.set.bind(handlers),
 }));
 
-import { startVAD, destroyVAD } from "../../src/offscreen/vad_handler";
+import { startVAD, stopVAD, destroyVAD } from "../../src/offscreen/vad_handler";
 
 /** Capture the callbacks vad_handler handed to MicVAD.new for the current instance. */
 function activeCallbacks(): {
   onSpeechStart: () => void;
   onSpeechEnd: (audio: Float32Array) => void;
   onVADMisfire: () => void;
-  onFrameProcessed: (p: { isSpeech: number; notSpeech: number }) => void;
+  onFrameProcessed: (p: { isSpeech: number; notSpeech: number }, samples?: Float32Array) => void;
 } {
   const opts = micVadNew.mock.calls.at(-1)![0] as any;
   return opts;
@@ -67,6 +73,88 @@ const frame = (isSpeech: number) => ({ isSpeech, notSpeech: 1 - isSpeech });
 function messagesOfType(type: string) {
   return sendMessage.mock.calls.map((c) => c[0]).filter((m) => m.type === type);
 }
+
+describe("#685 offscreen Focus microphone levels", () => {
+  const request = (tab: number, enabled: boolean) =>
+    handlers.get("VAD_SET_FOCUS_LEVEL")?.({ enabled }, tab);
+  const levels = () => messagesOfType("VAD_FRAME_PROCESSED").filter(m => "focusLevel" in m);
+  const step = () => {
+    activeCallbacks().onFrameProcessed(frame(0.9), new Float32Array([0.1, -0.1]));
+    vi.advanceTimersByTime(96);
+  };
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    destroyVAD();
+    await startVAD(1);
+    sendMessage.mockClear();
+  });
+  afterEach(() => {
+    destroyVAD();
+    vi.useRealTimers();
+  });
+
+  it("only sends a scalar to the requesting owner and drops a displaced tab's subscription", async () => {
+    step();
+    request(2, true);
+    step();
+    expect(levels()).toHaveLength(0);
+    request(1, true);
+    step();
+    expect(levels()).toEqual([{
+      type: "VAD_FRAME_PROCESSED", targetTabId: 1, origin: "offscreen-document",
+      focusLevel: expect.any(Number),
+    }]);
+    await startVAD(2);
+    request(1, true);
+    step();
+    expect(levels()).toHaveLength(1);
+    request(2, true);
+    request(1, false);
+    await stopVAD(1);
+    step();
+    expect(levels().map(m => m.targetTabId)).toEqual([1, 2]);
+    request(2, false);
+    step();
+    request(2, true);
+    await stopVAD(2);
+    request(2, true);
+    step();
+    await startVAD(2);
+    step();
+    expect(levels()).toHaveLength(2);
+  });
+
+  it("preserves admission and speech events if the optional visual message fails", async () => {
+    request(1, true);
+    sendMessage.mockRejectedValueOnce(new Error("recipient disconnected"));
+    step();
+    await Promise.resolve();
+    const callbacks = activeCallbacks();
+    callbacks.onSpeechStart();
+    callbacks.onFrameProcessed(frame(0.8), new Float32Array([0.2]));
+    callbacks.onSpeechEnd(new Float32Array([0.1, -0.1]));
+    expect(levels()).toHaveLength(1);
+    expect(messagesOfType("VAD_SPEECH_END")).toEqual([
+      expect.objectContaining({ peakSpeechProb: 0.9, speechFrameCount: 2 }),
+    ]);
+  });
+
+  it("limits sends to a lost tab and ignores its late rejection after takeover", async () => {
+    let reject!: () => void;
+    sendMessage.mockReturnValueOnce(new Promise((_, fail) => { reject = () => fail(new Error("lost tab")); }));
+    request(1, true);
+    step();
+    await startVAD(2);
+    request(2, true);
+    reject();
+    await Promise.resolve();
+    // A vanished tab can leave a live background worker and no port to receive levels.
+    for (let i = 0; i < 50; i++) step();
+    expect(levels().filter(m => m.targetTabId === 2)).toHaveLength(32);
+    expect(levels().filter(m => m.targetTabId === 1)).toHaveLength(1);
+  });
+});
 
 describe("#420 vad_handler admission gate", () => {
   beforeEach(async () => {

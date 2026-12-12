@@ -166,6 +166,7 @@ html.mobile-device body.pi .chat-message .message-action-bar {
 @include meta.load-css("./dark-mode.scss");
 @include meta.load-css("./focus-mode.scss");
 @include meta.load-css("./lock.scss");
+@include meta.load-css("./pi-focus.scss");
 
 /* Improve tappability of maintenance messages on mobile */
 html.mobile-device .assistant-message.maintenance-message {

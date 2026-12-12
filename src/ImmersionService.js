@@ -231,8 +231,12 @@ export class ImmersionService {
     detachCallButton();
     activateEmergencyEscape();
     enterFullscreen();
-    this.userPreferences.getTheme().then((theme) => {
-      this.themeManager.applyTheme(theme);
-    });
+    // The theme actor already resolved any saved choice or OS preference.
+    // Re-reading raw storage here would replace the live theme on re-entry.
+    if (this.chatbot.getID?.() === "pi") {
+      this.themeManager.refreshTheme?.();
+    } else {
+      this.userPreferences.getTheme().then(theme => this.themeManager.applyTheme(theme));
+    }
   }
 }

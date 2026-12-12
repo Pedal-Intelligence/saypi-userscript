@@ -26,6 +26,7 @@ vi.mock("../../src/ui/VADStatusIndicator", () => ({
 }));
 
 import { OffscreenVADClient } from "../../src/vad/OffscreenVADClient";
+import { subscribeFocusLevel } from "../../src/vad/focusLevel";
 
 const DISCONNECT_ERROR = ["vadStatusError", "vadDetailVADServiceDisconnected"];
 
@@ -60,6 +61,86 @@ describe("OffscreenVADClient port disconnect", () => {
     const listener = ports[portIndex].onDisconnect.addListener.mock.calls[0][0];
     listener();
   };
+
+  it("requests Focus levels only for the active session and keeps legacy frames separate", async () => {
+    const level = vi.fn();
+    const unsubscribe = subscribeFocusLevel(level);
+    expect(ports).toHaveLength(0);
+    const client = new OffscreenVADClient();
+    const frames = vi.fn();
+    client.on("onFrameProcessed", frames);
+    const port = ports[0];
+    const receive = (message: object) =>
+      port.onMessage.addListener.mock.calls[0][0]({ origin: "offscreen-document", ...message });
+    const start = () => {
+      const result = client.start();
+      receive({ type: "OFFSCREEN_VAD_START_REQUEST_RESPONSE", payload: { success: true } });
+      return result;
+    };
+    const toggles = () => port.postMessage.mock.calls
+      .map(([message]: any[]) => message).filter((m: any) => m.type === "VAD_SET_FOCUS_LEVEL");
+    const sample = { type: "VAD_FRAME_PROCESSED", focusLevel: 0.7 };
+    expect(toggles()).toHaveLength(0);
+    await start();
+    const second = subscribeFocusLevel(vi.fn());
+    second();
+    expect(toggles()).toEqual([{ type: "VAD_SET_FOCUS_LEVEL", enabled: true }]);
+    receive(sample);
+    expect(level).toHaveBeenCalledWith(0.7);
+    for (const invalid of [-1, 2, NaN, Infinity, "0.5"]) receive({ ...sample, focusLevel: invalid });
+    expect(level).toHaveBeenCalledTimes(1);
+    expect(frames).not.toHaveBeenCalled();
+    const probabilities = { isSpeech: 0.8, notSpeech: 0.2 };
+    receive({ type: "VAD_FRAME_PROCESSED", probabilities });
+    expect(frames).toHaveBeenCalledWith(probabilities);
+    unsubscribe();
+    unsubscribe();
+    expect(toggles().map((m: any) => m.enabled)).toEqual([true, false]);
+
+    const again = subscribeFocusLevel(level);
+    receive({ type: "VAD_PREEMPTED" });
+    receive(sample);
+    expect(level).toHaveBeenCalledTimes(1);
+    await start();
+    triggerDisconnect();
+    receive(sample);
+    again();
+    expect(level).toHaveBeenCalledTimes(1);
+    expect(toggles().map((m: any) => m.enabled)).toEqual([true, false, true, true]);
+  });
+
+  it("keeps a successful microphone start even if the visual port request throws", async () => {
+    const client = new OffscreenVADClient();
+    const error = vi.fn();
+    client.on("onError", error);
+    const unsubscribe = subscribeFocusLevel(vi.fn());
+    const started = client.start();
+    ports[0].postMessage.mockImplementationOnce(() => { throw new Error("disconnected"); });
+    ports[0].onMessage.addListener.mock.calls[0][0]({
+      type: "OFFSCREEN_VAD_START_REQUEST_RESPONSE", origin: "offscreen-document",
+      payload: { success: true },
+    });
+    await expect(started).resolves.toMatchObject({ success: true });
+    expect(error).not.toHaveBeenCalled();
+    client.destroy();
+    unsubscribe();
+  });
+
+  it("renews level updates during a long subscription but stops on unsubscribe", async () => {
+    const unsubscribe = subscribeFocusLevel(vi.fn());
+    const client = new OffscreenVADClient();
+    const port = ports[0];
+    const receive = port.onMessage.addListener.mock.calls[0][0];
+    const started = client.start();
+    receive({ type: "OFFSCREEN_VAD_START_REQUEST_RESPONSE", origin: "offscreen-document", payload: { success: true } });
+    await started;
+    const sample = { type: "VAD_FRAME_PROCESSED", origin: "offscreen-document", focusLevel: 0.3 };
+    for (let i = 0; i < 30; i++) receive(sample);
+    unsubscribe();
+    for (let i = 0; i < 30; i++) receive(sample);
+    expect(port.postMessage.mock.calls.slice(1).map(([m]: any[]) => m.enabled)).toEqual([true, true, false]);
+    client.destroy();
+  });
 
   it("does NOT surface a 'try reloading' error when the idle port is recycled (no active call)", () => {
     new OffscreenVADClient();

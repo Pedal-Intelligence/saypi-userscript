@@ -59,6 +59,19 @@ words from 8% to 0% and noise/music false-accepts from 41% to 15% on our benchma
 - `ortRuntime.ts` — the `ortConfig` both clients use: single-threaded, no proxy worker.
 - `VADConfigs.ts` — presets and `selectVADPreset`. `segmentAdmission.ts` — the #420 gate.
 
+### Microphone levels for Pi Focus
+
+The Focus view subscribes through `focusLevel.ts` while visible with motion enabled.
+Speech confidence often stays near 1 through an entire sentence. To follow the changes
+in loudness, the meter reads roughly every third existing VAD frame and computes a
+normalized RMS level. It opens no new stream and retains no samples.
+
+Firefox delivers the number directly. On Chrome and Edge, only the tab that owns the
+active microphone can request levels. Its `VAD_SET_FOCUS_LEVEL` request enables up to
+32 scalar updates via `VAD_FRAME_PROCESSED`, renewed after 24 receipts. This bounds
+work if the tab closes without unsubscribing. Pause, takeover or unsubscribe stops
+the meter. Speech admission and the existing debounced probability events are independent.
+
 ### Firefox specifics (in-page VAD)
 
 - **Audio processor:** vad-web's AudioWorklet can't run from a Firefox content script
