@@ -235,6 +235,15 @@ describe('GeneralTab', () => {
   });
 
   describe('analytics consent', () => {
+    it('prevents Escape before Firefox can close the dialog without a decision', async () => {
+      await generalTab.init();
+      const heading = container.querySelector<HTMLElement>('#consent-title')!;
+      const escape = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      heading.dispatchEvent(escape);
+      expect(escape.defaultPrevented).toBe(true);
+      expect(chromeMock.storage._getState().shareData).toBeUndefined();
+    });
+
     it('never takes focus from the sidebar after the decision is saved', async () => {
       await chromeMock.storage.set({ shareData: false });
       await generalTab.init();

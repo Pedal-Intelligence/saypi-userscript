@@ -218,6 +218,11 @@ export class GeneralTab implements TabController {
     // Neither Escape nor the initial focus on the heading implies an answer.
     dialog.addEventListener('cancel', event => event.preventDefault());
     dialog.addEventListener('keydown', event => {
+      // Firefox can close the first-run dialog despite the cancel handler.
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        return;
+      }
       if (event.key !== 'Tab') return;
       // Keep Tab inside the card even when the next stop would be browser chrome.
       if (event.shiftKey && (event.target === privacy || event.target === dialog.querySelector('h1'))) {
