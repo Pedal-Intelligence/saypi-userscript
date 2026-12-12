@@ -136,8 +136,11 @@ in a table cell:
   **platform-specific** (Playwright suffixes them `-<platform>`, e.g.
   `-darwin`). That platform-specificity is exactly why this is a local
   pre-flight tool, not a cross-platform CI check — a baseline captured on macOS
-  would spuriously fail the Linux CI runner. Regenerate baselines on the same
-  platform you'll compare on, and eyeball the new PNGs before committing.
+  would spuriously fail the Linux CI runner. Changes to shared navigation or
+  spacing can affect all four tabs. Compare the expected, actual and diff
+  images in `test-results/` against the intended change **before** updating.
+  Regenerate on the same platform, inspect each new PNG and rerun
+  `npm run test:e2e:visual` without the update flag before committing.
 
 ## Architecture
 
