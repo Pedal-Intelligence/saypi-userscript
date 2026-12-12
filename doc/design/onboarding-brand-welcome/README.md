@@ -4,6 +4,8 @@ The first-run page used a separate purple palette, Roboto, and a narrow column o
 
 A wider welcome introduces the two steps together. A small toolbar illustration shows where to pin the extension; the second step has recognizable assistant logos and larger click targets. The environment question stays optional, and its selected state is visible across the full label. A static speech illustration gives the page a voice identity without an animation loop or a new dependency.
 
+Returning customers can now choose **Sign In via Settings** in the header. This opens or focuses the existing Settings tab and leaves the guide open. On first use, the analytics choice can appear before the Sign In button. Opening Settings starts neither a purchase nor a sign-in request. People can still test the microphone and open a chat without an account.
+
 ![Desktop welcome](desktop.png)
 
 The layout stacks on narrow windows. [Narrow view, including microphone and environment feedback](narrow.png).
