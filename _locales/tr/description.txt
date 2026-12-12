@@ -1,41 +1,11 @@
-Say, Pi, ChatGPT, Pi ve Claude ile olan konuşmalarınızı sorunsuz, sesle yönlendirilen deneyimlere dönüştürür ve herhangi bir web sitesine yüksek kaliteli sesli yazma özelliği getirir. Sadece arama düğmesine dokunun, bir kişiyle konuşur gibi konuşun ve gerçekçi sesli yanıtlar alın. Ayrıca, web genelindeki herhangi bir giriş alanına sevdiğiniz aynı doğrulukla metin dikte edin. Çoklu görev, erişilebilirlik veya düşüncelerini sesli ifade etmeyi tercih eden herkes için mükemmel.
+Say, Pi’yi yükledikten sonra chatgpt.com, claude.ai veya pi.ai adresini açıp arama düğmesine tıklayın. Tarayıcınız istediğinde mikrofon erişimine izin verin ve her zamanki gibi konuşun. Say, Pi sözünüzün bittiğini algılar, böylece her seferinde düğmeye basmanız gerekmez.
 
-YENİ v1.10.0 — “ChatGPT için Say, Pi” (Standart Sesi Kaydet)
-- ChatGPT'nin Standart Ses Modu (SVM) hissini sabırlı, öngörülebilir, eller serbest bir deneyimle geri getirin.
-- chatgpt.com'a girin: ChatGPT bestecisinde bir arama düğmesi belirir; SVM gibi başlat/durdur.
-- Otomatik Sesli Okuma: etkinleştirildiğinde, ChatGPT'nin yerel "sesli oku" işlevini yanıt başına bir kez basarız—çift ses yok.
-- #SaveStandardVoice anı için tasarlandı: sıcaklık, varlık ve güvenilir tempo.
+Tam ekran sohbet için Pi’nin kenar çubuğundan “Odaklan” seçeneğine tıklayın. Siz konuşurken ekrandaki şerit sesinizin ritmine göre hareket eder. Görünüm, cihazınızın açık veya koyu temasına uyum sağlar.
 
-ÜCRETSİZ PLAN – ANINDA DENEYİN, HESAP GEREKMEZ
-- AI ile Sesli Sohbet: ChatGPT, Pi ve Claude ile, konuşmayı bitirdiğinizi bilen Whisper destekli ses tanıma ile konuşun.
-- Evrensel Sesli Yazma: Herhangi bir web sitesindeki herhangi bir metin alanına veya e-postaya dikte edin – sağ tıklayın ve "Say, Pi ile dikte etmeye başla" seçeneğini seçin.
-- Doğru ve Hızlı: Aksanlar ve arka plan gürültüsü olsa bile yüksek doğrulukta konuşma metne dönüştürmenin keyfini çıkarın.
-- Doğal Sesler Duyun: Desteklenen modlarda sıcak, gerçekçi yanıtlar.
-- Esnek Düzenler: Tam ekran sürükleyici mod veya standart sohbet görünümünü kullanın.
-- Karanlık Mod Desteği: Pi'nin arayüzüyle uyumlu göz dostu tasarım.
-- Her Yerde Çalışır: Mac, Windows, Linux, Android, iOS – hepsi kapsanıyor.
+Bir e-postayı veya notu sesle yazmak için desteklenen bir metin alanındaki Say, Pi düğmesine tıklayın. Göndermeden önce metni gözden geçirin.
 
-SAY, PI PREMIUM – TAM DENEYİMİN KİLİDİNİ AÇIN
-Sesiniz, diliniz, AI'niz – tüm cihazlarınız ve web sitelerinizde.
-- ChatGPT, Claude & Pi Desteği: En iyi AI asistanları arasında sorunsuz geçiş.
-- Evrensel Dikte: Web üzerindeki e-postalar, belgeler ve formlar için profesyonel düzeyde sesli yazma.
-- 32+ Dilde Gerçekçi Yanıtlar: ElevenLabs tarafından desteklenir, dilinizde doğal ses çıkacak şekilde tasarlanmıştır.
-- Daha Büyük Kullanım Sınırları: Daha fazla konuşma süresi, daha fazla dinleme süresi, daha fazla dikte.
-- Tek Hesap, Her Yerde: Premium, platformlar ve tarayıcılar arasında sizi takip eder.
+Fiyatlar
+https://saypi.ai/pricing
 
-Fiyatları görün: https://saypi.ai/pricing
-
-NEDEN BİNLERCE KİŞİ SAY, PI'Yİ SEVİYOR
-- İş Akışınızı Hızlandırın: Not alın, e-posta yazın, fikir geliştirin veya taslak hazırlayın, elleriniz serbestken.
-- Her Dilde Konuşun: Akıcı bir şekilde konuşma ortasında geçiş yapabilen çok dilli destek.
-- Erişilebilirlik İçin Tasarlandı: Kapsayıcılık düşünülerek tasarlandı – motor veya görsel zorlukları olan kullanıcılar için harika.
-- 2.000+ Kullanıcı Tarafından ★ 4.9/5 Oylanmış: Büyüyen küresel bir topluluk tarafından güveniliyor.
-- Gizlilik Öncelikli: Ses verileriniz güvende ve asla kötüye kullanılmaz. Politikamızı görün: https://saypi.ai/legal/privacy
-
-BİRKAÇ SANİYEDE BAŞLAYIN
-1. Eklentiyi yükleyin.
-2. AI sohbeti için: chatgpt.com, pi.ai veya claude.ai adresini açın ve arama düğmesine tıklayın.
-3. Sesli yazma için: Herhangi bir metin alanından, yüzen "Say, Pi" simgesine basın veya sağ tıklayın ve "Say, Pi ile dikte etmeye başla" seçeneğini seçin.
-4. Doğal bir şekilde konuşun. Hepsi bu.
-
-AI ile konuşmaya ve sesinizle yazmaya doğal bir şekilde başlayın—Say, Pi'yi yükleyin ve sohbetin ve üretkenliğin geleceğini deneyimleyin.
+Gizlilik
+https://saypi.ai/legal/privacy

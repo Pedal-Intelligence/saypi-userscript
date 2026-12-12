@@ -1,33 +1,20 @@
-Experience true hands-free, speech-to-speech conversations with ChatGPT, Claude, and Pi. Unlike other extensions that require a button press, Say, Pi's smart AI voice assistant knows when you're done speaking, allowing for natural, uninterrupted voice chat.
+Talk hands-free with ChatGPT, Claude or Pi. Tap the call button and speak naturally. Say, Pi detects when you finish speaking so you can hear the reply without pressing a button between turns.
 
-🎯 KEY FEATURES
+Choose Focus in Pi’s sidebar for a full-screen conversation. A ribbon moves in time with your voice. Focus follows your device’s light or dark theme and respects your Reduce Motion setting.
 
-✓ True Hands-Free Voice Chat – No push-to-talk button needed. Our AI detects when you've finished speaking.
-✓ Complete Speech-to-Speech – The only browser extension offering full conversational AI with spoken replies.
-✓ Universal Voice Typing – Dictate into any text field on any website with professional accuracy.
-✓ Multi-AI Support – Seamlessly switch between ChatGPT, Claude, and Pi.
-✓ 32+ Languages – Powered by OpenAI Whisper and ElevenLabs for lifelike voices.
-✓ Works (Nearly) Everywhere – Mac, Windows, Linux, Android.
+Voice typing
 
-🆕 NEW: "Say, Pi for ChatGPT" (Save Standard Voice)
-Bring back the feel of ChatGPT's Standard Voice Mode with a patient, predictable, hands-free experience.
+Dictate an email, a note or a draft on the web. In a supported text field, click the Say, Pi button or right-click and choose “Start dictation with Say, Pi”. Review the text before sending it.
 
-💎 WHY USERS LOVE SAY, PI
+Getting started
 
-"This is INCREDIBLE! I'll happily pay for updates!" – Sophie
-"Unreal. Functionally superior to the native interface." – iTwit
-"Thank you for helping my mute and deaf students find their familiar voice." – Elsie
-"Some of my best work so far through using Say Pi interface." – Chad
+1. Install Say, Pi.
+2. Open chatgpt.com, pi.ai or claude.ai.
+3. Click the call button and allow microphone access when prompted.
+4. Start talking.
 
-⭐ Rated 4.9/5 by 2,000+ users
+Pricing
+https://saypi.ai/pricing
 
-🚀 GET STARTED IN SECONDS
-1. Install the extension
-2. Open chatgpt.com, pi.ai, or claude.ai
-3. Click the call button and start speaking
-4. For voice typing: Right-click any text field → "Start dictation with Say, Pi"
-
-🔒 PRIVACY FIRST
-Your voice data is secure and never misused. See our policy at: https://saypi.ai/legal/privacy
-
-Start talking to AI and typing with your voice the natural way. Install Say, Pi and experience the future of hands-free productivity.
+Privacy
+https://saypi.ai/legal/privacy

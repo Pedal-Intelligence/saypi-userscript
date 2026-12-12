@@ -1,42 +1,11 @@
-Say, Pi förvandlar dina samtal med ChatGPT, Pi och Claude till smidiga, röststyrda upplevelser och erbjuder högkvalitativ röstinmatning på vilken webbplats som helst.  
-Tryck bara på samtalsknappen, tala som du skulle göra till en person och få livfulla talade svar. Dessutom kan du diktera text i vilket inmatningsfält som helst på webben med samma noggrannhet som du älskar. Perfekt för multitasking, tillgänglighet eller för alla som tänker bättre högt.
+När du har installerat Say, Pi öppnar du chatgpt.com, claude.ai eller pi.ai och klickar på samtalsknappen. Tillåt åtkomst till mikrofonen när du blir tillfrågad och prata som vanligt. Say, Pi märker när du har pratat klart, så du slipper trycka på knappen varje gång.
 
-NYTT I v1.10.0 — “Say, Pi för ChatGPT” (Spara Standardröst)
-- Återställ känslan av ChatGPT:s Standardröstläge (SVM) med en tålmodig, förutsägbar, handsfree-upplevelse.
-- Hoppa in på chatgpt.com: en samtalsknapp visas i ChatGPT-kompositören; starta/stoppa precis som SVM.
-- Automatisk Högläsning: när aktiverad trycker vi på ChatGPT:s inbyggda "högläsning" en gång per svar – ingen dubbel ljuduppspelning.
-- Designad för #SaveStandardVoice-ögonblicket: värme, närvaro och pålitlig takt.
+Välj ”Fokus” i sidofältet i Pi för att prata i helskärmsläge. Ett band på skärmen rör sig i takt med din röst. Vyn följer enhetens ljusa eller mörka tema.
 
-GRATIS PLAN – PROVA OMEDELBART, INGET KONTO BEHÖVS
-- Röstchatt med AI: Prata med ChatGPT, Pi och Claude med Whisper-driven röstigenkänning som vet när du har slutat prata.
-- Universell Röstinmatning: Diktera i vilket textfält eller e-post som helst på vilken webbplats som helst – högerklicka bara och välj "Starta diktering med Say, Pi."
-- Noggrann & Snabb: Njut av hög noggrannhet i tal-till-text, även med accenter och bakgrundsljud.
-- Hör Naturliga Röster: Varma, livfulla svar i stödda lägen.
-- Flexibla Layouter: Använd helskärms immersivt läge eller standard chattvy.
-- Stöd för Mörkt Läge: Ögonvänlig design som smälter in med Pi:s gränssnitt.
-- Fungerar Överallt: Mac, Windows, Linux, Android, iOS – allt täcks.
+Klicka på knappen Say, Pi i ett textfält som stöder diktering för att tala in ett mejl eller en anteckning. Läs igenom texten innan du skickar den.
 
-SAY, PI PREMIUM – LÅS UPP HELA UPPLEVELSEN
-Din röst, ditt språk, din AI – på alla dina enheter och webbplatser.
-- ChatGPT, Claude & Pi Support: Sömlös växling mellan topp AI-assistenter.
-- Universell Diktering: Professionell röstinmatning för e-post, dokument och formulär var som helst på webben.
-- Livfulla Svar på 32+ Språk: Drivs av ElevenLabs, utformad för att låta naturlig på ditt språk.
-- Större Användningsgränser: Mer samtalstid, mer lyssningstid, mer diktering.
-- Ett Konto, Överallt: Premium följer dig över plattformar och webbläsare.
+Priser
+https://saypi.ai/pricing
 
-Se priser på: https://saypi.ai/pricing
-
-VARFÖR TUSENTALS ÄLSKAR SAY, PI
-- Förbättra Din Arbetsflöde: Ta anteckningar, skriv e-post, idéer eller utkast medan du håller händerna fria.
-- Tala Vilket Språk Som Helst: Flerspråkigt stöd med smidig växling mitt i samtalet.
-- Byggd för Tillgänglighet: Designad med inkludering i åtanke – utmärkt för användare med motoriska eller visuella utmaningar.
-- Betygsatt ★ 4.9/5 av 2,000+ Användare: Betrodd av en växande global gemenskap.
-- Sekretess Först: Dina röstdata är säkra och missbrukas aldrig. Se vår policy på: https://saypi.ai/legal/privacy
-
-KOM IGÅNG PÅ SEKUNDER
-1. Installera tillägget.
-2. För AI-chatt: Öppna chatgpt.com, pi.ai eller claude.ai och klicka på samtalsknappen.
-3. För röstinmatning: Från vilket textfält som helst, tryck på den flytande "Say, Pi"-ikonen eller högerklicka och välj "Starta diktering med Say, Pi."
-4. Tala naturligt. Det är allt.
-
-Börja prata med AI och skriva med din röst på det naturliga sättet – installera Say, Pi och upplev framtiden för konversation och produktivitet.
+Integritet
+https://saypi.ai/legal/privacy
