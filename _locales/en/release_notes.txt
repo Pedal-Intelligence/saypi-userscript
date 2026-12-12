@@ -1,10 +1,11 @@
-Give yourself a moment to think. Say, Pi now gives you more room to pause in the middle of a sentence, and you can adjust the speed and volume of spoken replies in Settings.
+Take a breath mid-sentence. Say, Pi now gives you more room to pause before sending your message.
 
 🎙️ In conversation
 
+• Adjust the speed and volume of Say, Pi’s voices in Settings. You’ll hear the change on the next reply.
 • Switch tabs while you’re talking and Say, Pi can still send your turn.
 • On a phone, you can get to playback controls beside each reply.
-• If your chosen voice is temporarily unavailable, Say, Pi tells you what’s happening.
+• Voice settings show when your chosen voice is temporarily unavailable.
 
 👋 Settling in
 
