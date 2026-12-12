@@ -1,15 +1,7 @@
-Take a breath mid-sentence. Say, Pi now gives you more room to pause before sending your message.
+Give your conversation the whole screen. Choose Focus in Pi’s sidebar, then tap the phone to start talking hands-free.
 
-🎙️ In conversation
+The ribbon opens as you speak, folds in while Pi thinks and turns green when Pi replies. You can see whose turn it is at a glance.
 
-• Adjust the speed and volume of Say, Pi’s voices in Settings. You’ll hear the change on the next reply.
-• Switch tabs while you’re talking and Say, Pi can still send your turn.
-• On a phone, you can get to playback controls beside each reply.
-• Voice settings show when your chosen voice is temporarily unavailable.
+Focus follows your device’s light or dark theme. Use the sun or moon to choose your own. If you prefer a still image, turn on Reduce Motion on your device.
 
-👋 Settling in
-
-• Already have an account? Choose Sign In via Settings on the welcome page and use the same account you subscribed with.
-• You can make your analytics choice with the keyboard and see what you chose in Settings.
-
-We’ve also improved how Say, Pi checks recordings before sending them for transcription.
+You can also open Focus with Enter or Space and move through the controls with Tab.
