@@ -25,6 +25,11 @@ pipeline (fake mic → VAD → STT → prompt) end to end.
 
 ## Run it locally
 
+After updating Playwright, run `npx playwright install chromium` to install
+the browser revision in the lockfile. CI also installs system libraries, so
+the locked version must support the Ubuntu image used by GitHub Actions
+(Ubuntu 26.04 support starts in Playwright 1.61, see #671).
+
 ```bash
 npm run e2e:build     # build the static dev extension into .output/chrome-mv3-dev
 npm run test:e2e      # launch headless Chromium + run the Playwright specs
