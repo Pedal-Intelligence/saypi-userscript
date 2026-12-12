@@ -1,5 +1,5 @@
 /**
- * e2e-firefox smoke — the whole test, in one plain node script.
+ * e2e-firefox smoke — run directly with Node and Selenium.
  *
  * Proves the exact artifact we ship to AMO boots in the exact browser it ships
  * to: build `.output/firefox-mv2-dev` (npm run e2e:build:firefox), temporary-
@@ -34,6 +34,7 @@ import { resolve } from "node:path";
 import { Builder, By } from "selenium-webdriver";
 import firefox from "selenium-webdriver/firefox.js";
 import { Command } from "selenium-webdriver/lib/command.js";
+import { isDecorated, pollFixture, probeFixture } from "./fixture.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const buildDir = resolve(root, ".output/firefox-mv2-dev");
@@ -137,16 +138,6 @@ const VAD_PROBE_SCRIPT = `
   return { status: text(".saypi-vad-status-text"), detail: text(".saypi-vad-status-details") };
 `;
 
-/** One decoration probe, evaluated in the page. */
-const PROBE_SCRIPT = `
-  const btn = document.querySelector(".saypi-dictation-button");
-  return {
-    present: !!btn,
-    display: btn ? getComputedStyle(btn).display : null,
-    activeElementId: document.activeElement ? document.activeElement.id : null,
-  };
-`;
-
 async function dumpFailureArtifacts(driver, lastState) {
   try {
     mkdirSync(artifactsDir, { recursive: true });
@@ -183,6 +174,7 @@ async function main() {
         `geckodriver via ${process.env.FIREFOX_BIN ? "FIREFOX_BIN" : "system default"}`,
     );
 
+    const fixtureHandle = await driver.getWindowHandle();
     // Temporary install of the UNPACKED build dir. A manifest Firefox rejects
     // fails right here — that failure is itself the first assertion of this smoke.
     if (process.env.SAYPI_SMOKE_SKIP_INSTALL === "1") {
@@ -195,6 +187,7 @@ async function main() {
     }
 
     await driver.get(url);
+    await driver.switchTo().window(fixtureHandle);
     const input = await driver.findElement(By.id("smoke-input"));
     await input.click();
 
@@ -202,17 +195,11 @@ async function main() {
     let state = null;
     let decorated = false;
     while (Date.now() < deadline) {
-      state = await driver.executeScript(PROBE_SCRIPT);
-      if (state.present && state.display !== "none") {
+      state = await pollFixture(driver, fixtureHandle);
+      if (isDecorated(state)) {
         decorated = true;
         break;
       }
-      // The content script injects at document_idle; if it booted after our
-      // click it relies on the already-focused-element scan. Re-focus each
-      // poll so a lost focus can never be the reason the smoke goes red.
-      await driver.executeScript(
-        "const el = document.getElementById('smoke-input'); if (el) el.focus();",
-      );
       await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
     }
 
@@ -231,8 +218,8 @@ async function main() {
       "const el = document.getElementById('smoke-input'); el.blur(); el.focus();",
     );
     await new Promise((r) => setTimeout(r, 250));
-    state = await driver.executeScript(PROBE_SCRIPT);
-    if (!state.present || state.display === "none" || state.activeElementId !== "smoke-input") {
+    state = await probeFixture(driver);
+    if (!isDecorated(state)) {
       await dumpFailureArtifacts(driver, state);
       throw new Error(`Rapid refocus hid the dictation button: ${JSON.stringify(state)}`);
     }
