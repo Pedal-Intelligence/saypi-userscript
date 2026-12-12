@@ -1750,6 +1750,16 @@
     "message": "Releasing VAD resources...",
     "description": "VAD detail when releasing VAD resources."
   },
+  "onboarding_account": {
+    "message": "$signin$ via Settings",
+    "description": "Shortcut to the Settings tab. $signin$ is the localized Sign In button label.",
+    "placeholders": {
+      "signin": {
+        "content": "$1",
+        "example": "Sign In"
+      }
+    }
+  },
   "onboarding_heading": {
     "message": "Welcome to Say, Pi",
     "description": "Main heading on the first-run onboarding page."

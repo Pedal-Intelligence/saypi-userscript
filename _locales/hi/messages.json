@@ -778,6 +778,16 @@
       }
     }
   },
+  "onboarding_account": {
+    "message": "सेटिंग्स से $signin$",
+    "description": "Shortcut to the Settings tab. $signin$ is the localized Sign In button label.",
+    "placeholders": {
+      "signin": {
+        "content": "$1",
+        "example": "Sign In"
+      }
+    }
+  },
   "onboarding_heading": {
     "description": "पहली बार चलाने पर ऑनबोर्डिंग पेज का मुख्य शीर्षक।",
     "message": "Say, Pi में आपका स्वागत है"
@@ -1046,7 +1056,7 @@
   },
   "signIn": {
     "description": "Text for the sign in button.",
-    "message": "दाखिल करना"
+    "message": "साइन इन करें"
   },
   "signInForTTS": {
     "description": "Prompt shown when user needs to authenticate to access text-to-speech features",

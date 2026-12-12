@@ -778,6 +778,16 @@
       }
     }
   },
+  "onboarding_account": {
+    "message": "설정에서 $signin$",
+    "description": "Shortcut to the Settings tab. $signin$ is the localized Sign In button label.",
+    "placeholders": {
+      "signin": {
+        "content": "$1",
+        "example": "Sign In"
+      }
+    }
+  },
   "onboarding_heading": {
     "description": "최초 실행 온보딩 페이지의 메인 제목.",
     "message": "Say, Pi에 오신 것을 환영합니다"

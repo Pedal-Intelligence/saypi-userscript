@@ -778,6 +778,16 @@
       }
     }
   },
+  "onboarding_account": {
+    "message": "সেটিংস থেকে $signin$",
+    "description": "Shortcut to the Settings tab. $signin$ is the localized Sign In button label.",
+    "placeholders": {
+      "signin": {
+        "content": "$1",
+        "example": "Sign In"
+      }
+    }
+  },
   "onboarding_heading": {
     "description": "প্রথমবার চালুর অনবোর্ডিং পাতার প্রধান শিরোনাম।",
     "message": "Say, Pi-এ স্বাগতম"

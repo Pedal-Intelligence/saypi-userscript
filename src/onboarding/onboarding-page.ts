@@ -7,11 +7,13 @@
  */
 import { browser } from "wxt/browser";
 import getMessage from "../i18n";
+import { openSettings } from "../popup/popupopener";
 import { wireMicTest } from "./micTestWiring";
 import { wireEnvironmentQuestion } from "./environmentQuestion";
 
 /** Maps element ids in onboarding/index.html to their i18n message keys. */
 export const ONBOARDING_I18N_KEYS: Record<string, string> = {
+  "onboarding-account-label": "onboarding_account",
   "onboarding-heading": "onboarding_heading",
   "onboarding-intro": "onboarding_intro",
   "onboarding-step1-title": "onboarding_step1Title",
@@ -38,6 +40,7 @@ export const ONBOARDING_I18N_KEYS: Record<string, string> = {
  * the sidebar calls something else in 11 of 32 locales (#613).
  */
 export const ONBOARDING_I18N_SUBSTITUTIONS: Record<string, string> = {
+  onboarding_account: "signIn",
   onboarding_footer: "tabAbout",
 };
 
@@ -99,6 +102,7 @@ export function setupEnvironmentQuestion(root: ParentNode): void {
 
 function init(): void {
   applyOnboardingI18n(document, getMessage);
+  document.getElementById("onboarding-account")?.addEventListener("click", () => openSettings());
   setupMicTest(document);
   setupEnvironmentQuestion(document);
 }

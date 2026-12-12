@@ -778,6 +778,16 @@
       }
     }
   },
+  "onboarding_account": {
+    "message": "$signin$ putem postavki",
+    "description": "Shortcut to the Settings tab. $signin$ is the localized Sign In button label.",
+    "placeholders": {
+      "signin": {
+        "content": "$1",
+        "example": "Sign In"
+      }
+    }
+  },
   "onboarding_heading": {
     "description": "Glavni naslov na onboarding stranici pri prvom pokretanju.",
     "message": "Dobro došli u Say, Pi"
@@ -1046,7 +1056,7 @@
   },
   "signIn": {
     "description": "Text for the sign in button.",
-    "message": "Prijaviti se"
+    "message": "Prijavite se"
   },
   "signInForTTS": {
     "description": "Prompt shown when user needs to authenticate to access text-to-speech features",

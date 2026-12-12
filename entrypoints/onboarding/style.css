@@ -46,6 +46,26 @@ body {
   letter-spacing: -0.7px;
 }
 .brand img { display: block; }
+.brand > span { white-space: nowrap; }
+.brand .account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  color: var(--welcome-primary-ink);
+  background: var(--welcome-white);
+  border: 1px solid var(--welcome-border);
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.account svg { flex: none; }
+.account:hover { border-color: var(--welcome-primary); background: var(--welcome-tint); }
 .welcome {
   display: grid;
   grid-template-columns: 1.5fr 1fr;
