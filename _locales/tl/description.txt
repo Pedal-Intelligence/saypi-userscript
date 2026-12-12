@@ -1,41 +1,11 @@
-Ang Say, Pi ay ginagawang makinis at boses-ang pinapatakbo na karanasan ang iyong mga pag-uusap sa ChatGPT, Pi, at Claude, at nagdadala ng mataas na kalidad na voice typing sa anumang website. Pindutin lamang ang call button, magsalita na parang nakikipag-usap sa tao, at makakuha ng makatotohanang boses na tugon. Dagdag pa, magdikta ng teksto sa anumang input field sa web na may parehong katumpakan na iyong gusto. Perpekto para sa multitasking, accessibility, o sinumang mas mahusay mag-isip nang malakas.
+Pagkatapos mong i-install ang Say, Pi, buksan ang chatgpt.com, claude.ai o pi.ai at i-click ang button para tumawag. Payagan ang paggamit ng mikropono kapag hiniling at magsalita gaya ng dati. Alam ng Say, Pi kung kailan ka tapos magsalita kaya hindi mo kailangang pindutin ang button sa bawat palitan.
 
-BAGO SA v1.10.0 — “Say, Pi for ChatGPT” (I-save ang Standard Voice)
-- Ibalik ang pakiramdam ng ChatGPT’s Standard Voice Mode (SVM) na may pasensyoso, predictable, hands-free na karanasan.
-- Mag-drop-in sa chatgpt.com: lilitaw ang call button sa ChatGPT composer; simulan/ihinto tulad ng SVM.
-- Automatic Read Aloud: kapag naka-enable, pinipindot namin ang native na “read aloud” ng ChatGPT isang beses kada tugon—walang dobleng audio.
-- Dinisenyo para sa #SaveStandardVoice moment: init, presensya, at maaasahang pacing.
+Piliin ang “Tumok” sa sidebar ng Pi para makipag-usap nang naka-full screen. Habang nagsasalita ka, gumagalaw ang isang laso kasabay ng ritmo ng boses mo. Ginagamit nito ang light o dark mode ng device mo.
 
-LIBRENG PLANO – SUBUKAN AGAD, WALANG KAILANGANG ACCOUNT
-- Voice Chat with AI: Makipag-usap sa ChatGPT, Pi, at Claude gamit ang Whisper-powered voice recognition na alam kung kailan ka tapos magsalita.
-- Universal Voice Typing: Magdikta sa anumang text field o email sa anumang website – i-right-click lang at piliin ang "Start dictation with Say, Pi."
-- Tumpak at Mabilis: Masiyahan sa mataas na katumpakan ng speech-to-text, kahit na may accent at ingay sa background.
-- Makinig sa Natural na Boses: Mainit, makatotohanang tugon sa mga suportadong mode.
-- Flexible Layouts: Gamitin ang full-screen immersive mode o standard chat view.
-- Suporta sa Dark Mode: Disenyong maginhawa sa mata na umaayon sa interface ng Pi.
-- Gumagana Kahit Saan: Mac, Windows, Linux, Android, iOS – lahat sakop.
+Para magdikta ng email o tala, i-click ang button na Say, Pi sa text field na sumusuporta sa pagdidikta. Basahin muna ang teksto bago ito ipadala.
 
-SAY, PI PREMIUM – I-UNLOCK ANG BUONG KARANASAN
-Ang iyong boses, ang iyong wika, ang iyong AI – sa lahat ng iyong mga device at website.
-- Suporta sa ChatGPT, Claude & Pi: Seamless na pagpapalit sa pagitan ng mga nangungunang AI assistants.
-- Universal Dictation: Propesyonal na antas ng voice typing para sa mga email, dokumento, at form saanman sa web.
-- Makatotohanang Tugon sa 32+ Wika: Pinapagana ng ElevenLabs, ginawa upang tunog natural sa iyong wika.
-- Mas Malaking Limitasyon sa Paggamit: Mas mahabang oras ng pagsasalita, mas mahabang oras ng pakikinig, mas maraming dikta.
-- Isang Account, Kahit Saan: Sinusundan ka ng Premium sa mga platform at browser.
+Mga presyo
+https://saypi.ai/pricing
 
-Tingnan ang pagpepresyo sa: https://saypi.ai/pricing
-
-BAKIT MAHAL NG LIBO-LIBO ANG SAY, PI
-- Palakasin ang Iyong Workflow: Magtala ng mga tala, magsulat ng mga email, mag-isip, o mag-draft habang malaya ang iyong mga kamay.
-- Magsalita ng Anumang Wika: Multilingual na suporta na may maayos na pagpapalit sa gitna ng pag-uusap.
-- Ginawa para sa Accessibility: Dinisenyo na may inclusivity sa isip – mahusay para sa mga gumagamit na may motor o visual na hamon.
-- Rated ★ 4.9/5 ng 2,000+ Users: Pinagkakatiwalaan ng lumalaking pandaigdigang komunidad.
-- Privacy First: Ligtas ang iyong voice data at hindi kailanman inaabuso. Tingnan ang aming patakaran sa: https://saypi.ai/legal/privacy
-
-MAGSIMULA SA ILANG SEGUNDO
-1. I-install ang extension.
-2. Para sa AI chat: Buksan ang chatgpt.com, pi.ai, o claude.ai at i-click ang call button.
-3. Para sa voice typing: Mula sa anumang text field, pindutin ang lumulutang na "Say, Pi" icon o i-right-click at piliin ang "Start dictation with Say, Pi."
-4. Magsalita nang natural. Iyon na.
-
-Simulan ang pakikipag-usap sa AI at pag-type gamit ang iyong boses sa natural na paraan—i-install ang Say, Pi at maranasan ang hinaharap ng pag-uusap at produktibidad.
+Privacy
+https://saypi.ai/legal/privacy

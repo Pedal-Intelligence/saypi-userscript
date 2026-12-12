@@ -1,41 +1,11 @@
-Say, Pi przekształca Twoje rozmowy z ChatGPT, Pi i Claude w płynne, sterowane głosem doświadczenia i wprowadza wysokiej jakości pisanie głosowe na każdą stronę internetową. Wystarczy nacisnąć przycisk połączenia, mówić jak do osoby i otrzymywać realistyczne odpowiedzi głosowe. Dodatkowo, dyktuj tekst w dowolnym polu wprowadzania w sieci z tą samą dokładnością, którą uwielbiasz. Idealne do wielozadaniowości, dostępności lub dla każdego, kto lepiej myśli na głos.
+Po zainstalowaniu rozszerzenia Say, Pi otwórz chatgpt.com, claude.ai lub pi.ai i kliknij przycisk połączenia. Gdy przeglądarka o to poprosi, zezwól na dostęp do mikrofonu i mów naturalnie. Say, Pi rozpoznaje koniec wypowiedzi, więc nie musisz za każdym razem naciskać przycisku.
 
-NOWOŚĆ W WERSJI v1.10.0 — „Say, Pi dla ChatGPT” (Zapisz Standardowy Głos)
-- Przywróć uczucie trybu Standardowego Głosu ChatGPT (SVM) z cierpliwym, przewidywalnym, bezdotykowym doświadczeniem.
-- Włącz się na chatgpt.com: przycisk połączenia pojawia się w edytorze ChatGPT; rozpocznij/zatrzymaj jak w SVM.
-- Automatyczne Czytanie na Głos: po włączeniu, naciskamy natywny przycisk „czytaj na głos” ChatGPT raz na odpowiedź — bez podwójnego dźwięku.
-- Zaprojektowane dla momentu #SaveStandardVoice: ciepło, obecność i niezawodne tempo.
+Wybierz „Skupienie” na pasku bocznym Pi, aby rozmawiać na pełnym ekranie. Gdy mówisz, wstęga porusza się w rytm Twojego głosu. Widok korzysta z jasnego lub ciemnego motywu urządzenia.
 
-PLAN DARMOWY – WYPRÓBUJ NATYCHMIAST, BEZ KONTA
-- Rozmowy głosowe z AI: Rozmawiaj z ChatGPT, Pi i Claude z rozpoznawaniem głosu napędzanym przez Whisper, które wie, kiedy skończyłeś mówić.
-- Uniwersalne Pisanie Głosowe: Dyktuj w dowolnym polu tekstowym lub e-mailu na każdej stronie – wystarczy kliknąć prawym przyciskiem myszy i wybrać „Rozpocznij dyktowanie z Say, Pi.”
-- Dokładne i Szybkie: Ciesz się wysoką dokładnością zamiany mowy na tekst, nawet z akcentami i hałasem w tle.
-- Słuchaj Naturalnych Głosów: Ciepłe, realistyczne odpowiedzi w obsługiwanych trybach.
-- Elastyczne Układy: Używaj trybu pełnoekranowego lub standardowego widoku czatu.
-- Wsparcie Trybu Ciemnego: Przyjazny dla oczu design, który wtapia się w interfejs Pi.
-- Działa Wszędzie: Mac, Windows, Linux, Android, iOS – wszystko objęte.
+Aby podyktować e-mail lub notatkę, kliknij przycisk Say, Pi w obsługiwanym polu tekstowym. Przed wysłaniem sprawdź tekst.
 
-SAY, PI PREMIUM – ODBLOKUJ PEŁNE DOŚWIADCZENIE
-Twój głos, Twój język, Twoje AI – na wszystkich Twoich urządzeniach i stronach internetowych.
-- Wsparcie dla ChatGPT, Claude i Pi: Płynne przełączanie między najlepszymi asystentami AI.
-- Uniwersalne Dyktowanie: Profesjonalnej jakości pisanie głosowe do e-maili, dokumentów i formularzy w całej sieci.
-- Realistyczne Odpowiedzi w 32+ Językach: Napędzane przez ElevenLabs, stworzone, by brzmieć naturalnie w Twoim języku.
-- Większe Limity Użytkowania: Więcej czasu na rozmowy, więcej czasu na słuchanie, więcej dyktowania.
-- Jedno Konto, Wszędzie: Premium podąża za Tobą przez platformy i przeglądarki.
+Cennik
+https://saypi.ai/pricing
 
-Zobacz ceny na: https://saypi.ai/pricing
-
-DLACZEGO TYSIĄCE KOCHAJĄ SAY, PI
-- Zwiększ Swoją Wydajność: Rób notatki, pisz e-maile, twórz pomysły lub szkice, mając wolne ręce.
-- Mów w Dowolnym Języku: Wsparcie wielojęzyczne z płynnym przełączaniem w trakcie rozmowy.
-- Stworzone dla Dostępności: Zaprojektowane z myślą o inkluzywności – świetne dla użytkowników z wyzwaniami motorycznymi lub wzrokowymi.
-- Ocenione ★ 4.9/5 przez ponad 2000 użytkowników: Zaufane przez rosnącą globalną społeczność.
-- Prywatność na Pierwszym Miejscu: Twoje dane głosowe są bezpieczne i nigdy nie są niewłaściwie wykorzystywane. Zobacz naszą politykę na: https://saypi.ai/legal/privacy
-
-ROZPOCZNIJ W KILKA SEKUND
-1. Zainstaluj rozszerzenie.
-2. Dla czatu AI: Otwórz chatgpt.com, pi.ai lub claude.ai i kliknij przycisk połączenia.
-3. Dla pisania głosowego: W dowolnym polu tekstowym naciśnij unoszący się ikonę „Say, Pi” lub kliknij prawym przyciskiem myszy i wybierz „Rozpocznij dyktowanie z Say, Pi.”
-4. Mów naturalnie. To wszystko.
-
-Zacznij rozmawiać z AI i pisać głosem w naturalny sposób — zainstaluj Say, Pi i doświadcz przyszłości rozmowy i produktywności.
+Prywatność
+https://saypi.ai/legal/privacy

@@ -1,41 +1,11 @@
-Say, Pi trasforma le tue conversazioni con ChatGPT, Pi e Claude in esperienze fluide e guidate dalla voce, portando la digitazione vocale di alta qualità su qualsiasi sito web. Basta toccare il pulsante di chiamata, parlare come faresti con una persona e ottenere risposte vocali realistiche. Inoltre, puoi dettare testo in qualsiasi campo di input sul web con la stessa precisione che ami. Perfetto per il multitasking, l'accessibilità o per chi pensa meglio a voce alta.
+Dopo aver installato Say, Pi, apri chatgpt.com, claude.ai o pi.ai e fai clic sul pulsante di chiamata. Quando richiesto, consenti l’accesso al microfono e parla con naturalezza. Say, Pi riconosce quando hai finito di parlare, così non devi premere il pulsante a ogni turno.
 
-NOVITÀ NELLA v1.10.0 — “Say, Pi per ChatGPT” (Salva Voce Standard)
-- Ritorna alla modalità Voce Standard di ChatGPT (SVM) con un'esperienza paziente, prevedibile e senza mani.
-- Accedi a chatgpt.com: un pulsante di chiamata appare nel compositore di ChatGPT; avvia/arresta proprio come SVM.
-- Lettura Automatica: quando abilitata, premiamo il “leggi ad alta voce” nativo di ChatGPT una volta per risposta—senza doppio audio.
-- Progettato per il momento #SaveStandardVoice: calore, presenza e ritmo affidabile.
+Scegli «Concentra» nella barra laterale di Pi per conversare a schermo intero. Un nastro si muove al ritmo della tua voce. La schermata segue il tema chiaro o scuro del tuo dispositivo.
 
-PIANO GRATUITO – PROVALO SUBITO, NESSUN ACCOUNT NECESSARIO
-- Chat Vocale con AI: Parla con ChatGPT, Pi e Claude con il riconoscimento vocale potenziato da Whisper che sa quando hai finito di parlare.
-- Digitazione Vocale Universale: Dì la tua in qualsiasi campo di testo o email su qualsiasi sito web – basta cliccare con il tasto destro e selezionare "Inizia dettatura con Say, Pi."
-- Accurato e Veloce: Goditi una conversione da voce a testo ad alta precisione, anche con accenti e rumori di fondo.
-- Ascolta Voci Naturali: Risposte calde e realistiche nelle modalità supportate.
-- Layout Flessibili: Usa la modalità immersiva a schermo intero o la vista chat standard.
-- Supporto Modalità Scura: Design amico degli occhi che si integra con l'interfaccia di Pi.
-- Funziona Ovunque: Mac, Windows, Linux, Android, iOS – tutto coperto.
+Per dettare un’email o una nota, fai clic sul pulsante Say, Pi in un campo di testo compatibile. Rileggi il testo prima di inviarlo.
 
-SAY, PI PREMIUM – SBLOCCA L'ESPERIENZA COMPLETA
-La tua voce, la tua lingua, il tuo AI – su tutti i tuoi dispositivi e siti web.
-- Supporto ChatGPT, Claude & Pi: Passaggio senza interruzioni tra i principali assistenti AI.
-- Dettatura Universale: Digitazione vocale di livello professionale per email, documenti e moduli ovunque sul web.
-- Risposte Realistiche in 32+ Lingue: Alimentato da ElevenLabs, progettato per suonare naturale nella tua lingua.
-- Limiti di Utilizzo Maggiori: Più tempo per parlare, più tempo per ascoltare, più dettatura.
-- Un Account, Ovunque: Il Premium ti segue su piattaforme e browser.
+Prezzi
+https://saypi.ai/pricing
 
-Vedi i prezzi su: https://saypi.ai/pricing
-
-PERCHÉ MIGLIAIA AMANO SAY, PI
-- Migliora il Tuo Flusso di Lavoro: Prendi appunti, scrivi email, genera idee o bozza mantenendo le mani libere.
-- Parla Qualsiasi Lingua: Supporto multilingue con passaggio fluido durante la conversazione.
-- Progettato per l'Accessibilità: Pensato con l'inclusività in mente – ottimo per utenti con sfide motorie o visive.
-- Valutato ★ 4.9/5 da oltre 2.000 Utenti: Fidato da una comunità globale in crescita.
-- Privacy al Primo Posto: I tuoi dati vocali sono sicuri e mai usati impropriamente. Vedi la nostra politica su: https://saypi.ai/legal/privacy
-
-INIZIA IN POCHI SECONDI
-1. Installa l'estensione.
-2. Per chat AI: Apri chatgpt.com, pi.ai o claude.ai e clicca sul pulsante di chiamata.
-3. Per la digitazione vocale: Da qualsiasi campo di testo, premi l'icona fluttuante "Say, Pi" o clicca con il tasto destro e seleziona "Inizia dettatura con Say, Pi."
-4. Parla naturalmente. È tutto.
-
-Inizia a parlare con l'AI e a digitare con la tua voce in modo naturale—installa Say, Pi e vivi il futuro della conversazione e della produttività.
+Privacy
+https://saypi.ai/legal/privacy

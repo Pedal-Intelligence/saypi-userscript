@@ -1,43 +1,11 @@
-Say, Pi transformă conversațiile tale cu ChatGPT, Pi și Claude în experiențe fluide, bazate pe voce, și aduce tastarea vocală de înaltă calitate pe orice site web.  
-Doar apasă butonul de apel, vorbește ca și cum ai vorbi cu o persoană și primește răspunsuri vorbite realiste. În plus, dictează text în orice câmp de introducere de pe web cu aceeași acuratețe pe care o iubești.  
-Perfect pentru multitasking, accesibilitate sau pentru oricine gândește mai bine cu voce tare.
+După ce instalezi extensia Say, Pi, deschide chatgpt.com, claude.ai sau pi.ai și apasă butonul de apel. Permite accesul la microfon când ți se cere și vorbește firesc. Say, Pi detectează când ai terminat de vorbit, așa că nu trebuie să apeși butonul de fiecare dată.
 
-NOU ÎN v1.10.0 — „Say, Pi pentru ChatGPT” (Salvează Vocea Standard)  
-- Redă senzația modului de Voce Standard al ChatGPT (SVM) cu o experiență răbdătoare, previzibilă, fără mâini.  
-- Intră pe chatgpt.com: un buton de apel apare în compozitorul ChatGPT; începe/oprește la fel ca SVM.  
-- Citire Automată: când este activată, apăsăm „citire cu voce tare” nativ al ChatGPT o dată pe răspuns—fără dublu audio.  
-- Proiectat pentru momentul #SaveStandardVoice: căldură, prezență și ritm de încredere.
+Alege „Concentrează-te” în bara laterală din Pi pentru a conversa pe tot ecranul. Când vorbești, o panglică se mișcă în ritmul vocii tale. Afișajul urmează tema luminoasă sau întunecată a dispozitivului tău.
 
-PLAN GRATUIT – ÎNCEARCĂ INSTANTANEU, FĂRĂ CONT NECESAR  
-- Chat Vocal cu AI: Vorbește cu ChatGPT, Pi și Claude cu recunoaștere vocală Whisper care știe când ai terminat de vorbit.  
-- Tastare Vocală Universală: Dictează în orice câmp de text sau email pe orice site web – doar fă clic dreapta și selectează „Începe dictarea cu Say, Pi.”  
-- Acurat & Rapid: Bucură-te de o conversie vorbire-text de înaltă acuratețe, chiar și cu accente și zgomot de fundal.  
-- Ascultă Voci Naturale: Răspunsuri calde, realiste în modurile suportate.  
-- Layout-uri Flexibile: Folosește modul imersiv pe tot ecranul sau vizualizarea standard de chat.  
-- Suport pentru Modul Întunecat: Design prietenos cu ochii care se îmbină cu interfața Pi.  
-- Funcționează Peste Tot: Mac, Windows, Linux, Android, iOS – toate acoperite.
+Pentru a dicta un e-mail sau o notiță, apasă butonul Say, Pi într-un câmp de text compatibil. Verifică textul înainte de a-l trimite.
 
-SAY, PI PREMIUM – DEBLOCAȚI EXPERIENȚA COMPLETĂ  
-Vocea ta, limba ta, AI-ul tău – pe toate dispozitivele și site-urile tale web.  
-- Suport pentru ChatGPT, Claude & Pi: Comutare fără probleme între cei mai buni asistenți AI.  
-- Dictare Universală: Tastare vocală de calitate profesională pentru emailuri, documente și formulare oriunde pe web.  
-- Răspunsuri Realiste în 32+ Limbi: Alimentat de ElevenLabs, creat pentru a suna natural în limba ta.  
-- Limite de Utilizare Mai Mari: Mai mult timp de vorbire, mai mult timp de ascultare, mai multă dictare.  
-- Un Cont, Peste Tot: Premium te urmează pe platforme și browsere.
+Prețuri
+https://saypi.ai/pricing
 
-Vezi prețurile la: https://saypi.ai/pricing
-
-DE CE MII DE OAMENI IUBESC SAY, PI  
-- Îmbunătățește-ți Fluxul de Lucru: Ia notițe, scrie emailuri, generează idei sau redactează în timp ce îți păstrezi mâinile libere.  
-- Vorbește Orice Limbă: Suport multilingv cu comutare lină în timpul conversației.  
-- Creat pentru Accesibilitate: Proiectat cu incluziune în minte – excelent pentru utilizatorii cu dificultăți motorii sau vizuale.  
-- Evaluat ★ 4.9/5 de peste 2.000 de Utilizatori: De încredere pentru o comunitate globală în creștere.  
-- Prioritate pentru Confidențialitate: Datele tale vocale sunt sigure și niciodată utilizate greșit. Vezi politica noastră la: https://saypi.ai/legal/privacy
-
-ÎNCEPE ÎN CÂTEVA SECUNDE  
-1. Instalează extensia.  
-2. Pentru chat AI: Deschide chatgpt.com, pi.ai sau claude.ai și apasă butonul de apel.  
-3. Pentru tastare vocală: Din orice câmp de text, apasă pictograma plutitoare „Say, Pi” sau fă clic dreapta și selectează „Începe dictarea cu Say, Pi.”  
-4. Vorbește natural. Asta e tot.
-
-Începe să vorbești cu AI și să tastezi cu vocea în mod natural—instalează Say, Pi și experimentează viitorul conversației și productivității.
+Confidențialitate
+https://saypi.ai/legal/privacy

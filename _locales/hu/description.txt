@@ -1,41 +1,11 @@
-A Say, Pi zökkenőmentes, hangvezérelt élményekké alakítja a ChatGPT, Pi és Claude beszélgetéseit, és kiváló minőségű hangalapú gépelést hoz bármely weboldalra. Csak érintse meg a hívás gombot, beszéljen úgy, mintha egy személlyel beszélne, és kapjon élethű, beszélt válaszokat. Ráadásul diktáljon szöveget bármelyik beviteli mezőbe az interneten, az Ön által megszokott pontossággal. Tökéletes multitaskinghoz, akadálymentesítéshez, vagy bárkinek, aki jobban gondolkodik hangosan.
+A Say, Pi telepítése után nyissa meg a chatgpt.com, a claude.ai vagy a pi.ai oldalt, és kattintson a hívás gombjára. Ha a böngésző kéri, engedélyezze a mikrofon használatát, majd beszéljen természetesen. A Say, Pi felismeri, ha befejezte a mondandóját, így nem kell minden alkalommal megnyomnia a gombot.
 
-ÚJ A v1.10.0 VERZIÓBAN — „Say, Pi a ChatGPT-hez” (Mentse el a Standard Hangot)
-- Hozza vissza a ChatGPT Standard Hang Mód (SVM) érzését türelmes, kiszámítható, kéz nélküli élménnyel.
-- Csatlakozzon a chatgpt.com-hoz: egy hívás gomb jelenik meg a ChatGPT szerkesztőjében; indítás/leállítás, mint az SVM.
-- Automatikus Hangos Olvasás: ha engedélyezve van, egyszer nyomjuk meg a ChatGPT natív „hangos olvasás” gombját válaszonként – nincs kettős hang.
-- A #SaveStandardVoice pillanatra tervezve: melegség, jelenlét és megbízható tempó.
+A teljes képernyős beszélgetéshez válassza a Pi oldalsávjában a „Fókusz” lehetőséget. Beszéd közben egy szalag mozog az Ön hangjának ritmusára. A nézet a készülék világos vagy sötét témáját követi.
 
-INGYENES TERV – PRÓBÁLJA KI AZONNAL, NINCS SZÜKSÉG FIÓKRA
-- Hangos csevegés AI-val: Beszéljen a ChatGPT-vel, Pi-vel és Claude-dal Whisper-alapú hangfelismeréssel, amely tudja, mikor fejezte be a beszédet.
-- Univerzális Hangalapú Gépelés: Diktáljon bármely szövegmezőbe vagy e-mailbe bármely weboldalon – csak kattintson jobb gombbal és válassza a „Diktálás indítása a Say, Pi-vel” lehetőséget.
-- Pontos és Gyors: Élvezze a nagy pontosságú beszéd-szöveg átalakítást, még akcentusokkal és háttérzajjal is.
-- Halljon Természetes Hangokat: Meleg, élethű válaszok a támogatott módokban.
-- Rugalmas Elrendezések: Használjon teljes képernyős elmerülési módot vagy standard csevegőnézetet.
-- Sötét Mód Támogatás: Szembarát dizájn, amely beleolvad a Pi felületébe.
-- Mindenhol Működik: Mac, Windows, Linux, Android, iOS – minden lefedve.
+E-mail vagy jegyzet diktálásához kattintson a Say, Pi gombra az ezt támogató szövegmezőben. Küldés előtt ellenőrizze a szöveget.
 
-SAY, PI PRÉMIUM – OLDJA FEL A TELJES ÉLMÉNYT
-Az Ön hangja, az Ön nyelve, az Ön AI-ja – minden eszközén és weboldalán.
-- ChatGPT, Claude és Pi Támogatás: Zökkenőmentes váltás a legjobb AI asszisztensek között.
-- Univerzális Diktálás: Professzionális szintű hangalapú gépelés e-mailekhez, dokumentumokhoz és űrlapokhoz bárhol az interneten.
-- Élethű Válaszok 32+ Nyelven: Az ElevenLabs által támogatott, természetes hangzású válaszok az Ön nyelvén.
-- Nagyobb Használati Korlátok: Több beszélgetési idő, több hallgatási idő, több diktálás.
-- Egy Fiók, Mindenhol: A prémium követi Önt platformokon és böngészőkön keresztül.
+Árak
+https://saypi.ai/pricing
 
-Árak megtekintése: https://saypi.ai/pricing
-
-MIÉRT SZERETIK EZREK A SAY, PI-T
-- Növelje Munkafolyamatát: Jegyzeteljen, írjon e-maileket, ötleteljen vagy vázlatoljon, miközben kezei szabadon maradnak.
-- Beszéljen Bármilyen Nyelven: Többnyelvű támogatás zökkenőmentes középső beszélgetés váltással.
-- Akadálymentességre Tervezve: Befogadással tervezve – nagyszerű a motoros vagy látási kihívásokkal küzdő felhasználók számára.
-- ★ 4.9/5 értékelés 2000+ felhasználótól: Egy növekvő globális közösség által megbízható.
-- Adatvédelem Első: Az Ön hangadatai biztonságban vannak és soha nem kerülnek visszaélésre. Adatvédelmi irányelveink megtekintése: https://saypi.ai/legal/privacy
-
-KEZDJE EL MÁSODPERCEK ALATT
-1. Telepítse a bővítményt.
-2. AI csevegéshez: Nyissa meg a chatgpt.com, pi.ai vagy claude.ai oldalt, és kattintson a hívás gombra.
-3. Hangalapú gépeléshez: Bármely szövegmezőből nyomja meg a lebegő "Say, Pi" ikont, vagy kattintson jobb gombbal és válassza a „Diktálás indítása a Say, Pi-vel” lehetőséget.
-4. Beszéljen természetesen. Ennyi.
-
-Kezdje el természetesen beszélgetni az AI-val és gépelni a hangjával – telepítse a Say, Pi-t, és tapasztalja meg a beszélgetés és a termelékenység jövőjét.
+Adatvédelem
+https://saypi.ai/legal/privacy

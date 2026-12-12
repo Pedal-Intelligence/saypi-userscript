@@ -1,41 +1,11 @@
-Say, Pi biến các cuộc trò chuyện của bạn với ChatGPT, Pi và Claude thành những trải nghiệm mượt mà, điều khiển bằng giọng nói, và mang lại khả năng nhập liệu bằng giọng nói chất lượng cao cho bất kỳ trang web nào. Chỉ cần nhấn nút gọi, nói như bạn đang trò chuyện với một người, và nhận được phản hồi bằng giọng nói sống động. Thêm vào đó, bạn có thể nhập liệu bằng giọng nói vào bất kỳ trường nhập liệu nào trên web với độ chính xác mà bạn yêu thích. Hoàn hảo cho việc đa nhiệm, khả năng tiếp cận, hoặc bất kỳ ai suy nghĩ tốt hơn khi nói ra.
+Sau khi cài đặt Say, Pi, hãy mở chatgpt.com, claude.ai hoặc pi.ai rồi nhấn nút gọi. Cho phép trình duyệt truy cập micrô khi được hỏi và nói chuyện như bình thường. Say, Pi nhận biết khi bạn nói xong nên bạn không cần nhấn nút sau mỗi lượt nói.
 
-MỚI TRONG v1.10.0 — “Say, Pi for ChatGPT” (Lưu Giọng Nói Tiêu Chuẩn)
-- Mang lại cảm giác của Chế Độ Giọng Nói Tiêu Chuẩn (SVM) của ChatGPT với trải nghiệm kiên nhẫn, dễ đoán, không cần dùng tay.
-- Thả vào chatgpt.com: một nút gọi xuất hiện trong trình soạn thảo ChatGPT; bắt đầu/dừng như SVM.
-- Đọc To Tự Động: khi được kích hoạt, chúng tôi nhấn “đọc to” gốc của ChatGPT một lần mỗi phản hồi—không có âm thanh đôi.
-- Thiết kế cho khoảnh khắc #SaveStandardVoice: ấm áp, hiện diện, và nhịp độ đáng tin cậy.
+Chọn “Tập trung” trên thanh bên của Pi để trò chuyện ở chế độ toàn màn hình. Khi bạn nói, một dải lụa chuyển động theo nhịp giọng nói của bạn. Giao diện tự chuyển sang chế độ sáng hoặc tối theo cài đặt của thiết bị.
 
-GÓI MIỄN PHÍ – DÙNG THỬ NGAY LẬP TỨC, KHÔNG CẦN TÀI KHOẢN
-- Trò Chuyện Bằng Giọng Nói Với AI: Nói chuyện với ChatGPT, Pi, và Claude với nhận diện giọng nói Whisper biết khi nào bạn kết thúc nói.
-- Nhập Liệu Bằng Giọng Nói Toàn Cầu: Nhập liệu vào bất kỳ trường văn bản hoặc email nào trên bất kỳ trang web nào – chỉ cần nhấp chuột phải và chọn "Bắt đầu nhập liệu với Say, Pi."
-- Chính Xác & Nhanh Chóng: Thưởng thức chuyển đổi giọng nói thành văn bản với độ chính xác cao, ngay cả với giọng điệu và tiếng ồn nền.
-- Nghe Giọng Nói Tự Nhiên: Phản hồi ấm áp, sống động trong các chế độ được hỗ trợ.
-- Bố Cục Linh Hoạt: Sử dụng chế độ toàn màn hình hoặc chế độ trò chuyện tiêu chuẩn.
-- Hỗ Trợ Chế Độ Tối: Thiết kế thân thiện với mắt hòa quyện với giao diện của Pi.
-- Hoạt Động Ở Mọi Nơi: Mac, Windows, Linux, Android, iOS – tất cả đều được hỗ trợ.
+Để nhập email hoặc ghi chú bằng giọng nói, hãy nhấn nút Say, Pi trong ô văn bản có hỗ trợ tính năng này. Kiểm tra nội dung trước khi gửi.
 
-SAY, PI PREMIUM – MỞ KHÓA TRẢI NGHIỆM ĐẦY ĐỦ
-Giọng nói của bạn, ngôn ngữ của bạn, AI của bạn – trên tất cả các thiết bị và trang web của bạn.
-- Hỗ Trợ ChatGPT, Claude & Pi: Chuyển đổi liền mạch giữa các trợ lý AI hàng đầu.
-- Nhập Liệu Toàn Cầu: Nhập liệu bằng giọng nói chuyên nghiệp cho email, tài liệu và biểu mẫu ở bất kỳ đâu trên web.
-- Phản Hồi Sống Động Trong 32+ Ngôn Ngữ: Được cung cấp bởi ElevenLabs, được thiết kế để nghe tự nhiên trong ngôn ngữ của bạn.
-- Giới Hạn Sử Dụng Lớn Hơn: Thời gian nói nhiều hơn, thời gian nghe nhiều hơn, nhập liệu nhiều hơn.
-- Một Tài Khoản, Ở Mọi Nơi: Premium theo bạn qua các nền tảng và trình duyệt.
+Bảng giá
+https://saypi.ai/pricing
 
-Xem giá tại: https://saypi.ai/pricing
-
-TẠI SAO HÀNG NGHÌN NGƯỜI YÊU THÍCH SAY, PI
-- Tăng Cường Quy Trình Làm Việc: Ghi chú, viết email, lên ý tưởng, hoặc soạn thảo trong khi giữ tay rảnh rỗi.
-- Nói Bất Kỳ Ngôn Ngữ Nào: Hỗ trợ đa ngôn ngữ với chuyển đổi mượt mà giữa các cuộc trò chuyện.
-- Xây Dựng Cho Khả Năng Tiếp Cận: Thiết kế với sự bao gồm trong tâm trí – tuyệt vời cho người dùng có thách thức về vận động hoặc thị giác.
-- Được Đánh Giá ★ 4.9/5 bởi 2,000+ Người Dùng: Được tin tưởng bởi một cộng đồng toàn cầu đang phát triển.
-- Ưu Tiên Quyền Riêng Tư: Dữ liệu giọng nói của bạn được bảo mật và không bao giờ bị lạm dụng. Xem chính sách của chúng tôi tại: https://saypi.ai/legal/privacy
-
-BẮT ĐẦU TRONG VÀI GIÂY
-1. Cài đặt tiện ích mở rộng.
-2. Đối với trò chuyện AI: Mở chatgpt.com, pi.ai, hoặc claude.ai và nhấp vào nút gọi.
-3. Đối với nhập liệu bằng giọng nói: Từ bất kỳ trường văn bản nào, nhấn biểu tượng "Say, Pi" nổi hoặc nhấp chuột phải và chọn "Bắt đầu nhập liệu với Say, Pi."
-4. Nói tự nhiên. Thế là xong.
-
-Bắt đầu trò chuyện với AI và nhập liệu bằng giọng nói theo cách tự nhiên—cài đặt Say, Pi và trải nghiệm tương lai của cuộc trò chuyện và năng suất.
+Quyền riêng tư
+https://saypi.ai/legal/privacy
