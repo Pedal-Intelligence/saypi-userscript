@@ -19,6 +19,13 @@ plain-HTTP localhost fixture page, and a focused text field gets a visible
 `.saypi-dictation-button`. The smoke also blurs and immediately refocuses the
 field, then verifies visibility after the delayed blur handler has run (#622).
 
+On a fresh install the welcome tab can move in front of the fixture while
+Selenium still targets the fixture and Firefox still reports its input as
+`activeElement`. Focusing that input again has no effect in a background tab.
+The smoke brings the original tab forward and checks visibility, document
+focus and the active field before it accepts the microphone button (#683).
+The rapid refocus check observes the result directly, without recovery.
+
 - It then presses the button with Firefox's fake microphone enabled
   (`media.navigator.streams.fake`) and asserts the **in-page VAD starts and keeps
   running** for a few seconds (#655). Firefox has no offscreen document, so this
