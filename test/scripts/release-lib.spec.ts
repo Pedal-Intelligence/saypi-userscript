@@ -401,6 +401,7 @@ describe("public browser builds", () => {
     for (const bad of [
       "api_secret=synthetic-only", "https://www.google-analytics.com/mp/collect",
       "VITE_GA_API_SECRET", "saypi:dev-feed-speech", "saypi:dev-reload",
+      "VAD_USE_SYNTHETIC_AUDIO", "test-csp-bypass.html", "__saypiOffscreenTestHooks", "__SAYPI_DEV_RELOAD__",
     ]) {
       const issues = checkBundleText(valid + bad);
       expect(issues.length).toBeGreaterThan(0);

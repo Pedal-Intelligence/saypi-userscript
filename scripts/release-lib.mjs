@@ -518,7 +518,11 @@ export function checkBundleText(bundle) {
   for (const [name, url] of Object.entries(PUBLIC_URLS)) {
     if (!bundle.includes(url)) issues.push("Missing public URL for " + name);
   }
-  if (bundle.includes("saypi:dev-feed-speech") || bundle.includes("saypi:dev-reload")) {
+  const devHooks = [
+    "saypi:dev-feed-speech", "saypi:dev-reload", "__SAYPI_DEV_", "__saypiOffscreenTestHooks",
+    "VAD_USE_SYNTHETIC_AUDIO", "test-csp-bypass.html",
+  ];
+  if (devHooks.some(marker => bundle.includes(marker))) {
     issues.push("Found development-only extension hooks in a production build.");
   }
   if (["api_secret=", "google-analytics.com", "GA_API_SECRET", "GA_MEASUREMENT_ID", "GA_ENDPOINT"]
