@@ -1,5 +1,6 @@
 import {
   setup,
+  raise,
   assign,
 } from "xstate";
 import AnimationModule from "../AnimationModule.js";
@@ -79,6 +80,10 @@ type ConversationEvent =
   | { type: "saypi:transcribedEmpty" }
   | { type: "saypi:piThinking" }
   | { type: "saypi:piSpeaking" }
+  | { type: "saypi:tts:tool-use:start" }
+  | { type: "saypi:tts:tool-use:end" }
+  | { type: "saypi:playbackWaiting" }
+  | { type: "saypi:playbackResumed" }
   | { type: "saypi:piStoppedSpeaking" }
   | { type: "saypi:piFinishedSpeaking" }
   | { type: "saypi:interrupt" }
@@ -203,6 +208,24 @@ const USER_STOPPED_TIMEOUT_MS = 10000;
 // of staying stuck forever. It is generous so it never fires during a normal,
 // promptly-detected response — it only rescues a genuine detection miss.
 const PI_THINKING_TIMEOUT_MS = 15000;
+// A tool is positive evidence of progress. Still recover if its host disappears.
+const TOOL_TIMEOUT_MS = 120_000;
+const PLAYBACK_STALL_TIMEOUT_MS = 120_000;
+
+function interruptPendingReply(phase: "thinking" | "thinkingTool" | "writing" | "writingTool") {
+  return {
+    target: "#conversation.responding.userInterrupting." + phase,
+    guard: "interruptionsAllowed",
+    actions: [
+      { type: "emitTurnOutcome", params: { kind: "resumed" } },
+      "clearPendingTurnOutcome",
+    ],
+  } as const;
+}
+
+function restorePendingReply(phase: string) {
+  return { target: "#conversation.responding." + phase, guard: "hasNoAudio" } as const;
+}
 
 const machine = setup({
   types: {
@@ -519,8 +542,9 @@ const machine = setup({
         wait_time_ms: submission_delay_ms,
       });
     },
-    notifyPiSpeaking: () => {
-      EventBus.emit("saypi:piSpeaking");
+    notifyPiSpeaking: ({ event }) => {
+      // A cancelled interruption requests a resume. Wait for the player.
+      if (event.type !== "saypi:userStoppedSpeaking") EventBus.emit("saypi:piSpeaking");
     },
     // Snapshot the turn's correlation data at auto-submit — the moment the resume
     // window opens (#505). Taken here because the transcript buffer and the
@@ -1361,6 +1385,55 @@ const machine = setup({
           "Pi is responding. Text is being generated or synthesised speech is playing or waiting to play.",
         states: {
           piThinking: {
+            // Only explicit host signals indicate tool work. The first text
+            // can arrive before the tool finishes, or speech can take over.
+            initial: "preparing",
+            states: {
+              preparing: {
+                after: { [PI_THINKING_TIMEOUT_MS]: "expired" },
+                on: { "saypi:tts:tool-use:start": "toolUse" },
+              },
+              expired: {
+                always: [
+                  {
+                    target: "#conversation.listening",
+                    guard: {
+                      type: "wasListening",
+                    },
+                    // Window close: the response never started. (#505)
+                    actions: {
+                      type: "emitTurnOutcome",
+                      params: { kind: "no-response" },
+                    },
+                    description:
+                      "Fallback: Pi's response was never detected as written/spoken (e.g. host DOM drift broke completion detection). Recover the call's listening state instead of staying stuck on 'thinking', and restore the prompt placeholder via the exit action.",
+                  },
+                  {
+                    target: "#conversation.inactive",
+                    guard: {
+                      type: "wasInactive",
+                    },
+                    actions: {
+                      type: "emitTurnOutcome",
+                      params: { kind: "no-response" },
+                    },
+                    description:
+                      "Fallback when Pi was responding outside a call: return to inactive and restore the placeholder.",
+                  },
+                ],
+              },
+              toolUse: {
+                after: { [TOOL_TIMEOUT_MS]: "expired" },
+                on: {
+                  "saypi:userSpeaking": interruptPendingReply("thinkingTool"),
+                  "saypi:tts:tool-use:end": "preparing",
+                  "saypi:piWriting": {
+                    target: "#conversation.responding.piWriting.toolUse",
+                    actions: "markResponseWriting",
+                  },
+                },
+              },
+            },
             on: {
               // Resume-window CLOSE (#505, #510). The window closes when the
               // assistant becomes AUDIBLE, so a resume is measured against what the
@@ -1389,45 +1462,7 @@ const machine = setup({
               // false finish (we cut them off). Captured only when interruptions
               // are enabled (the default); this is the same transition the parent
               // `responding` region uses, with the outcome emit attached. (#505)
-              "saypi:userSpeaking": {
-                target: "#conversation.responding.userInterrupting",
-                guard: {
-                  type: "interruptionsAllowed",
-                },
-                actions: {
-                  type: "emitTurnOutcome",
-                  params: { kind: "resumed" },
-                },
-              },
-            },
-            after: {
-              [PI_THINKING_TIMEOUT_MS]: [
-                {
-                  target: "#conversation.listening",
-                  guard: {
-                    type: "wasListening",
-                  },
-                  // Window close: the response never started. (#505)
-                  actions: {
-                    type: "emitTurnOutcome",
-                    params: { kind: "no-response" },
-                  },
-                  description:
-                    "Fallback: Pi's response was never detected as written/spoken (e.g. host DOM drift broke completion detection). Recover the call's listening state instead of staying stuck on 'thinking', and restore the prompt placeholder via the exit action.",
-                },
-                {
-                  target: "#conversation.inactive",
-                  guard: {
-                    type: "wasInactive",
-                  },
-                  actions: {
-                    type: "emitTurnOutcome",
-                    params: { kind: "no-response" },
-                  },
-                  description:
-                    "Fallback when Pi was responding outside a call: return to inactive and restore the placeholder.",
-                },
-              ],
+              "saypi:userSpeaking": interruptPendingReply("thinking"),
             },
             entry: [
               {
@@ -1455,6 +1490,32 @@ const machine = setup({
               "Pi is contemplating its response.\nThinking animation.",
           },
           piSpeaking: {
+            // Keep the turn, interruption policy and microphone state intact.
+            // Short gaps between packets should never flash a different label.
+            initial: "audible",
+            states: {
+              audible: {
+                entry: "speakingPrompt",
+                on: { "saypi:playbackWaiting": "waiting" },
+              },
+              waiting: {
+                on: { "saypi:playbackResumed": "audible" },
+                after: { 350: "buffering" },
+              },
+              buffering: {
+                entry: "thinkingPrompt",
+                // The player can disappear without a final pause/error event.
+                after: {
+                  [PLAYBACK_STALL_TIMEOUT_MS]: {
+                    actions: ["pauseAudio", raise({ type: "saypi:piStoppedSpeaking" })],
+                  },
+                },
+                on: {
+                  "saypi:playbackResumed": "audible",
+                  "saypi:piSpeaking": "audible",
+                },
+              },
+            },
             on: {
               "saypi:piStoppedSpeaking": [
                 {
@@ -1509,9 +1570,6 @@ const machine = setup({
                 },
               },
               {
-                type: "speakingPrompt",
-              },
-              {
                 type: "pauseRecordingIfInterruptionsNotAllowed",
               },
               {
@@ -1542,6 +1600,20 @@ const machine = setup({
               "Pi's synthesised speech audio is playing.\nPlayful animation.",
           },
           piWriting: {
+            initial: "streaming",
+            states: {
+              streaming: {
+                entry: "writingPrompt",
+                on: { "saypi:tts:tool-use:start": "toolUse" },
+              },
+              toolUse: {
+                entry: "thinkingPrompt",
+                on: {
+                  "saypi:userSpeaking": interruptPendingReply("writingTool"),
+                  "saypi:tts:tool-use:end": "streaming",
+                },
+              },
+            },
             on: {
               // Resume-window CLOSE: the response is now audible (#510).
               "saypi:piSpeaking": {
@@ -1573,19 +1645,7 @@ const machine = setup({
               // otherwise handle this event identically — v5 transitions are
               // internal by default, so neither re-enters `responding`); restated
               // here only to attach the outcome emit, as piThinking does.
-              "saypi:userSpeaking": {
-                target: "#conversation.responding.userInterrupting",
-                guard: {
-                  type: "interruptionsAllowed",
-                },
-                actions: {
-                  type: "emitTurnOutcome",
-                  params: { kind: "resumed" },
-                },
-              },
-            },
-            entry: {
-              type: "writingPrompt",
+              "saypi:userSpeaking": interruptPendingReply("writing"),
             },
             exit: {
               type: "clearPrompt",
@@ -1607,10 +1667,53 @@ const machine = setup({
             description: "Interrupt requested. Waiting for Pi to stop speaking before recording.",
           },
           userInterrupting: {
+            // A microphone trigger can turn out to be noise. Preserve progress
+            // during that interval and only resume audio we actually paused.
+            initial: "audio",
+            states: {
+              audio: {},
+              complete: {
+                on: {
+                  "saypi:userStoppedSpeaking": {
+                    guard: "hasNoAudio",
+                    target: "#conversation.listening",
+                  },
+                },
+              },
+              thinking: {
+                on: {
+                  "saypi:tts:tool-use:start": "thinkingTool",
+                  "saypi:piWriting": "writing",
+                  "saypi:userStoppedSpeaking": restorePendingReply("piThinking"),
+                },
+              },
+              thinkingTool: {
+                on: {
+                  "saypi:tts:tool-use:end": "thinking",
+                  "saypi:piWriting": "writingTool",
+                  "saypi:userStoppedSpeaking": restorePendingReply("piThinking.toolUse"),
+                },
+              },
+              writing: {
+                on: {
+                  "saypi:piStoppedWriting": "complete",
+                  "saypi:tts:tool-use:start": "writingTool",
+                  "saypi:userStoppedSpeaking": restorePendingReply("piWriting"),
+                },
+              },
+              writingTool: {
+                on: {
+                  "saypi:piStoppedWriting": "complete",
+                  "saypi:tts:tool-use:end": "writing",
+                  "saypi:userStoppedSpeaking": restorePendingReply("piWriting.toolUse"),
+                },
+              },
+            },
             on: {
+              "saypi:piSpeaking": { target: ".audio", actions: "pauseAudio" },
               "saypi:userStoppedSpeaking": [
                 {
-                  target: "piSpeaking",
+                  target: "#conversation.responding.piSpeaking.buffering",
                   actions: {
                     type: "resumeAudio",
                   },

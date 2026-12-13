@@ -162,7 +162,16 @@ test("Focus reacts to Pi playback and the existing fake microphone, and releases
     a.src = "https://pi.ai/api/chat/voice?voice=voice4&messageSid=focus";
     a.muted = false;
     a.loop = true;
-    await a.play();
+    await new Promise<void>(resolve => a.addEventListener("loadedmetadata", () => resolve(), { once: true }));
+    a.dispatchEvent(new Event("play"));
+  });
+  await expect(scene).toHaveAttribute("data-phase", "idle");
+  await audio.evaluate((a: HTMLAudioElement) => a.play());
+  await expect(scene).toHaveAttribute("data-phase", "pi");
+  await audio.evaluate(a => a.dispatchEvent(new Event("waiting")));
+  await expect(scene).toHaveAttribute("data-phase", "thinking");
+  await audio.evaluate(a => {
+    a.dispatchEvent(new Event("playing"));
   });
   await expect(scene).toHaveAttribute("data-phase", "pi");
   const colors = await call.evaluate(el =>

@@ -129,3 +129,26 @@ by mutating `service.state.context` (frozen in v5); drive the machine with event
 4. `npm test` (tsc + Jest + Vitest) green; for wiring changes also `npm run e2e:build && npm run test:e2e`.
 
 Known deferred bugs the characterization net surfaced: **#403**.
+
+## What counts as a spoken reply
+
+The conversation machine uses the same response phases for every assistant.
+The historical `pi` prefix on events and states applies to all hosts.
+
+- A host adapter can report tool work through `getToolUseStream()`. Chat history
+  forwards start and end events without requiring the machine to read a tool
+  name or match text on the page. A tool can span the first written text.
+  Before that text arrives, confirmed tool use gets up to two minutes instead
+  of the usual 15 seconds. Ending the tool restarts the normal timeout.
+- In-page and offscreen players report `play` when playback is requested.
+  Only `playing` confirms that the browser has started playback. A `waiting`
+  gap longer than 350 ms changes the prompt and Focus to thinking while
+  retaining the same turn. After two minutes without recovery the call
+  follows its normal playback stop path. Playback can include silence, so these events
+  cannot establish whether a tool is running or a word was audible.
+- A discarded microphone trigger during a pending reply restores the current
+  response phase. Only a paused reply needs an audio resume request.
+
+Run the conversation characterization and turn-outcome specs alongside
+`piNativePlayerLifecycle.spec.ts` and the Focus browser test. The browser test
+uses local media, a synthetic waiting event and a fake microphone.

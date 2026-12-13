@@ -36,6 +36,8 @@ function initializeAudio() {
 function registerAudioEventForwarding(audio: HTMLAudioElement) {
   // Events to forward to content script
   const events = [
+    "loadstart",
+    "waiting",
     "loadedmetadata",
     "canplaythrough",
     "play",
@@ -67,7 +69,7 @@ function registerAudioEventForwarding(audio: HTMLAudioElement) {
       
       if (currentAudioTabId !== null) {
         // For events that should include the source information
-        const detail = ["play", "loadstart", "error"].includes(eventName) 
+        const detail = ["play", "playing", "loadstart", "error"].includes(eventName)
           ? { source: audio.currentSrc, timestamp }
           : { timestamp };
         

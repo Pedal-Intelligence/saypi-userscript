@@ -487,6 +487,88 @@ describe('ConversationMachine characterization', () => {
       expect(service.state.matches('listening')).toBe(true);
     });
 
+    it('tracks tool use across first text, yields to speech and ignores late completion', () => {
+      driveToPiThinking(service);
+      service.send('saypi:tts:tool-use:start');
+      expect(service.state.matches('responding.piThinking.toolUse')).toBe(true);
+      service.send('saypi:piWriting');
+      expect(service.state.matches('responding.piWriting.toolUse')).toBe(true);
+      service.send('saypi:tts:tool-use:end');
+      expect(service.state.matches('responding.piWriting.streaming')).toBe(true);
+      service.send('saypi:tts:tool-use:start');
+      expect(service.state.matches('responding.piWriting.toolUse')).toBe(true);
+      service.send('saypi:piSpeaking');
+      service.send('saypi:tts:tool-use:end');
+      expect(service.state.matches('responding.piSpeaking.audible')).toBe(true);
+    });
+
+    it('gives confirmed tool work time but recovers from missing completion', () => {
+      driveToPiThinking(service);
+      service.send('saypi:tts:tool-use:start');
+      vi.advanceTimersByTime(20_000);
+      expect(service.state.matches('responding.piThinking.toolUse')).toBe(true);
+      vi.advanceTimersByTime(120_000);
+      expect(service.state.matches('listening')).toBe(true);
+    });
+
+    it('never resumes nonexistent audio after a false interruption during tool use', () => {
+      const emitted = captureEmits();
+      driveToPiThinking(service);
+      service.send('saypi:tts:tool-use:start');
+      service.send('saypi:userSpeaking');
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 0 });
+      expect(service.state.matches('responding.piThinking.toolUse')).toBe(true);
+      service.send('saypi:piWriting');
+      service.send('saypi:userSpeaking');
+      service.send('saypi:tts:tool-use:end');
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 0 });
+      expect(service.state.matches('responding.piWriting.streaming')).toBe(true);
+      expect(emitted).not.toContain('audio:output:resume');
+    });
+
+    it('recovers when a text-only reply finishes during a false interruption', () => {
+      driveToPiThinking(service);
+      service.send('saypi:piWriting');
+      service.send('saypi:userSpeaking');
+      service.send('saypi:piStoppedWriting');
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 0 });
+      expect(service.state.matches('listening')).toBe(true);
+    });
+
+    it('releases the call if the browser never recovers from a playback stall', () => {
+      const emitted = captureEmits();
+      driveToPiThinking(service);
+      service.send('saypi:piSpeaking');
+      service.send('saypi:playbackWaiting');
+      vi.advanceTimersByTime(121_000);
+      expect(service.state.matches('listening')).toBe(true);
+      expect(emitted).toContain('audio:output:pause');
+    });
+
+    it('waits through a playback gap without ending the turn or repeating its outcome', () => {
+      vi.useFakeTimers();
+      try {
+        driveToPiThinking(service);
+        service.send('saypi:piSpeaking');
+        service.send('saypi:playbackWaiting');
+        vi.advanceTimersByTime(150);
+        service.send('saypi:playbackResumed');
+        vi.advanceTimersByTime(400);
+        expect(service.state.matches('responding.piSpeaking.audible')).toBe(true);
+        service.send('saypi:playbackWaiting');
+        vi.advanceTimersByTime(400);
+        expect(service.state.matches('responding.piSpeaking.buffering')).toBe(true);
+        service.send('saypi:playbackResumed');
+        expect(service.state.matches('responding.piSpeaking.audible')).toBe(true);
+        service.send('saypi:playbackWaiting');
+        service.send('saypi:piStoppedSpeaking');
+        vi.advanceTimersByTime(400);
+        expect(service.state.matches('listening')).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('piSpeaking -> listening on saypi:piStoppedSpeaking when the call was listening (wasListening)', () => {
       driveToPiThinking(service);
       service.send('saypi:piSpeaking');
@@ -554,6 +636,9 @@ describe('ConversationMachine characterization', () => {
       service.send({ type: 'saypi:userStoppedSpeaking', duration: 0 }); // hasNoAudio
       expect(service.state.matches({ responding: 'piSpeaking' })).toBe(true);
       expect(emitted).toContain('audio:output:resume');
+      expect(service.state.matches('responding.piSpeaking.buffering')).toBe(true);
+      service.send('saypi:piSpeaking');
+      expect(service.state.matches('responding.piSpeaking.audible')).toBe(true);
     });
 
     it('userInterrupting: stopped speaking WITH audio transcribes and returns to listening.converting.transcribing', () => {

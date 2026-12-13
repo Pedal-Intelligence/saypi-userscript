@@ -13,7 +13,9 @@ describe("Pi Focus voice motion", () => {
     expect(phase("listening", "listening.converting.transcribing")).toBe("transcribing");
     expect(phase("listening", "listening.converting.transcribing", "listening.recording.userSpeaking")).toBe("user");
     expect(phase("responding.piThinking")).toBe("thinking");
+    expect(phase("responding.piWriting.toolUse")).toBe("thinking");
     expect(phase("responding.piWriting")).toBe("writing");
+    expect(phase("responding.piSpeaking.buffering")).toBe("thinking");
     expect(phase("responding.piSpeaking")).toBe("pi");
     expect(phase("responding.waitingForPiToStopSpeaking")).toBe("listening");
   });

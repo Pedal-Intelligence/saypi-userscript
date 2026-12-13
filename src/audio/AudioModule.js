@@ -24,6 +24,12 @@ import { PiNativeAudioGuard, audioSource, isPiNativeSpeechSource } from "./PiNat
 import { piAutoRead } from "../chatbots/pi/PiAutoRead.ts";
 import { AudioSelectionSync } from "./AudioSelectionSync.ts";
 
+const sourcedPlaybackEvents = new Set(["loadstart", "play", "playing", "error"]);
+const playbackEvents = [
+  "loadedmetadata", "canplaythrough", "pause", "ended", "seeked", "emptied", "waiting",
+  ...sourcedPlaybackEvents,
+];
+
 const INITIAL_PLAYBACK_BUFFER_TIMEOUT_MS = 5000;
 
 export default class AudioModule {
@@ -309,7 +315,10 @@ export default class AudioModule {
     actor?.send({ type: "loadstart", source: audioSource(audio) });
     actor?.send({ type: "loadedmetadata" });
     if (audio.paused) await audio.play();
-    if (isCurrent() && audio === this.audioElement && !audio.paused) {
+    // An unpaused player may already be waiting for data when reattached.
+    // In that case the next playing event will confirm playback.
+    if (isCurrent() && audio === this.audioElement && !audio.paused &&
+        audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
       actor?.send({ type: "play", source: audioSource(audio) });
     }
   }
@@ -546,10 +555,25 @@ export default class AudioModule {
     audio.addEventListener(event, listener);
   }
 
+  // Both in-page and offscreen players report a play request before the
+  // browser can output audio. Keep the idle load/skip path intact, and let
+  // conversion/retry observers see their original event sequence.
+  forwardPlaybackEvent(actor, event, source) {
+    if (actor === this.audioOutputActor && ["play", "playing", "waiting"].includes(event)) {
+      const state = actor.getSnapshot();
+      if (event === "play" && state.matches("loaded")) return;
+      if (state.matches("loaded.playing")) {
+        EventBus.emit(event === "waiting" ? "saypi:playbackWaiting" : "saypi:playbackResumed");
+        return;
+      }
+    }
+    if (event === "waiting") return;
+    actor.send({ type: event === "playing" ? "play" : event,
+      ...(sourcedPlaybackEvents.has(event) ? { source } : {}) });
+  }
+
   registerAudioPlaybackEvents(audio, actor) {
-    const sourced = new Set(["loadstart", "play", "error", "playing"]);
-    const events = ["loadedmetadata", "canplaythrough", "pause", "ended", "seeked", "emptied", ...sourced];
-    for (const event of events) {
+    for (const event of playbackEvents) {
       const listener = () => {
         // Muted/paused native speech must not drive the custom output actor:
         // its skipCurrent transition would stop the actual SayPi speech too.
@@ -561,8 +585,7 @@ export default class AudioModule {
             (event === "emptied" && !audioSource(audio)))) {
           this.sharedPlaybackSource = null;
         }
-        actor.send({ type: event === "playing" ? "play" : event,
-          ...(sourced.has(event) ? { source: audio.currentSrc } : {}) });
+        this.forwardPlaybackEvent(actor, event, audio.currentSrc);
       };
       this.addAudioListener(audio, event, listener);
     }
@@ -1100,44 +1123,11 @@ export default class AudioModule {
   registerOffscreenAudioEvents(outputActor) {
     logger.debug("[AudioModule] Registering offscreen audio event listeners for output actor only");
     
-    // Events that don't include source information (matching events array in registerAudioPlaybackEvents)
-    const standardEvents = [
-      "loadedmetadata",
-      "canplaythrough", 
-      "pause",
-      "ended",
-      "seeked",
-      "emptied"
-    ];
-    
-    // Events that include source information (matching sourcedEvents in registerAudioPlaybackEvents)
-    const sourcedEvents = ["loadstart", "play", "error"];
-    
-    // Register listeners for standard events
-    standardEvents.forEach((event) => {
+    for (const event of playbackEvents) {
       EventBus.on(`audio:offscreen:${event}`, (detail) => {
         if (this.offscreenPlaybackCancelled) return;
-        logger.debug(`[AudioModule] Forwarding offscreen event to audio output actor: ${event}`);
-        outputActor.send({ type: event });
+        this.forwardPlaybackEvent(outputActor, event, detail?.source || "offscreen");
       }, this);
-    });
-    
-    // Register listeners for sourced events  
-    sourcedEvents.forEach((event) => {
-      EventBus.on(`audio:offscreen:${event}`, (detail) => {
-        if (this.offscreenPlaybackCancelled) return;
-        logger.debug(`[AudioModule] Forwarding offscreen sourced event to audio output actor: ${event}`, detail);
-        const eventDetail = { source: detail?.source || 'offscreen' };
-        outputActor.send({ type: event, ...eventDetail });
-      }, this);
-    });
-    
-    // Handle special case for 'playing' event which maps to 'play' 
-    EventBus.on("audio:offscreen:playing", (detail) => {
-      if (this.offscreenPlaybackCancelled) return;
-      logger.debug("[AudioModule] Forwarding offscreen 'playing' event as 'play' to audio output actor", detail);
-      const eventDetail = { source: detail?.source || 'offscreen' };
-      outputActor.send({ type: "play", ...eventDetail });
-    }, this);
+    }
   }
 }
