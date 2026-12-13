@@ -44,6 +44,7 @@ type ConversationSpeechStoppedEvent = {
   type: "saypi:userStoppedSpeaking";
   duration: number;
   blob?: Blob;
+  audioBuffer?: ArrayBuffer;
   captureTimestamp?: number;
   clientReceiveTimestamp?: number;
   handlerTimestamp?: number;
@@ -122,6 +123,7 @@ interface ConversationContext {
   lastState: "inactive" | "listening";
   userIsSpeaking: boolean; // duplicate of state.matches("listening.recording.userSpeaking")
   timeUserStoppedSpeaking: number;
+  submissionDue: boolean;
   defaultPlaceholderText: string;
   sessionId?: string;
   shouldRespond?: boolean; // should Pi respond the next time the user finishes speaking?
@@ -678,6 +680,9 @@ const machine = setup({
     resumeAudio: () => {
       EventBus.emit("audio:output:resume");
     },
+    markSubmissionDue: assign({
+      submissionDue: () => userPreferences.getCachedAutoSubmit(),
+    }),
     recordTranscriptionFailure: () => {
       TranscriptionErrorManager.recordAttempt(false);
     },
@@ -715,23 +720,21 @@ const machine = setup({
     hasAudio: ({ event }) => {
       if (event.type === "saypi:userStoppedSpeaking") {
         const e = event as ConversationSpeechStoppedEvent;
-        return e.blob !== undefined && e.duration > 0;
+        return e.blob !== undefined && e.blob.size > 0 && e.duration > 0;
       }
       return false;
     },
     hasNoAudio: ({ event }) => {
       if (event.type === "saypi:userStoppedSpeaking") {
         const e = event as ConversationSpeechStoppedEvent;
-        return (
-          e.blob === undefined ||
-          e.blob.size === 0 ||
-          e.duration === 0
-        );
+        // The raw stop can arrive before the encoded WAV. Wait for the
+        // blob in that case, or a previous draft could send mid-turn.
+        return e.duration === 0 || (e.blob ? e.blob.size === 0 : !e.audioBuffer?.byteLength);
       }
       return false;
     },
-    submissionConditionsMet: ({ context, event }, _params) => {
-      void event;
+    submissionConditionsMet: ({ context }) => {
+      if (!context.submissionDue || context.userIsSpeaking) return false;
       const autoSubmitEnabled = userPreferences.getCachedAutoSubmit();
       const mustRespond = mustRespondToMessage(context);
       const ready = provisionallyReadyToSubmit(context);
@@ -851,6 +854,7 @@ const machine = setup({
       lastState: "inactive",
       userIsSpeaking: false,
       timeUserStoppedSpeaking: 0,
+      submissionDue: false,
       defaultPlaceholderText: "",
       shouldRespond: shouldAlwaysRespond(),
       isMaintainanceMessage: false,
@@ -1039,20 +1043,15 @@ const machine = setup({
                       animation: "userSpeaking",
                     },
                   },
-                  assign({ 
-                    userIsSpeaking: true,
-                    timeUserStoppedSpeaking: 0  // Reset when new speech begins (aggressive, as this speech could be invalidated later with stopSpeaking - no audio)
-                  }),
-                  {
-                    type: "cancelCountdownAnimation",
-                  },
+                  // Keep the last real speech end until we know this sound
+                  // contains audio. A rejected sound has no transcript.
+                  assign({ userIsSpeaking: true }),
+                  { type: "cancelCountdownAnimation" },
                 ],
-                exit: {
-                  type: "stopAnimation",
-                  params: {
-                    animation: "userSpeaking",
-                  },
-                },
+                exit: [
+                  assign({ userIsSpeaking: false }),
+                  { type: "stopAnimation", params: { animation: "userSpeaking" } },
+                ],
                 on: {
                   "saypi:userStoppedSpeaking": [
                     {
@@ -1063,7 +1062,6 @@ const machine = setup({
                       guard: "hasAudio",
                       actions: [
                         assign({
-                          userIsSpeaking: false,
                           timeUserStoppedSpeaking: () => new Date().getTime(),
                         }),
                         {
@@ -1106,21 +1104,24 @@ const machine = setup({
               accumulating: {
                 description:
                   "Accumulating and assembling audio transcriptions into a cohesive prompt.\nSubmits a prompt when a threshold is reached.",
+                // A timer can expire during a provisional speech start. Keep
+                // the deadline satisfied until a misfire clears the speaking
+                // guard. A real continuation leaves this state for transcription
+                // and gets a fresh deadline with the new draft (#694).
+                entry: [assign({ submissionDue: false }), "draftPrompt"],
                 after: {
-                  submissionDelay: {
-                    target: "submitting",
-                    guard: "submissionConditionsMet",
-                    description: "Submit combined transcript to Pi after waiting for user to stop speaking.",
-                  },
-                  [USER_STOPPED_TIMEOUT_MS]: { // Uses the constant as the delay duration
-                    target: "submitting",
-                    guard: "submissionConditionsMet",
-                    description: "Submit combined transcript to Pi after a prolonged period of user not speaking.",
-                  },
+                  submissionDelay: { actions: "markSubmissionDue" },
+                  [USER_STOPPED_TIMEOUT_MS]: { actions: "markSubmissionDue" },
                 },
-                entry: {
-                  type: "draftPrompt",
-                },
+                always: [
+                  { target: "submitting", guard: "submissionConditionsMet" },
+                  // Only speech can defer this check. Do not retry on unrelated
+                  // events like a preference change or a tab becoming visible.
+                  {
+                    guard: ({ context }) => context.submissionDue && !context.userIsSpeaking,
+                    actions: assign({ submissionDue: false }),
+                  },
+                ],
                 on: {
                   "saypi:transcribed": {
                     target: "accumulating",
@@ -1134,23 +1135,6 @@ const machine = setup({
                     },
                     description:
                       "Transcribed speech to text (out of sequence response).",
-                  },
-                  "saypi:transcribeFailed": {
-                    target:
-                      "#conversation.listening.errorStatus.errors.transcribeFailed",
-                    description:
-                      "Out of sequence error response from the /transcribe API",
-                    actions: {
-                      type: "recordTranscriptionFailure"
-                    }
-                  },
-                  "saypi:transcribedEmpty": {
-                    target: "#conversation.listening.errorStatus.errors.micError",
-                    description:
-                      "Out of sequence empty response from the /transcribe API",
-                    actions: {
-                      type: "recordTranscriptionFailure"
-                    }
                   },
                 },
               },
@@ -1208,28 +1192,8 @@ const machine = setup({
                     },
                     description: "Successfully transcribed user audio to text.",
                   },
-                  "saypi:transcribeFailed": {
-                    target: [
-                      "accumulating",
-                      "#conversation.listening.errorStatus.errors.transcribeFailed",
-                    ],
-                    description:
-                      "Received an error response from the /transcribe API",
-                    actions: {
-                      type: "recordTranscriptionFailure"
-                    }
-                  },
-                  "saypi:transcribedEmpty": {
-                    target: [
-                      "accumulating",
-                      "#conversation.listening.errorStatus.errors.micError",
-                    ],
-                    description:
-                      "Received an empty response from the /transcribe API (no speech detected)",
-                    actions: {
-                      type: "recordTranscriptionFailure"
-                    }
-                  },
+                  "saypi:transcribeFailed": "accumulating",
+                  "saypi:transcribedEmpty": "accumulating",
                 },
               },
             },
@@ -1238,6 +1202,18 @@ const machine = setup({
           errorStatus: {
             description: `Handles non-fatal errors during recording and transcription.`,
             initial: "normal",
+            // An earlier segment may fail while the user is already speaking
+            // again. Cross-region targets would exit the recording region too.
+            on: {
+              "saypi:transcribeFailed": {
+                target: ".errors.transcribeFailed",
+                actions: "recordTranscriptionFailure",
+              },
+              "saypi:transcribedEmpty": {
+                target: ".errors.micError",
+                actions: "recordTranscriptionFailure",
+              },
+            },
             states: {
               normal: {
                 description: "The system is not exhibiting any errors.",
@@ -1807,7 +1783,7 @@ function isTimeoutReached(context: ConversationContext): boolean {
     return false;
   }
   const timeSinceStoppedSpeaking = Date.now() - context.timeUserStoppedSpeaking;
-  return timeSinceStoppedSpeaking > USER_STOPPED_TIMEOUT_MS;
+  return timeSinceStoppedSpeaking >= USER_STOPPED_TIMEOUT_MS;
 }
 
 function mustRespondToMessage(context: ConversationContext): boolean {

@@ -130,6 +130,20 @@ by mutating `service.state.context` (frozen in v5); drive the machine with event
 
 Known deferred bugs the characterization net surfaced: **#403**.
 
+## When a voice turn is ready to send
+
+Speech detection can start and then reject a sound. Keep the end time of
+the last real utterance while the next sound is provisional. If the send
+timer expires during that sound, a misfire releases the waiting draft. A
+real continuation waits for its own transcription and a fresh deadline.
+A raw buffer can arrive before its encoded audio, so only an empty stop
+counts as a misfire. A late transcription error must leave recording alone.
+
+The submission-delay tests exercise both sides of the deadline. The
+Chromium test in `e2e/specs/turn-end.e2e.ts` plays synthetic speech,
+waits for the draft, and replays a speech start and misfire through
+the offscreen document. The mock chat receives one submit click.
+
 ## What counts as a spoken reply
 
 The conversation machine uses the same response phases for every assistant.

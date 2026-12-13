@@ -432,6 +432,30 @@ describe('ConversationMachine characterization', () => {
       expect(service.state.matches({ responding: 'piThinking' })).toBe(false);
     });
 
+    it('does not send an expired manual draft when auto-submit is later enabled', () => {
+      prefs.autoSubmit = false;
+      driveToTranscribing(service);
+      service.send({ type: 'saypi:transcribed', text: 'manual draft', sequenceNumber: 1 });
+      vi.advanceTimersByTime(11_000);
+      prefs.autoSubmit = true;
+      service.send('saypi:visible');
+      expect(service.state.matches('listening')).toBe(true);
+      expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+    });
+
+    it('submits the whole draft just once when a misfire spans the deadline', () => {
+      driveToTranscribing(service);
+      service.send({ type: 'saypi:transcribed', text: 'one', sequenceNumber: 1 });
+      service.send({ type: 'saypi:transcribed', text: 'two', sequenceNumber: 2 });
+      service.send('saypi:userSpeaking');
+      vi.advanceTimersByTime(fixedDelayMs);
+      expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 0 });
+      vi.advanceTimersByTime(11_000);
+      expect(spyPrompt.setFinal).toHaveBeenCalledTimes(1);
+      expect(spyPrompt.setFinal.mock.calls[0][0]).toBe('one two');
+    });
+
     it('submits (-> responding.piThinking) after the delay when conditions are met and emits session:message-sent', () => {
       const emitted = captureEmits();
       driveToTranscribing(service);

@@ -117,6 +117,112 @@ describe('ConversationMachine submissionDelay scheduling', () => {
     vi.useRealTimers();
   });
 
+  function finishSegment() {
+    service.send('saypi:userSpeaking');
+    service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: new Blob(['a']) });
+  }
+
+  function transcript() {
+    service.send({ type: 'saypi:transcribed', text: 'Finished.', sequenceNumber: 1, pFinishedSpeaking: 0.9 });
+  }
+
+  function misfire() {
+    service.send('saypi:userSpeaking');
+    service.send({ type: 'saypi:userStoppedSpeaking', duration: 0 });
+  }
+
+  it.each([50, 500, 11000])('submits a buffered draft after a rejected sound lasting %i ms', duration => {
+    finishSegment();
+    transcript();
+    vi.advanceTimersByTime(75);
+    service.send('saypi:userSpeaking');
+    vi.advanceTimersByTime(duration);
+    expect(service.state.matches('listening')).toBe(true);
+    service.send({ type: 'saypi:userStoppedSpeaking', duration: 0 });
+    vi.advanceTimersByTime(11000);
+    expect(service.state.matches('responding')).toBe(true);
+  });
+
+  it('handles a misfire while transcription is still in flight', () => {
+    finishSegment();
+    misfire();
+    expect(service.state.matches({ listening: { converting: 'transcribing' } })).toBe(true);
+    transcript();
+    vi.advanceTimersByTime(11000);
+    expect(service.state.matches('responding')).toBe(true);
+  });
+
+  it('keeps the original deadline when a short sound is discarded', () => {
+    finishSegment();
+    const end = Date.now();
+    transcript();
+    vi.advanceTimersByTime(75);
+    misfire();
+    expect(service.state.context.userIsSpeaking).toBe(false);
+    expect(service.state.context.timeUserStoppedSpeaking).toBe(end);
+    vi.advanceTimersByTime(fixedDelayMs - 76);
+    expect(service.state.matches('listening')).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(service.state.matches('responding')).toBe(true);
+  });
+
+  it('does not send if a real continuation is still being encoded or transcribed', () => {
+    finishSegment();
+    transcript();
+    service.send('saypi:userSpeaking');
+    vi.advanceTimersByTime(11000);
+    service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, audioBuffer: new ArrayBuffer(16) });
+    expect(service.state.matches({ listening: { recording: 'userSpeaking' } })).toBe(true);
+    service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: new Blob(['b']) });
+    vi.advanceTimersByTime(11000);
+    expect(service.state.matches({ listening: { converting: 'transcribing' } })).toBe(true);
+    service.send({ type: 'saypi:transcribed', text: 'And another thing.', sequenceNumber: 2 });
+    expect(service.state.context.transcriptions).toEqual({ 1: 'Finished.', 2: 'And another thing.' });
+    vi.advanceTimersByTime(fixedDelayMs);
+    expect(service.state.matches('responding')).toBe(true);
+  });
+
+  it('does not send a blank draft or revive one after hangup', () => {
+    misfire();
+    vi.advanceTimersByTime(11000);
+    expect(service.state.matches('listening')).toBe(true);
+    finishSegment();
+    transcript();
+    service.send('saypi:userSpeaking');
+    vi.advanceTimersByTime(fixedDelayMs);
+    service.send('saypi:hangup');
+    service.send({ type: 'saypi:userStoppedSpeaking', duration: 0 });
+    vi.advanceTimersByTime(11000);
+    expect(service.state.matches('inactive')).toBe(true);
+  });
+
+  it('honours the silence fallback at the exact deadline after a misfire', () => {
+    finishSegment();
+    service.send({ type: 'saypi:transcribed', text: 'More...', sequenceNumber: 1, responseAnalysis: { shouldRespond: false } });
+    misfire();
+    vi.advanceTimersByTime(9999);
+    expect(service.state.matches('listening')).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(service.state.matches('responding')).toBe(true);
+  });
+
+  for (const result of ['saypi:transcribedEmpty', 'saypi:transcribeFailed']) {
+    it.each([true, false])('keeps recording across ' + result + ' (transcribing=%s)', transcribing => {
+      finishSegment();
+      transcript();
+      if (transcribing) finishSegment();
+      service.send('saypi:userSpeaking');
+      service.send({ type: result });
+      vi.advanceTimersByTime(11000);
+      expect(service.state.matches({ listening: { recording: 'userSpeaking' } })).toBe(true);
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: new Blob(['c']) });
+      service.send({ type: 'saypi:transcribed', text: 'More.', sequenceNumber: 3 });
+      expect(service.state.context.transcriptions).toEqual({ 1: 'Finished.', 3: 'More.' });
+      vi.advanceTimersByTime(fixedDelayMs);
+      expect(service.state.matches('responding')).toBe(true);
+    });
+  }
+
   it('fires submitting after the calculated remaining delay', async () => {
     // Move to speaking then stopped speaking
     service.send('saypi:userSpeaking');
