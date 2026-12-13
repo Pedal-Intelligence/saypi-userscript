@@ -1,3 +1,4 @@
+import { openSurface } from "../support/settings";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
@@ -18,7 +19,7 @@ import { test, expect } from "../fixtures/extension";
  * ::-webkit-scrollbar (custom-styled scrollbars are never overlay).
  */
 
-const TABS = ["general", "chat", "dictation", "voices", "about"] as const;
+const TABS = ["general", "chat", "dictation", "library", "voices", "about", "account", "privacy"] as const;
 
 /** Phone width, the last mobile width, and the first desktop width. 736px is
  *  where the header is tightest: the mobile rules stop hiding the
@@ -35,8 +36,7 @@ async function expectNoOverflowAtSmallViewports(page: Page, label: string) {
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 844 });
     for (const tab of TABS) {
-      await page.locator(`.tab-button[data-tab="${tab}"]`).click();
-      const panel = page.locator(`#tab-${tab}`);
+      const panel = await openSurface(page,tab);
       await expect(panel).toBeVisible();
       const overflow = await page.evaluate(
         () => document.body.scrollWidth - document.documentElement.clientWidth,
@@ -71,11 +71,11 @@ test.describe("settings page layout", () => {
     // banner alone misses half the failure modes.
     const chip = page.locator('.tab-button[data-tab="general"]');
 
+    await page.setViewportSize({width:1150,height:550});
     const positions: Record<string, string> = {};
     let sawScrollingTab = false;
     for (const tab of TABS) {
-      await page.locator(`.tab-button[data-tab="${tab}"]`).click();
-      const panel = page.locator(`#tab-${tab}`);
+      const panel = await openSurface(page,tab);
       await expect(panel).toBeVisible();
       await expect(panel.locator(":scope > *")).not.toHaveCount(0);
       positions[tab] = `banner:${(await banner.boundingBox())!.x},sidebar:${

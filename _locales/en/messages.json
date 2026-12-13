@@ -1,4 +1,126 @@
 {
+  "studioAccount": {
+    "message": "Account",
+    "description": "Settings studio control or explanation."
+  },
+  "studioShared": {
+    "message": "Your nickname and sound settings apply to all assistants.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioMore": {
+    "message": "More options",
+    "description": "Settings studio control or explanation."
+  },
+  "helpAndAbout": {
+    "message": "Help & About",
+    "description": "Settings studio control or explanation."
+  },
+  "darkTheme": {
+    "message": "Dark mode",
+    "description": "Settings studio control or explanation."
+  },
+  "studioClose": {
+    "message": "Close",
+    "description": "Settings studio control or explanation."
+  },
+  "studioSignedIn": {
+    "message": "You’re signed in.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioEveryday": {
+    "message": "Everyday",
+    "description": "Settings studio control or explanation."
+  },
+  "studioHD": {
+    "message": "HD",
+    "description": "Settings studio control or explanation."
+  },
+  "studioPinned": {
+    "message": "Pinned",
+    "description": "Settings studio control or explanation."
+  },
+  "studioSearch": {
+    "message": "Search voices",
+    "description": "Settings studio control or explanation."
+  },
+  "studioFindLanguage": {
+    "message": "Search languages",
+    "description": "Settings studio control or explanation."
+  },
+  "studioNoSample": {
+    "message": "No sample yet",
+    "description": "Settings studio control or explanation."
+  },
+  "studioNoMatches": {
+    "message": "No matches. Try another name.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioCompare": {
+    "message": "Compare voices by pitch",
+    "description": "Settings studio control or explanation."
+  },
+  "studioListen": {
+    "message": "Listen as you chat",
+    "description": "Settings studio control or explanation."
+  },
+  "studioRead": {
+    "message": "Read at your own pace",
+    "description": "Settings studio control or explanation."
+  },
+  "studioChatGPT": {
+    "message": "ChatGPT uses its own voice. Choose it in ChatGPT.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioTiming": {
+    "message": "Try the pause demo",
+    "description": "Settings studio control or explanation."
+  },
+  "studioBrowse": {
+    "message": "Browse all voices",
+    "description": "Settings studio control or explanation."
+  },
+  "studioQuality": {
+    "message": "Transcription quality",
+    "description": "Settings studio control or explanation."
+  },
+  "studioBoth": {
+    "message": "Applies to dictation and chat.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioClean": {
+    "message": "With filler words removed",
+    "description": "Settings studio control or explanation."
+  },
+  "studioSpoken": {
+    "message": "As spoken",
+    "description": "Settings studio control or explanation."
+  },
+  "recordedExample": {
+    "message": "Recorded example · English",
+    "description": "Settings studio control or explanation."
+  },
+  "studioCancelled": {
+    "message": "Sign-in cancelled. You can try again whenever you’re ready.",
+    "description": "Feedback for sign-in or the current voice selection in Settings."
+  },
+  "studioLoginError": {
+    "message": "We couldn’t open sign-in. Please try again.",
+    "description": "Feedback for sign-in or the current voice selection in Settings."
+  },
+  "studioKeep": {
+    "message": "Keep $voice$",
+    "description": "Feedback for sign-in or the current voice selection in Settings.",
+    "placeholders": {
+      "voice": {
+        "content": "$1",
+        "example": "Paola"
+      }
+    }
+  },
+  "studioConnecting": {
+    "message": "Use the window that opened to sign in. It’ll close when you’re done.",
+    "description": "Settings studio control or explanation."
+  },
   "conversationHeading": {
     "message": "Conversation",
     "description": "Conversation settings and local voice practice."
@@ -8,7 +130,7 @@
     "description": "Conversation settings and local voice practice."
   },
   "conversationHost": {
-    "message": "Choose whose voice to change",
+    "message": "Choose your assistant",
     "description": "Conversation settings and local voice practice."
   },
   "conversationVoice": {
@@ -59,14 +181,6 @@
       }
     }
   },
-  "conversationSample": {
-    "message": "“Shall we take the scenic route?”",
-    "description": "Conversation settings and local voice practice."
-  },
-  "conversationDevice": {
-    "message": "Device voice",
-    "description": "Conversation settings and local voice practice."
-  },
   "conversationPause": {
     "message": "Wait for a pause",
     "description": "Conversation settings and local voice practice."
@@ -97,14 +211,6 @@
   },
   "conversationSent": {
     "message": "Sent in this example",
-    "description": "Conversation settings and local voice practice."
-  },
-  "conversationFirst": {
-    "message": "Let’s meet",
-    "description": "Conversation settings and local voice practice."
-  },
-  "conversationLast": {
-    "message": "at the park.",
     "description": "Conversation settings and local voice practice."
   },
   "conversationPlayExample": {
@@ -141,10 +247,6 @@
   },
   "conversationPracticePause": {
     "message": "Try a pause. Nothing you say is saved or sent.",
-    "description": "Conversation settings and local voice practice."
-  },
-  "conversationReply": {
-    "message": "That sounds lovely. Shall we take the scenic route?",
     "description": "Conversation settings and local voice practice."
   },
   "conversationRequesting": {
@@ -274,15 +376,15 @@
     "description": "The title (tooltip) of the control to select the prefered transcription mode."
   },
   "mode_speed_description": {
-    "message": "Fastest response, but less accurate. Prone to interrupting.",
+    "message": "See your words sooner. You may need to fix more mistakes.",
     "description": "Description for the speed transcription mode."
   },
   "mode_balanced_description": {
-    "message": "Good balance of speed and accuracy for most uses.",
+    "message": "A balance of speed and accuracy for everyday speech.",
     "description": "Description for the balanced transcription mode."
   },
   "mode_accuracy_description": {
-    "message": "Highest accuracy, but slower transcription speed. Prone to hallucinations.",
+    "message": "Allow a little more time to get the words right.",
     "description": "Description for the accuracy transcription mode."
   },
   "lockButton": {
@@ -2148,7 +2250,7 @@
     "description": "Fallback error message for an unknown error during the permission request process."
   },
   "vadStatusIndicatorEnabledLabel": {
-    "message": "Show VAD Status",
+    "message": "Show when the mic hears speech",
     "description": "Label for the toggle switch that controls the visibility of the Voice Activity Detection status indicator."
   },
   "vadErrorBrowserChatbotIncompatible": {

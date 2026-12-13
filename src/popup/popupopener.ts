@@ -28,7 +28,10 @@ export function parseSettingsDeepLink(
  *            defaults to the user's last-viewed tab.
  */
 export function openSettings(tab?: string): void {
-  if (tab) {
+  // Account can open over an existing tab, so it travels on the message
+  // instead of waiting for the next settings-page bootstrap.
+  const account = tab === "account";
+  if (tab && !account) {
     try {
       const stored = chrome.storage.local.set({ [SETTINGS_DEEP_LINK_KEY]: tab });
       if (stored && typeof (stored as Promise<void>).catch === "function") {
@@ -38,26 +41,16 @@ export function openSettings(tab?: string): void {
       // Non-fatal: settings still opens, just on the default tab
     }
   }
+  const fallback = () => {
+    const url = chrome.runtime.getURL("settings.html");
+    window.open(account ? url + "#account" : url, "_blank");
+  };
   try {
-    const result = chrome.runtime.sendMessage({ action: 'openPopup' });
-    // In some browsers, sendMessage returns a Promise; handle failures
-    if (result && typeof result.then === 'function') {
-      result.catch(() => {
-        try {
-          const url = chrome.runtime.getURL('settings.html');
-          window.open(url, '_blank');
-        } catch (e) {
-          // ignore
-        }
-      });
-    }
-  } catch (e) {
-    // Fallback: open the settings page directly in a new tab
-    try {
-      const url = chrome.runtime.getURL('settings.html');
-      window.open(url, '_blank');
-    } catch (e2) {
-      // ignore
-    }
+    const result = chrome.runtime.sendMessage(
+      account ? { action: "openPopup", account } : { action: "openPopup" },
+    );
+    result?.catch?.(fallback);
+  } catch {
+    fallback();
   }
 }

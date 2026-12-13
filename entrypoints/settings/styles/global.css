@@ -16,12 +16,11 @@ html { overflow-y: scroll; }
   grid-template-columns: minmax(0, 1fr);
   margin: auto;
   width: min(92%, 1380px);
-  padding-bottom: 48px;
+  padding-bottom: 0;
   font-size: 16px;
   accent-color: var(--accent);
 }
-@media (prefers-color-scheme: dark) {
-  .settings-root {
+[data-theme="dark"] .settings-root {
     --paper: #041c1b;
     --ink: #fffaf1;
     --accent: #95f7c7;
@@ -30,8 +29,7 @@ html { overflow-y: scroll; }
     --track: #456f60;
     --muted: #bdd9cd;
   }
-  #saypi-logo-link img { filter: invert(1) hue-rotate(172deg) brightness(1.12); mix-blend-mode: screen; }
-}
+[data-theme="dark"] #saypi-logo-link img { filter: invert(1) hue-rotate(172deg) brightness(1.12); mix-blend-mode: screen; }
 .settings-root .hidden, [hidden] { display: none !important; }
 .settings-root .panel-heading { color: var(--ink); }
 .settings-root :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
@@ -51,7 +49,7 @@ html { overflow-y: scroll; }
 .profile-identity { justify-content: flex-end; min-width: 0; }
 #profile-status, .header-divider, #unauthenticated-message { display: none; }
 #profile-name { max-width: 9vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
-.settings-header #auth-button {
+#account-link {
   background: transparent;
   color: var(--ink);
   border: 1px solid var(--line);
@@ -63,7 +61,7 @@ html { overflow-y: scroll; }
   gap: 8px;
   align-items: center;
 }
-.settings-header #auth-button:hover { background: var(--soft); }
+#account-link:hover { background: var(--soft); }
 .auth-spinner {
   width: 14px;
   height: 14px;
@@ -153,7 +151,7 @@ html { overflow-y: scroll; }
 }
 @media (max-width: 460px) {
   #profile-name { max-width: 15vw; }
-  .sections { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 6px; }
+  .sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6px; }
   .sections button { overflow-wrap: anywhere; }
   .tab-panel > .user-preference-item { padding: .8rem; }
 }

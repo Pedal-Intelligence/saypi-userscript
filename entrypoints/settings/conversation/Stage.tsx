@@ -44,7 +44,7 @@ export function Gallery({
   stop: () => void;
 }) {
   const tagline = sample && getVoiceIdentity(sample).taglineKey;
-  const name = sample?.name || t("conversationDevice");
+  const name = sample?.name || t("recordedExample");
   return (
     <>
       <div class="bloom">
@@ -63,9 +63,9 @@ export function Gallery({
         {sample
           ? (tagline && t(tagline)) ||
             (sample.id === current ? name : t("conversationPreview", name))
-          : t("conversationSample")}
+          : <span lang="en">“Hi, I’m Cedar.”</span>}
       </p>
-      {!sample && <small>{t("conversationDevice")}</small>}
+      {!sample && <small>{t("recordedExample")}</small>}
       {voices.length > 0 && (
         <div class="gallery">
           <button
@@ -146,8 +146,8 @@ export function PauseDemo({
             {bars.map((height) => (
               <i aria-hidden="true" style={{ height: height + "%" }} />
             ))}
-            <em>
-              {t(part === "first" ? "conversationFirst" : "conversationLast")}
+            <em lang="en">
+              {part === "first" ? "Hi," : "I’m Marin."}
             </em>
           </div>
         ))}

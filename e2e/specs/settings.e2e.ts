@@ -1,3 +1,4 @@
+import { openSurface } from "../support/settings";
 import { test, expect } from "../fixtures/extension";
 import { MOCK_VOICE_CATALOG } from "../support/voice-catalog";
 
@@ -19,7 +20,7 @@ import { MOCK_VOICE_CATALOG } from "../support/voice-catalog";
  * gate — see e2e/README.md).
  */
 
-const TABS = ["general", "chat", "dictation", "voices", "about"] as const;
+const TABS = ["general", "chat", "dictation", "library", "voices", "about", "account", "privacy"] as const;
 
 for (const shareData of [false, true]) {
   test(`first-run settings are accessible before an optional keyboard choice (shareData=${shareData})`, async ({
@@ -32,8 +33,6 @@ for (const shareData of [false, true]) {
     await expect(toggle).toBeEnabled();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(toggle).not.toBeChecked();
-    await expect(toggle).toHaveAccessibleName(/analytics/i);
-    await expect(toggle).toHaveAccessibleDescription(/Google Analytics/);
     const cdp = await context.newCDPSession(page);
     const { nodes } = await cdp.send("Accessibility.getFullAXTree");
     await cdp.detach();
@@ -42,7 +41,12 @@ for (const shareData of [false, true]) {
     const readChoice = () => serviceWorker.evaluate(async () =>
       (await chrome.storage.local.get("shareData")).shareData,
     );
+    await page.locator("#privacy-link").click();
+    await expect(toggle).toHaveAccessibleName(/analytics/i);
+    await expect(toggle).toHaveAccessibleDescription(/Google Analytics/);
     await page.keyboard.press("Escape");
+    await expect(page.locator("#privacy-link")).toBeFocused();
+    await page.keyboard.press("Enter");
     expect(await readChoice()).toBeUndefined();
     await toggle.focus();
     await page.keyboard.press("Tab");
@@ -102,8 +106,7 @@ test.describe("settings page (Preact migration)", () => {
     // Every other tab lazy-loads its Preact panel on selection. Click through
     // each and assert it becomes visible with rendered content.
     for (const tab of TABS) {
-      await page.locator(`.tab-button[data-tab="${tab}"]`).click();
-      const panel = page.locator(`#tab-${tab}`);
+      const panel = await openSurface(page,tab);
       await expect(panel).toBeVisible();
       await expect(panel).not.toHaveClass(/\bhidden\b/);
       await expect(panel.locator(":scope > *")).not.toHaveCount(0);

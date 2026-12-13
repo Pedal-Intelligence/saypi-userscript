@@ -1,3 +1,4 @@
+import { openSurface } from "./settings";
 import type { Page, Worker } from "@playwright/test";
 import { MOCK_VOICE_CATALOG, AUDITIONABLE_VOICE_IDS } from "./voice-catalog.ts";
 
@@ -50,7 +51,7 @@ export async function openVoicesRail(
   extensionId: string,
 ): Promise<void> {
   await page.goto(`chrome-extension://${extensionId}/settings.html`);
-  await page.locator('.tab-button[data-tab="voices"]').click();
+  await openSurface(page,"voices");
   await page.waitForFunction(
     (expected) => {
       const rows = document.querySelectorAll("#tab-voices .voice-row");

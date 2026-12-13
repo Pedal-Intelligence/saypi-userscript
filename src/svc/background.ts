@@ -1,3 +1,4 @@
+import { returnToSettings } from "./settingsReturn";
 import { browser, Browser } from "wxt/browser";
 import { isFirefox } from "../UserAgentModule";
 import { deserializeApiRequest, type SerializedApiRequest } from "../utils/ApiRequestSerializer";
@@ -30,9 +31,10 @@ function getExtensionURL(path: string): string {
   return `${protocol}${browser.runtime.id}/${path}`;
 }
 
-async function openSettingsPage() {
+async function openSettingsPage(account = false) {
   try {
     const settingsURL = getExtensionURL('settings.html');
+    const url = account ? settingsURL + '#account' : settingsURL;
 
     // Focus an existing settings tab instead of opening a duplicate.
     const existingTab = await findExistingSettingsTab(settingsURL);
@@ -41,7 +43,7 @@ async function openSettingsPage() {
         await browser.windows.update(existingTab.windowId, { focused: true });
       }
       if (existingTab.id !== undefined) {
-        await browser.tabs.update(existingTab.id, { active: true });
+        await browser.tabs.update(existingTab.id, account ? { active: true, url } : { active: true });
       }
       return;
     }
@@ -51,7 +53,7 @@ async function openSettingsPage() {
     // of the popup-era window sizing (consent height, the Voices studio's
     // adaptive growth) applies here. Deep links still arrive via the
     // SETTINGS_DEEP_LINK_KEY storage handoff, which the page reads on boot.
-    await browser.tabs.create({ url: settingsURL, active: true });
+    await browser.tabs.create({ url, active: true });
   } catch (error) {
     console.error('Failed to open settings:', error);
   }
@@ -1195,7 +1197,7 @@ browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: 
   }
 
   if (message.action === 'openPopup' || message.type === 'openPopup') {
-    openSettingsPage();
+    void openSettingsPage(message.account === true);
   } else if (message.type === 'GET_TTS_QUOTA_DETAILS') {
     // Handle TTS quota details request
     try {
@@ -1480,52 +1482,19 @@ browser.tabs.onRemoved.addListener((tabId: any) => {
   }
 });
 
-/**
- * Handles return-to-context after successful authentication.
- * Closes the auth tab and reopens the settings page.
- */
+// A successful cookie-based login returns to this extension only.
 async function handleAuthReturnToContext() {
   try {
-    const { authReturnUrl } = await browser.storage.local.get('authReturnUrl');
-    if (!authReturnUrl) return;
-
-    console.log('Auth completed - handling return to context:', authReturnUrl);
-
-    // Clear the return URL immediately to prevent duplicate handling
-    await browser.storage.local.remove('authReturnUrl');
-
-    // Close all auth server tabs
-    if (config.authServerUrl) {
-      const authTabs = await browser.tabs.query({ url: `${config.authServerUrl}/*` });
-      for (const tab of authTabs) {
-        if (tab.id !== undefined) {
-          try {
-            await browser.tabs.remove(tab.id);
-            console.debug(`Closed auth tab ${tab.id}`);
-          } catch (e) {
-            console.debug('Failed to close auth tab:', e);
-          }
-        }
-      }
-    }
-
-    // Open the return URL if it's an extension URL
-    if (authReturnUrl.startsWith('chrome-extension://') ||
-        authReturnUrl.startsWith('moz-extension://')) {
-      // Check if the settings page is already open
-      const extensionTabs = await browser.tabs.query({ url: authReturnUrl });
-      if (extensionTabs.length > 0 && extensionTabs[0].id !== undefined) {
-        // Focus existing tab
-        await browser.tabs.update(extensionTabs[0].id, { active: true });
-        console.debug('Focused existing settings tab');
-      } else {
-        // Open new settings tab
-        await browser.tabs.create({ url: authReturnUrl, active: true });
-        console.debug('Opened new settings tab');
-      }
-    }
-  } catch (error) {
-    console.error('Failed to handle return to context:', error);
+    const { authReturnUrl } = await browser.storage.local.get("authReturnUrl");
+    const settings = getExtensionURL("settings.html");
+    // Older callers store only the URL. Never infer a login tab in that case.
+    const context = authReturnUrl === settings ? undefined : authReturnUrl;
+    if (authReturnUrl !== settings && context?.url !== settings) return;
+    await browser.storage.local.remove("authReturnUrl");
+    if (context && !(Date.now() - context.started < 15 * 60_000)) return;
+    await returnToSettings(browser.tabs, settings, config.authServerUrl, context);
+  } catch {
+    console.warn("Could not return to Say, Pi Settings");
   }
 }
 

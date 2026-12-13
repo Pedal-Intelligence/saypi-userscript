@@ -2,29 +2,37 @@ import type { SpeechSynthesisVoiceRemote as Voice } from "../../../src/tts/Speec
 import { resolveTtsVolume } from "../../../src/tts/quietVolume";
 import type { VoiceStudioDeps } from "../tabs/voices/voices-controller";
 
-// Only play a catalog clip or a fixed device example. Never synthesize user
-// speech. Each operation owns its callbacks until stopped or superseded.
+import greeting from "./audio/greeting.mp3?url";
+import introduction from "./audio/introduction.mp3?url";
+import reply from "./audio/reply.mp3?url";
+import dictate from "./audio/dictate.mp3?url";
+
+// These are fixed recordings. The browser only plays audio and never
+// synthesizes speech or sends anything the listener says to a service.
+const recordings = { greeting, introduction, reply, dictate };
+
 export function previewPlayer(
-  deps: VoiceStudioDeps,
+  deps: VoiceStudioDeps | null,
   playing: (active: boolean) => void,
   fail: (voice?: Voice) => void,
+  createAudio = (url: string) => new Audio(url),
 ) {
   let token = 0;
-  let utterance: SpeechSynthesisUtterance | undefined;
+  let recording: HTMLAudioElement | undefined;
   let timer: number | undefined;
   let clip = false;
 
   function stop() {
     token++;
     clearTimeout(timer);
-    if (clip) deps.stopPreview?.();
+    if (clip) deps?.stopPreview?.();
     clip = false;
-    if (utterance) window.speechSynthesis?.cancel();
-    utterance = undefined;
+    recording?.pause();
+    recording = undefined;
     playing(false);
   }
 
-  function play(sample: Voice | string, done: () => void) {
+  function play(sample: Voice | keyof typeof recordings, done: () => void) {
     stop();
     const ticket = token;
     const finish = (error: boolean) => {
@@ -42,6 +50,7 @@ export function previewPlayer(
     });
     const speed = Number(input("tts-playback-rate")?.value) || 1;
     if (typeof sample !== "string") {
+      if (!deps) return finish(true);
       clip = true;
       deps.playPreview(
         sample,
@@ -55,17 +64,15 @@ export function previewPlayer(
       );
       return;
     }
-    if (!window.speechSynthesis) return finish(true);
-    utterance = new SpeechSynthesisUtterance(sample);
-    utterance.lang = "en";
-    utterance.volume = gain;
-    utterance.rate = speed;
-    utterance.onstart = () => {
+    const audio = (recording = createAudio(recordings[sample]));
+    audio.volume = gain;
+    audio.playbackRate = speed;
+    audio.addEventListener("playing", () => {
       if (ticket === token) playing(true);
-    };
-    utterance.onend = () => finish(false);
-    utterance.onerror = () => finish(true);
-    window.speechSynthesis.speak(utterance);
+    });
+    audio.addEventListener("ended", () => finish(false));
+    audio.addEventListener("error", () => finish(true));
+    void audio.play().catch(() => finish(true));
   }
 
   return { stop, play };

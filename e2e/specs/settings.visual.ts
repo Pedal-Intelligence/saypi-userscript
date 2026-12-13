@@ -1,3 +1,4 @@
+import { openSurface } from "../support/settings";
 import { test, expect } from "../fixtures/extension";
 
 /**
@@ -12,7 +13,7 @@ import { test, expect } from "../fixtures/extension";
  * regions are masked so the diff reflects layout/styling, not live data.
  */
 
-const TABS = ["general", "chat", "dictation", "about"] as const;
+const TABS = ["general", "chat", "dictation", "about", "library", "account", "privacy"] as const;
 
 test.describe("settings page visual baselines", () => {
   test.beforeEach(async ({ serviceWorker }) => {
@@ -29,10 +30,10 @@ test.describe("settings page visual baselines", () => {
 
       // Wait for the Preact bootstrap (header + selected panel populated).
       await page.locator("header.settings-header > *").first().waitFor();
-      await page.locator(`.tab-button[data-tab="${tab}"]`).click();
-      const panel = page.locator(`#tab-${tab}`);
+      const panel = await openSurface(page,tab);
       await expect(panel).toBeVisible();
-      await expect(panel.locator(":scope > *").first()).toBeVisible();
+      if (tab === "about") await expect(panel.locator("#about-setup-guide")).toBeVisible();
+      else await expect(panel.locator(":scope > *").first()).toBeVisible();
 
       if (tab === "general") await expect(panel.locator(".voice-tile").first()).toBeVisible();
       await expect(page).toHaveScreenshot(`settings-${tab}.png`, {

@@ -1,9 +1,15 @@
+import { browser } from 'wxt/browser';
 import { config } from '../ConfigModule';
 
 // auth-shared.js - Shared authentication functionality for popup UI
 
 // Track auth button state
 let isAuthInProgress = false;
+
+function accountStatus(key) {
+  const result = document.getElementById('account-result');
+  if (result) result.textContent = key ? chrome.i18n.getMessage(key) : '';
+}
 
 /**
  * Sets the auth button to loading state
@@ -16,6 +22,7 @@ function setAuthButtonLoading(loading) {
   isAuthInProgress = loading;
 
   if (loading) {
+    accountStatus('studioConnecting');
     authButton.disabled = true;
     authButton.classList.add('auth-loading');
     // Store original text
@@ -42,6 +49,7 @@ function showAuthSuccess() {
   const authButton = document.getElementById('auth-button');
   if (!authButton) return;
 
+  accountStatus('studioSignedIn');
   authButton.classList.add('auth-success');
   authButton.innerHTML = `
     <span>✓</span>
@@ -57,8 +65,6 @@ function showAuthSuccess() {
  * @param {Object} userData - User data from JWT claims (if authenticated)
  */
 function updateAuthUI(isAuthenticated, userData = null) {
-  console.log('updateAuthUI', isAuthenticated, userData);
-
   const profileStatus = document.getElementById('profile-status');
   const profileName = document.getElementById('profile-name');
   const authButton = document.getElementById('auth-button');
@@ -67,7 +73,6 @@ function updateAuthUI(isAuthenticated, userData = null) {
   // Clear loading state
   if (isAuthInProgress) {
     setAuthButtonLoading(false);
-    isAuthInProgress = false;
   }
 
   // First, remove any existing click handlers to prevent duplicates
@@ -77,7 +82,11 @@ function updateAuthUI(isAuthenticated, userData = null) {
   // Clear any success/loading classes
   authButton.classList.remove('auth-loading', 'auth-success');
 
-  if (isAuthenticated && userData && userData.name) {
+  const signedIn = Boolean(isAuthenticated && userData?.name);
+  document.getElementById('account-link')?.classList.toggle('connected', signedIn);
+  accountStatus(signedIn ? 'studioSignedIn' : null);
+
+  if (signedIn) {
     // User is signed in
     profileStatus.classList.add('hidden');
     profileName.classList.remove('hidden');
@@ -118,12 +127,40 @@ function updateAuthUI(isAuthenticated, userData = null) {
  * @param {string} loginUrl - The full URL to the login page
  * @param {string} returnUrl - The URL to return to after login
  */
-function redirectToLogin(loginUrl, returnUrl) {
-  // Save return URL for after authentication
-  chrome.storage.local.set({ authReturnUrl: returnUrl });
-  
-  // Open login page in a new tab
-  chrome.tabs.create({ url: loginUrl });
+async function redirectToLogin(loginUrl, returnUrl) {
+  // Save the two tab IDs before the provider can complete a fast sign-in.
+  // Never claim a dashboard tab that the user already had open.
+  let loginId;
+  async function closed(tabId) {
+    if (loginId !== tabId) return;
+    browser.tabs.onRemoved.removeListener(closed);
+    // A successful return consumes the context before closing the login tab.
+    const { authReturnUrl } = await browser.storage.local.get('authReturnUrl');
+    if (authReturnUrl?.loginId !== loginId) return;
+    await browser.storage.local.remove('authReturnUrl');
+    if (isAuthInProgress) {
+      setAuthButtonLoading(false);
+      accountStatus('studioCancelled');
+    }
+  }
+  try {
+    const origin = await browser.tabs.getCurrent();
+    const login = await browser.tabs.create({ url: 'about:blank', active: false });
+    loginId = login.id;
+    browser.tabs.onRemoved.addListener(closed);
+    await browser.storage.local.set({
+      authReturnUrl: { url: returnUrl, settingsId: origin?.id, loginId, started: Date.now() },
+    });
+    await browser.tabs.update(loginId, { url: loginUrl, active: true });
+  } catch {
+    browser.tabs.onRemoved.removeListener(closed);
+    if (loginId !== undefined) {
+      const tab = await browser.tabs.get(loginId).catch(() => undefined);
+      if (tab?.url === 'about:blank') await browser.tabs.remove(loginId).catch(() => {});
+    }
+    setAuthButtonLoading(false);
+    accountStatus('studioLoginError');
+  }
 }
 
 /**
@@ -153,8 +190,9 @@ function handleSignIn() {
       fallbackToTabAuth();
     } else if (response && response.error === 'auth_cancelled') {
       // User cancelled - just reset the button
-      console.log('Authentication cancelled by user');
       setAuthButtonLoading(false);
+      accountStatus('studioCancelled');
+      document.getElementById('auth-button')?.focus();
     } else {
       // PKCE failed for another reason, try tab flow as backup
       console.warn('PKCE auth failed:', response?.error, response?.errorDescription);
@@ -182,8 +220,8 @@ function fallbackToTabAuth() {
         showAuthSuccess();
         setTimeout(() => refreshAuthUI(), 500);
       } else {
-        // Reset loading state on failure
         setAuthButtonLoading(false);
+        accountStatus('studioLoginError');
       }
     });
   }

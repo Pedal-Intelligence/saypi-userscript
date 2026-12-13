@@ -13,6 +13,9 @@ export function HeaderView() {
           <img class="logo mr-2" data-icon="bubble-green.svg" alt="Say, Pi" />
           <span aria-hidden="true">Say, Pi</span>
         </a>
+        <button id="account-link" data-sheet="account" aria-haspopup="dialog">
+          <i data-lucide="circle-user-round"></i><span data-i18n="studioAccount">Account</span>
+        </button>
         <div class="flex items-center flex-grow profile-identity">
           <span class="label-text hidden" data-i18n="profile">
             Profile

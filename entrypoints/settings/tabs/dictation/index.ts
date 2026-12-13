@@ -9,7 +9,6 @@ import './dictation.css';
 declare global {
   interface Window {
     ModeSelector: any;
-    LanguagePicker: any;
   }
 }
 
@@ -20,12 +19,11 @@ export class DictationTab implements TabController {
   
   async init(): Promise<void> {
     // Render the panel with Preact, then wire the controls imperatively —
-    // behaviour unchanged: ModeSelector / LanguagePicker and the toggle setup
+    // behaviour unchanged: ModeSelector and the toggle setup
     // methods operate on the rendered DOM by id/selector.
     mountInto(this.container, h(DictationPanel, {}));
 
     await this.setupModeSelector();
-    await this.setupLanguagePicker();
     await this.setupVADIndicator();
     await this.setupFillerWords();
   }
@@ -57,24 +55,6 @@ export class DictationTab implements TabController {
     }
   }
 
-  private async setupLanguagePicker(): Promise<void> {
-    // Manually initialize language picker after HTML is injected
-    const pickerElement = this.container.querySelector('.js-language-picker');
-    if (pickerElement && window.LanguagePicker) {
-      new window.LanguagePicker(pickerElement);
-
-      // Set up change listener for storage
-      const select = pickerElement.querySelector('select');
-      if (select) {
-        select.addEventListener('change', function() {
-          chrome.storage.local.set({ language: (this as HTMLSelectElement).value }, function(this: any) {
-            console.log('Preference saved: Language is set to ' + (this as any).value);
-          });
-        });
-      }
-    }
-  }
-  
   private async setupVADIndicator(): Promise<void> {
     const input = this.container.querySelector<HTMLInputElement>('#vad-status-indicator-enabled');
     if (!input) return;
@@ -96,6 +76,7 @@ export class DictationTab implements TabController {
     
     const value = await getStoredValue('removeFillerWords', false);
     input.checked = value;
+    input.dispatchEvent(new Event('studio-init'));
     if (value) input.parentElement?.classList.add('checked');
     
     input.addEventListener('change', async () => {

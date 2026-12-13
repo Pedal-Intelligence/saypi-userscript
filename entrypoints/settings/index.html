@@ -11,10 +11,6 @@
     <nav class="sections">
       <button class="tab-button active" data-tab="general" data-i18n="conversationHeading">Conversation</button>
       <button class="tab-button" data-tab="dictation" data-i18n="tabDictation">Dictation</button>
-      <button class="tab-button" data-tab="voices" data-i18n="tabVoices">Voices</button>
-      <button class="tab-button" data-tab="chat" data-i18n="tabAIChat">AI Chat</button>
-      <button id="privacy-link" data-i18n="settingsPrivacy">Privacy</button>
-      <button class="tab-button" data-tab="about" data-i18n="tabAbout">About</button>
     </nav>
     <div class="settings-container">
       <main class="content">
@@ -34,12 +30,32 @@
           <!-- Content loaded by VoicesTab controller -->
         </section>
 
-        <section id="tab-about" class="tab-panel hidden">
-          <!-- Content loaded by AboutTab controller -->
-        </section>
       </main>
     </div>
-
+    <footer class="settings-footer">
+      <button id="privacy-link" data-sheet="privacy" data-i18n="settingsPrivacy">Privacy</button>
+      <button id="help-link" data-sheet="help" data-i18n="helpAndAbout">Help &amp; About</button>
+      <button id="theme-toggle" data-i18n-attr="aria-label:darkTheme" aria-pressed="false">
+        <i data-lucide="sun"></i><i data-lucide="moon"></i>
+      </button>
+    </footer>
+    <dialog id="account-dialog" aria-labelledby="account-title">
+      <h2 id="account-title" data-i18n="studioAccount">Account</h2>
+      <div role="status" id="account-result"></div>
+      <div class="account-identity"></div>
+    </dialog>
+    <dialog id="more-dialog" aria-labelledby="more-title">
+      <h2 id="more-title" data-i18n="studioMore">More options</h2>
+      <p data-i18n="studioShared">These settings apply to all assistants.</p>
+    </dialog>
+    <dialog id="privacy-dialog" aria-labelledby="privacy-title">
+      <h2 id="privacy-title" data-i18n="settingsPrivacy">Privacy</h2>
+    </dialog>
+    <dialog id="help-dialog" aria-labelledby="help-title">
+      <h2 id="help-title" data-i18n="helpAndAbout">Help &amp; About</h2>
+      <small id="build-version"></small>
+      <section id="tab-about" class="hidden"></section>
+    </dialog>
     <script type="module" src="./index.ts"></script>
   </body>
 </html>

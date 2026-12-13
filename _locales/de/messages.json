@@ -1,4 +1,126 @@
 {
+  "studioAccount": {
+    "message": "Konto",
+    "description": "Settings studio control or explanation."
+  },
+  "studioShared": {
+    "message": "Der Spitzname und die Toneinstellungen gelten für alle Assistenten.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioMore": {
+    "message": "Weitere Optionen",
+    "description": "Settings studio control or explanation."
+  },
+  "helpAndAbout": {
+    "message": "Hilfe & Info",
+    "description": "Settings studio control or explanation."
+  },
+  "darkTheme": {
+    "message": "Dunkles Design",
+    "description": "Settings studio control or explanation."
+  },
+  "studioClose": {
+    "message": "Schließen",
+    "description": "Settings studio control or explanation."
+  },
+  "studioSignedIn": {
+    "message": "Du bist angemeldet.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioEveryday": {
+    "message": "Standard",
+    "description": "Settings studio control or explanation."
+  },
+  "studioHD": {
+    "message": "HD",
+    "description": "Settings studio control or explanation."
+  },
+  "studioPinned": {
+    "message": "Angeheftet",
+    "description": "Settings studio control or explanation."
+  },
+  "studioSearch": {
+    "message": "Stimmen suchen",
+    "description": "Settings studio control or explanation."
+  },
+  "studioFindLanguage": {
+    "message": "Sprachen suchen",
+    "description": "Settings studio control or explanation."
+  },
+  "studioNoSample": {
+    "message": "Noch keine Hörprobe",
+    "description": "Settings studio control or explanation."
+  },
+  "studioNoMatches": {
+    "message": "Keine Treffer. Versuche einen anderen Namen.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioCompare": {
+    "message": "Stimmen nach Tonhöhe vergleichen",
+    "description": "Settings studio control or explanation."
+  },
+  "studioListen": {
+    "message": "Beim Chatten zuhören",
+    "description": "Settings studio control or explanation."
+  },
+  "studioRead": {
+    "message": "Im eigenen Tempo lesen",
+    "description": "Settings studio control or explanation."
+  },
+  "studioChatGPT": {
+    "message": "ChatGPT verwendet eine eigene Stimme. Du kannst sie in ChatGPT auswählen.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioTiming": {
+    "message": "Sprechpausen ausprobieren",
+    "description": "Settings studio control or explanation."
+  },
+  "studioBrowse": {
+    "message": "Alle Stimmen ansehen",
+    "description": "Settings studio control or explanation."
+  },
+  "studioQuality": {
+    "message": "Transkriptionsqualität",
+    "description": "Settings studio control or explanation."
+  },
+  "studioBoth": {
+    "message": "Gilt für Diktat und Chat.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioClean": {
+    "message": "Ohne Füllwörter",
+    "description": "Settings studio control or explanation."
+  },
+  "studioSpoken": {
+    "message": "Wie gesprochen",
+    "description": "Settings studio control or explanation."
+  },
+  "recordedExample": {
+    "message": "Hörbeispiel · Englisch",
+    "description": "Settings studio control or explanation."
+  },
+  "studioCancelled": {
+    "message": "Anmeldung abgebrochen. Du kannst es jederzeit erneut versuchen.",
+    "description": "Feedback for sign-in or the current voice selection in Settings."
+  },
+  "studioLoginError": {
+    "message": "Die Anmeldung konnte nicht geöffnet werden. Versuche es erneut.",
+    "description": "Feedback for sign-in or the current voice selection in Settings."
+  },
+  "studioKeep": {
+    "message": "$voice$ behalten",
+    "description": "Feedback for sign-in or the current voice selection in Settings.",
+    "placeholders": {
+      "voice": {
+        "content": "$1",
+        "example": "Paola"
+      }
+    }
+  },
+  "studioConnecting": {
+    "message": "Melde dich im neuen Fenster an. Danach schließt es sich automatisch.",
+    "description": "Settings studio control or explanation."
+  },
   "aboutSayPiSetupGuide": {
     "description": "Link im Tab „Über“, der die Einrichtungshilfe für den ersten Start und den Mikrofontest erneut öffnet.",
     "message": "Einrichtungsanleitung öffnen"

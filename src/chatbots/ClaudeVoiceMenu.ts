@@ -596,8 +596,7 @@ export class ClaudeVoiceMenu extends VoiceSelector {
     // Check if this is a sign-in prompt
     if (menuItem?.dataset?.action === "sign-in") {
       this.toggleMenu(); // Close the menu
-      // Open the extension popup which has the sign-in button (gives users context about the extension before signing in)
-      openSettings();
+      openSettings("account");
       return;
     }
     
