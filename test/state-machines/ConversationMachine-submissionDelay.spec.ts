@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { calculateDelay } from '../../src/TimerModule';
 import { createTestActor } from './support/testActor';
 
 // Mocks needed by ConversationMachine
@@ -47,6 +48,7 @@ vi.mock('../../src/i18n', () => ({
 }));
 
 // Force a deterministic dynamic delay from submissionDelay
+let selectedPause = "natural";
 const fixedDelayMs = 200;
 vi.mock('../../src/TimerModule', () => ({
   calculateDelay: vi.fn(() => fixedDelayMs),
@@ -74,6 +76,7 @@ vi.mock('../../src/prefs/PreferenceModule', () => ({
       getDiscretionaryMode: () => Promise.resolve(false),
       getCachedDiscretionaryMode: () => false,
       getCachedAutoSubmit: () => true,
+      getCachedConversationPause: () => selectedPause,
       getCachedAllowInterruptions: () => true,
       getCachedNickname: () => null,
     }),
@@ -114,6 +117,7 @@ describe('ConversationMachine submissionDelay scheduling', () => {
 
   afterEach(() => {
     try { service?.stop(); } catch {}
+    selectedPause = "natural";
     vi.useRealTimers();
   });
 
@@ -142,6 +146,15 @@ describe('ConversationMachine submissionDelay scheduling', () => {
     vi.advanceTimersByTime(11000);
     expect(service.state.matches('responding')).toBe(true);
   });
+
+  it.each([['short', 4500], ['natural', 7000], ['long', 10000]] as const)(
+    'passes the %s pause to the adaptive delay for a real turn', (mode, budget) => {
+      selectedPause = mode;
+      finishSegment();
+      transcript();
+      expect(vi.mocked(calculateDelay).mock.calls.at(-1)?.[3]).toBe(budget);
+    },
+  );
 
   it('handles a misfire while transcription is still in flight', () => {
     finishSegment();

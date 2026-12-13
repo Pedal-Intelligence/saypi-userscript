@@ -34,12 +34,14 @@ test.describe("settings page visual baselines", () => {
       await expect(panel).toBeVisible();
       await expect(panel.locator(":scope > *").first()).toBeVisible();
 
+      if (tab === "general") await expect(panel.locator(".voice-tile").first()).toBeVisible();
       await expect(page).toHaveScreenshot(`settings-${tab}.png`, {
         fullPage: true,
         animations: "disabled",
         // Layout/styling diff only — not live, environment-dependent data.
         mask: [
-          page.locator("#profile"), // auth / profile status
+          page.locator("#profile-name"),
+          page.locator("#auth-button"),
           page.locator("#premium-status"), // TTS/STT quota + premium tier (network)
           page.locator("#application-status"), // status-service ping (network)
         ],

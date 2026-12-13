@@ -40,31 +40,39 @@ export interface MicTestWiringOptions {
   durationMs?: number;
 }
 
-async function defaultAcquire(): Promise<MicSource> {
+export async function acquireMicSource(): Promise<MicSource> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const Ctx: typeof AudioContext =
     window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const ctx = new Ctx();
-  const source = ctx.createMediaStreamSource(stream);
-  const analyser = ctx.createAnalyser();
-  analyser.fftSize = 1024;
-  source.connect(analyser);
-  const data = new Float32Array(analyser.fftSize);
-  return {
-    readLevel: () => {
-      analyser.getFloatTimeDomainData(data);
-      return computeRms(data);
-    },
-    release: () => {
-      try {
-        source.disconnect();
-      } catch {
-        /* ignore */
-      }
-      stream.getTracks().forEach((t) => t.stop());
-      void ctx.close();
-    },
-  };
+  let context: AudioContext | undefined;
+  try {
+    const ctx = new Ctx();
+    context = ctx;
+    const source = ctx.createMediaStreamSource(stream);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    source.connect(analyser);
+    const data = new Float32Array(analyser.fftSize);
+    return {
+      readLevel: () => {
+        analyser.getFloatTimeDomainData(data);
+        return computeRms(data);
+      },
+      release: () => {
+        try {
+          source.disconnect();
+        } catch {
+          /* ignore */
+        }
+        stream.getTracks().forEach((t) => t.stop());
+        void ctx.close();
+      },
+    };
+  } catch (error) {
+    stream.getTracks().forEach(track => track.stop());
+    void context?.close();
+    throw error;
+  }
 }
 
 /**
@@ -83,7 +91,7 @@ export function micTestOutcomeKey(result: MicMeterResult): string {
 
 /** Attaches click handling to the mic-test button. Returns a disposer. */
 export function wireMicTest(els: MicTestElements, opts: MicTestWiringOptions): () => void {
-  const acquire = opts.acquire ?? defaultAcquire;
+  const acquire = opts.acquire ?? acquireMicSource;
   const schedule = opts.schedule ?? ((cb) => requestAnimationFrame(cb));
   const cancel = opts.cancel ?? ((h) => cancelAnimationFrame(h));
   const now = opts.now ?? (() => performance.now());

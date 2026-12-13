@@ -28,8 +28,8 @@ import "../../src/popup/status.css";
 import "../../src/popup/preferences.css";
 import "../../src/popup/usage.css";
 import "../../src/popup/beta.css";
-import "../../src/popup/tabs.css";
 import "./styles/global.css";
+import { openConversation } from "./conversation/Conversation";
 
 console.info("[Settings] Initializing");
 
@@ -119,7 +119,10 @@ class SettingsApp {
       // Deep link is best-effort; fall back to the last-viewed tab
     }
 
-    // Load only the initial tab
+    if (!this.tabs.has(initialTab)) initialTab = "general";
+    // Both halves of Conversation use the existing, wired preferences.
+    await this.loadTab("general");
+    await this.loadTab("chat");
     await this.loadTab(initialTab);
 
     // Initialize tab navigator (adds icons to tab buttons)
@@ -129,6 +132,12 @@ class SettingsApp {
 
     // Select initial tab
     this.navigator.selectTab(initialTab);
+
+    document.querySelector("#privacy-link")?.addEventListener("click", () => {
+      this.navigator.selectTab("general");
+      document.getElementById("share-data")?.focus({ preventScroll: true });
+      document.getElementById("analytics-consent-preference-item")?.scrollIntoView({ block: "center" });
+    });
 
     // Apply i18n after initial tab is loaded
     replaceI18n();
@@ -168,6 +177,8 @@ class SettingsApp {
     }
   }
 
+  private closeConversation?: () => void;
+
   private async switchToTab(tabId: string): Promise<void> {
     // Tell the tab we are leaving before we show the next one. Tabs are never
     // destroyed here — they stay mounted for the life of the page — so this is
@@ -181,9 +192,17 @@ class SettingsApp {
         console.warn(`[Settings] ${this.activeTabId} tab failed to hide:`, error);
       }
     }
+    if (tabId !== "general") {
+      this.closeConversation?.();
+      this.closeConversation = undefined;
+    } else {
+      this.closeConversation ??= openConversation();
+    }
+    window.scrollTo(0, 0);
     this.activeTabId = tabId;
     // Load tab on-demand when user switches to it
     await this.loadTab(tabId);
+    if (this.activeTabId !== tabId) return;
     // …and only now tell it that it is the tab on screen. After loadTab,
     // because a tab visited for the first time has no DOM until then; guarded
     // for the same reason as onHidden, because a tab that cannot greet the

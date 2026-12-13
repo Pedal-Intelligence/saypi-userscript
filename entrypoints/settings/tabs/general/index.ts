@@ -137,6 +137,7 @@ export class GeneralTab implements TabController {
 
     const show = (value: number) => {
       input.value = String(value);
+      input.style.setProperty("--filled", ((value - Number(input.min)) / (Number(input.max) - Number(input.min))) * 100 + "%");
       if (readout) readout.textContent = format(value);
     };
 
@@ -144,7 +145,7 @@ export class GeneralTab implements TabController {
 
     // Live feedback while dragging; storage only settles on release.
     input.addEventListener('input', () => {
-      if (readout) readout.textContent = format(resolve(input.value));
+      show(resolve(input.value));
     });
 
     input.addEventListener('change', async () => {

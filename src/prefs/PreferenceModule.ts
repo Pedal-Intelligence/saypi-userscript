@@ -1,3 +1,4 @@
+import { resolvePause, type Pause } from "../conversationPause";
 import { config } from "../ConfigModule";
 import { SpeechSynthesisModule } from "../tts/SpeechSynthesisModule";
 import EventBus from "../events/EventBus";
@@ -37,7 +38,7 @@ const LOCAL_STORAGE_KEYS = [
   "prefer", "language", "discretionaryMode", "nickname",
   "autoSubmit", "allowInterruptions", "soundEffects", "theme",
   "shareData", "voiceId", VOICE_PREFERENCES_KEY, "enableTTS", "vadStatusIndicatorEnabled", "removeFillerWords",
-  "autoReadAloudChatGPT", "quietMode", "ttsPlaybackRate", "ttsVolume"
+  "autoReadAloudChatGPT", "quietMode", "ttsPlaybackRate", "ttsVolume", "conversationPause"
 ];
 
 // Add a flag to mark that sync-to-local migration has completed
@@ -140,6 +141,9 @@ class UserPreferenceModule {
     this.getStoredValue("autoSubmit", true, 'local').then((value) => {
       this.cache.setCachedValue("autoSubmit", value);
       EventBus.emit("userPreferenceChanged", { autoSubmit: value });
+    });
+    this.getStoredValue("conversationPause", "natural", "local").then((value) => {
+      this.cache.setCachedValue("conversationPause", resolvePause(value));
     });
     this.getStoredValue("allowInterruptions", true, 'local').then((value) => {
       this.cache.setCachedValue("allowInterruptions", value);
@@ -516,6 +520,9 @@ class UserPreferenceModule {
                     eventData = { ttsPlaybackRate: rate };
                     break;
                   }
+                  case "conversationPause":
+                    this.cache.setCachedValue("conversationPause", resolvePause(newValue));
+                    continue;
                   case "ttsVolume": {
                     const level = resolveTtsVolumeLevel(newValue);
                     this.cache.setCachedValue("ttsVolume", level);
@@ -1131,6 +1138,10 @@ class UserPreferenceModule {
 
   public getCachedAutoSubmit(): boolean {
     return this.cache.getCachedValue("autoSubmit", true);
+  }
+
+  public getCachedConversationPause(): Pause {
+    return resolvePause(this.cache.getCachedValue("conversationPause", "natural"));
   }
 
   public getCachedAllowInterruptions(): boolean {

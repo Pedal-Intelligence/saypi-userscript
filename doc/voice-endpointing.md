@@ -17,7 +17,16 @@ Timing Model
   promptly. (#521 — the original formula was proportional to p, which the server-side
   endpointing eval (#519) showed cut users off on exactly the utterances the model had
   flagged as unfinished.)
-- `maxDelay` currently 7000 ms; `MIN_INITIAL_DELAY_MS` currently 500 ms (a grace window
+- The Conversation page lets someone who often pauses mid-thought choose Long,
+  or choose Short for quicker turns. The local `conversationPause` preference
+  sets the upper limit for the next turn across chat hosts. Short allows 4500 ms,
+  Natural keeps the 7000 ms default and Long allows 10000 ms. Dictation has its
+  own timing. Changing the limit leaves the existing submission guards intact.
+- The example uses a completion score of 0.7 and a tempo of 0.5. Practice uses
+  the same example delay after the mic goes quiet. Only the sound level is read
+  locally. It plays a fixed reply and stops within 20 seconds, or earlier on
+  cancellation or tab change. No practice audio goes to transcription or chat.
+- `MIN_INITIAL_DELAY_MS` currently 500 ms (a grace window
   against an overconfident score when transcription returns faster than the floor).
   - `pFinishedSpeaking` absent means no signal → treated as 0 (maximum patience).
   - `tempo` defaults to 0 (neutral); both inputs are clamped to [0,1] inside calculateDelay.

@@ -154,7 +154,8 @@ export interface VoiceStudioDeps {
      * the print has not resolved yet — a level match must never delay the
      * audio.
      */
-    gain?: number
+    gain?: number,
+    rate?: number
   ): void;
   /**
    * Walk a whole queue of clips at the sequencer's beat — `▶ Play all`
@@ -257,7 +258,21 @@ function auditionThrough(
 
 // The settings page runs outside any host tab, so every preference call MUST
 // carry an explicit chatbot id — the no-arg default resolves to "web" here.
-function defaultDeps(): VoiceStudioDeps {
+export async function fetchStudio(deps: VoiceStudioDeps, host: VoiceHostId): Promise<HostStudioData> {
+  let failed = false;
+  const [voices, current, overlay, saved] = await Promise.all([
+    deps.getVoices(host).catch(() => {
+      failed = true;
+      return [] as SpeechSynthesisVoiceRemote[];
+    }),
+    deps.getVoice(host).catch(() => null),
+    deps.loadPins(host).catch(() => null),
+    deps.hasVoice?.(host).catch(() => false) ?? Promise.resolve(false),
+  ]);
+  return { voices, current, overlay, failed, unavailable: saved && !current };
+}
+
+export function voiceStudioDeps(): VoiceStudioDeps {
   const speech = SpeechSynthesisModule.getInstance();
   // The TTS module keys its voice cache on who is signed in — and decides
   // whether to fetch a catalog at all — and on this page the JwtManager
@@ -286,10 +301,10 @@ function defaultDeps(): VoiceStudioDeps {
     onAuthChange: (fn) => onSettingsAuthChange(fn),
     // A single audition IS a one-item sequence — same queue, same beat, same
     // cancellation — so both entry points are this one call.
-    playPreview: (voice, onState, gain = 1) => {
+    playPreview: (voice, onState, gain = 1, rate = 1) => {
       if (!voice.sample_url) return;
       auditionThrough(
-        [{ voiceId: voice.id, url: voice.sample_url, gain }],
+        [{ voiceId: voice.id, url: voice.sample_url, gain, rate }],
         onState
       );
     },
@@ -360,6 +375,7 @@ export class VoicesController {
   private readonly injectedDeps?: VoiceStudioDeps;
   private renderToken = 0;
   private activeHost: VoiceHostId;
+  private followHost = false;
   private body: HTMLElement | null = null;
   /** The last audition snapshot — the rail's only playback truth. */
   private auditionState: AuditionState = IDLE_AUDITION;
@@ -548,7 +564,7 @@ export class VoicesController {
 
   async init(): Promise<void> {
     // Resolved lazily so constructing the controller is side-effect-free.
-    this.deps = this.injectedDeps ?? defaultDeps();
+    this.deps = this.injectedDeps ?? voiceStudioDeps();
     const studio = this.container.querySelector<HTMLElement>("#voice-studio");
     if (!studio) return;
     this.mountSwitcher();
@@ -616,6 +632,8 @@ export class VoicesController {
    * `focusedVoiceId` survives.
    */
   onShown(): void {
+    if (this.followHost) this.showHost(resolveInitialHost());
+    this.followHost = true;
     this.wantsRailFocus = true;
     this.claimRailFocus();
     void this.refreshCurrentVoice();
@@ -851,7 +869,7 @@ export class VoicesController {
     const epoch = this.dataEpoch;
     let inFlight = this.loading.get(host);
     if (!inFlight) {
-      inFlight = this.fetchHost(host);
+      inFlight = fetchStudio(this.deps, host);
       this.loading.set(host, inFlight);
     }
     const data = await inFlight;
@@ -863,20 +881,6 @@ export class VoicesController {
     this.loading.delete(host);
     this.cache.set(host, data);
     return data;
-  }
-
-  private async fetchHost(host: VoiceHostId): Promise<HostStudioData> {
-    let failed = false;
-    const [voices, current, overlay, saved] = await Promise.all([
-      this.deps.getVoices(host).catch(() => {
-        failed = true;
-        return [] as SpeechSynthesisVoiceRemote[];
-      }),
-      this.deps.getVoice(host).catch(() => null),
-      this.deps.loadPins(host).catch(() => null),
-      this.deps.hasVoice?.(host).catch(() => false) ?? Promise.resolve(false),
-    ]);
-    return { voices, current, overlay, failed, unavailable: saved && !current };
   }
 
   // --- painting -------------------------------------------------------------
