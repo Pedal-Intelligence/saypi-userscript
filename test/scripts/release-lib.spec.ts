@@ -297,6 +297,9 @@ describe("renderPacket", () => {
       summary: { total: 3, userFacing: [1, 2], internalCount: 1 },
     });
     expect(md).toContain("# Say, Pi — submission packet v1.11.0");
+    expect(md).toContain("explicit founder approval for this version and the intended stores");
+    expect(md).toContain("A build request alone stops at verification");
+    expect(md).not.toContain("not an agent's");
     expect(md).toContain("We made voice chat more reliable.");
     expect(md).toContain("Chrome Web Store");
     expect(md).toContain("dist/saypi.chrome.zip");
