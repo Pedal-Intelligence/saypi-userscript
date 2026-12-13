@@ -72,8 +72,12 @@ export default class EventModule {
     [
       PI_THINKING,
       PI_WRITING,
+      "saypi:tts:tool-use:start",
+      "saypi:tts:tool-use:end",
       PI_STOPPED_WRITING,
       PI_SPEAKING,
+      "saypi:playbackWaiting",
+      "saypi:playbackResumed",
       PI_STOPPED_SPEAKING,
       PI_FINISHED_SPEAKING,
       END_CALL,

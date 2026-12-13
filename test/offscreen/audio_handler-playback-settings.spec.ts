@@ -89,6 +89,16 @@ describe("offscreen AUDIO_LOAD_REQUEST playback settings", () => {
     writes.length = 0;
   });
 
+  it("forwards loading, starvation and actual playback to the owning tab", () => {
+    load({ url: "https://example.com/stream", autoPlay: false }, 22);
+    for (const name of ["loadstart", "waiting", "playing"]) {
+      audioEl.dispatchEvent(new Event(name));
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(expect.objectContaining({
+        type: "AUDIO_" + name.toUpperCase(), targetTabId: 22,
+      }));
+    }
+  });
+
   it("applies the requested speed, after the src", () => {
     load({ url: "https://example.com/a.mp3", autoPlay: false, playbackRate: 1.5 });
 

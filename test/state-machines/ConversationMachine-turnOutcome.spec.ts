@@ -258,6 +258,7 @@ describe('ConversationMachine: turn-outcome emission', () => {
 
     // And the resumed turn does not emit a second time when TTS later starts.
     service.send({ type: 'saypi:userStoppedSpeaking', duration: 100 });
+    service.send('saypi:piSpeaking');
     expect(postTurnOutcomeMock).toHaveBeenCalledTimes(1);
   });
 

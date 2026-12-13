@@ -131,6 +131,15 @@ describe("Pi native player lifecycle", () => {
     EventBus.emit("audio:offscreen:loadstart", { source });
     EventBus.emit("audio:offscreen:loadedmetadata", {});
     EventBus.emit("audio:offscreen:play", { source });
+    expect(actor.state.matches({ loaded: "ready" })).toBe(true);
+    EventBus.emit("audio:offscreen:playing", { source });
+    const gap = vi.fn(), resume = vi.fn();
+    EventBus.on("saypi:playbackWaiting", gap);
+    EventBus.on("saypi:playbackResumed", resume);
+    EventBus.emit("audio:offscreen:waiting", {});
+    expect(gap).toHaveBeenCalledOnce();
+    EventBus.emit("audio:offscreen:playing", { source });
+    expect(resume).toHaveBeenCalledOnce();
     expect(actor.state.matches({ loaded: "playing" })).toBe(true);
   });
 
@@ -147,10 +156,23 @@ describe("Pi native player lifecycle", () => {
     EventBus.emit("audio:offscreen:loadstart", { source });
     EventBus.emit("audio:offscreen:loadedmetadata", {});
     EventBus.emit("audio:offscreen:play", { source });
+    expect(actor.state.matches({ loaded: "ready" })).toBe(true);
+    EventBus.emit("audio:offscreen:playing", { source });
     audio.applyAudioSelection({ provider: audioProviders.Pi, voice: null }, { nativeVoiceRequested: true });
     expect(audio.offscreenBridge.stopAudio).toHaveBeenCalledTimes(1);
     await Promise.resolve(); expect(native.play).not.toHaveBeenCalled();
     stopped(); await vi.waitFor(() => expect(native.play).toHaveBeenCalledTimes(1));
+  });
+
+  it("waits for playback when a retained native reply is starved", async () => {
+    vi.spyOn(piAutoRead, "setAudioOutputEnabled").mockResolvedValue(undefined);
+    const native = audio.audioElement;
+    Object.defineProperties(native, { readyState: { value: 2 }, paused: { value: false } });
+    audio.applyAudioSelection({ provider: audioProviders.Pi, voice: null }, { nativeVoiceRequested: true });
+    await vi.waitFor(() => expect(audio.nativeRestoreRequest).toBeNull());
+    expect(actor.state.matches({ loaded: "ready" })).toBe(true);
+    native.dispatchEvent(new Event("playing"));
+    expect(actor.state.matches({ loaded: "playing" })).toBe(true);
   });
 
   it("holds an already-playing native reply silent until offscreen stop finishes", async () => {

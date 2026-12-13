@@ -5,9 +5,11 @@ export type ConversationSnapshot = Pick<ReturnType<typeof service.conversationAc
 export function phaseFor(state: ConversationSnapshot) {
   // Speaking and converting are parallel states. Prefer the live utterance.
   if (state.matches({ listening: { recording: "userSpeaking" } })) return "user";
+  if (state.matches({ responding: { piSpeaking: "buffering" } })) return "thinking";
   if (state.matches({ responding: "piSpeaking" })) return "pi";
   if (state.matches({ listening: { converting: "transcribing" } })) return "transcribing";
   if (state.matches({ responding: "piThinking" })) return "thinking";
+  if (state.matches({ responding: { piWriting: "toolUse" } })) return "thinking";
   if (state.matches({ responding: "piWriting" })) return "writing";
   if (state.matches("callStarting")) return "connecting";
   if (state.matches({ responding: "userInterrupting" })) return "interrupting";
