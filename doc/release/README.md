@@ -6,24 +6,29 @@ versioned build. It backs the local `release-extension` Claude skill
 (`.claude/skills/release-extension/SKILL.md`, gitignored like all `.claude/` skills) — but
 this doc, the scripts, and the config are tracked so the machinery is shared and CI-tested.
 
-Design rationale: [`doc/specs/2026-06-20-release-extension-skill-design.md`](specs/2026-06-20-release-extension-skill-design.md).
+Design rationale: [`doc/specs/2026-06-20-release-extension-skill-design.md`](../specs/2026-06-20-release-extension-skill-design.md).
 
-## ⛔ Release is founder-only
+## Who can run a release
 
-Per [`AGENTS.md`](../../AGENTS.md): a release is effectively **irreversible once users
-auto-update**, and store-submission plumbing is founder-gated.
+On 2026-12-13 the founder [delegated production builds](../../AGENTS.md). An agent
+can take an approved release through packaging and verification without asking
+Ross to run a terminal command. This replaces the earlier manual build step in
+local copies of the release skill.
 
-- **Never autonomous.** Run the read-only steps (`preflight`, `plan`, `packet`) and draft
-  copy freely, but **stop at the first mutating/outward gate** and hand off to the founder.
-- The tooling **never loads `.env.production`**, bumps, builds, tags, pushes, or submits
-  without the founder. `bump`/`build`/`tag`/`finalize` refuse to run without `--yes`.
-- **When the founder directs a release in-session** ("publish v1.x to the stores"), the
-  division of labour that v1.13.0 and v1.14.0 settled on is: the **founder runs exactly one
-  command — `release:build -- --yes`** (the only step that loads `.env.production`); the
-  agent runs everything else (`bump`, notes, packet, `submit` per store, then `tag` +
-  `finalize` on a **separate** "close out" go-ahead). `submit` reads only the gitignored
-  `.env.publish` (store API keys) so it sits inside the credentials boundary. See
-  "Agent-session gotchas" below for the two traps that cost time on v1.14.0.
+- **Preparation** includes read-only checks, draft notes and a submission packet.
+- **Build approval** lets an agent run the standard production build and verify it.
+  Work from clean, reviewed `main` in the primary checkout. Keep private values out
+  of the conversation, build logs, worktrees, client packages and source archive.
+  Never open or source secret files, including to diagnose a failure. Only approved
+  tools may consume their designated settings. Stop and report failed checks or an
+  execution denial.
+- **A full release request** covers the approved version PR, build, verification
+  and submission to the authorized stores. Review the rollback checklist first.
+  A build-only request ends with the verified packages. Incident submissions and
+  unpublishing stay with the founder. Store submission can lead
+  to automatic publication, so confirm the intended version before sending.
+- **Close-out** still requires a separate go-ahead for tagging and finalization.
+  All changes reach `main` through reviewed PRs. Never push directly to `main`.
 - **Shipped something bad?** The reverse path is
   [`doc/release/incident-response.md`](incident-response.md) — server-side kill-switch
   first, expedited patch second; escalate to the founder immediately.
@@ -54,16 +59,16 @@ auto-update**, and store-submission plumbing is founder-gated.
 node scripts/release.mjs preflight              # read-only: repo/tooling/version state
 node scripts/release.mjs plan [--save]          # read-only: derive version + changelog digest
 node scripts/release.mjs packet [--version X]   # write dist/submission-packet-v<x>.md
-node scripts/release.mjs bump [version] --yes   # founder: set package.json version (no tag)
-node scripts/release.mjs build --yes            # founder: build + package all stores (.env.production)
-node scripts/release.mjs tag [version] --yes    # founder: create the release tag (local, main only)
-node scripts/release.mjs finalize [version] --yes  # founder: push commit + tag (main only)
+node scripts/release.mjs bump [version] --yes   # approved version in a PR (no tag)
+node scripts/release.mjs build --yes            # approved production build and verification
+node scripts/release.mjs tag [version] --yes    # separate close-out approval (local, main only)
+node scripts/release.mjs finalize [version] --yes  # founder close-out only, see step 6
 ```
 
 Every command has a first-class npm alias (`npm run release:<cmd>`) for discoverability —
-`npm run` lists them. The safe three run directly; the gated four need the `--yes` flag
+`npm run` lists them. Mutating commands require the `--yes` flag
 passed through, e.g. `npm run release:bump -- 1.11.0 --yes`, `npm run release:build -- --yes`
-(running them without `--yes` just prints the founder-only gate notice):
+(running them without `--yes` just prints the approval notice):
 
 ```
 npm run release:preflight                  # = node scripts/release.mjs preflight
@@ -75,13 +80,13 @@ npm run release:verify                     # = … verify  (re-check the built c
 npm run release:tag -- <version> --yes     # = … tag <version> --yes
 npm run release:finalize -- <version> --yes  # = … finalize <version> --yes
 npm run release:submit -- <store> --dry-run  # ⛔ #412: auth-check a store's publishing API
-npm run release:submit -- <store> --yes      # ⛔ #412: headless API submission (founder-only)
+npm run release:submit -- <store> --yes      # ⛔ #412: API submission after release approval
 npm run release:status                       # read-only: review/publish status per store (#529)
 npm run release:freshness                    # read-only: publishing-credential health per store (#534)
 ```
 
-Run from the **main checkout on `main`** — a real release is cut from main and the build
-needs `.env.production`, which is never copied into a worktree.
+Run preflight, packaging and submission from the **main checkout on `main`**.
+Use an isolated worktree for the version PR. Keep production files out of worktrees.
 
 ## Runbook
 
@@ -91,32 +96,49 @@ needs `.env.production`, which is never copied into a worktree.
 green, **every store-listing URL answers a clean 200** (probed 3× from `stores.json` →
 `listingUrls`; Chrome validates them at publish time and fails with an opaque error
 otherwise — v1.14.0's intermittent 404 on the support URL), and prints the version state. Resolve anything blocking first.
+Some checks only warn. Independently confirm the branch, clean tree, remote parity
+and green CI for the intended revision. Record `git rev-parse HEAD` before building.
 
 ### 1. Decide the version ⛔
 `node scripts/release.mjs plan`. Derives the version from the **published baseline + the
 payload** (never trusting `package.json` blindly — see `version-policy.md`) and prints the
 changelog digest. **Present the version + reasoning to the founder; get a yes** (or override).
-Then founder-run `node scripts/release.mjs bump <version> --yes` (sets `package.json` +
-lockfile, no tag). Reconcile the stale root `manifest.json` if it drifts (legacy, unused by
-the WXT build). Commit the bump.
+Prepare notes as described in step 3. For an approved version, run `npm run release:bump -- <version> --yes` in the
+version worktree and align the legacy root manifest. Merge through the normal PR
+gate. Fast-forward the clean main checkout and repeat preflight before packaging.
 
-### 2. Build & package ⛔ (founder, loads `.env.production`)
-`node scripts/release.mjs build --yes` → **clears stale `.output`/`dist`/`source-code.zip`**,
-prints what/where it's building, runs `package-extension.sh chrome edge firefox` +
-`source-archive` → `dist/saypi.chrome.zip`, `dist/saypi.edge.zip`, `dist/saypi.firefox.xpi`,
-`source-code.zip`, then **auto-verifies** them and **fails the build** if anything is off.
-The verification (also runnable standalone via `release:verify`) checks: the version *inside
-each archive* matches the target (catches stale builds), Edge≡Chrome, the Firefox MV2 manifest
-+ gecko id, **no dev-only `downloads`**, **no secrets in the source zip**, and **permission-set
-drift** (would have caught the missing `alarms`/`identity`). This codifies the manual checks
-from the 1.11.0 wet run — see `scripts/release-lib.mjs` (`checkChromeManifest` etc.).
+### 2. Build and verify the approved version
 
-### 3. Draft the "what's new" ⛔ (to apply)
-`node scripts/release.mjs plan --save` writes the factual digest to
-`dist/release-notes-draft-v<x>.md`. Rewrite the **user-facing** items in brand voice
-(`brand-voice.md`) into **`_locales/en/release_notes.txt`**; get founder approval. Only AMO
-shows this to users; Chrome/Edge have no changelog field. Translate other locales only on
-request (`tools/i18n/i18n-translate-release-text.py`).
+Check that the primary checkout is clean, on the approved `main` revision, and that
+the version matches the decision. User approval of the release covers this step.
+Use `npm run release:build -- --version <version> --yes` with that exact version.
+The build process handles its own configuration. Treat every value bundled into
+the extension as public. A source archive filename check alone cannot establish
+that compiled JavaScript contains no secrets. A production build must never put
+private keys into client code.
+
+**Analytics check.** The 1.17.0 version bump still has a build validator requiring
+`VITE_GA_API_SECRET` and a client-side analytics service that uses it. Google
+[requires that value to stay private](https://developers.google.com/analytics/devguides/collection/protocol/ga4/sending-events).
+While that path is active, hold production packaging and distribution. Use a
+reviewed build path that excludes private inputs and verify it with synthetic
+settings. Never use a real secret to test this. The grant to run a build does
+not certify that a particular revision is ready to ship.
+
+The command clears generated files in `.output`, `dist` and `source-code.zip`.
+It runs `package-extension.sh chrome edge firefox` and `npm run source-archive`.
+It then verifies the version inside each archive, Chrome and Edge byte equality,
+Firefox's manifest and extension ID, permission drift and known environment
+filenames in the source archive. Check the source archive against the approved
+commit before uploading. See `scripts/release-lib.mjs` for the exact checks.
+
+### 3. Check release notes
+
+Prepare the copy before the build. Run `npm run release:plan -- --save` and use
+the digest with [the voice guide](brand-voice.md) to draft
+`_locales/en/release_notes.txt` for founder approval. Include any changes in a PR
+before packaging so the source archive matches the release. Only AMO displays
+per-version notes. Translate other locales on request.
 
 ### 4. Generate the submission packet
 `node scripts/release.mjs packet` → `dist/submission-packet-v<x>.md`: one section per store
@@ -126,7 +148,7 @@ click-by-click checklist (driven by `stores.json`). The packet opens with a rele
 neutralizable server-side or its residual risk explicitly accepted —
 per [`kill-switch-policy.md`](kill-switch-policy.md). Work it before submitting anywhere.
 
-### 5. Submit (founder, per store) ⛔
+### 5. Submit to the approved stores
 Work the packet top to bottom — **Chrome → Edge → Firefox**, one versioned build, same day.
 Detail + gotchas in `chrome-web-store.md`, `edge-addons.md`, `firefox-amo.md`. Key reminders:
 - **Chrome/Edge have no "what's new" field**; **AMO does** (paste the release notes there).
@@ -137,11 +159,12 @@ Detail + gotchas in `chrome-web-store.md`, `edge-addons.md`, `firefox-amo.md`. K
   the onnxruntime `eval` warning is non-blocking (and should no longer appear since the
   onnxruntime-web 1.30 upgrade, #655).
 
-**Or — headless via the publishing APIs (#412).** Once credentials are provisioned (one-time, per
-`publishing-credentials.md`), skip the dashboards entirely: `release:submit -- <store> --dry-run`
-to auth-check, then `release:submit -- <store> --yes` to upload + submit via each store's API
-(CWS V2 / Edge v1.1 / AMO `web-ext sign`). Founder-only and irreversible. This is the long-term
-"one-button" path; the manual packet above remains the fallback and for any listing-copy changes.
+**Publishing APIs.** With [publishing credentials](publishing-credentials.md)
+provisioned, run `npm run release:submit -- <store> --dry-run` to check readiness.
+Only after the founder explicitly approves publication of this version to the
+intended stores may the agent run `npm run release:submit -- <store> --yes`.
+Follow the Edge configuration instructions below when applicable. Use the
+manual packet for listing changes and as a fallback.
 
 **Guards on `submit` (v1.14.0 lessons):** it refuses to run off `main` or from a linked
 worktree, re-runs the artifact verification against the target version before uploading,
@@ -149,25 +172,30 @@ and probes the listing URLs. The Edge status poll retries transient network erro
 it still can't confirm, says so explicitly (the operation may have succeeded — poll it before
 re-submitting, or Edge answers `InProgressSubmission`). Issue #628.
 
-### Agent-session gotchas
-- **`!`-prefixed founder commands run in the agent's shell cwd.** If the agent has `cd`'d
-  into a `.worktrees/<task>/` checkout (to build a side PR mid-release), the founder's
-  `! npm run release:submit -- edge --yes` runs there: wrong version, no `.env.publish`. The
-  agent must `cd` back to the repo root before handing over a command; `submit` now also
-  refuses to run from a worktree.
-- **The auto-mode classifier blocks gated commands when they're compound.** A plain
-  `npm run release:submit -- chrome --yes` matches the `Bash(npm run *)` allow rule; the
-  same command piped to `| tail` or chained with `&&` does not, and the classifier then
-  refuses it as store-publishing plumbing. Run gated release commands bare, one per shell
-  call.
+### Store checks and retries
 
-### 6. Finalize ⛔ (founder)
-After all stores are submitted: `node scripts/release.mjs tag <version> --yes` then
-`finalize <version> --yes`. `tag` resolves the **actual release commit** (the `Version bump
-to v<x>` commit whose package.json matches) and tags *that* — not `HEAD`, which concurrent
-merges may have moved past — and refuses if it can't find a matching commit. `finalize` pushes
-origin/main + the tag, then **cuts the GitHub release** from `_locales/en/release_notes.txt`
-(pass `--no-gh-release` to skip; refine the release title/body on GitHub afterward).
+Use the primary checkout for every store. When the rotated Edge key is provided
+in the gitignored `.env.publish.edge`, use the same configuration for the status
+check, dry run and authorized submission. The default configuration alone may
+still carry an older key. The release tool gives the process environment priority.
+Never display credentials or merge files by hand.
+
+```sh
+node --env-file=.env.publish.edge scripts/store-status.mjs
+node --env-file=.env.publish.edge scripts/release.mjs submit edge --dry-run
+```
+
+For an approved Edge submission replace `--dry-run` with `--yes` after verification.
+If a store times out after upload, check its status before trying again.
+
+### 6. Finalize with separate founder approval
+After all stores are submitted and the founder authorizes close-out, verify the
+recorded build commit. The `tag` command prefers a matching version-bump commit
+and can fall back to `HEAD` with the same package version. Later changes can make
+either choice wrong. Check the target against the recorded commit before tagging,
+then verify the local tag resolves to it before publication. Stop on a mismatch.
+Only the founder runs the existing `finalize` command because it pushes `main`
+along with the tag and can publish a GitHub release from the English notes.
 
 ## Checking review status (read-only, any time) — #529
 

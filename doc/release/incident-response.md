@@ -43,5 +43,5 @@ must itself pass store review.
   needed. **Interrupt the founder immediately** — a live user-facing incident is
   squarely inside the escalation list ("anything risking customer trust"); never
   batch it into a session handoff.
-- **Founder:** all store submissions and any unpublish decision, per the
-  constitution (`AGENTS.md` — Release is founder-only).
+- **Founder:** all incident store submissions and any unpublish decision.
+  The build delegation in [AGENTS.md](../../AGENTS.md) preserves these decisions.
