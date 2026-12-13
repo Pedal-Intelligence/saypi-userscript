@@ -386,7 +386,7 @@
     "message": "Kliknutím rozbaľte"
   },
   "analyticsPurpose": {
-    "message": "Pomôžte nám skrátiť oneskorenia zdieľaním náhodného ID a údajov o používaní, ako je jazyk a dĺžka hovoru, so službou Google Analytics. Zvuk ani text správ sa nezdieľajú."
+    "message": "V tejto verzii je Google Analytics pozastavený. Vašu voľbu si zapamätáme."
   },
   "analyticsLoadError": {
     "message": "Vašu voľbu sa nepodarilo načítať. Znova načítajte nastavenia."

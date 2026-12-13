@@ -25,7 +25,7 @@ Say, Pi is a three-tier system that enhances AI chat experiences with sophistica
 │  ├─ Content Script: Voice UI, chatbot integration           │
 │  ├─ Service Worker: Auth, messaging, lifecycle management   │
 │  ├─ Offscreen Documents: Audio processing under strict CSP  │
-│  └─ Modern Stack: TypeScript, XState, Webpack, WXT          │
+│  └─ Modern Stack: TypeScript, XState, Vite, WXT             │
 │                                                             │
 └─────────────────────────────────────────────────────────────┘
                             ↕
@@ -212,9 +212,9 @@ git clone <repository>
 cd saypi-userscript
 npm install
 
-# Set up environment (copy and edit)
+# Provision Python 3.11 for ONNX and configure local development
+npm run setup:python
 cp .env.example .env
-cp .env.production.example .env.production
 
 # Start development server with hot reload
 npm run dev                # Chrome (default)
@@ -222,7 +222,7 @@ npm run dev:firefox        # Firefox MV2
 
 # Build for production
 npm run build              # Chrome/Edge
-npm run build:firefox      # Firefox (with packaging)
+npm run build:firefox      # Firefox MV2
 ```
 
 **Environment Management:**
@@ -259,31 +259,20 @@ See [CLAUDE.md](CLAUDE.md) for complete development workflow and build commands.
 
 ### For Mozilla Reviewers
 
-**Build Verification:**
-
-This extension uses Webpack for bundling. To verify the build matches the submitted code:
+Extract `source-code.zip` and run these commands from its root using Node.js 22,
+npm 10 and Python 3.11. The Python setup installs the ONNX tools used to prepare
+the speech detector.
 
 ```bash
-# Install dependencies
-npm install
-
-# Configure environment (copy templates, edit as needed)
-cp .env.example .env
-cp .env.production.example .env.production
-
-# Build extension
-npm run build
-
-# Package for Firefox
-./package-extension.sh firefox
+npm ci
+npm run setup:python
+npm run build:firefox
 ```
 
-**Build Environment:**
-- Node.js v22 LTS (compatible with Mozilla review environment)
-- npm v10
-- See [README:94-136](README.md#L94-L136) for detailed instructions
-
-The `dist/` output matches the submitted XPI exactly. All bundling is deterministic.
+Compare the files in `.output/firefox-mv2/` with the contents of the submitted
+XPI before signing. WXT uses Vite to compile in a temporary directory with the
+public service URLs from `scripts/release-lib.mjs`. No private settings or
+publishing credentials are needed.
 
 ---
 
@@ -320,7 +309,7 @@ npm test                  # All tests (Jest + Vitest)
 npm run test:vitest:watch # Watch mode for rapid iteration
 
 # Environment
-npm run validate:env      # Check .env files (auto-runs before dev/build)
+npm run validate:env      # Check local development settings
 npm run switch            # Toggle local/remote API servers
 ```
 

@@ -386,7 +386,7 @@
     "message": "확장하려면 클릭하십시오"
   },
   "analyticsPurpose": {
-    "message": "지연을 줄이는 데 도움이 되도록 임의의 ID와 언어, 통화 시간 등의 사용 정보를 Google Analytics와 공유합니다. 오디오와 메시지 내용은 제외됩니다."
+    "message": "이 버전에서는 Google Analytics 사용을 일시 중지했습니다. 선택하신 설정은 저장됩니다."
   },
   "analyticsLoadError": {
     "message": "선택 사항을 불러올 수 없습니다. 설정을 새로고침하세요."

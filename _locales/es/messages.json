@@ -386,7 +386,7 @@
     "message": "Haga clic para expandir"
   },
   "analyticsPurpose": {
-    "message": "Ayúdanos a reducir las demoras compartiendo con Google Analytics un identificador aleatorio y datos de uso como el idioma y la duración de las llamadas. No se comparte el audio ni el texto de los mensajes."
+    "message": "Google Analytics está en pausa en esta versión. Recordaremos tu elección."
   },
   "analyticsLoadError": {
     "message": "No pudimos cargar tu elección. Vuelve a cargar los ajustes."

@@ -518,7 +518,7 @@
     "message": "Klicken Sie hier, um zu erweitern"
   },
   "analyticsPurpose": {
-    "message": "Hilf uns, Verzögerungen zu reduzieren. Teile eine zufällige ID und Nutzungsdaten wie Sprache und Gesprächsdauer mit Google Analytics. Audio und Nachrichtentexte werden nicht geteilt."
+    "message": "Google Analytics ist in dieser Version pausiert. Wir merken uns deine Auswahl."
   },
   "analyticsLoadError": {
     "message": "Deine Auswahl konnte nicht geladen werden. Lade die Einstellungen neu."

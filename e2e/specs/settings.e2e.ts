@@ -44,6 +44,7 @@ for (const shareData of [false, true]) {
     await page.locator("#privacy-link").click();
     await expect(toggle).toHaveAccessibleName(/analytics/i);
     await expect(toggle).toHaveAccessibleDescription(/Google Analytics/);
+    await expect(toggle).toHaveAccessibleDescription(/paused/i);
     await page.keyboard.press("Escape");
     await expect(page.locator("#privacy-link")).toBeFocused();
     await page.keyboard.press("Enter");

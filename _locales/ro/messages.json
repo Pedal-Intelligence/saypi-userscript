@@ -386,7 +386,7 @@
     "message": "Faceți clic pentru a extinde"
   },
   "analyticsPurpose": {
-    "message": "Ajută-ne să reducem întârzierile trimițând către Google Analytics un ID aleatoriu și date de utilizare precum limba și durata apelului. Sunetul și textul mesajelor nu sunt incluse."
+    "message": "Google Analytics este întrerupt temporar în această versiune. Vom reține alegerea ta."
   },
   "analyticsLoadError": {
     "message": "Nu am putut încărca opțiunea ta. Reîncarcă setările."

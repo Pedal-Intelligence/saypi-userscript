@@ -386,7 +386,7 @@
     "message": "Kliknite za proširenje"
   },
   "analyticsPurpose": {
-    "message": "Pomozite nam smanjiti kašnjenja dijeljenjem nasumičnog ID-a i podataka o upotrebi kao što su jezik i trajanje poziva s uslugom Google Analytics. Zvuk i tekst poruka ne dijele se."
+    "message": "Google Analytics je pauziran u ovoj verziji. Zapamtit ćemo vaš odabir."
   },
   "analyticsLoadError": {
     "message": "Nije moguće učitati vaš odabir. Ponovno učitajte postavke."

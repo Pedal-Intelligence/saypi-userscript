@@ -17,10 +17,10 @@ Facts current 2026-06-20; sources at the bottom.
 
 ## Source code is MANDATORY for us
 - AMO requires source submission when code is minified/bundled/transpiled — WXT's Vite/Rollup build triggers this.
-- Upload `source-code.zip` (we generate it via `npm run source-archive` = `git archive HEAD`). It ships the **committed human-readable sources** (not the build output), including the **lockfile** (`package-lock.json`) and the repo's `README.md` / `CLAUDE.md` (which carry the build commands). AMO requires build instructions — **restate the exact steps in Notes for Reviewers** (Node ≥22 / npm ≥10, `npm ci && npm run build:firefox`) as the operational source of truth, since the archive has no dedicated build-README at its root.
+- Upload `source-code.zip` (we generate it via `npm run source-archive` = `git archive HEAD`). It ships the **committed human-readable sources** (not the build output), including the **lockfile** (`package-lock.json`) and the repo's `README.md` / `CLAUDE.md` (which carry the build commands). AMO requires build instructions — **restate the exact steps in Notes for Reviewers** (Node 22 / npm 10 / Python 3.11, `npm ci && npm run setup:python && npm run build:firefox`) as the operational source of truth, since the archive has no dedicated build-README at its root.
 - The reviewer **rebuilds from your instructions and diffs against the shipped package — it must match.** Build tools must be open-source and locally runnable.
-- ⚠️ **Reproducibility caveat:** `.env.production` values are baked into the build via `import.meta.env`, so a reviewer cannot reproduce byte-for-byte without them. This is the trickiest part of an AMO release — confirm how it's handled (provide non-secret build-time values / explain in Notes for Reviewers) if the reviewer queries a diff.
-- Default reviewer env: Ubuntu 24.04, **Node 24.x / npm 11.x** — state our `engines` (Node ≥22 / npm ≥10) and the exact command (`npm ci && npm run build:firefox`) in the README/notes.
+- The production compiler uses public URLs from the source archive. No local settings or private keys are required.
+- Default reviewer env: Ubuntu 24.04, **Node 24.x / npm 11.x** — state our `engines` (Node 22 / npm 10 / Python 3.11) and the exact command (`npm ci && npm run setup:python && npm run build:firefox`) in the README/notes.
 
 ## Per-version vs listing-level
 - **Per-version:** Release Notes (user-facing, optional — this is the one store with a real changelog field), Notes for Reviewers (private, optional but recommended), the source archive, compatibility range.

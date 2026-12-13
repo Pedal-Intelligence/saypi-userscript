@@ -386,7 +386,7 @@
     "message": "Genişletmek için tıklayın"
   },
   "analyticsPurpose": {
-    "message": "Rastgele bir kimliği ve dil, arama süresi gibi kullanım bilgilerini Google Analytics ile paylaşarak gecikmeleri azaltmamıza yardımcı olun. Ses ve mesaj metni paylaşılmaz."
+    "message": "Google Analytics bu sürümde duraklatıldı. Seçiminizi hatırlayacağız."
   },
   "analyticsLoadError": {
     "message": "Seçiminiz yüklenemedi. Ayarları yeniden yükleyin."

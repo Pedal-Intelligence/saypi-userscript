@@ -386,7 +386,7 @@
     "message": "クリックして展開します"
   },
   "analyticsPurpose": {
-    "message": "遅延の改善のため、ランダムな ID と、言語や通話時間などの利用データを Google Analytics と共有します。音声やメッセージ本文は含まれません。"
+    "message": "このバージョンでは Google Analytics を一時停止しています。選択した設定は保存されます。"
   },
   "analyticsLoadError": {
     "message": "選択内容を読み込めませんでした。設定を再読み込みしてください。"

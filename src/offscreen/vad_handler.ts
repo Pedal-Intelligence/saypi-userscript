@@ -266,7 +266,7 @@ async function initializeVAD(initOptions: { preset?: VADPreset } = {}) {
     mergedOptions.ortConfig = configureSingleThreadedOrt;
 
     // DEV-only: when armed, a synthetic stream stands in for the mic.
-    const syntheticStream = await resolveVadStream(syntheticAudioLatch);
+    const syntheticStream = import.meta.env.DEV ? await resolveVadStream(syntheticAudioLatch) : undefined;
     if (syntheticStream) {
       logger.log("[SayPi VAD Handler] Using synthetic audio stream (DEV — no live mic)");
     }
@@ -490,20 +490,22 @@ function registerVadHandlersOnce() {
     return destroyVAD(sourceTabId);
   });
 
-  // DEV-only: arm/disarm the synthetic audio source. Drops any mic-bound VAD
-  // instance so the next start() rebuilds with (or without) the synthetic stream.
-  registerMessageHandler("VAD_USE_SYNTHETIC_AUDIO", (message) => {
-    syntheticAudioLatch = {
-      enabled: message.enabled !== false,
-      clipUrl: message.clipUrl,
-      loop: message.loop === true, // default one-shot (#349); loop:true never yields a transcript
-    };
-    if (vadInstance) {
-      destroyVAD();
-    }
-    logger.log(`[SayPi VAD Handler] Synthetic audio ${syntheticAudioLatch.enabled ? "armed" : "disarmed"}`);
-    return { success: true, armed: syntheticAudioLatch.enabled };
-  });
+  if (import.meta.env.DEV) {
+    // DEV-only: arm/disarm the synthetic audio source. Drops any mic-bound VAD
+    // instance so the next start() rebuilds with (or without) the synthetic stream.
+    registerMessageHandler("VAD_USE_SYNTHETIC_AUDIO", (message) => {
+      syntheticAudioLatch = {
+        enabled: message.enabled !== false,
+        clipUrl: message.clipUrl,
+        loop: message.loop === true, // default one-shot (#349); loop:true never yields a transcript
+      };
+      if (vadInstance) {
+        destroyVAD();
+      }
+      logger.log(`[SayPi VAD Handler] Synthetic audio ${syntheticAudioLatch.enabled ? "armed" : "disarmed"}`);
+      return { success: true, armed: syntheticAudioLatch.enabled };
+    });
+  }
 
   globalScope[HANDLERS_REGISTERED] = true;
   logger.log("[SayPi VAD Handler] Message handlers registered.");

@@ -276,6 +276,13 @@ test.describe("settings → voices: the audition room", () => {
     page.on("pageerror", (error) => pageErrors.push(error));
     await openVoicesRail(page, extensionId);
 
+    // The library button leaves the pointer over a row after the rail opens.
+    // Move off the list and let the hover fade finish before measuring rest.
+    await page.mouse.move(0, 0);
+    await expect(page.locator("#tab-voices .voice-row:hover")).toHaveCount(0);
+    await page.locator("#tab-voices .voice-row-desc").evaluateAll(async elements => {
+      await Promise.allSettled(elements.flatMap(el => el.getAnimations().map(a => a.finished)));
+    });
     const descriptions = await page.evaluate(() =>
       [
         ...document.querySelectorAll<HTMLElement>("#tab-voices .voice-row"),

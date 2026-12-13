@@ -46,7 +46,18 @@ describe("SessionAnalyticsMachine module load (#292)", () => {
   beforeEach(() => vi.resetModules());
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.doUnmock("../src/AnalyticsModule");
     vi.doUnmock("../src/ConfigModule");
+  });
+
+  it("does not construct the analytics sender in production even with a full config", async () => {
+    const create = vi.fn();
+    vi.stubEnv("PROD", true);
+    vi.doMock("../src/ConfigModule", () => ({ config: fullConfig }));
+    vi.doMock("../src/AnalyticsModule", () => ({ default: create }));
+    await import("../src/state-machines/SessionAnalyticsMachine");
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("does not throw at import when GA config is absent", async () => {

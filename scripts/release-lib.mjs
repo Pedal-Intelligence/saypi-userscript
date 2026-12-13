@@ -352,7 +352,8 @@ export function renderPacket({ version, dateISO, baseline, stores, releaseNotes,
   }
   out.push(
     "> One versioned build, submitted to every store the same day. Work top to bottom: Chrome → Edge → Firefox.",
-    "> Steps that submit/publish are **irreversible once users auto-update** — they are yours to do, not an agent's.",
+    "> Store submissions are **irreversible once users auto-update**. An agent may submit with explicit founder approval for this version and the intended stores.",
+    "> A build request alone stops at verification. Incident submissions and unpublishing remain with the founder. Tagging and finalization require separate approval.",
     "",
     "**Pre-submission checks (release-level):**",
     "- [ ] **Kill-switch coverage** — every payload change with a user-visible failure mode is " +
@@ -500,6 +501,42 @@ export function checkFirefoxManifest(manifest = {}, version, geckoId = "gecko@sa
   return { issues, warnings };
 }
 
+const PUBLIC_URLS = {
+  VITE_APP_SERVER_URL: "https://app.saypi.ai",
+  VITE_AUTH_SERVER_URL: "https://www.saypi.ai",
+  VITE_API_SERVER_URL: "https://api.saypi.ai",
+};
+
+// WXT serializes import.meta.env into the client. Never inherit arbitrary
+// VITE_*, WXT_*, NODE_OPTIONS, publishing credentials or local config.
+export function publicBuildEnv({ PATH }, home) {
+  return { PATH, HOME: home, NODE_ENV: "production", ...PUBLIC_URLS };
+}
+
+/** Accept a string or Buffer. Don't print matching text from a rejected build. */
+export function checkBundleText(bundle) {
+  const issues = [];
+  for (const [name, url] of Object.entries(PUBLIC_URLS)) {
+    if (!bundle.includes(url)) issues.push("Missing public URL for " + name);
+  }
+  const devHooks = [
+    "saypi:dev-feed-speech", "saypi:dev-reload", "__SAYPI_DEV_", "__saypiOffscreenTestHooks",
+    "VAD_USE_SYNTHETIC_AUDIO", "test-csp-bypass.html",
+  ];
+  if (devHooks.some(marker => bundle.includes(marker))) {
+    issues.push("Found development-only extension hooks in a production build.");
+  }
+  if (["api_secret=", "google-analytics.com", "GA_API_SECRET", "GA_MEASUREMENT_ID", "GA_ENDPOINT"]
+    .some(marker => bundle.includes(marker))) {
+    issues.push("Found a Google Analytics sender or configuration in the production bundle.");
+  }
+  return issues;
+}
+
+export function isEnvFile(name) {
+  return /(^|\/)\.env(?:\.|$)/i.test(name);
+}
+
 /**
  * Check the AMO source archive's entry list (array of path strings).
  * @returns {{issues: string[], warnings: string[]}}
@@ -508,8 +545,8 @@ export function checkSourceEntries(entries = []) {
   const issues = [];
   const warnings = [];
   const has = (re) => entries.some((e) => re.test(e));
-  // Real secret files must never ship to AMO; templates ending in .example are fine.
-  const secret = entries.filter((e) => /(^|\/)\.env(\.production)?$/.test(e));
+  const templates = [".env.example", ".env.production.example"];
+  const secret = entries.filter(e => isEnvFile(e) && !templates.includes(e));
   if (secret.length) issues.push(`Source archive contains secret env file(s): ${secret.join(", ")}.`);
   if (has(/(^|\/)node_modules\//)) issues.push(`Source archive contains node_modules/ (should be excluded).`);
   if (!has(/(^|\/)package-lock\.json$/)) issues.push(`Source archive is missing package-lock.json (AMO reviewers need it).`);

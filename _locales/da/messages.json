@@ -386,7 +386,7 @@
     "message": "Klik for at udvide"
   },
   "analyticsPurpose": {
-    "message": "Hjælp os med at mindske forsinkelser ved at dele et tilfældigt id og brugsdata som sprog og opkaldslængde med Google Analytics. Lyd og beskedtekst deles ikke."
+    "message": "Google Analytics er sat på pause i denne version. Vi husker dit valg."
   },
   "analyticsLoadError": {
     "message": "Vi kunne ikke hente dit valg. Genindlæs indstillingerne."

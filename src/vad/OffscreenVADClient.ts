@@ -66,6 +66,12 @@ export class OffscreenVADClient implements VADClientInterface {
         return;
       }
 
+      // Synthetic audio acknowledgements only exist in the development harness.
+      if (import.meta.env.DEV && (
+        message.type === "OFFSCREEN_VAD_USE_SYNTHETIC_AUDIO_RESPONSE" ||
+        message.type === "OFFSCREEN_VAD_USE_SYNTHETIC_AUDIO_ERROR"
+      )) return;
+
       switch (message.type) {
         case "VAD_SPEECH_START":
           this.statusIndicator.updateStatus(getMessage('vadStatusListening'), getMessage('vadDetailSpeechDetected'));
@@ -198,11 +204,6 @@ export class OffscreenVADClient implements VADClientInterface {
         case "OFFSCREEN_VAD_DESTROY_REQUEST_RESPONSE":
           this.statusIndicator.updateStatus(getMessage('vadStatusDestroyed'), getMessage('vadDetailVADServiceShutdown'));
           logger.info("[SayPi OffscreenVADClient] VAD destroyed in offscreen:", message.payload);
-          break;
-        case "OFFSCREEN_VAD_USE_SYNTHETIC_AUDIO_RESPONSE":
-        case "OFFSCREEN_VAD_USE_SYNTHETIC_AUDIO_ERROR":
-          // DEV-only synthetic-audio arm ack relayed here; nothing for the client to
-          // do — swallow quietly so it doesn't log as an unknown message type (#349).
           break;
         default:
           logger.warn("[SayPi OffscreenVADClient] Received unknown message type:", message.type);

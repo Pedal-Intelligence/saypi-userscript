@@ -74,6 +74,7 @@ describe("GeneralPanel", () => {
     expect(row.querySelector("#share-data")!.getAttribute("aria-describedby")).toBe("analytics-purpose");
     expect(row.querySelector("#analytics-purpose")!.textContent).toContain("Google Analytics");
     expect(row.querySelector("a")!.getAttribute("href")).toBe("https://saypi.ai/legal/privacy");
+    expect(row.querySelector("#analytics-purpose")?.textContent).toMatch(/paused/i);
     expect(row.querySelector("#analytics-error[role=alert]")).toBeTruthy();
     expect(
       container.querySelector("#devtools #clear-preferences i[data-lucide='trash-2']"),

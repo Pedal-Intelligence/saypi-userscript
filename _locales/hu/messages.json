@@ -386,7 +386,7 @@
     "message": "Kattintson a bővítéshez"
   },
   "analyticsPurpose": {
-    "message": "Segíts csökkenteni a késéseket egy véletlenszerű azonosító és használati adatok, például a nyelv és a híváshossz megosztásával a Google Analytics szolgáltatással. Hangot és üzenetszöveget nem osztunk meg."
+    "message": "A Google Analytics ebben a verzióban szünetel. Megjegyezzük a választásodat."
   },
   "analyticsLoadError": {
     "message": "Nem sikerült betölteni a választásod. Töltsd újra a beállításokat."

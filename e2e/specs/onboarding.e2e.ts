@@ -8,21 +8,27 @@ test("returning customers can reach Sign In by keyboard without leaving the guid
   const guide = await context.newPage();
   await guide.goto(`chrome-extension://${extensionId}/onboarding.html`);
   const shortcut = guide.getByRole("button", { name: "Sign In via Settings" });
-  const settings = () => context.pages().filter(p => p.url() === `chrome-extension://${extensionId}/settings.html`);
+  // Account navigation briefly adds #account before Settings consumes the hash.
+  const settings = () => context.pages().filter(p =>
+    p.url().split("#")[0] === `chrome-extension://${extensionId}/settings.html`,
+  );
   await expect(shortcut).toBeVisible();
   expect(settings()).toHaveLength(0);
   await guide.keyboard.press("Tab");
   await expect(shortcut).toBeFocused();
   await guide.keyboard.press("Enter");
   await expect.poll(() => settings().length).toBe(1);
-  await expect(settings()[0].getByRole("button", { name: "Sign In", exact: true })).toBeVisible();
-  await settings()[0].keyboard.press("Escape");
-  await expect(settings()[0].locator("#account-dialog")).toBeHidden();
+  const original = settings()[0];
+  await expect(original.getByRole("button", { name: "Sign In", exact: true })).toBeVisible();
+  await original.keyboard.press("Escape");
+  await expect(original.locator("#account-dialog")).toBeHidden();
   await guide.bringToFront();
   await shortcut.click();
-  await expect.poll(() => settings()[0].evaluate(() => document.hasFocus())).toBe(true);
+  await expect.poll(() => original.evaluate(() => document.hasFocus())).toBe(true);
+  await expect(original.locator("#account-dialog #auth-button")).toBeVisible();
   expect(settings()).toHaveLength(1);
-  await expect(settings()[0].locator("#account-dialog #auth-button")).toBeVisible();
+  expect(settings()[0]).toBe(original);
+  await expect(original).toHaveURL(`chrome-extension://${extensionId}/settings.html`);
   await expect(guide.getByRole("link", { name: "Open Pi", exact: true })).toBeVisible();
 });
 

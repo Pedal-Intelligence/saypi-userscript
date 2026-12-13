@@ -15,6 +15,8 @@ import {
   checkChromeManifest,
   checkFirefoxManifest,
   checkSourceEntries,
+  publicBuildEnv,
+  checkBundleText,
   chooseReleaseCommit,
   requireEnv,
   cwsTokenBody,
@@ -295,6 +297,9 @@ describe("renderPacket", () => {
       summary: { total: 3, userFacing: [1, 2], internalCount: 1 },
     });
     expect(md).toContain("# Say, Pi — submission packet v1.11.0");
+    expect(md).toContain("explicit founder approval for this version and the intended stores");
+    expect(md).toContain("A build request alone stops at verification");
+    expect(md).not.toContain("not an agent's");
     expect(md).toContain("We made voice chat more reliable.");
     expect(md).toContain("Chrome Web Store");
     expect(md).toContain("dist/saypi.chrome.zip");
@@ -377,7 +382,44 @@ describe("checkFirefoxManifest", () => {
   });
 });
 
+describe("public browser builds", () => {
+  it("only passes the production mode and public URLs to WXT", () => {
+    const host = {
+      PATH: "/usr/bin", VITE_GA_API_SECRET: "synthetic-only",
+      VITE_API_SERVER_URL: "https://invalid.example", WXT_DEV_PORT: "6789",
+      NODE_OPTIONS: "--inspect", VITE_OTHER: "synthetic-only",
+    };
+    expect(publicBuildEnv(host, "/build")).toEqual({
+      PATH: host.PATH, HOME: "/build", NODE_ENV: "production",
+      VITE_APP_SERVER_URL: "https://app.saypi.ai",
+      VITE_AUTH_SERVER_URL: "https://www.saypi.ai",
+      VITE_API_SERVER_URL: "https://api.saypi.ai",
+    });
+  });
+
+  it("rejects analytics senders and missing public configuration without logging values", () => {
+    const valid = "https://app.saypi.ai https://api.saypi.ai https://www.saypi.ai";
+    expect(checkBundleText(valid)).toEqual([]);
+    expect(checkBundleText("")).not.toEqual([]);
+    for (const bad of [
+      "api_secret=synthetic-only", "https://www.google-analytics.com/mp/collect",
+      "VITE_GA_API_SECRET", "saypi:dev-feed-speech", "saypi:dev-reload",
+      "VAD_USE_SYNTHETIC_AUDIO", "test-csp-bypass.html", "__saypiOffscreenTestHooks", "__SAYPI_DEV_RELOAD__",
+    ]) {
+      const issues = checkBundleText(valid + bad);
+      expect(issues.length).toBeGreaterThan(0);
+      expect(issues.join(" ")).not.toContain("synthetic-only");
+    }
+  });
+});
+
 describe("checkSourceEntries", () => {
+  it("rejects local publishing files and per-browser overrides in source archives", () => {
+    for (const name of [".env.publish", ".env.publish.edge", "src/.env.chrome.local", ".env.production.local"]) {
+      expect(checkSourceEntries(["package-lock.json", name]).issues.join(" ")).toMatch(/secret env file/);
+    }
+  });
+
   const good = ["package-lock.json", "src/index.ts", ".env.example", ".env.production.example", "README.md"];
   it("passes a clean source archive (templates OK)", () => {
     expect(checkSourceEntries(good).issues).toEqual([]);

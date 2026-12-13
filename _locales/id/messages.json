@@ -386,7 +386,7 @@
     "message": "Klik untuk memperluas"
   },
   "analyticsPurpose": {
-    "message": "Bantu kami mengurangi jeda dengan membagikan ID acak dan data penggunaan seperti bahasa dan durasi panggilan ke Google Analytics. Audio dan teks pesan tidak dibagikan."
+    "message": "Google Analytics dijeda di versi ini. Kami akan mengingat pilihan Anda."
   },
   "analyticsLoadError": {
     "message": "Pilihan Anda tidak dapat dimuat. Muat ulang pengaturan."

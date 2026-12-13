@@ -185,7 +185,7 @@ import "./styles/pi.scss"; // scoped by chatbot flags, i.e. <body class="pi">
   }
 
   // Expose API client for testing in development
-  if (typeof window !== 'undefined' && window.location.href.includes('test-csp-bypass.html')) {
+  if (import.meta.env.DEV && typeof window !== 'undefined' && window.location.href.includes('test-csp-bypass.html')) {
     const { callApi } = await import('./ApiClient.ts');
     if (!window.sayPi) window.sayPi = {};
     window.sayPi.callApi = callApi;

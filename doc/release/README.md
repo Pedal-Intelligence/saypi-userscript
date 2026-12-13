@@ -36,7 +36,7 @@ local copies of the release skill.
 ## Layout
 
 - `scripts/release.mjs` — gated CLI (below). Shells out to the existing, trusted
-  `package-extension.sh` / `npm run source-archive`; does not reimplement the build.
+  packaging scripts after compiling with an allowlist of public inputs.
 - `scripts/release-lib.mjs` — pure, unit-tested logic (version decision, payload
   categorization, changelog digest, packet rendering). Tests: `test/scripts/release-lib.spec.ts`.
 - `scripts/store-status.mjs` / `scripts/store-status-lib.mjs` — read-only per-store review
@@ -92,7 +92,7 @@ Use an isolated worktree for the version PR. Keep production files out of worktr
 
 ### 0. Preflight (read-only)
 `node scripts/release.mjs preflight`. Confirms on `main`, tree clean, `HEAD == origin/main`,
-`node`/`npm`/`jq`/`zip` present, `.env.production` exists (existence only), latest `test.yaml`
+`node`/`npm`/`jq`/`zip` present, WXT installed, latest `test.yaml`
 green, **every store-listing URL answers a clean 200** (probed 3× from `stores.json` →
 `listingUrls`; Chrome validates them at publish time and fails with an opaque error
 otherwise — v1.14.0's intermittent 404 on the support URL), and prints the version state. Resolve anything blocking first.
@@ -117,20 +117,27 @@ the extension as public. A source archive filename check alone cannot establish
 that compiled JavaScript contains no secrets. A production build must never put
 private keys into client code.
 
-**Analytics check.** The 1.17.0 version bump still has a build validator requiring
-`VITE_GA_API_SECRET` and a client-side analytics service that uses it. Google
-[requires that value to stay private](https://developers.google.com/analytics/devguides/collection/protocol/ga4/sending-events).
-While that path is active, hold production packaging and distribution. Use a
-reviewed build path that excludes private inputs and verify it with synthetic
-settings. Never use a real secret to test this. The grant to run a build does
-not certify that a particular revision is ready to ship.
+**Build isolation.** Use Node 22, npm 10 and Python 3.11. Run `npm ci` and
+`npm run setup:python` to provision a new checkout. Both `npm run build` and
+`npm run build:firefox` stage the compiler inputs in a fresh directory.
+Only tracked inputs are used in a checkout. An AMO reviewer can build directly
+from the source archive. WXT receives a fresh home, the executable search path,
+production mode and the three public URLs in `scripts/release-lib.mjs`.
+Avoid running WXT directly in a working copy because it reads local dotenv files.
+
+**Analytics check.** Version 1.17.0 keeps the saved Privacy choice and pauses
+Google Analytics. Production compilation excludes the sender. Verification
+rejects its endpoint, configuration markers and development hooks. Test changes
+with synthetic settings only. Before restoring reports, rotate the old
+reporting secret and keep the replacement on the server as
+[Google advises](https://developers.google.com/analytics/devguides/collection/protocol/ga4/sending-events).
 
 The command clears generated files in `.output`, `dist` and `source-code.zip`.
 It runs `package-extension.sh chrome edge firefox` and `npm run source-archive`.
 It then verifies the version inside each archive, Chrome and Edge byte equality,
 Firefox's manifest and extension ID, permission drift and known environment
-filenames in the source archive. Check the source archive against the approved
-commit before uploading. See `scripts/release-lib.mjs` for the exact checks.
+filenames in the source archive. Verification checks the archive commit against
+HEAD and compares the Firefox upload directory with the XPI. See `scripts/release-lib.mjs` for the exact checks.
 
 ### 3. Check release notes
 
