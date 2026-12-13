@@ -80,6 +80,11 @@ describe('SubmitModeController', () => {
 
       const slider = document.getElementById('submitModeRange') as HTMLInputElement;
       expect(slider.value).toBe('1'); // agent = position 1
+      const label = document.getElementById('submitModeValue')!;
+      expect(label.dataset.i18n).toBe('submit_mode_agent');
+      slider.value = '2';
+      slider.dispatchEvent(new Event('input'));
+      expect(label.dataset.i18n).toBe('submit_mode_off');
       expect(chromeMock.storage.get).toHaveBeenCalledWith(['submitMode']);
     });
 

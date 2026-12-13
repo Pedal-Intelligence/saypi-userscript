@@ -56,8 +56,11 @@ export class TabNavigator {
   
   selectTab(tabId: string): void {
     // Update button states
-    document.querySelectorAll('.tab-button').forEach(btn => {
-      btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
+    document.querySelectorAll<HTMLButtonElement>('.tab-button').forEach(btn => {
+      const active = btn.dataset.tab === tabId;
+      btn.classList.toggle('active', active);
+      if (active) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
     });
     
     // Update panel visibility

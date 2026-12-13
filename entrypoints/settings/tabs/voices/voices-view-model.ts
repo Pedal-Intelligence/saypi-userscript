@@ -282,7 +282,18 @@ export function viewModel(
   };
 }
 
-export function resolveInitialHost(hint?: string | null): VoiceHostId {
+export function rememberVoiceHost(host: VoiceHostId): void {
+  try {
+    localStorage.setItem(LAST_HOST_KEY, host);
+  } catch {
+    // Switching assistants still works if the browser blocks storage.
+  }
+}
+
+export function resolveInitialHost(
+  hint?: string | null,
+  fallback: VoiceHostId = VOICE_HOSTS[0].id
+): VoiceHostId {
   const valid = (value: unknown): value is VoiceHostId =>
     VOICE_HOSTS.some((host) => host.id === value);
   if (valid(hint)) return hint;
@@ -292,5 +303,5 @@ export function resolveInitialHost(hint?: string | null): VoiceHostId {
   } catch {
     // fall through to the default host
   }
-  return VOICE_HOSTS[0].id;
+  return fallback;
 }

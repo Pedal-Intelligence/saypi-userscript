@@ -1,4 +1,196 @@
 {
+  "conversationHeading": {
+    "message": "Conversation",
+    "description": "Conversation settings and local voice practice."
+  },
+  "settingsPrivacy": {
+    "message": "Privacy",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationHost": {
+    "message": "Choose whose voice to change",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationVoice": {
+    "message": "Voice",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationNative": {
+    "message": "Pi’s own voice",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationOff": {
+    "message": "Off",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationUnavailable": {
+    "message": "Unavailable",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationPrevious": {
+    "message": "Previous voices",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationNext": {
+    "message": "More voices",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationSaved": {
+    "message": "Current voice",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationUse": {
+    "message": "Use $name$",
+    "description": "Conversation settings and local voice practice.",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "Juniper"
+      }
+    }
+  },
+  "conversationPreview": {
+    "message": "Preview $name$",
+    "description": "Conversation settings and local voice practice.",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "Juniper"
+      }
+    }
+  },
+  "conversationSample": {
+    "message": "“Shall we take the scenic route?”",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationDevice": {
+    "message": "Device voice",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationPause": {
+    "message": "Wait for a pause",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationShort": {
+    "message": "Short",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationNatural": {
+    "message": "Natural",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationLong": {
+    "message": "Long",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationBack": {
+    "message": "Back to voice",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationRoom": {
+    "message": "Room to think",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationSend": {
+    "message": "Send here",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationSent": {
+    "message": "Sent in this example",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationFirst": {
+    "message": "Let’s meet",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationLast": {
+    "message": "at the park.",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationPlayExample": {
+    "message": "Play example",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationShortNote": {
+    "message": "Say, Pi sends sooner when you pause.",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationNaturalNote": {
+    "message": "Say, Pi follows your pace and gives you time to finish.",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationLongNote": {
+    "message": "Say, Pi waits a little longer in case you have more to say.",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationManual": {
+    "message": "Turn on automatic sending to try the pause.",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationPractice": {
+    "message": "Try a practice call",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationEnd": {
+    "message": "End practice",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationPracticeHint": {
+    "message": "Try a pause or speak over a reply. Nothing you say is saved or sent.",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationPracticePause": {
+    "message": "Try a pause. Nothing you say is saved or sent.",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationReply": {
+    "message": "That sounds lovely. Shall we take the scenic route?",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationRequesting": {
+    "message": "Allow microphone access to try it here.",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationListening": {
+    "message": "Say a few words, then pause.",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationSpeaking": {
+    "message": "Listening…",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationWaiting": {
+    "message": "Giving you a moment…",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationReplying": {
+    "message": "Playing a sample reply…",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationFinished": {
+    "message": "Practice complete. Try another pause anytime.",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationQuiet": {
+    "message": "I couldn’t hear you. Check your microphone and try again.",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationDenied": {
+    "message": "Check microphone access in your browser and try again.",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationError": {
+    "message": "Couldn’t save that change. Please try again.",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationNoAudio": {
+    "message": "This device couldn’t play the example.",
+    "description": "Conversation settings and local voice practice."
+  },
+  "conversationDemoNote": {
+    "message": "This example uses a steady pace. In a call, Say, Pi follows your rhythm.",
+    "description": "Conversation settings and local voice practice."
+  },
   "appName": {
     "message": "Say, Pi: Hands-Free AI Voice Chat",
     "description": "The name of the application."
@@ -114,7 +306,7 @@
     "description": "Instructions telling the user how to continue once they have started to press the unlock button."
   },
   "autoSubmit": {
-    "message": "Auto-submit",
+    "message": "Send when I finish speaking",
     "description": "Label for the checkbox to enable/disable automatic prompt submission."
   },
   "soundEffects": {
@@ -134,7 +326,7 @@
     "description": "Heading for the group of settings controlling how the assistant's voice is played back."
   },
   "ttsPlaybackRateLabel": {
-    "message": "Speed",
+    "message": "Speaking speed",
     "description": "Label for the slider that sets how fast the assistant's voice speaks."
   },
   "ttsPlaybackRateTooltip": {
@@ -512,7 +704,7 @@
     "description": "The text of the button to indicate that the user is still present."
   },
   "allowInterruptions": {
-    "message": "Interruptible",
+    "message": "Let me interrupt",
     "description": "Label for the checkbox to enable/disable allowing the user to interrupt Pi's responses by speaking."
   },
   "enableTTS": {

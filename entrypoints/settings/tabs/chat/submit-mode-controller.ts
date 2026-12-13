@@ -148,14 +148,14 @@ export class SubmitModeController {
 
     // Only create toggle if it doesn't exist
     if (!document.getElementById('auto-submit-preference')) {
-      this.createAutoSubmitToggle();
+      await this.createAutoSubmitToggle();
     }
   }
 
   /**
    * Create auto-submit toggle for users without agent mode
    */
-  private createAutoSubmitToggle(): void {
+  private async createAutoSubmitToggle(): Promise<void> {
     const autoSubmitToggle = document.createElement('div');
     autoSubmitToggle.className = 'user-preference-item w-full max-w-lg';
     autoSubmitToggle.id = 'auto-submit-preference';
@@ -198,7 +198,7 @@ export class SubmitModeController {
     }
 
     // Setup toggle state and handler
-    this.setupAutoSubmitToggle(input);
+    await this.setupAutoSubmitToggle(input);
   }
 
   /**
@@ -281,6 +281,7 @@ export class SubmitModeController {
 
     // Update label text
     const messageKey = `submit_mode_${submitMode}`;
+    this.submitModeOutput.dataset.i18n = messageKey;
     this.submitModeOutput.textContent = chrome.i18n.getMessage(messageKey);
 
     // Update active icon

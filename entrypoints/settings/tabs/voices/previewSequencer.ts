@@ -16,6 +16,7 @@ export interface AuditionItem {
    * so this can quieten a loud clip but never rescue a quiet one.
    */
   gain: number;
+  rate?: number;
 }
 
 /**
@@ -252,6 +253,7 @@ export class PreviewSequencer {
       audio.src = item.url;
       audio.load();
     }
+    audio.playbackRate = item.rate ?? 1;
     audio.volume = Math.min(1, Math.max(0, item.gain));
     rewind(audio);
     this.emit({

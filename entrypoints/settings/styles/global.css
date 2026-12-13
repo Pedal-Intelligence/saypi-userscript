@@ -1,154 +1,191 @@
-/* Global settings page styles */
-
-/* Only some panes are tall enough to scroll (in practice the Voices studio).
-   Where scrollbars take layout space — macOS with a mouse connected,
-   Windows/Linux — the scrollbar popping in/out on tab switch re-centers the
-   header and container by half its width: a visible shunt. Always render the
-   scrollbar track so every tab lays out at the same width. (Not
-   `scrollbar-gutter: stable`: Chromium doesn't reserve the gutter for
-   custom-styled scrollbars.) Overlay-scrollbar environments take no space
-   either way, unchanged. */
-html {
-  overflow-y: scroll;
-}
-
+/* The header and conversation share one measure, including on pages too
+   short to need a scrollbar. */
+html { overflow-y: scroll; }
 .settings-root {
-  background: #f9fafb;
-  /* No min-height - let content determine natural height */
+  --paper: #fffbf4;
+  --ink: #073820;
+  --accent: #008748;
+  --soft: #d7f4da;
+  --line: #a7bba4;
+  --track: #bfd1c0;
+  --muted: #40614c;
+  --serif: Georgia, "Times New Roman", serif;
+  background: var(--paper);
+  color: var(--ink);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: auto;
+  width: min(92%, 1380px);
+  padding-bottom: 48px;
+  font-size: 16px;
+  accent-color: var(--accent);
 }
-
-/* Auth button states */
-#auth-button {
-  display: inline-flex;
+@media (prefers-color-scheme: dark) {
+  .settings-root {
+    --paper: #041c1b;
+    --ink: #fffaf1;
+    --accent: #95f7c7;
+    --soft: #245649;
+    --line: #648c7d;
+    --track: #456f60;
+    --muted: #bdd9cd;
+  }
+  #saypi-logo-link img { filter: invert(1) hue-rotate(172deg) brightness(1.12); mix-blend-mode: screen; }
+}
+.settings-root .hidden, [hidden] { display: none !important; }
+.settings-root .panel-heading { color: var(--ink); }
+.settings-root :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.settings-root button { cursor: pointer; }
+.settings-root button:disabled, .wraper.disabled { opacity: .56; cursor: default; }
+.settings-header, .sections { grid-area: 1 / 1; align-self: center; }
+.settings-header { padding: clamp(14px, 2.45vh, 26px) 0; border-bottom: 1px solid var(--line); }
+#saypi-logo-link {
+  color: var(--ink);
+  display: flex;
   align-items: center;
-  gap: 0.5rem;
-  transition: all 0.2s ease;
+  font: 700 clamp(21px, 2vw, 30px) system-ui, sans-serif;
+  letter-spacing: -.025em;
+  white-space: nowrap;
 }
-
-#auth-button:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
+#saypi-logo-link .logo { width: clamp(36px, 3.4vw, 52px); height: auto; }
+.profile-identity { justify-content: flex-end; min-width: 0; }
+#profile-status, .header-divider, #unauthenticated-message { display: none; }
+#profile-name { max-width: 9vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
+.settings-header #auth-button {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: .48em 1em;
+  border-radius: 999px;
+  font: 1.05rem var(--serif);
+  margin-left: .75rem;
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
-
-#auth-button.auth-loading {
-  background-color: #4b5563;
-}
-
-#auth-button.auth-success {
-  background-color: #059669;
-}
-
-/* Auth spinner animation */
+.settings-header #auth-button:hover { background: var(--soft); }
 .auth-spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
+  border: 2px solid var(--line);
+  border-top-color: var(--ink);
   border-radius: 50%;
-  animation: auth-spin 0.8s linear infinite;
+  animation: auth-spin .8s linear infinite;
 }
-
-@keyframes auth-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.settings-container {
+@keyframes auth-spin { to { transform: rotate(360deg); } }
+.sections {
+  justify-self: center;
   display: flex;
-  /* body.settings-root is a flex container (tabs.css), so this box is a flex
-     ITEM: with width:auto it shrink-to-fits its content, and — being centered
-     via auto margins — it re-centered itself whenever a pane's content width
-     changed (the Voices studio's card text literally moved the sidebar a few
-     pixels on every tab switch). Fill the row instead: constant geometry on
-     every tab.
-
-     The 1000px cap is sized for the tab context: wide enough that the Voices
-     studio's card grid breathes, tight enough that a form tab (200px sidebar
-     + 504px panel) doesn't leave a large dead hole inside the frame — in a
-     full-width tab, leftover space should fall symmetrically OUTSIDE the
-     centered column (Chrome-settings proportions), not pool on its right. */
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 59%;
+  column-gap: clamp(14px, 2.5vw, 40px);
+  font: clamp(17px, 1.6vw, 24px) var(--serif);
+}
+.sections button {
+  color: inherit;
+  font: inherit;
+  background: none;
+  padding: .55em 0;
+  border: 0;
+  border-block-end: 3px solid transparent;
+}
+.sections button:hover { color: var(--accent); }
+.sections button.active {
+  border-color: var(--accent);
+  text-shadow: .35px 0 currentColor;
+}
+.tab-button .icon-circle { display: none; }
+.settings-container { min-width: 0; }
+.tab-panel:not(#tab-general), #tab-general > :not(.conversation-layout) {
+  width: min(100%, 680px);
+  margin-inline: auto;
+}
+.tab-panel:not(#tab-general) { margin-top: 40px; }
+.settings-root #tab-voices { width: min(100%, 936px); }
+.settings-root #voice-studio { margin-inline: auto; }
+.panel-heading {
+  font: 400 clamp(36px, 4vw, 60px)/1.2 var(--serif);
+  letter-spacing: -.04em;
+  padding-block: .4em;
+}
+.tab-panel > .user-preference-item, .usage-charges-item, #premium-status, #application-status {
   width: 100%;
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 0.5rem 0; /* Reduced from 2rem to minimize empty space */
+  max-width: none;
+  padding: 1rem;
+  margin: .55rem auto;
+  border-radius: 16px;
+  color: #113526;
+  background: #fbf7f0;
+  border: 1px solid #d6dece;
 }
-
-/* In a full browser tab (vs the old snug popup) give the page some vertical
-   breathing room, so the column reads as a centered document rather than
-   popup furniture pressed into a corner. */
-@media (min-width: 1100px) {
-  .settings-header {
-    margin-top: 1.25rem;
-  }
-  .settings-container {
-    padding-top: 0.75rem;
-  }
+.settings-root .quota-progress { max-width: 100%; }
+.settings-root .switch-wrap {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: #75897d;
+  padding: 3px;
+  cursor: pointer;
 }
-
-/* Align the header with the settings container (same max-width + centering)
-   instead of a fixed 720px band centered on the viewport. Before, the
-   logo-over-sidebar alignment was a coincidence of the container's
-   shrink-to-fit width; now both boxes share the same geometry at every
-   window size. */
-.settings-header .profile-banner {
+.settings-root .switch-wrap input {
+  inset: 0;
   width: 100%;
-  max-width: 1000px;
+  height: 100%;
+  cursor: inherit;
 }
-.settings-header::after {
-  width: 100%;
-  max-width: 1000px;
-}
-/* Sit the logo exactly over the sidebar icon column: banner padding-left 8px
-   + 28px here = sidebar's 24px padding + the tab button's 12px padding.
-   Desktop-only — the mobile layout drops the sidebar's left padding, so the
-   deeper indent has nothing to align with there. */
-@media (min-width: 736px) {
-  .settings-header .profile-banner > .flex {
-    padding-left: 28px;
-  }
-}
-
-.sidebar {
-  width: 200px;
-  flex-shrink: 0;
-  padding-left: 1.5rem; /* Add left padding for balance */
-}
-
-.content {
-  flex: 1;
-  margin-left: 2rem;
-  padding-right: 2rem; /* Add right padding for balance */
-  width: 504px; /* Fixed width for consistent layout on desktop */
-}
-
-.tab-panel {
-  animation: fadeIn 0.2s ease-in;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* Mobile/portrait-friendly layout */
-@media (max-width: 735px) {
-  .settings-container {
-    padding: 0.5rem;
-  }
-
-  .sidebar {
-    padding-left: 0;
-    /* The desktop 200px rail would clip the horizontal icon row (tabs.css
-       turns the sidebar into a full-width scrollable row on mobile; this
-       later-loaded file must not narrow it back). */
+.settings-root .switch-wrap:focus-within { outline: 2px solid var(--accent); outline-offset: 4px; }
+.settings-root .switch-wrap:has(input:checked) { background: #008748; }
+.settings-root .wraper { grid-template-columns: minmax(0,1fr) auto; cursor: pointer; overflow-wrap: anywhere; }
+.settings-root .label-text { padding-right: 0; }
+.settings-root .description { font-size: .9rem; }
+@media (max-width: 1060px) {
+  .settings-header { border: 0; padding-bottom: .35rem; }
+  .sections {
+    grid-area: 2 / 1;
+    max-width: 100%;
     width: 100%;
+    font-size: clamp(15px, 2.9vw, 20px);
+    border-bottom: 1px solid var(--line);
   }
-
-  .content {
-    width: 100%; /* Full width on mobile */
-    margin-left: 0;
-    padding-right: 0;
-  }
+  #profile-name { max-width: 24vw; }
+}
+@media (max-width: 460px) {
+  #profile-name { max-width: 15vw; }
+  .sections { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 6px; }
+  .sections button { overflow-wrap: anywhere; }
+  .tab-panel > .user-preference-item { padding: .8rem; }
 }
 
+/* Give the secondary settings the same paper, hairlines and legible type,
+   while preserving the contrast of the language popover and voice chart. */
+.settings-root .tab-panel:not(#tab-voices) > .user-preference-item:not(#analytics-consent-preference-item) {
+  background: transparent;
+  color: var(--ink);
+  border: none;
+  border-bottom: 1px solid var(--line);
+  padding: 1.3rem 0;
+  border-radius: 0;
+  margin-block: 0;
+}
+.settings-root .tab-panel > .user-preference-item .label-text { font: 1.3rem var(--serif); }
+.settings-root .mode-selector :is(.description, #submitModeValue, #sliderValue),
+.settings-root #about-saypi p { color: var(--muted); }
+.settings-root #about-saypi .about-links a { color: var(--accent); }
+.settings-root #assistant-nickname { background: var(--paper); color: var(--ink); }
+.settings-root #assistant-nickname::placeholder { color: var(--muted); }
+.settings-root .tab-panel > .user-preference-item .switch-wrap:has(input:checked) { background: var(--accent); }
+.settings-root .tab-panel > .user-preference-item input:checked + .switch::after { background: var(--paper); }
+.settings-root #analytics-consent-preference-item {
+  margin-top: 1.5rem;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--soft) 42%, var(--paper));
+  border-color: var(--line);
+}
+.settings-root #analytics-purpose { color: var(--muted); }
+.settings-root #analytics-consent-preference-item a { color: var(--ink); }
+@media (prefers-color-scheme: dark) {
+  #analytics-load-error, #analytics-error { color: #ffad99; }
+  .settings-root #language-preference .control { color: #153b29; }
+}

@@ -16,6 +16,7 @@ import {
 } from "../TranscriptionModule";
 import { TranscriptMergeService } from "../TranscriptMergeService";
 import EventBus from "../events/EventBus.js";
+import { pauseLimit } from "../conversationPause";
 import { calculateDelay } from "../TimerModule";
 import AudioControlsModule from "../audio/AudioControlsModule";
 import { requestWakeLock, releaseWakeLock } from "../WakeLockModule";
@@ -790,7 +791,7 @@ const machine = setup({
       }
       const e = event as ConversationTranscribedEvent;
 
-      const maxDelay = 7000; // 7 second max submission delay (lowered from 8s in v1.6.0)
+      const maxDelay = pauseLimit(userPreferences.getCachedConversationPause?.());
 
       // Defaulting and clamping of pFinishedSpeaking/tempo live in calculateDelay
       // (absent score → maximum patience; absent tempo → neutral).

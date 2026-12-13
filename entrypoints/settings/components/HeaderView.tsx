@@ -1,20 +1,4 @@
-/**
- * Settings header bar (Preact).
- *
- * Faithful render of the former SettingsHeader template string: same element
- * ids, classes, `data-i18n` / `data-i18n-attr` keys, and the `data-icon` logo
- * placeholder — so auth.js (which binds `#auth-button` and updates
- * `#profile-status` / `#profile-name` / `#unauthenticated-message` by id) and
- * the orchestrator's i18n + static-icon passes are untouched.
- *
- * The dead `text-normal` class is dropped (not a Tailwind v2 utility — it never
- * styled anything).
- *
- * `profile-identity` is the one addition: a stable hook for the `min-width: 0`
- * in tabs.css that lets the identity group shrink, so long translations
- * ellipsize instead of shoving the sign-in button off the page. It is a name
- * for a box that only had structure before (`> .flex > .flex`).
- */
+/** Auth and quota updates still target these stable element ids. */
 export function HeaderView() {
   return (
     <div id="profile" class="profile-banner">
@@ -27,6 +11,7 @@ export function HeaderView() {
           target="_blank"
         >
           <img class="logo mr-2" data-icon="bubble-green.svg" alt="Say, Pi" />
+          <span aria-hidden="true">Say, Pi</span>
         </a>
         <div class="flex items-center flex-grow profile-identity">
           <span class="label-text hidden" data-i18n="profile">
