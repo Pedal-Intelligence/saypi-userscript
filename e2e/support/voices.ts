@@ -134,14 +134,7 @@ export async function widenGlyphs(page: Page): Promise<void> {
   });
 }
 
-/**
- * Seed the analytics-consent decision the settings shell asks for on first run.
- *
- * Not cosmetic here: undecided, the General tab renders a full-width consent
- * hero that overlays the sidebar, and the sidebar is how these specs reach the
- * Voices tab. `false` (declined) is the privacy-preserving default, and matches
- * what `settings.e2e.ts` seeds.
- */
+/** Exercise a returning user who has declined optional analytics. */
 export async function seedConsentDecision(worker: Worker): Promise<void> {
   await worker.evaluate(() => chrome.storage.local.set({ shareData: false }));
 }

@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Kliknutím rozbalte"
   },
-  "consentAskParticipate": {
-    "message": "Chcete se zúčastnit?"
+  "analyticsPurpose": {
+    "message": "Pomozte nám zkrátit prodlevy sdílením náhodného ID a údajů o používání, jako je jazyk a délka hovoru, se službou Google Analytics. Zvuk ani text zpráv se nesdílí."
   },
-  "consentBetterTogether": {
-    "message": "Vylepšme společně Say, Pi"
+  "analyticsLoadError": {
+    "message": "Volbu se nepodařilo načíst. Načtěte nastavení znovu."
   },
-  "consentDataDeidentified": {
-    "message": "Analytika nejsou spojeny s jednotlivci. Jakákoli použitá data jsou de-identifikována."
-  },
-  "consentNoPii": {
-    "message": "Nebudeme shromažďovat ani vidět osobní data, jako jsou zprávy nebo jména."
-  },
-  "consentNoSale": {
-    "message": "Neprodáme vaše data třetím stranám ani je nepoužijeme pro reklamu."
-  },
-  "consentOptIn": {
-    "message": "Jsem u toho!"
-  },
-  "consentOptOut": {
-    "message": "Ne, děkuji"
-  },
-  "consentPrivacyParamount": {
-    "message": "Vaše soukromí je nanejvýš důležité. Cokoli řeknete, zůstává mezi vámi a Pi."
+  "analyticsSaveError": {
+    "message": "Volbu se nepodařilo uložit. Zkuste to znovu."
   },
   "consentPrivacyPolicy": {
     "message": "Přečti si naši Zásady ochrany osobních údajů"
-  },
-  "consentRightToRevoke": {
-    "message": "Můžete kdykoli změnit svůj názor."
-  },
-  "consentSharingPurpose": {
-    "message": "Sdílení vašich dat o využití nám pomůže pochopit, jak lidé používají Say, Pi, abychom to mohli zlepšit pro všechny."
   },
   "consetPrivacyPolicy": {
     "message": "Přečtěte si naše Zásady ochrany osobních údajů"

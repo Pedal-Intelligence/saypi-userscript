@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Faceți clic pentru a extinde"
   },
-  "consentAskParticipate": {
-    "message": "Doriți să participați?"
+  "analyticsPurpose": {
+    "message": "Ajută-ne să reducem întârzierile trimițând către Google Analytics un ID aleatoriu și date de utilizare precum limba și durata apelului. Sunetul și textul mesajelor nu sunt incluse."
   },
-  "consentBetterTogether": {
-    "message": "Hai să îmbunătățim Say, Pi împreună"
+  "analyticsLoadError": {
+    "message": "Nu am putut încărca opțiunea ta. Reîncarcă setările."
   },
-  "consentDataDeidentified": {
-    "message": "Analizele nu sunt legate de indivizi. Orice date utilizate sunt de-identificate."
-  },
-  "consentNoPii": {
-    "message": "Nu vom colecta sau vedea date personale, cum ar fi mesaje sau nume."
-  },
-  "consentNoSale": {
-    "message": "Nu vom vinde datele tale către terțe părți, sau le vom folosi pentru publicitate."
-  },
-  "consentOptIn": {
-    "message": "Sunt în!"
-  },
-  "consentOptOut": {
-    "message": "Nu, mulțumesc"
-  },
-  "consentPrivacyParamount": {
-    "message": "Confidențialitatea ta este de cea mai mare importanță. Orice spui rămâne între tine și Pi."
+  "analyticsSaveError": {
+    "message": "Alegerea nu a putut fi salvată. Încearcă din nou."
   },
   "consentPrivacyPolicy": {
     "message": "Citește Politica noastră de confidențialitate"
-  },
-  "consentRightToRevoke": {
-    "message": "Îți poți schimba părerea oricând."
-  },
-  "consentSharingPurpose": {
-    "message": "Distribuirea datelor dvs. de utilizare ne va ajuta să înțelegem cum folosesc oamenii Say, Pi, astfel încât să-l putem îmbunătăți pentru toată lumea."
   },
   "consetPrivacyPolicy": {
     "message": "Citiți Politica noastră de Confidențialitate"

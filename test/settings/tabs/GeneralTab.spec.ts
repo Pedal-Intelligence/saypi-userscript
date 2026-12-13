@@ -234,158 +234,84 @@ describe('GeneralTab', () => {
     });
   });
 
-  describe('analytics consent', () => {
-    it('prevents Escape before Firefox can close the dialog without a decision', async () => {
-      await generalTab.init();
-      const heading = container.querySelector<HTMLElement>('#consent-title')!;
-      const escape = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-      heading.dispatchEvent(escape);
-      expect(escape.defaultPrevented).toBe(true);
-      expect(chromeMock.storage._getState().shareData).toBeUndefined();
-    });
-
-    it('never takes focus from the sidebar after the decision is saved', async () => {
-      await chromeMock.storage.set({ shareData: false });
-      await generalTab.init();
+  describe('inline analytics choice', () => {
+    it.each([undefined, false, true])('preserves %s without taking focus or hiding other settings', async saved => {
+      if (saved !== undefined) await chromeMock.storage.set({ shareData: saved });
       const sidebar = document.createElement('button');
       container.before(sidebar);
       try {
         sidebar.focus();
-        generalTab.onShown();
+        await generalTab.init();
         expect(document.activeElement).toBe(sidebar);
+        expect(container.querySelector('dialog')).toBeNull();
+        expect(container.querySelector('#premium-status')!.classList.contains('hidden')).toBe(false);
+        expect(container.querySelector('#devtools')!.classList.contains('hidden')).toBe(true);
+        const input = container.querySelector<HTMLInputElement>('#share-data')!;
+        expect(input.checked).toBe(saved === true);
+        expect(input.disabled).toBe(false);
+        expect(chromeMock.storage._getState().shareData).toBe(saved);
       } finally {
         sidebar.remove();
       }
     });
 
-    it('keeps the prompt available to retry if the decision cannot be saved', async () => {
+    it('does not present a failed read as an opt-out', async () => {
+      const read = chromeMock.storage.get.getMockImplementation()!;
+      chromeMock.storage.get.mockImplementation((keys: string[], callback?: () => void) =>
+        keys.includes('shareData') ? Promise.reject(new Error('unavailable')) : read(keys, callback)
+      );
+      try {
+        await generalTab.init();
+      } finally {
+        chromeMock.storage.get.mockImplementation(read);
+      }
+      const input = container.querySelector<HTMLInputElement>('#share-data')!;
+      expect(input.disabled).toBe(true);
+      expect(input.indeterminate).toBe(true);
+      expect(container.querySelector<HTMLElement>('#analytics-load-error')!.hidden).toBe(false);
+      expect(chromeMock.storage.set).not.toHaveBeenCalled();
+    });
+
+    it('keeps focus and suppresses duplicate clicks while saving', async () => {
       await generalTab.init();
+      const input = container.querySelector<HTMLInputElement>('#share-data')!;
+      input.focus();
+      input.click();
+      input.click();
+      expect(chromeMock.storage.set).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(input.hasAttribute('aria-busy')).toBe(false));
+      expect(input.checked).toBe(true);
+      expect(document.activeElement).toBe(input);
+    });
+
+    it.each([false, true])('restores %s after a failed save and allows retry', async saved => {
+      await chromeMock.storage.set({ shareData: saved });
+      await generalTab.init();
+      const input = container.querySelector<HTMLInputElement>('#share-data')!;
+      const error = container.querySelector<HTMLElement>('#analytics-error')!;
       const log = vi.spyOn(console, 'error').mockImplementation(() => {});
       try {
         chromeMock.storage.set.mockRejectedValueOnce(new Error('Storage unavailable'));
-        const dialog = container.querySelector<HTMLElement>('#analytics-consent')!;
-        dialog.querySelector<HTMLButtonElement>('#opt-in')!.click();
-        await new Promise(resolve => setTimeout(resolve, 0));
-        expect(dialog.classList.contains('hidden')).toBe(false);
-        expect(chromeMock.storage._getState().shareData).toBeUndefined();
-        dialog.querySelector<HTMLButtonElement>('#opt-out')!.click();
-        await new Promise(resolve => setTimeout(resolve, 0));
-        expect(chromeMock.storage._getState().shareData).toBe(false);
-        expect(dialog.classList.contains('hidden')).toBe(true);
+        input.focus();
+        input.click();
+        await vi.waitFor(() => expect(input.checked).toBe(saved));
+        expect(input.parentElement!.classList.contains('checked')).toBe(saved);
+        expect(chromeMock.storage._getState().shareData).toBe(saved);
+        expect(error.hidden).toBe(false);
+        input.click();
+        await vi.waitFor(() => expect(chromeMock.storage._getState().shareData).toBe(!saved));
+        expect(error.hidden).toBe(true);
+        await vi.waitFor(() => expect(input.parentElement!.classList.contains('checked')).toBe(!saved));
+        expect(document.activeElement).toBe(input);
       } finally {
         log.mockRestore();
       }
     });
 
-    it.each([
-      ['opt-in', true],
-      ['opt-out', false],
-    ] as const)('shows the saved %s choice on the focused analytics switch immediately', async (id, value) => {
+    it('never treats a truthy non-boolean preference as consent', async () => {
+      await chromeMock.storage.set({ shareData: 'false' });
       await generalTab.init();
-      const input = container.querySelector<HTMLInputElement>('#share-data')!;
-      container.querySelector<HTMLButtonElement>(`#${id}`)!.click();
-      await new Promise(resolve => setTimeout(resolve, 0));
-
-      expect(input.checked).toBe(value);
-      expect(input.parentElement!.classList.contains('checked')).toBe(value);
-      expect(document.activeElement).toBe(input);
-    });
-
-    it('should show consent dialog when shareData is undefined', async () => {
-      // Don't set shareData in storage
-
-      await generalTab.init();
-
-      const consentSection = container.querySelector('#analytics-consent');
-      expect(consentSection?.classList.contains('hidden')).toBe(false);
-    });
-
-    it('should hide other sections when showing consent', async () => {
-      await generalTab.init();
-
-      const premiumStatus = container.querySelector('#premium-status');
-      const upgrade = container.querySelector('#upgrade');
-      const devtools = container.querySelector('#devtools');
-
-      expect(premiumStatus?.classList.contains('hidden')).toBe(true);
-      expect(upgrade?.classList.contains('hidden')).toBe(true);
-      expect(devtools?.classList.contains('hidden')).toBe(true);
-    });
-
-    it('should not show consent when shareData is set to true', async () => {
-      await chromeMock.storage.set({ shareData: true });
-
-      await generalTab.init();
-
-      const consentSection = container.querySelector('#analytics-consent');
-      // Consent section might not be in HTML if not needed, or should be hidden
-      if (consentSection) {
-        expect(consentSection.classList.contains('hidden')).toBe(true);
-      }
-    });
-
-    it('should not show consent when shareData is set to false', async () => {
-      await chromeMock.storage.set({ shareData: false });
-
-      await generalTab.init();
-
-      const consentSection = container.querySelector('#analytics-consent');
-      if (consentSection) {
-        expect(consentSection.classList.contains('hidden')).toBe(true);
-      }
-    });
-
-    it('should save true and hide consent when opt-in clicked', async () => {
-      await generalTab.init();
-
-      const optInBtn = container.querySelector('#opt-in');
-      if (optInBtn) {
-        optInBtn.dispatchEvent(new Event('click'));
-      }
-
-      await new Promise(resolve => setTimeout(resolve, 10));
-
-      const stored = chromeMock.storage._getState();
-      expect(stored.shareData).toBe(true);
-
-      const consentSection = container.querySelector('#analytics-consent');
-      expect(consentSection?.classList.contains('hidden')).toBe(true);
-    });
-
-    it('should save false and hide consent when opt-out clicked', async () => {
-      await generalTab.init();
-
-      const optOutBtn = container.querySelector('#opt-out');
-      if (optOutBtn) {
-        optOutBtn.dispatchEvent(new Event('click'));
-      }
-
-      await new Promise(resolve => setTimeout(resolve, 10));
-
-      const stored = chromeMock.storage._getState();
-      expect(stored.shareData).toBe(false);
-
-      const consentSection = container.querySelector('#analytics-consent');
-      expect(consentSection?.classList.contains('hidden')).toBe(true);
-    });
-
-    it('should show other sections after opting in', async () => {
-      await generalTab.init();
-
-      const optInBtn = container.querySelector('#opt-in');
-      if (optInBtn) {
-        optInBtn.dispatchEvent(new Event('click'));
-      }
-
-      await new Promise(resolve => setTimeout(resolve, 10));
-
-      const premiumStatus = container.querySelector('#premium-status');
-      const upgrade = container.querySelector('#upgrade');
-      const devtools = container.querySelector('#devtools');
-
-      expect(premiumStatus?.classList.contains('hidden')).toBe(false);
-      expect(upgrade?.classList.contains('hidden')).toBe(false);
-      expect(devtools?.classList.contains('hidden')).toBe(false);
+      expect(container.querySelector<HTMLInputElement>('#share-data')!.checked).toBe(false);
     });
   });
 
@@ -439,7 +365,7 @@ describe('GeneralTab', () => {
       await expect(generalTab.init()).resolves.not.toThrow();
     });
 
-    it('should handle missing consent buttons gracefully', async () => {
+    it('mounts the inline preference without extra buttons', async () => {
       container.innerHTML = `
         <input id="sound-effects" type="checkbox" />
         <input id="share-data" type="checkbox" />

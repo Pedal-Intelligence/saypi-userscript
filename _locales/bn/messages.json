@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "প্রসারিত করতে ক্লিক করুন"
   },
-  "consentAskParticipate": {
-    "message": "আপনি কি অংশগ্রহন করতে চান?"
+  "analyticsPurpose": {
+    "message": "বিলম্ব কমাতে Google Analytics-এর সঙ্গে একটি র‍্যান্ডম আইডি এবং ভাষা ও কলের সময়কালের মতো ব্যবহারের তথ্য শেয়ার করুন। অডিও বা বার্তার লেখা শেয়ার করা হয় না।"
   },
-  "consentBetterTogether": {
-    "message": "আমরা একসাথে Say, Pi উন্নীত করি"
+  "analyticsLoadError": {
+    "message": "আপনার পছন্দ লোড করা যায়নি। সেটিংস আবার লোড করুন।"
   },
-  "consentDataDeidentified": {
-    "message": "অ্যানালিটিক্স ব্যক্তিদের সাথে জড়িত নয়। ব্যবহৃত কোনো ডেটা পরিচিতি-মুক্ত।"
-  },
-  "consentNoPii": {
-    "message": "আমরা ব্যক্তিগত ডেটা, যেমন বার্তা বা নাম, সংগ্রহ কিংবা দেখিোনি।"
-  },
-  "consentNoSale": {
-    "message": "আমরা তৃতীয় পক্ষের কাছে আপনার ডাটা বিক্রি করবো না, বা এটি বিজ্ঞাপনের জন্য ব্যবহার করবো।"
-  },
-  "consentOptIn": {
-    "message": "আমি অন্তর্ভুক্ত!"
-  },
-  "consentOptOut": {
-    "message": "কোন ধন্যবাদ নেই"
-  },
-  "consentPrivacyParamount": {
-    "message": "আপনার গোপনীয়তা সর্বোচ্চ। আপনি যা বলেন, তা Pi-র এবং আপনার মাঝেরে।"
+  "analyticsSaveError": {
+    "message": "আপনার পছন্দ সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
   },
   "consentPrivacyPolicy": {
     "message": "আমাদের গোপনীয়তা নীতিমালা পড়ুন"
-  },
-  "consentRightToRevoke": {
-    "message": "আপনি যে কোনো সময়ে আপনার মনের মতামত পরিবর্তন করতে পারেন।"
-  },
-  "consentSharingPurpose": {
-    "message": "আপনার ব্যবহারের ডেটা শেয়ার করা আমাদের Say, Pi-র ব্যবহারিকাড়িরা এটি কীভাবে ব্যবহার করেন, ।"
   },
   "consetPrivacyPolicy": {
     "message": "আমাদের গোপনীয়তা নীতি পড়ুন"

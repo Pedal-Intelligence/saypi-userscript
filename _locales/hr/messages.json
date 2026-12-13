@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Kliknite za proširenje"
   },
-  "consentAskParticipate": {
-    "message": "Želite li sudjelovati?"
+  "analyticsPurpose": {
+    "message": "Pomozite nam smanjiti kašnjenja dijeljenjem nasumičnog ID-a i podataka o upotrebi kao što su jezik i trajanje poziva s uslugom Google Analytics. Zvuk i tekst poruka ne dijele se."
   },
-  "consentBetterTogether": {
-    "message": "Poboljšajmo Say, Pi zajedno"
+  "analyticsLoadError": {
+    "message": "Nije moguće učitati vaš odabir. Ponovno učitajte postavke."
   },
-  "consentDataDeidentified": {
-    "message": "Analitika nije povezana s pojedincima. Bilo koji korišteni podaci su de-identificirani."
-  },
-  "consentNoPii": {
-    "message": "Nećemo prikupljati niti vidjeti osobne podatke, poput poruka ili imena."
-  },
-  "consentNoSale": {
-    "message": "Nećemo prodati vaše podatke trećim stranama, niti ih koristiti za oglašavanje."
-  },
-  "consentOptIn": {
-    "message": "U redu!"
-  },
-  "consentOptOut": {
-    "message": "Ne hvala"
-  },
-  "consentPrivacyParamount": {
-    "message": "Vaša privatnost je od najveće važnosti. Sve što kažete ostaje između vas i Pi."
+  "analyticsSaveError": {
+    "message": "Vaš odabir nije spremljen. Pokušajte ponovno."
   },
   "consentPrivacyPolicy": {
     "message": "Pročitajte našu Politiku privatnosti"
-  },
-  "consentRightToRevoke": {
-    "message": "Možete promijeniti mišljenje u bilo kojem trenutku."
-  },
-  "consentSharingPurpose": {
-    "message": "Dijeljenje vaših podataka o korištenju pomoći će nam razumjeti kako ljudi koriste Say, Pi kako bismo ga mogli poboljšati za sve."
   },
   "consetPrivacyPolicy": {
     "message": "Pročitajte našu Politiku privatnosti"

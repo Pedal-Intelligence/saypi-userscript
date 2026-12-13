@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "クリックして展開します"
   },
-  "consentAskParticipate": {
-    "message": "参加しますか？"
+  "analyticsPurpose": {
+    "message": "遅延の改善のため、ランダムな ID と、言語や通話時間などの利用データを Google Analytics と共有します。音声やメッセージ本文は含まれません。"
   },
-  "consentBetterTogether": {
-    "message": "一緒にSay、Piを改善しましょう"
+  "analyticsLoadError": {
+    "message": "選択内容を読み込めませんでした。設定を再読み込みしてください。"
   },
-  "consentDataDeidentified": {
-    "message": "分析は個々の人物に関連付けられていません。使用されるデータは匿名化されています。"
-  },
-  "consentNoPii": {
-    "message": "私たちは個人データ、メッセージや名前などを収集または閲覧しません。"
-  },
-  "consentNoSale": {
-    "message": "私たちはあなたのデータを第三者に販売したり、広告に使用することはありません。"
-  },
-  "consentOptIn": {
-    "message": "私は参加します！"
-  },
-  "consentOptOut": {
-    "message": "いいえ、結構です"
-  },
-  "consentPrivacyParamount": {
-    "message": "あなたのプライバシーは最優先です。あなたが言うことはすべて、あなたとPiの間で保持されます。"
+  "analyticsSaveError": {
+    "message": "選択を保存できませんでした。もう一度お試しください。"
   },
   "consentPrivacyPolicy": {
     "message": "私たちのプライバシーポリシーをお読みください"
-  },
-  "consentRightToRevoke": {
-    "message": "あなたはいつでも意見を変えることができます。"
-  },
-  "consentSharingPurpose": {
-    "message": "あなたの使用データを共有することで、私たちは人々がSay, Piをどのように使用しているかを理解し、それを皆さんにとってより良いものにすることができます。"
   },
   "consetPrivacyPolicy": {
     "message": "私たちのプライバシーポリシーをお読みください"

@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Mag -click upang mapalawak"
   },
-  "consentAskParticipate": {
-    "message": "Gusto mo bang lumahok?"
+  "analyticsPurpose": {
+    "message": "Tulungan kaming bawasan ang pagkaantala sa pamamagitan ng pagbabahagi ng random na ID at detalye ng paggamit gaya ng wika at tagal ng tawag sa Google Analytics. Hindi kasama ang audio at teksto ng mensahe."
   },
-  "consentBetterTogether": {
-    "message": "Ipagpatuloy natin ang pagpapabuti sa Say, Pi."
+  "analyticsLoadError": {
+    "message": "Hindi ma-load ang pinili mo. I-reload ang mga setting."
   },
-  "consentDataDeidentified": {
-    "message": "Ang mga analytics ay hindi nakatali sa mga indibidwal. Anumang data na ginamit ay hindi nakakakilanlan."
-  },
-  "consentNoPii": {
-    "message": "Hindi kami magkakalap o makakakita ng personal na data, tulad ng mga mensahe o pangalan."
-  },
-  "consentNoSale": {
-    "message": "Hindi namin ibebenta ang iyong data sa mga third party, o gagamitin ito para sa advertising."
-  },
-  "consentOptIn": {
-    "message": "Kasali ako!"
-  },
-  "consentOptOut": {
-    "message": "Walang salamat"
-  },
-  "consentPrivacyParamount": {
-    "message": "Ang iyong privacy ay lubhang mahalaga. Anuman ang iyong sabihin ay mananatiling sa pagitan mo at ni Pi."
+  "analyticsSaveError": {
+    "message": "Hindi na-save ang pinili mo. Subukan ulit."
   },
   "consentPrivacyPolicy": {
     "message": "Basahin ang aming Patakaran sa Privacy"
-  },
-  "consentRightToRevoke": {
-    "message": "Maaari kang magbago ng isip anumang oras."
-  },
-  "consentSharingPurpose": {
-    "message": "Ang pagbabahagi ng iyong data sa paggamit ay tutulong sa amin na maunawaan kung paano ginagamit ng mga tao ang Say, Pi upang mapabuti namin ito para sa lahat."
   },
   "consetPrivacyPolicy": {
     "message": "Basahin ang aming Patakaran sa Pagkapribado"

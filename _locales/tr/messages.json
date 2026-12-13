@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Genişletmek için tıklayın"
   },
-  "consentAskParticipate": {
-    "message": "Katılmak ister misiniz?"
+  "analyticsPurpose": {
+    "message": "Rastgele bir kimliği ve dil, arama süresi gibi kullanım bilgilerini Google Analytics ile paylaşarak gecikmeleri azaltmamıza yardımcı olun. Ses ve mesaj metni paylaşılmaz."
   },
-  "consentBetterTogether": {
-    "message": "Hadi, Say, Pi'yi birlikte geliştirelim"
+  "analyticsLoadError": {
+    "message": "Seçiminiz yüklenemedi. Ayarları yeniden yükleyin."
   },
-  "consentDataDeidentified": {
-    "message": "Analitikler bireylere bağlı değildir. Kullanılan herhangi bir veri anonimleştirilmiştir."
-  },
-  "consentNoPii": {
-    "message": "Kişisel verileri, mesajlar veya isimler gibi, toplamayacağız veya görmeyeceğiz."
-  },
-  "consentNoSale": {
-    "message": "Verilerinizi üçüncü taraflara satmayacağız veya reklam için kullanmayacağız."
-  },
-  "consentOptIn": {
-    "message": "Ben içerideyim!"
-  },
-  "consentOptOut": {
-    "message": "Hayır, teşekkür ederim."
-  },
-  "consentPrivacyParamount": {
-    "message": "Gizliliğiniz çok önemlidir. Söylediğiniz her şey sizin ve Pi arasında kalır."
+  "analyticsSaveError": {
+    "message": "Seçiminiz kaydedilemedi. Tekrar deneyin."
   },
   "consentPrivacyPolicy": {
     "message": "Gizlilik Politikamızı okuyun."
-  },
-  "consentRightToRevoke": {
-    "message": "İstediğiniz zaman fikrinizi değiştirebilirsiniz."
-  },
-  "consentSharingPurpose": {
-    "message": "Kullanım verilerinizi paylaşmanız, insanların Say, Pi'yi nasıl kullandığını anlamamıza ve onu herkes için daha iyi hale getirmemize yardımcı olacaktır."
   },
   "consetPrivacyPolicy": {
     "message": "Gizlilik Politikamızı Okuyun"

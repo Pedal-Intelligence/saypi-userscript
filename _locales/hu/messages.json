@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Kattintson a bővítéshez"
   },
-  "consentAskParticipate": {
-    "message": "Szeretne részt venni?"
+  "analyticsPurpose": {
+    "message": "Segíts csökkenteni a késéseket egy véletlenszerű azonosító és használati adatok, például a nyelv és a híváshossz megosztásával a Google Analytics szolgáltatással. Hangot és üzenetszöveget nem osztunk meg."
   },
-  "consentBetterTogether": {
-    "message": "Fejlesszük együtt a Say, Pi-t"
+  "analyticsLoadError": {
+    "message": "Nem sikerült betölteni a választásod. Töltsd újra a beállításokat."
   },
-  "consentDataDeidentified": {
-    "message": "Az analitikák nem személyekhez vannak kötve. A felhasznált adatok azonosítás nélküliek."
-  },
-  "consentNoPii": {
-    "message": "Nem gyűjtünk és nem látunk személyes adatokat, mint például üzeneteket vagy neveket."
-  },
-  "consentNoSale": {
-    "message": "Nem adjuk el az adataidat harmadik feleknek, vagy használjuk hirdetésre."
-  },
-  "consentOptIn": {
-    "message": "Benne vagyok!"
-  },
-  "consentOptOut": {
-    "message": "Köszönöm, nem."
-  },
-  "consentPrivacyParamount": {
-    "message": "Az Ön adatvédelme elsődleges. Amit mond, az Ön és a Pi között marad."
+  "analyticsSaveError": {
+    "message": "Nem sikerült menteni a választásodat. Próbáld újra."
   },
   "consentPrivacyPolicy": {
     "message": "Olvasd el az Adatvédelmi Szabályzatunkat"
-  },
-  "consentRightToRevoke": {
-    "message": "Bármikor megváltoztathatod a véleményed."
-  },
-  "consentSharingPurpose": {
-    "message": "Az Ön használati adatainak megosztása segít nekünk megérteni, hogy az emberek hogyan használják a Say, Pi-t, így mindenki számára jobbá tehetjük."
   },
   "consetPrivacyPolicy": {
     "message": "Olvasd el az Adatvédelmi Szabályzatunkat"

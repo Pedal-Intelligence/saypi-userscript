@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Нажмите, чтобы расширить"
   },
-  "consentAskParticipate": {
-    "message": "Вы хотели бы принять участие?"
+  "analyticsPurpose": {
+    "message": "Помогите сократить задержки, передавая в Google Analytics случайный идентификатор и данные об использовании, например язык и длительность звонка. Аудио и текст сообщений не передаются."
   },
-  "consentBetterTogether": {
-    "message": "Давайте вместе улучшим Say, Pi"
+  "analyticsLoadError": {
+    "message": "Не удалось загрузить ваш выбор. Обновите страницу настроек."
   },
-  "consentDataDeidentified": {
-    "message": "Аналитика не связана с отдельными лицами. Любые используемые данные анонимизированы."
-  },
-  "consentNoPii": {
-    "message": "Мы не будем собирать или видеть персональные данные, такие как сообщения или имена."
-  },
-  "consentNoSale": {
-    "message": "Мы не будем продавать ваши данные третьим сторонам или использовать их для рекламы."
-  },
-  "consentOptIn": {
-    "message": "Я в деле!"
-  },
-  "consentOptOut": {
-    "message": "Нет, спасибо"
-  },
-  "consentPrivacyParamount": {
-    "message": "Ваша конфиденциальность превыше всего. Все, что вы говорите, остается между вами и Pi."
+  "analyticsSaveError": {
+    "message": "Не удалось сохранить выбор. Попробуйте ещё раз."
   },
   "consentPrivacyPolicy": {
     "message": "Ознакомьтесь с нашей Политикой конфиденциальности"
-  },
-  "consentRightToRevoke": {
-    "message": "Вы можете передумать в любое время."
-  },
-  "consentSharingPurpose": {
-    "message": "Поделиться данными об использовании поможет нам понять, как люди используют Say, Pi, чтобы мы могли сделать его лучше для всех."
   },
   "consetPrivacyPolicy": {
     "message": "Прочитайте нашу Политику конфиденциальности"

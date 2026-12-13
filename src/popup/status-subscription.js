@@ -125,18 +125,6 @@ function updateUpgradeButtonVisibility() {
   if (!upgradeSection) {
     return;
   }
-  const consentSection = document.getElementById("analytics-consent");
-  if (!consentSection) {
-    console.warn('[Popup] analytics-consent section not found in DOM - consent overlay will not work');
-  }
-  
-  // Don't show upgrade button if consent form is visible
-  if (consentSection && !consentSection.classList.contains("hidden")) {
-    upgradeSection.classList.add("hidden");
-    return;
-  }
-  
-  // Normal visibility logic
   if (shouldShowUpgradeButton()) {
     upgradeSection.classList.remove("hidden");
   } else {

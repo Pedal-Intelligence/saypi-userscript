@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Klik untuk berkembang"
   },
-  "consentAskParticipate": {
-    "message": "Adakah anda ingin menyertai?"
+  "analyticsPurpose": {
+    "message": "Bantu kami mengurangkan kelewatan dengan berkongsi ID rawak dan maklumat penggunaan seperti bahasa dan tempoh panggilan dengan Google Analytics. Audio dan teks mesej tidak dikongsi."
   },
-  "consentBetterTogether": {
-    "message": "Jom kita perbaiki Say, Pi bersama-sama"
+  "analyticsLoadError": {
+    "message": "Pilihan anda tidak dapat dimuatkan. Muat semula tetapan."
   },
-  "consentDataDeidentified": {
-    "message": "Analitik tidak dikaitkan dengan individu. Sebarang data yang digunakan adalah dinyahidentifikasi."
-  },
-  "consentNoPii": {
-    "message": "Kami tidak akan mengumpul atau melihat data peribadi, seperti mesej atau nama."
-  },
-  "consentNoSale": {
-    "message": "Kami tidak akan menjual data anda kepada pihak ketiga, atau menggunakannya untuk pengiklanan."
-  },
-  "consentOptIn": {
-    "message": "Saya masuk!"
-  },
-  "consentOptOut": {
-    "message": "Tidak, terima kasih"
-  },
-  "consentPrivacyParamount": {
-    "message": "Privasi anda adalah yang utama. Apa sahaja yang anda katakan kekal di antara anda dan Pi."
+  "analyticsSaveError": {
+    "message": "Pilihan anda tidak dapat disimpan. Cuba lagi."
   },
   "consentPrivacyPolicy": {
     "message": "Baca Dasar Privasi kami"
-  },
-  "consentRightToRevoke": {
-    "message": "Anda boleh menukar fikiran anda pada bila-bila masa."
-  },
-  "consentSharingPurpose": {
-    "message": "Menyampaikan data penggunaan anda akan membantu kami memahami bagaimana orang menggunakan Say, Pi supaya kami dapat memperbaikinya untuk semua orang."
   },
   "consetPrivacyPolicy": {
     "message": "Baca Dasar Privasi kami"

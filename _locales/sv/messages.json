@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Klicka för att expandera"
   },
-  "consentAskParticipate": {
-    "message": "Vill du delta?"
+  "analyticsPurpose": {
+    "message": "Hjälp oss minska fördröjningar genom att dela ett slumpmässigt id och användningsdata som språk och samtalslängd med Google Analytics. Ljud och meddelandetext delas inte."
   },
-  "consentBetterTogether": {
-    "message": "Låt oss förbättra Say, Pi tillsammans"
+  "analyticsLoadError": {
+    "message": "Det gick inte att läsa in ditt val. Ladda om inställningarna."
   },
-  "consentDataDeidentified": {
-    "message": "Analys är inte kopplad till individer. All data som används är avidentifierad."
-  },
-  "consentNoPii": {
-    "message": "Vi kommer inte att samla in eller se personuppgifter, som meddelanden eller namn."
-  },
-  "consentNoSale": {
-    "message": "Vi kommer inte att sälja dina data till tredje part, eller använda den för reklam."
-  },
-  "consentOptIn": {
-    "message": "Jag är med!"
-  },
-  "consentOptOut": {
-    "message": "Ingen tack"
-  },
-  "consentPrivacyParamount": {
-    "message": "Din integritet är av yttersta vikt. Allt du säger stannar mellan dig och Pi."
+  "analyticsSaveError": {
+    "message": "Det gick inte att spara ditt val. Försök igen."
   },
   "consentPrivacyPolicy": {
     "message": "Läs vår integritetspolicy"
-  },
-  "consentRightToRevoke": {
-    "message": "Du kan ändra dig när som helst."
-  },
-  "consentSharingPurpose": {
-    "message": "Att dela din användardata hjälper oss att förstå hur människor använder Say, Pi så vi kan göra det bättre för alla."
   },
   "consetPrivacyPolicy": {
     "message": "Läs vår sekretesspolicy"

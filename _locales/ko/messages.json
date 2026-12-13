@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "확장하려면 클릭하십시오"
   },
-  "consentAskParticipate": {
-    "message": "참여하시겠습니까?"
+  "analyticsPurpose": {
+    "message": "지연을 줄이는 데 도움이 되도록 임의의 ID와 언어, 통화 시간 등의 사용 정보를 Google Analytics와 공유합니다. 오디오와 메시지 내용은 제외됩니다."
   },
-  "consentBetterTogether": {
-    "message": "함께 Say, Pi를 개선합시다"
+  "analyticsLoadError": {
+    "message": "선택 사항을 불러올 수 없습니다. 설정을 새로고침하세요."
   },
-  "consentDataDeidentified": {
-    "message": "분석은 개인에게 연결되어 있지 않습니다. 사용된 모든 데이터는 식별이 불가능합니다."
-  },
-  "consentNoPii": {
-    "message": "우리는 메시지나 이름과 같은 개인 데이터를 수집하거나 보지 않을 것입니다."
-  },
-  "consentNoSale": {
-    "message": "우리는 귀하의 데이터를 제3자에게 판매하지 않으며, 광고용으로 사용하지도 않을 것입니다."
-  },
-  "consentOptIn": {
-    "message": "나 들어갔어!"
-  },
-  "consentOptOut": {
-    "message": "아니요, 감사합니다."
-  },
-  "consentPrivacyParamount": {
-    "message": "당신의 개인 정보 보호는 매우 중요합니다. 당신이 말하는 모든 것은 당신과 Pi 사이에 남습니다."
+  "analyticsSaveError": {
+    "message": "선택 사항을 저장하지 못했습니다. 다시 시도해 주세요."
   },
   "consentPrivacyPolicy": {
     "message": "개인정보 보호정책을 읽어보세요."
-  },
-  "consentRightToRevoke": {
-    "message": "언제든지 생각을 바꿀 수 있습니다."
-  },
-  "consentSharingPurpose": {
-    "message": "사용 데이터를 공유하면 사람들이 Say, Pi를 어떻게 사용하는지 이해하는 데 도움이 되어 모든 사람을 위해 개선할 수 있습니다."
   },
   "consetPrivacyPolicy": {
     "message": "우리의 개인정보 보호정책을 읽어보세요."

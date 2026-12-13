@@ -21,11 +21,9 @@ export interface TabController {
    *
    * The mirror of `onHidden`, and it exists for the same reason: an inactive
    * panel is `display: none`, so nothing inside it can hold DOM focus, and a
-   * tab switcher that toggles classes hands focus nowhere. General uses this
-   * to open its translated, first-run consent dialog only if needed. When
-   * consent is already decided the browser's own tab order is sufficient.
+   * tab switcher that toggles classes hands focus nowhere.
    *
-   * Voices also uses it. Its rail is a `role="listbox"` whose whole
+   * Voices uses it. Its rail is a `role="listbox"` whose whole
    * interaction model is the keyboard: `Space` plays, `↑↓` walk, `Enter`
    * commits. Without this hook the rail set `tabIndex=0` and painted an
    * active descendant while DOM focus stayed on the sidebar button that opened

@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Клацніть, щоб розширити"
   },
-  "consentAskParticipate": {
-    "message": "Чи хотіли б ви взяти участь?"
+  "analyticsPurpose": {
+    "message": "Допоможіть зменшити затримки, передаючи Google Analytics випадковий ідентифікатор і дані про використання, як-от мову та тривалість розмови. Аудіо й текст повідомлень не передаються."
   },
-  "consentBetterTogether": {
-    "message": "Давайте разом покращимо Say, Pi"
+  "analyticsLoadError": {
+    "message": "Не вдалося завантажити ваш вибір. Оновіть сторінку налаштувань."
   },
-  "consentDataDeidentified": {
-    "message": "Аналітика не пов'язана з окремими особами. Використовувані дані є анонімними."
-  },
-  "consentNoPii": {
-    "message": "Ми не збиратимемо або бачити персональні дані, такі як повідомлення або імена."
-  },
-  "consentNoSale": {
-    "message": "Ми не будемо продавати ваші дані третім особам або використовувати їх для реклами."
-  },
-  "consentOptIn": {
-    "message": "Я в грі!"
-  },
-  "consentOptOut": {
-    "message": "Ні, дякую"
-  },
-  "consentPrivacyParamount": {
-    "message": "Ваша приватність є найважливішою. Все, що ви говорите, залишається між вами та Pi."
+  "analyticsSaveError": {
+    "message": "Не вдалося зберегти вибір. Спробуйте ще раз."
   },
   "consentPrivacyPolicy": {
     "message": "Ознайомтеся з нашою Політикою конфіденційності"
-  },
-  "consentRightToRevoke": {
-    "message": "Ви можете змінити свою думку в будь-який час."
-  },
-  "consentSharingPurpose": {
-    "message": "Поділитися даними про ваше використання допоможе нам зрозуміти, як люди користуються Say, Pi, щоб ми могли поліпшити його для всіх."
   },
   "consetPrivacyPolicy": {
     "message": "Читайте нашу Політику конфіденційності"
