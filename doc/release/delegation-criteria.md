@@ -29,7 +29,8 @@ Agents may prepare notes, run read-only checks and generate packets at any time.
 For an approved release they may prepare the version PR, build and verify the
 production packages, and submit to the authorized stores. A build-only request
 stops after verification. Tagging and finalization require separate close-out
-approval. The local grant leaves the evidence required for unattended releases
+approval. The founder handles the current finalize command, incident submissions
+and unpublishing. The local grant leaves the evidence required for unattended releases
 and new CI infrastructure unchanged.
 
 ## Stage 1 — automated release-candidate prep (process change, no new trust)

@@ -24,7 +24,8 @@ local copies of the release skill.
   execution denial.
 - **A full release request** covers the approved version PR, build, verification
   and submission to the authorized stores. Review the rollback checklist first.
-  A build-only request ends with the verified packages. Store submission can lead
+  A build-only request ends with the verified packages. Incident submissions and
+  unpublishing stay with the founder. Store submission can lead
   to automatic publication, so confirm the intended version before sending.
 - **Close-out** still requires a separate go-ahead for tagging and finalization.
   All changes reach `main` through reviewed PRs. Never push directly to `main`.
@@ -95,6 +96,8 @@ Use an isolated worktree for the version PR. Keep production files out of worktr
 green, **every store-listing URL answers a clean 200** (probed 3× from `stores.json` →
 `listingUrls`; Chrome validates them at publish time and fails with an opaque error
 otherwise — v1.14.0's intermittent 404 on the support URL), and prints the version state. Resolve anything blocking first.
+Some checks only warn. Independently confirm the branch, clean tree, remote parity
+and green CI for the intended revision. Record `git rev-parse HEAD` before building.
 
 ### 1. Decide the version ⛔
 `node scripts/release.mjs plan`. Derives the version from the **published baseline + the
@@ -113,6 +116,14 @@ The build process handles its own configuration. Treat every value bundled into
 the extension as public. A source archive filename check alone cannot establish
 that compiled JavaScript contains no secrets. A production build must never put
 private keys into client code.
+
+**Analytics check.** The 1.17.0 version bump still has a build validator requiring
+`VITE_GA_API_SECRET` and a client-side analytics service that uses it. Google
+[requires that value to stay private](https://developers.google.com/analytics/devguides/collection/protocol/ga4/sending-events).
+While that path is active, hold production packaging and distribution. Use a
+reviewed build path that excludes private inputs and verify it with synthetic
+settings. Never use a real secret to test this. The grant to run a build does
+not certify that a particular revision is ready to ship.
 
 The command clears generated files in `.output`, `dist` and `source-code.zip`.
 It runs `package-extension.sh chrome edge firefox` and `npm run source-archive`.
@@ -148,11 +159,12 @@ Detail + gotchas in `chrome-web-store.md`, `edge-addons.md`, `firefox-amo.md`. K
   the onnxruntime `eval` warning is non-blocking (and should no longer appear since the
   onnxruntime-web 1.30 upgrade, #655).
 
-**Or — headless via the publishing APIs (#412).** Once credentials are provisioned (one-time, per
-`publishing-credentials.md`), skip the dashboards entirely: `release:submit -- <store> --dry-run`
-to auth-check, then `release:submit -- <store> --yes` to upload + submit via each store's API
-(CWS V2 / Edge v1.1 / AMO `web-ext sign`). Founder-only and irreversible. This is the long-term
-"one-button" path; the manual packet above remains the fallback and for any listing-copy changes.
+**Publishing APIs.** With [publishing credentials](publishing-credentials.md)
+provisioned, run `npm run release:submit -- <store> --dry-run` to check readiness.
+Only after the founder explicitly approves publication of this version to the
+intended stores may the agent run `npm run release:submit -- <store> --yes`.
+Follow the Edge configuration instructions below when applicable. Use the
+manual packet for listing changes and as a fallback.
 
 **Guards on `submit` (v1.14.0 lessons):** it refuses to run off `main` or from a linked
 worktree, re-runs the artifact verification against the target version before uploading,
@@ -177,12 +189,13 @@ For an approved Edge submission replace `--dry-run` with `--yes` after verificat
 If a store times out after upload, check its status before trying again.
 
 ### 6. Finalize with separate founder approval
-After all stores are submitted, the founder can run `node scripts/release.mjs tag <version> --yes` then
-`finalize <version> --yes`. `tag` resolves the **actual release commit** (the `Version bump
-to v<x>` commit whose package.json matches) and tags *that* — not `HEAD`, which concurrent
-merges may have moved past — and refuses if it can't find a matching commit. `finalize` pushes
-origin/main + the tag, then **cuts the GitHub release** from `_locales/en/release_notes.txt`
-(pass `--no-gh-release` to skip; refine the release title/body on GitHub afterward).
+After all stores are submitted and the founder authorizes close-out, verify the
+recorded build commit. The `tag` command prefers a matching version-bump commit
+and can fall back to `HEAD` with the same package version. Later changes can make
+either choice wrong. Check the target against the recorded commit before tagging,
+then verify the local tag resolves to it before publication. Stop on a mismatch.
+Only the founder runs the existing `finalize` command because it pushes `main`
+along with the tag and can publish a GitHub release from the English notes.
 
 ## Checking review status (read-only, any time) — #529
 
