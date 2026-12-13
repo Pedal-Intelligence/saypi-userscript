@@ -386,7 +386,7 @@
     "message": "Kliknij, aby rozwinąć"
   },
   "analyticsPurpose": {
-    "message": "Pomóż nam zmniejszyć opóźnienia, udostępniając Google Analytics losowy identyfikator i dane o użytkowaniu, takie jak język i czas rozmowy. Nie udostępniamy dźwięku ani treści wiadomości."
+    "message": "W tej wersji wstrzymaliśmy korzystanie z Google Analytics. Zapamiętamy Twój wybór."
   },
   "analyticsLoadError": {
     "message": "Nie udało się wczytać Twojego wyboru. Odśwież ustawienia."

@@ -386,7 +386,7 @@
     "message": "Mag -click upang mapalawak"
   },
   "analyticsPurpose": {
-    "message": "Tulungan kaming bawasan ang pagkaantala sa pamamagitan ng pagbabahagi ng random na ID at detalye ng paggamit gaya ng wika at tagal ng tawag sa Google Analytics. Hindi kasama ang audio at teksto ng mensahe."
+    "message": "Pansamantalang naka-pause ang Google Analytics sa bersyong ito. Tatandaan namin ang pinili mo."
   },
   "analyticsLoadError": {
     "message": "Hindi ma-load ang pinili mo. I-reload ang mga setting."

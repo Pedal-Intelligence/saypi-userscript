@@ -139,7 +139,7 @@ export function GeneralPanel() {
           </div>
         </label>
         <p id="analytics-purpose" data-i18n="analyticsPurpose">
-          To help us spot delays, you can share details like your language and call length with Google Analytics. We include a random ID for this visit, but never your voice or messages.
+          Google Analytics is paused in this version. We’ll remember your choice.
         </p>
         <a
           href="https://saypi.ai/legal/privacy"

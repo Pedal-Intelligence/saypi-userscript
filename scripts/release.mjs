@@ -2,27 +2,28 @@
 /**
  * release — CLI for the `release-extension` skill.
  *
- * Glues the pure logic in release-lib.mjs to git/fs and the existing, trusted build
- * scripts (package-extension.sh, `npm run source-archive`). It does NOT reimplement the
- * build. See .claude/skills/release-extension/SKILL.md for the operated runbook.
+ * Compiles in a public-only staging directory. Packaging and source archives
+ * use package-extension.sh and git archive. See doc/release/README.md.
  *
  *   node scripts/release.mjs preflight        # read-only: repo/tooling/version state
  *   node scripts/release.mjs plan [--save]    # read-only: derive version + changelog digest
  *   node scripts/release.mjs packet [--version X]  # write dist/submission-packet-v<x>.md
  *   node scripts/release.mjs bump [version] --yes  # set package.json version (no git tag)
- *   node scripts/release.mjs build --yes           # founder-only: build + package all stores
- *   node scripts/release.mjs tag [version] --yes   # founder-only: create the release tag
+ *   node scripts/release.mjs build --yes           # approved build + packaging for all stores
+ *   node scripts/release.mjs tag [version] --yes   # separate approval: create the release tag
  *   node scripts/release.mjs finalize [version] --yes  # founder-only: push commit + tag
  *
- * SAFETY (see AGENTS.md): release is founder-only and irreversible once users auto-update.
- * `preflight`/`plan`/`packet` are read-only/safe. `bump` mutates package.json. `build`
- * loads .env.production. `tag`/`finalize` touch shared git history. The latter four refuse
- * to run without --yes and must be operated by the founder, never autonomously.
+ * See AGENTS.md for build, submission and close-out approvals. The compiler
+ * consumes public inputs only. Only submit may load publishing credentials.
  */
-import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync, statSync } from "node:fs";
+import {
+  cpSync, existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync,
+  writeFileSync, mkdirSync, rmSync, statSync, symlinkSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { dirname, join, resolve as resolvePath } from "node:path";
+import { dirname, join, relative, resolve as resolvePath } from "node:path";
 import {
   categorizeCommits,
   summarizePayload,
@@ -35,6 +36,9 @@ import {
   checkChromeManifest,
   checkFirefoxManifest,
   checkSourceEntries,
+  checkBundleText,
+  isEnvFile,
+  publicBuildEnv,
   chooseReleaseCommit,
   PUBLISH_STORES,
   listingUrlsFrom,
@@ -155,9 +159,9 @@ async function cmdPreflight() {
     }
   }
 
-  existsSync(join(repoRoot, ".env.production"))
-    ? ok(`.env.production present (existence only — never read by this tool)`)
-    : (bad(`.env.production missing — production build will fail`), problems++);
+  existsSync(join(repoRoot, "node_modules/wxt/bin/wxt.mjs"))
+    ? ok("WXT installed for the public production build")
+    : (bad("WXT missing — run npm ci first"), problems++);
 
   // Optional: latest test workflow status via gh.
   try {
@@ -248,9 +252,9 @@ function requireYes(cmd, flags) {
     // or npm swallows them and a bare `--yes`/`--dry-run` silently never reaches this script.
     const [sub, ...rest] = cmd.split(" ");
     const npmHint = `npm run release:${sub} -- ${[...rest, "--yes"].join(" ")}`;
-    bad(`\`${cmd}\` mutates state and is founder-only. Re-run with --yes once you've reviewed the plan.`);
+    bad(`\`${cmd}\` requires founder approval. Re-run with --yes after approval.`);
     warn(`Via npm, flags need a \`--\` separator: ${npmHint}`);
-    warn(`Release is irreversible once users auto-update (AGENTS.md). Never run this autonomously.`);
+    warn(`Check the approved scope in AGENTS.md before proceeding.`);
     process.exit(2);
   }
 }
@@ -295,8 +299,80 @@ function assertOnMain(cmd) {
   }
 }
 
+// WXT reads dotenv files in its working directory before Vite starts.
+// Give it a new project root containing only the reviewed compiler inputs.
+// AMO reviewers also run this from git archive, which has no .git directory.
+function cmdCompile(browser) {
+  if (browser !== "chrome" && browser !== "firefox") throw new Error("Expected chrome or firefox");
+  const inputs = [
+    "src", "entrypoints", "public", "_locales", "wxt.config.ts", "tsconfig.json", "package.json",
+    "tools/i18n/i18n-validate.cjs", "copy-onnx-files.js", "scripts/prune-onnx.js", "scripts/prune_onnx_model.py",
+  ];
+  const tracked = existsSync(join(repoRoot, ".git"))
+    ? new Set(git(["ls-files", "-z", "--", ...inputs]).split("\0"))
+    : null;
+  const stage = mkdtempSync(join(tmpdir(), "saypi-public-"));
+  try {
+    const env = publicBuildEnv(process.env, stage);
+    for (const input of inputs) {
+      cpSync(join(repoRoot, input), join(stage, input), {
+        recursive: true,
+        filter(path) {
+          const name = relative(repoRoot, path);
+          if (isEnvFile(name)) return false;
+          const file = lstatSync(path);
+          return file.isDirectory() || (file.isFile() && (!tracked || tracked.has(name)));
+        },
+      });
+    }
+    symlinkSync(join(repoRoot, "node_modules"), join(stage, "node_modules"), "dir");
+    const run = (args, childEnv = env) =>
+      execFileSync(process.execPath, args, { cwd: stage, env: childEnv, stdio: "inherit" });
+    run(["tools/i18n/i18n-validate.cjs"]);
+    run(["copy-onnx-files.js"]);
+    const python = join(repoRoot, ".venv/bin/python");
+    run(["scripts/prune-onnx.js"], existsSync(python) ? { ...env, PYTHON: python } : env);
+    run(["node_modules/wxt/bin/wxt.mjs", "build", "-b", browser, "-m", "production"]);
+
+    const target = browser === "chrome" ? "chrome-mv3" : "firefox-mv2";
+    const output = join(stage, ".output", target);
+    const issues = checkBundleText(bundleBytes(output));
+    if (issues.length) throw new Error(issues.join("\n"));
+    const destination = join(repoRoot, ".output", target);
+    rmSync(destination, { recursive: true, force: true });
+    cpSync(output, destination, { recursive: true });
+    ok(target + " built with public URLs and no Google Analytics sender");
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+}
+
+function bundleBytes(dir, archiveEntries) {
+  let files = readdirSync(dir, { recursive: true }).filter(name => {
+    if (isEnvFile(name)) throw new Error("Unexpected environment file in production output");
+    const file = lstatSync(join(dir, name));
+    if (file.isSymbolicLink()) throw new Error("Unexpected link in production output");
+    return file.isFile();
+  });
+  if (archiveEntries) {
+    // Read in ZIP order, using only paths we found on disk.
+    const expected = new Set(files);
+    const ordered = archiveEntries.filter(name => !name.endsWith("/"));
+    if (!ordered.every(name => expected.delete(name)) || expected.size) {
+      throw new Error("Unpacked Firefox files differ from the XPI");
+    }
+    files = ordered;
+  }
+  return Buffer.concat(files.map(name => readFileSync(join(dir, name))));
+}
+
 function cmdBuild({ yes, version }) {
   requireYes("build", { yes });
+  assertMainCheckout("build");
+  assertOnMain("build");
+  if (git(["status", "--porcelain"]) || git(["rev-parse", "HEAD"]) !== git(["rev-parse", "origin/main"])) {
+    throw new Error("Build requires a clean checkout at origin/main.");
+  }
   const v = version || pkgVersion();
   // Loud, unambiguous: the stale-build near-miss happened because a build ran in a different
   // checkout. Print exactly what/where, and clear stale output so nothing carries over.
@@ -305,7 +381,7 @@ function cmdBuild({ yes, version }) {
     bad(`package.json is ${pkgVersion()} but you asked to build ${v}. Bump first (or drop --version).`);
     process.exit(2);
   }
-  warn(`This runs the production build (loads .env.production) and packages all stores.`);
+  warn(`Building all stores with public configuration only.`);
   for (const stale of [".output", "dist", "source-code.zip"]) {
     rmSync(join(repoRoot, stale), { recursive: true, force: true });
   }
@@ -372,6 +448,27 @@ function verifyArtifacts(version) {
   catch (e) { allIssues.push(`[firefox] could not read manifest: ${e.message}`); }
   try { note("source", checkSourceEntries(zipEntries(sourceZip))); }
   catch (e) { allIssues.push(`[source] could not read entries: ${e.message}`); }
+
+  for (const [label, archive] of [["chrome", chromeZip], ["firefox", firefoxXpi]]) {
+    try {
+      const entries = zipEntries(archive);
+      if (entries.some(isEnvFile)) allIssues.push("[" + label + "] unexpected environment file");
+      const bytes = execFileSync("unzip", ["-p", archive], { maxBuffer: 96 * 1024 * 1024 });
+      note(label, { issues: checkBundleText(bytes), warnings: [] });
+      // web-ext signs the directory, so check the files it will actually upload.
+      if (label === "firefox" && !bytes.equals(bundleBytes(join(repoRoot, ".output/firefox-mv2"), entries))) {
+        allIssues.push("[firefox] unpacked upload differs from verified XPI.");
+      }
+    } catch {
+      allIssues.push("[" + label + "] could not inspect packaged files.");
+    }
+  }
+  try {
+    const commit = execFileSync("unzip", ["-z", sourceZip], { encoding: "utf8" }).trim().split("\n").at(-1);
+    if (commit !== git(["rev-parse", "HEAD"])) allIssues.push("Source archive does not match HEAD.");
+  } catch {
+    allIssues.push("Could not verify the source revision.");
+  }
 
   // Edge must be a byte-identical copy of Chrome.
   try {
@@ -484,7 +581,7 @@ function createGhRelease(v, tag) {
 /**
  * ⛔ Submit a built artifact to a store via its publishing API (#412). The most dangerous
  * command: a real submit publishes to a live store. `--dry-run` only auth-checks (no publish);
- * a real submit requires --yes and is founder-only. Credentials come from env (founder-provided).
+ * a real submit requires --yes and explicit release approval. Credentials come from env (founder-provided).
  */
 // Load .env.publish into process.env so `submit` works without a manual
 // `set -a; source .env.publish; set +a`. Already-exported shell vars win (we never
@@ -534,7 +631,8 @@ async function cmdSubmit({ store, version, yes, dryRun }) {
   }
   const releaseNotes = existsSync(RELEASE_NOTES_PATH) ? readFileSync(RELEASE_NOTES_PATH, "utf8").trim() : "";
   const approvalNotes =
-    "Built with Node >=22 / npm >=10: `npm ci && npm run build:firefox`. Source in source-code.zip " +
+    "Build with Node 22, npm 10 and Python 3.11. Run npm ci && npm run setup:python && npm run build:firefox. " +
+    "No private configuration is needed. Source in source-code.zip " +
     "(pre-minification). The onnxruntime eval() is in the WASM-unused fallback path and is never executed.";
   try {
     const result = await submitToStore(store, {
@@ -583,6 +681,8 @@ async function main() {
       return cmdPacket(flags);
     case "bump":
       return cmdBump(flags);
+    case "compile":
+      return cmdCompile(flags.store);
     case "build":
       return cmdBuild(flags);
     case "verify":
@@ -595,7 +695,7 @@ async function main() {
       return cmdSubmit(flags);
     default:
       log(`Usage: node scripts/release.mjs <preflight|plan|packet|bump|build|verify|tag|finalize|submit> [--save] [--version X] [--dry-run] [--yes]`);
-      log(`       submit <chrome|edge|firefox> [--dry-run | --yes]   # ⛔ founder-only API submission (#412)`);
+      log(`       submit <chrome|edge|firefox> [--dry-run | --yes]   # ⛔ founder-approved API submission (#412)`);
       log(`Via npm, put flags after \`--\` or npm drops them, e.g. \`npm run release:submit -- chrome --dry-run\`.`);
       process.exit(command ? 1 : 0);
   }

@@ -98,7 +98,7 @@
       "hasReleaseNotesField": true,
       "releaseNotesLocation": "the \"Release Notes for this Version\" field (shown to users)",
       "reviewerNotesField": true,
-      "reviewerNotes": "\"Notes for Reviewers\": all code is bundled (no remotely-hosted code). The eval() flagged by the linter is in the vendored onnxruntime-web library's fallback path for environments without WebAssembly — we use the WASM backend exclusively, so that path is never executed. Build with Node ≥22 / npm ≥10: `npm ci && npm run build:firefox`; full source in source-code.zip (includes package-lock.json).",
+      "reviewerNotes": "\"Notes for Reviewers\": all code is bundled (no remotely-hosted code). The eval() flagged by the linter is in the vendored onnxruntime-web library's fallback path for environments without WebAssembly — we use the WASM backend exclusively, so that path is never executed. Build with Node 22 / npm 10 / Python 3.11: `npm ci && npm run setup:python && npm run build:firefox`; full source in source-code.zip (includes package-lock.json).",
       "autoPublishOnApproval": true,
       "reviewEta": "signed & published within ~24h; longer (a few days) if selected for manual review",
       "declarations": [
@@ -118,7 +118,7 @@
       ],
       "gotchas": [
         "Source archive is MANDATORY for our minified build — the reviewer rebuilds from it and diffs against the shipped package; it must match. Include build instructions.",
-        "Reproducibility caveat: .env.production values are baked into the build, so a reviewer cannot reproduce byte-for-byte without them — confirm how AMO source review is handled if the reviewer queries it.",
+        "Use the public configuration included in the source archive. No private settings are required.",
         "The onnxruntime eval() warning is a non-blocking warning (not an error)."
       ],
       "api": {

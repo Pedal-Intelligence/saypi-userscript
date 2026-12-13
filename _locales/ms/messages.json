@@ -386,7 +386,7 @@
     "message": "Klik untuk berkembang"
   },
   "analyticsPurpose": {
-    "message": "Bantu kami mengurangkan kelewatan dengan berkongsi ID rawak dan maklumat penggunaan seperti bahasa dan tempoh panggilan dengan Google Analytics. Audio dan teks mesej tidak dikongsi."
+    "message": "Google Analytics dijeda dalam versi ini. Kami akan mengingati pilihan anda."
   },
   "analyticsLoadError": {
     "message": "Pilihan anda tidak dapat dimuatkan. Muat semula tetapan."

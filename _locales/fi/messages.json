@@ -386,7 +386,7 @@
     "message": "Napsauta laajentaaksesi"
   },
   "analyticsPurpose": {
-    "message": "Auta meitä vähentämään viiveitä jakamalla satunnainen tunniste ja käyttötietoja, kuten kieli ja puhelun kesto, Google Analyticsille. Ääntä tai viestien tekstiä ei jaeta."
+    "message": "Google Analytics on tässä versiossa tauolla. Valintasi säilyy tallessa."
   },
   "analyticsLoadError": {
     "message": "Valintaasi ei voitu ladata. Lataa asetukset uudelleen."

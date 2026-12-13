@@ -570,7 +570,7 @@
     "description": "Label for the checkbox to enable/disable sharing of analytics."
   },
   "analyticsPurpose": {
-    "message": "To help us spot delays, you can share details like your language and call length with Google Analytics. We include a random ID for this visit, but never your voice or messages."
+    "message": "Google Analytics is paused in this version. We’ll remember your choice."
   },
   "analyticsLoadError": {
     "message": "We couldn’t load your choice. Please reload Settings."

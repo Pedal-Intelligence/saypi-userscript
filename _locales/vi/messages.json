@@ -386,7 +386,7 @@
     "message": "Bấm để mở rộng"
   },
   "analyticsPurpose": {
-    "message": "Giúp chúng tôi giảm độ trễ bằng cách chia sẻ mã nhận dạng ngẫu nhiên và dữ liệu sử dụng như ngôn ngữ và thời lượng cuộc gọi với Google Analytics. Không chia sẻ âm thanh hay nội dung tin nhắn."
+    "message": "Google Analytics đang tạm dừng trong phiên bản này. Chúng tôi sẽ ghi nhớ lựa chọn của bạn."
   },
   "analyticsLoadError": {
     "message": "Không thể tải lựa chọn của bạn. Hãy tải lại phần cài đặt."

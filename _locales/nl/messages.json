@@ -386,7 +386,7 @@
     "message": "Klik om uit te vouwen"
   },
   "analyticsPurpose": {
-    "message": "Help ons vertragingen te verminderen door een willekeurige ID en gebruiksgegevens zoals taal en gespreksduur te delen met Google Analytics. Audio en berichttekst worden niet gedeeld."
+    "message": "Google Analytics is in deze versie gepauzeerd. We onthouden je keuze."
   },
   "analyticsLoadError": {
     "message": "Je keuze kon niet worden geladen. Laad de instellingen opnieuw."

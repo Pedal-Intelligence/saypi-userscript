@@ -45,7 +45,9 @@ export function resolveAnalyticsConfig(
   };
 }
 
-const analyticsConfig = resolveAnalyticsConfig(config);
+// Dictation and chat still need saypi:session:assigned. Only dev builds
+// can construct a reporting client. The release verifier checks the bundle.
+const analyticsConfig = import.meta.env.PROD ? null : resolveAnalyticsConfig(config);
 const analytics = analyticsConfig
   ? new AnalyticsService(
       analyticsConfig.GA_MEASUREMENT_ID,

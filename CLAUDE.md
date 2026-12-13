@@ -8,13 +8,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `npm run dev` - WXT dev server (Chrome/Edge MV3) with live reload (`predev` runs env validation + ONNX copy first)
 - `npm run dev:firefox` - Firefox MV2 dev session (`wxt --browser firefox --mv2`; opens a temporary private profile)
-- `npm run build` - Production build via `wxt build` (`prebuild` validates env + i18n and copies ONNX; WXT generates the manifest)
+- `npm run build` - Isolated production build using public URLs, locale validation and ONNX preparation
 - `npm test` - Type-check + run all tests (`tsc --noEmit`, then Jest + Vitest)
 - `npm run typecheck` - Type-check only (`tsc --noEmit`); needs the generated `.wxt/` dir (run `npm run dev`/`build` once, or `wxt prepare`, to create it)
 - `npm run start` - Static file server (`node server.js`) for `public/` assets; not the WXT dev server (use `npm run dev`)
 
 ### Environment Setup
-- Copy `.env.example` to `.env` for development and `.env.production.example` to `.env.production` for builds, updating values as needed
+- Use the development template only for development. For production, run npm ci and npm run setup:python (Python 3.11) first. The compiler ignores local environment files.
 - Firefox builds require `jq` utility
 
 ## Architecture Overview

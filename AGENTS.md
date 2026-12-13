@@ -87,10 +87,10 @@ Distilled from completed initiatives; generalisable, and complementary to the ru
 - `npm run dev` — WXT dev server for Chrome/Edge (MV3) with live reload; runs `predev` first.
 - `npm run dev:firefox` — Launches WXT’s Firefox MV2 dev session in a temporary private profile (`wxt --browser firefox --mv2`).
 - `npm start` — Serves `public/` at `http://localhost:8080` (HTTPS if `CERT_DIR` is set).
-- `npm run build` — Production build (validates i18n, copies ONNX/VAD assets).
+- `npm run build` — Chrome/Edge production build from public inputs in an isolated directory.
 - `npm test` — Type-checks (`tsc --noEmit`), then runs Jest and Vitest. `npm run typecheck` type-checks only (needs the generated `.wxt/`). Use `npm run test:vitest:watch` for watch mode.
-- `npm run build:firefox` — Build + package for Firefox. Utilities: `npm run copy-onnx`, `npm run translate`, `npm run translate:check`.
-- `npm run validate:env` — Check `.env` and `.env.production` for required values (runs automatically before dev/build).
+- `npm run build:firefox` — Build Firefox from the same public inputs. Utilities: `npm run copy-onnx`, `npm run translate`, `npm run translate:check`.
+- `npm run validate:env` — Validate local development settings. Production builds use the public URL allowlist.
 
 ## Coding Style & Naming Conventions
 - TypeScript preferred; ES modules only. Strict TS per `tsconfig.json`.
@@ -137,8 +137,7 @@ When fixing bugs, follow this strict protocol:
 - PRs: clear description, linked issues, screenshots/GIFs for UI, passing tests, and updated docs/i18n when applicable.
 
 ## Security & Configuration Tips
-- Never commit secrets. Create local `.env` / `.env.production` from the templates (`.env.example`, `.env.production.example`) and fill in values such as `API_SERVER_URL`, `AUTH_SERVER_URL`. (A 1Password flow exists via `npm run env:pull`; never run it against production.)
-- Env values reach the bundle via WXT/`import.meta.env`, validated by `scripts/validate-env.js` (run automatically before dev/build). There is no generated `popup-config.js`.
+- Never commit secrets. Use the development template only for local development. Production builds use the public URLs in scripts/release-lib.mjs. Never use a raw WXT production command in the checkout because it can read local environment files.
 - For HTTPS dev, set `CERT_DIR` with `localhost.pem` and `localhost-key.pem`.
 
 ## Assistant/Agent Docs
