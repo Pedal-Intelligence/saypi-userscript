@@ -55,7 +55,7 @@
 }
 .assistant-picker option { background: var(--paper); }
 .assistant-picker span { position: absolute; right: .6em; top: 50%; transform: translateY(-50%); pointer-events: none; }
-.voice-signin { color: var(--muted); font: .85rem system-ui; margin: .45rem 0 0; }
+.voice-note { color: var(--muted); font: .85rem system-ui; margin: .45rem 0 0; }
 .voice-choice button:first-child { flex: 1; display: flex; align-items: center; gap: .5em; text-align: left; min-width: 0; }
 .voice-choice strong { margin-left: auto; font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .voice-choice :is(button:first-child:hover, button:first-child:focus-visible), .back:hover { color: var(--accent); }

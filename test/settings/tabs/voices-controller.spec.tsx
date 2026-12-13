@@ -378,6 +378,38 @@ describe("VoicesController — host scope", () => {
     expect(other.getVoices).toHaveBeenCalledWith("pi");
   });
 
+  it("keeps a deep-linked assistant when the reader activates Voices again", async () => {
+    localStorage.setItem("saypi.settings.voicesHost", "pi");
+    const { container, controller } = await mount(
+      makeDeps({ claude: [mkVoice("cedar")] }),
+      { initialHost: "claude" }
+    );
+    controller.onShown();
+    controller.onShown();
+    await flushAsync();
+    expect(rowIds(container)).toEqual(["cedar"]);
+    expect(localStorage.getItem("saypi.settings.voicesHost")).toBe("claude");
+  });
+
+  it("waits for the new assistant's catalog before giving it the keyboard", async () => {
+    const { container, controller, deps } = await mount(
+      makeDeps({ pi: [mkVoice("onyx")], claude: [mkVoice("cedar")] })
+    );
+    controller.onShown();
+    controller.onHidden();
+    hostTab(container, "pi")!.focus();
+    localStorage.setItem("saypi.settings.voicesHost", "claude");
+    controller.onShown();
+    document.activeElement!.dispatchEvent(
+      new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+    );
+    expect(deps.setVoice).not.toHaveBeenCalled();
+    expect(rowIds(container)).toEqual([]);
+    await flushAsync();
+    expect(rowIds(container)).toEqual(["cedar"]);
+    expect(document.activeElement).toBe(railOf(container));
+  });
+
   it("remembers the last-viewed host across mounts", async () => {
     const deps = makeDeps({
       pi: [mkVoice("marin")],

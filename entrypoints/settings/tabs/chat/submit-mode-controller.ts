@@ -281,6 +281,7 @@ export class SubmitModeController {
 
     // Update label text
     const messageKey = `submit_mode_${submitMode}`;
+    this.submitModeOutput.dataset.i18n = messageKey;
     this.submitModeOutput.textContent = chrome.i18n.getMessage(messageKey);
 
     // Update active icon

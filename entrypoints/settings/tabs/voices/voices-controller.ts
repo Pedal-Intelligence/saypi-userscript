@@ -28,7 +28,7 @@ import {
   escapeCss,
   HostStudioData,
   languageCount,
-  LAST_HOST_KEY,
+  rememberVoiceHost,
   resolveInitialHost,
   StudioViewModel,
   viewModel,
@@ -632,8 +632,14 @@ export class VoicesController {
    * `focusedVoiceId` survives.
    */
   onShown(): void {
-    if (this.followHost) this.showHost(resolveInitialHost());
-    this.followHost = true;
+    // First arrival may carry a deep link. Future visits follow the
+    // assistant selected on the Conversation page.
+    if (this.followHost) {
+      this.showHost(resolveInitialHost(null, this.activeHost));
+    } else {
+      rememberVoiceHost(this.activeHost);
+      this.followHost = true;
+    }
     this.wantsRailFocus = true;
     this.claimRailFocus();
     void this.refreshCurrentVoice();
@@ -832,14 +838,13 @@ export class VoicesController {
       .forEach((tab) =>
         tab.setAttribute("aria-pressed", String(tab.dataset.host === host))
       );
-    try {
-      localStorage.setItem(LAST_HOST_KEY, host);
-    } catch {
-      // Last-viewed host is a nicety; never let storage break the studio.
-    }
+    rememberVoiceHost(host);
     // The sequence's items are about to leave the screen (design §5.2), and
     // the new host has its own incumbent to focus and to seed the pair with.
     this.stopAudition();
+    // Never let a click or Enter commit the old assistant's voice while
+    // we wait for the new catalog. The next paint claims pending focus.
+    this.clearBody();
     this.focusedVoiceId = null;
     this.landed = false;
     const revisit = this.cache.has(host);
@@ -885,6 +890,15 @@ export class VoicesController {
 
   // --- painting -------------------------------------------------------------
 
+  private clearBody(): void {
+    this.printObserver?.disconnect();
+    this.printObserver = null;
+    this.body?.replaceChildren();
+    this.rows = [];
+    this.rail = null;
+    this.controls = null;
+  }
+
   private paintBody(hostId: VoiceHostId, data: HostStudioData): void {
     if (!this.body) return;
     this.renderedAuthenticated = this.deps.isAuthenticated();
@@ -901,14 +915,7 @@ export class VoicesController {
     // that jumps focus elsewhere the moment you use it cannot be used twice.
     const keepFilterFocus =
       keepFocus && !!active?.classList?.contains("voice-filter-select");
-    // An observer still watching these rows would hold the detached nodes and
-    // fire for a page that is gone.
-    this.printObserver?.disconnect();
-    this.printObserver = null;
-    body.innerHTML = "";
-    this.rows = [];
-    this.rail = null;
-    this.controls = null;
+    this.clearBody();
 
     const vm = viewModel(hostId, data);
     this.nameById = new Map(vm.catalog.map((voice) => [voice.id, voice.name]));

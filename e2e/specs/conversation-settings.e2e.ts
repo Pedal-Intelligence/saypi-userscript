@@ -28,6 +28,13 @@ test("Conversation lets you preview voices and practice timing without sending",
     .toBe("long");
   await page.reload();
   await expect(page.getByRole("radio", { name: "Long" })).toBeChecked();
+  await expect(page.locator(".voice-tile").first()).toBeVisible();
+  const interrupts = page.locator("#allow-interruptions");
+  const hint = page.locator("#practice-hint");
+  await interrupts.uncheck();
+  await expect(hint).not.toContainText("speak over", { timeout: 1500 });
+  await interrupts.check();
+  await expect(hint).toContainText("speak over");
   await page.locator(".practice-button").click();
   await expect(page.locator(".practice-status")).toBeVisible();
   await page.getByRole("button", { name: "Dictation", exact: true }).click();
@@ -54,6 +61,14 @@ test("the header stays readable in dark mode and a saved voice survives another 
   await expect(tiles).toHaveCount(5);
   const names = await tiles.allTextContents();
   expect(new Set(names).size).toBe(5);
+  await tiles.filter({ hasText: "Paola" }).click();
+  const allowance = page.getByText(/HD voices use more/);
+  await expect(allowance).toBeVisible({ timeout: 1500 });
+  await expect(page.locator(".apply-voice")).toHaveAccessibleDescription(
+    /HD voices use more/,
+  );
+  await tiles.filter({ hasText: "Rowan" }).click();
+  await expect(allowance).toHaveCount(0);
   await tiles.first().click();
   await page.locator(".apply-voice").click();
   const choice = page.locator(".voice-choice strong");

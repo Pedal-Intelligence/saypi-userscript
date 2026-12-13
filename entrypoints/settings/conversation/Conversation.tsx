@@ -6,13 +6,14 @@ import {
   resolvePause,
   type Pause,
 } from "../../../src/conversationPause";
+import { getVoiceTier } from "../../../src/tts/VoiceCuration";
 import { gallery } from "./gallery";
 import type { SpeechSynthesisVoiceRemote as Voice } from "../../../src/tts/SpeechModel";
 import t from "../../../src/i18n";
 import { getStoredValue, setStoredValue } from "../shared/storage";
 import { voiceStudioDeps, fetchStudio } from "../tabs/voices/voices-controller";
 import {
-  LAST_HOST_KEY,
+  rememberVoiceHost,
   resolveInitialHost,
   viewModel,
   VOICE_HOSTS,
@@ -53,6 +54,9 @@ function Conversation() {
   const [demo, setDemo] = useState(false);
   const [beat, setBeat] = useState<Beat>();
   const [auto, setAuto] = useState(automatic);
+  const [interrupt, setInterrupt] = useState(
+    () => !!input("allow-interruptions")?.checked,
+  );
   const [status, setStatus] = useState<PracticeState>();
   const closeMic = useRef<() => void>();
   const timer = useRef<number>();
@@ -95,6 +99,7 @@ function Conversation() {
     const sync = () => {
       const enabled = automatic();
       setAuto(enabled);
+      setInterrupt(!!input("allow-interruptions")?.checked);
       if (!enabled) setDemo(false);
       stop();
     };
@@ -163,6 +168,7 @@ function Conversation() {
   const ordered = choices.slice(start).concat(choices.slice(0, start));
   const sample = candidate ?? choices[saved];
   const pending = candidate && candidate.id !== model?.currentId;
+  const showAllowance = pending && getVoiceTier(candidate) === "hd";
   const label =
     model?.unavailable || model?.currentUnavailable
       ? t("conversationUnavailable")
@@ -233,14 +239,13 @@ function Conversation() {
     });
   }
 
-  const interrupt = input("allow-interruptions")?.checked;
   function rehearse() {
     stop();
     if (practicing) return;
     setDemo(false);
     closeMic.current = practice(
       wait,
-      !!interrupt,
+      interrupt,
       (state) => {
         if (state === "speaking" || state === "finished") player.stop();
         setStatus(state);
@@ -287,11 +292,7 @@ function Conversation() {
               onChange={(event) => {
                 const id = event.currentTarget.value as VoiceHostId;
                 setHost(id);
-                try {
-                  localStorage.setItem(LAST_HOST_KEY, id);
-                } catch {
-                  /* Optional on restricted profiles. */
-                }
+                rememberVoiceHost(id);
               }}
             >
               {VOICE_HOSTS.map((h) => (
@@ -318,6 +319,9 @@ function Conversation() {
           {pending && (
             <button
               class="apply-voice"
+              aria-describedby={
+                showAllowance ? "conversation-hd-note" : undefined
+              }
               disabled={saving}
               onClick={() => void saveVoice(candidate)}
             >
@@ -325,8 +329,13 @@ function Conversation() {
             </button>
           )}
         </div>
+        {showAllowance && (
+          <p id="conversation-hd-note" class="voice-note" role="status">
+            {t("hdVoicesAllowanceNote")}
+          </p>
+        )}
         {model && !deps.isAuthenticated() && (candidate || choices[saved]) && (
-          <p class="voice-signin">{t("signInForTTS")}</p>
+          <p class="voice-note">{t("signInForTTS")}</p>
         )}
         <div id="playback-slot" />
         <div id="submit-slot" />
