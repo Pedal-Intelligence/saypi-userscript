@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "விரிவாக்க கிளிக் செய்க"
   },
-  "consentAskParticipate": {
-    "message": "நீங்கள் பங்கேற்க விரும்புகின்றீர்களா?"
+  "analyticsPurpose": {
+    "message": "தாமதத்தைக் குறைக்க, சீரற்ற முறையில் உருவாக்கப்பட்ட ஐடியையும் மொழி, அழைப்பு நேரம் போன்ற பயன்பாட்டு விவரங்களையும் Google Analytics உடன் பகிரவும். ஒலியும் செய்தி உரையும் பகிரப்படாது."
   },
-  "consentBetterTogether": {
-    "message": "நாம் சே, பை-ஐ மேலும் மேம்படுத்துவோம்"
+  "analyticsLoadError": {
+    "message": "உங்கள் தேர்வை ஏற்ற முடியவில்லை. அமைப்புகளை மீண்டும் ஏற்றவும்."
   },
-  "consentDataDeidentified": {
-    "message": "புள்ளியியல் தனிநபர்களுக்கு இணைக்கப்பட்டு இல்லை. எந்த தaravu kooda de-identified ah payanpaduthapadugirathu."
-  },
-  "consentNoPii": {
-    "message": "நாங்கள் தனிப்பட்ட தரவு, உதாரணம் செய்திக்கு, பெயर் எ.  collect or see personal data, like messages or names."
-  },
-  "consentNoSale": {
-    "message": "நாங்கள் உங்கள் தரவை மூன்றாம் திருத்தியில் விற்பேனு, அthamaiyilum விளambigaiyilum."
-  },
-  "consentOptIn": {
-    "message": "நான் உள்ளே இருக்கின்றேன்!"
-  },
-  "consentOptOut": {
-    "message": "வேண்டாம் நன்றி"
-  },
-  "consentPrivacyParamount": {
-    "message": "உங்கள் தனியுரிமை மிகுந்த முக்கியத்துவம். நீங்கள் சொல்வது Pi- உடைჯி,  உngalukku mattumē irukkum."
+  "analyticsSaveError": {
+    "message": "உங்கள் தேர்வைச் சேமிக்க முடியவில்லை. மீண்டும் முயலவும்."
   },
   "consentPrivacyPolicy": {
     "message": "எங்கள் தனியுரிமை கொள்கையை வாசிக்கவும்"
-  },
-  "consentRightToRevoke": {
-    "message": "நீங்கள் எப்போதும் உங்கள் மேலும் அணியுவினை மாற்றி விடு."
-  },
-  "consentSharingPurpose": {
-    "message": "உங்கள் பயன்பாடு தரவை பகிர்ந்து கொள்வது, மக்கள் Say, Pi- ஐ எவ்வாறு பியோிிிி ெே ெ ெ ெ ெ  ்     ்      ்       ์         ์          ์"
   },
   "consetPrivacyPolicy": {
     "message": "எங்கள் தனியுரிமை கொள்கையை வாசிக்கav"

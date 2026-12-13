@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "单击以展开"
   },
-  "consentAskParticipate": {
-    "message": "你想参加吗？"
+  "analyticsPurpose": {
+    "message": "将随机 ID 以及语言、通话时长等使用数据分享给 Google Analytics，帮助我们减少延迟。分享内容不包括音频和消息文本。"
   },
-  "consentBetterTogether": {
-    "message": "让我们一起改善Say, Pi"
+  "analyticsLoadError": {
+    "message": "无法加载你的选择。请重新加载设置。"
   },
-  "consentDataDeidentified": {
-    "message": "分析并未与个人相关联。使用的任何数据都已进行匿名处理。"
-  },
-  "consentNoPii": {
-    "message": "我们不会收集或查看个人数据，如消息或姓名。"
-  },
-  "consentNoSale": {
-    "message": "我们不会将您的数据出售给第三方，也不会用于广告。"
-  },
-  "consentOptIn": {
-    "message": "我参加！"
-  },
-  "consentOptOut": {
-    "message": "不用谢"
-  },
-  "consentPrivacyParamount": {
-    "message": "您的隐私至关重要。您所说的任何话都只会在您和Pi之间保持。"
+  "analyticsSaveError": {
+    "message": "无法保存你的选择。请重试。"
   },
   "consentPrivacyPolicy": {
     "message": "阅读我们的隐私政策"
-  },
-  "consentRightToRevoke": {
-    "message": "您可以随时改变主意。"
-  },
-  "consentSharingPurpose": {
-    "message": "分享您的使用数据将帮助我们了解人们如何使用Say, Pi，以便我们可以使其更好地服务于所有人。"
   },
   "consetPrivacyPolicy": {
     "message": "阅读我们的隐私政策"

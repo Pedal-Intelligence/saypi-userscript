@@ -1,6 +1,6 @@
 import { h } from 'preact';
 import { TabController } from '../../shared/types';
-import { getStoredValue, setStoredValue } from '../../shared/storage';
+import { getStoredValue, readStoredValue, setStoredValue } from '../../shared/storage';
 import { sendMessageToActiveTab } from '../../shared/messaging';
 import { mountInto, unmountFrom } from '../../../../src/ui/preact/mount';
 import {
@@ -12,7 +12,6 @@ import {
   resolveTtsVolumeLevel,
 } from '../../../../src/tts/quietVolume';
 import { GeneralPanel } from './GeneralPanel';
-import dataSharingPortraitUrl from '../../../../src/popup/data-sharing-portrait.jpg';
 import './general.css';
 
 export class GeneralTab implements TabController {
@@ -23,24 +22,12 @@ export class GeneralTab implements TabController {
     // behaviour unchanged: the setup methods operate on the rendered DOM by id.
     mountInto(this.container, h(GeneralPanel, {}));
 
-    // Resolve consent imagery before user may see it
-    this.setConsentHeroImage();
-
     // Initialize components
     await this.setupSoundEffects();
     await this.setupQuietMode();
     await this.setupVoicePlayback();
     await this.setupAnalytics();
     this.setupClearPreferences();
-  }
-
-  // Wait for the panel to be visible and translated before moving focus. A
-  // native modal makes the whole page, including the sidebar, inert (#616).
-  onShown(): void {
-    const dialog = this.container.querySelector<HTMLDialogElement>('#analytics-consent:not(.hidden)');
-    if (dialog && !dialog.open && !this.container.classList.contains('hidden')) {
-      dialog.showModal();
-    }
   }
 
   /**
@@ -51,12 +38,6 @@ export class GeneralTab implements TabController {
     unmountFrom(this.container);
   }
 
-  private setConsentHeroImage(): void {
-    const hero = this.container.querySelector<HTMLElement>('#analytics-consent .consent-hero');
-    if (!hero) return;
-    hero.style.setProperty('--consent-hero-url', `url("${dataSharingPortraitUrl}")`);
-  }
-  
   private async setupSoundEffects(): Promise<void> {
     const input = this.container.querySelector<HTMLInputElement>('#sound-effects');
     if (!input) return;
@@ -182,73 +163,43 @@ export class GeneralTab implements TabController {
     const input = this.container.querySelector<HTMLInputElement>('#share-data');
     if (!input) return;
 
-    let saved = await getStoredValue<boolean | undefined>('shareData', undefined);
+    const error = this.container.querySelector<HTMLElement>('#analytics-error')!;
+    let saved: boolean;
+    try {
+      saved = (await readStoredValue<boolean>('shareData', false)) === true;
+    } catch {
+      input.indeterminate = true;
+      this.container.querySelector<HTMLElement>('#analytics-load-error')!.hidden = false;
+      return;
+    }
     const showSavedChoice = () => {
-      input.checked = saved === true;
-      input.parentElement?.classList.toggle('checked', input.checked);
+      input.checked = saved;
+      input.parentElement?.classList.toggle('checked', saved);
     };
     showSavedChoice();
+    input.disabled = false;
 
-    const save = async (choice: boolean) => {
+    // Keep keyboard focus while the write is pending, and prevent a second
+    // click from racing the first. Never assume a withdrawal succeeded.
+    input.addEventListener('click', event => {
+      if (input.hasAttribute('aria-busy')) event.preventDefault();
+    });
+    input.addEventListener('change', async () => {
+      const choice = input.checked;
+      input.setAttribute('aria-busy', 'true');
+      error.hidden = true;
       try {
         await setStoredValue('shareData', choice);
         saved = choice;
-        return true;
       } catch {
-        // Storage logged the failure. Keep the last confirmed state and allow retry.
-        return false;
+        error.hidden = false;
       } finally {
         showSavedChoice();
-      }
-    };
-    input.addEventListener('change', () => void save(input.checked));
-    if (saved !== undefined) return;
-
-    const dialog = this.container.querySelector<HTMLDialogElement>('#analytics-consent')!;
-    const yes = dialog.querySelector<HTMLButtonElement>('#opt-in')!;
-    const no = dialog.querySelector<HTMLButtonElement>('#opt-out')!;
-    const privacy = dialog.querySelector<HTMLAnchorElement>('a')!;
-    const setPromptVisible = (visible: boolean) => {
-      dialog.classList.toggle('hidden', !visible);
-      this.container.querySelectorAll('#premium-status, #upgrade, #devtools')
-        .forEach(section => section.classList.toggle('hidden', visible));
-    };
-    setPromptVisible(true);
-
-    // Neither Escape nor the initial focus on the heading implies an answer.
-    dialog.addEventListener('cancel', event => event.preventDefault());
-    dialog.addEventListener('keydown', event => {
-      // Firefox can close the first-run dialog despite the cancel handler.
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      // Keep Tab inside the card even when the next stop would be browser chrome.
-      if (event.shiftKey && (event.target === privacy || event.target === dialog.querySelector('h1'))) {
-        event.preventDefault();
-        yes.focus();
-      } else if (!event.shiftKey && event.target === yes) {
-        event.preventDefault();
-        privacy.focus();
+        input.removeAttribute('aria-busy');
       }
     });
-
-    let saving = false;
-    const decide = async (choice: boolean) => {
-      if (saving) return;
-      saving = true;
-      if (await save(choice)) {
-        if (dialog.open) dialog.close();
-        setPromptVisible(false);
-        input.focus();
-      }
-      saving = false;
-    };
-    yes.addEventListener('click', () => void decide(true));
-    no.addEventListener('click', () => void decide(false));
   }
-  
+
   private setupClearPreferences(): void {
     const btn = this.container.querySelector('#clear-preferences');
     btn?.addEventListener('click', () => {

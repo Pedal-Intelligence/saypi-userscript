@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Napsauta laajentaaksesi"
   },
-  "consentAskParticipate": {
-    "message": "Haluaisitko osallistua?"
+  "analyticsPurpose": {
+    "message": "Auta meitä vähentämään viiveitä jakamalla satunnainen tunniste ja käyttötietoja, kuten kieli ja puhelun kesto, Google Analyticsille. Ääntä tai viestien tekstiä ei jaeta."
   },
-  "consentBetterTogether": {
-    "message": "Parannetaan Say, Pi yhdessä"
+  "analyticsLoadError": {
+    "message": "Valintaasi ei voitu ladata. Lataa asetukset uudelleen."
   },
-  "consentDataDeidentified": {
-    "message": "Analytiikka ei ole yksilöihin sidottu. Kaikki käytetty data on anonymisoitu."
-  },
-  "consentNoPii": {
-    "message": "Emme kerää tai näe henkilökohtaisia tietoja, kuten viestejä tai nimiä."
-  },
-  "consentNoSale": {
-    "message": "Emme myy tietojasi kolmansille osapuolille, emmekä käytä sitä mainostamiseen."
-  },
-  "consentOptIn": {
-    "message": "Olen mukana!"
-  },
-  "consentOptOut": {
-    "message": "Ei kiitos"
-  },
-  "consentPrivacyParamount": {
-    "message": "Yksityisyytesi on ensisijaisen tärkeää. Kaikki mitä sanot, pysyy sinun ja Pin välillä."
+  "analyticsSaveError": {
+    "message": "Valintaasi ei voitu tallentaa. Yritä uudelleen."
   },
   "consentPrivacyPolicy": {
     "message": "Lue tietosuojakäytäntömme"
-  },
-  "consentRightToRevoke": {
-    "message": "Voit muuttaa mieltäsi milloin tahansa."
-  },
-  "consentSharingPurpose": {
-    "message": "Käyttötietojesi jakaminen auttaa meitä ymmärtämään, kuinka ihmiset käyttävät Say, Pi -sovellusta, jotta voimme tehdä siitä paremman kaikille."
   },
   "consetPrivacyPolicy": {
     "message": "Lue tietosuojakäytäntömme"

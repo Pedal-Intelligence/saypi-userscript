@@ -385,38 +385,17 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Fai clic per espandere"
   },
-  "consentAskParticipate": {
-    "message": "Vorresti partecipare?"
+  "analyticsPurpose": {
+    "message": "Aiutaci a ridurre i ritardi condividendo con Google Analytics un ID casuale e dati di utilizzo come lingua e durata delle chiamate. Audio e testo dei messaggi sono esclusi."
   },
-  "consentBetterTogether": {
-    "message": "Miglioriamo insieme Say, Pi"
+  "analyticsLoadError": {
+    "message": "Non è stato possibile caricare la tua scelta. Ricarica le impostazioni."
   },
-  "consentDataDeidentified": {
-    "message": "Le analisi non sono legate agli individui. \nTutti i dati utilizzati vengono resi anonimi."
-  },
-  "consentNoPii": {
-    "message": "Non raccoglieremo né vedremo dati personali, come messaggi o nomi."
-  },
-  "consentNoSale": {
-    "message": "Non venderemo i tuoi dati a terzi né li utilizzeremo per scopi pubblicitari."
-  },
-  "consentOptIn": {
-    "message": "Ci sto!"
-  },
-  "consentOptOut": {
-    "message": "No grazie"
-  },
-  "consentPrivacyParamount": {
-    "message": "La tua privacy è fondamentale. \nQualunque cosa dici rimane tra te e Pi."
+  "analyticsSaveError": {
+    "message": "Impossibile salvare la scelta. Riprova."
   },
   "consentPrivacyPolicy": {
     "message": "Leggi la nostra Informativa sulla Privacy"
-  },
-  "consentRightToRevoke": {
-    "message": "Puoi cambiare idea in qualsiasi momento."
-  },
-  "consentSharingPurpose": {
-    "message": "La condivisione dei tuoi dati di utilizzo ci aiuterà a capire come le persone utilizzano Say, Pi in modo da poterlo migliorare per tutti."
   },
   "consetPrivacyPolicy": {
     "message": "Leggi la nostra Informativa sulla privacy"

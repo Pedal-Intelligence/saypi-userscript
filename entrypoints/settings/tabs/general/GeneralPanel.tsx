@@ -1,18 +1,5 @@
-/**
- * General-tab panel (Preact) — the last settings tab migrated off html?raw.
- *
- * Faithful render of the former general.html?raw: same element ids, classes,
- * `data-i18n` keys, inline styles, and `data-lucide` placeholders, so the
- * imperative wiring run after mount is untouched — the GeneralTab controller
- * binds `#sound-effects` / `#share-data` / `#opt-in` / `#opt-out` /
- * `#clear-preferences` and toggles the `#analytics-consent` / `#premium-status`
- * / `#upgrade` / `#devtools` sections, sets the consent hero image on
- * `#analytics-consent .consent-hero`, and the quota/premium modules + the
- * orchestrator's `updateQuotaDisplayForAuthState` update `#premium-status` etc.
- *
- * NOTE: the two `#upgrade-button` ids (in #upgrade and #premium-upsell) are a
- * pre-existing duplicate; reproduced verbatim to keep this a no-change migration.
- */
+/** GeneralTab wires these controls after mount. The quota and premium
+ * modules update their own sections independently of analytics. */
 export function GeneralPanel() {
   return (
     <>
@@ -141,10 +128,33 @@ export function GeneralPanel() {
             Share analytics
           </span>
           <div class="switch-wrap control">
-            <input type="checkbox" id="share-data" name="shareAnalytics" />
+            <input
+              type="checkbox"
+              id="share-data"
+              name="shareAnalytics"
+              aria-describedby="analytics-purpose"
+              disabled
+            />
             <div class="switch"></div>
           </div>
         </label>
+        <p id="analytics-purpose" data-i18n="analyticsPurpose">
+          To help us spot delays, you can share details like your language and call length with Google Analytics. We include a random ID for this visit, but never your voice or messages.
+        </p>
+        <a
+          href="https://saypi.ai/legal/privacy"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-i18n="consentPrivacyPolicy"
+        >
+          Read our Privacy Policy
+        </a>
+        <p id="analytics-load-error" role="alert" hidden data-i18n="analyticsLoadError">
+          We couldn’t load your choice. Please reload Settings.
+        </p>
+        <p id="analytics-error" role="alert" hidden data-i18n="analyticsSaveError">
+          Your choice couldn’t be saved. Please try again.
+        </p>
       </div>
 
       <section id="premium-status">
@@ -232,75 +242,6 @@ export function GeneralPanel() {
           </label>
         </div>
       </section>
-
-      <dialog
-        id="analytics-consent"
-        class="hidden"
-        aria-labelledby="consent-title"
-        aria-describedby="consent-purpose"
-      >
-        <div class="consent-card">
-          <div class="consent-hero" aria-hidden="true"></div>
-          <div class="consent-content">
-            <h1 id="consent-title" tabIndex={-1} autofocus data-i18n="consentBetterTogether">
-              Let's improve Say, Pi together
-            </h1>
-            <p id="consent-purpose" data-i18n="consentSharingPurpose">
-              Sharing your usage data will help us understand how people use Say,
-              Pi so we can make it better for everyone.
-            </p>
-            <ul>
-              <li data-i18n="consentNoPii">
-                We won't collect or see personal data, like messages or names.
-              </li>
-              <li data-i18n="consentPrivacyParamount">
-                Your privacy is paramount. Anything you say remains between you
-                and Pi.
-              </li>
-              <li data-i18n="consentDataDeidentified">
-                Analytics are not tied to individuals. Any data used is
-                de-identified.
-              </li>
-              <li data-i18n="consentNoSale">
-                We won't sell your data to third parties, or use it for
-                advertising.
-              </li>
-              <li data-i18n="consentRightToRevoke">
-                You can change your mind at any time.
-              </li>
-            </ul>
-            <a
-              href="https://www.saypi.ai/legal/privacy"
-              target="_blank"
-              rel="noopener"
-              data-i18n="consentPrivacyPolicy"
-            >
-              Read our Privacy Policy
-            </a>
-            <h2 data-i18n="consentAskParticipate">
-              Would you like to participate?
-            </h2>
-            <div class="buttons">
-              <button
-                id="opt-out"
-                type="button"
-                class="btn btn-primary"
-                data-i18n="consentOptOut"
-              >
-                No thanks
-              </button>
-              <button
-                id="opt-in"
-                type="button"
-                class="btn btn-primary"
-                data-i18n="consentOptIn"
-              >
-                I'm in!
-              </button>
-            </div>
-          </div>
-        </div>
-      </dialog>
 
       <section id="premium-upsell" class="hidden">
         <div class="premium-banner">

@@ -98,3 +98,67 @@
   color: #475569;
   font-variant-numeric: tabular-nums;
 }
+
+/* Optional sharing stays in the normal tab order, beside its explanation. */
+#analytics-consent-preference-item {
+  margin-block: 0.5rem;
+  padding-block: 0.875rem;
+  border-radius: 1rem;
+  background: #edf6f1;
+  color: #153e32;
+  overflow-wrap: anywhere;
+}
+
+#analytics-consent-preference-item .wraper {
+  cursor: pointer;
+  min-height: 2rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+#analytics-consent-preference-item .label-text {
+  font-weight: 600;
+  padding: 0;
+}
+
+#analytics-consent-preference-item .switch-wrap:focus-within,
+#analytics-consent-preference-item a:focus-visible {
+  outline: 2px solid #126348;
+  outline-offset: 4px;
+}
+
+#analytics-consent-preference-item .switch-wrap {
+  background: #697d76;
+}
+
+#analytics-consent-preference-item .switch-wrap.checked {
+  background: #127653;
+}
+
+#analytics-purpose,
+#analytics-load-error,
+#analytics-error,
+#analytics-consent-preference-item a {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+#analytics-purpose {
+  color: #435d54;
+  margin: 0.25rem 0 0.5rem;
+}
+
+#analytics-consent-preference-item a {
+  color: #0e6046;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+#analytics-consent-preference-item .switch-wrap:has(input:indeterminate) {
+  visibility: hidden;
+}
+
+#analytics-load-error,
+#analytics-error {
+  color: #962e23;
+  margin-top: 0.5rem;
+}

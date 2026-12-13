@@ -66,15 +66,14 @@ describe("GeneralPanel", () => {
     }
   });
 
-  it("renders the consent card (hidden) with its hero, opt-in/opt-out, and clear-preferences", () => {
+  it("explains analytics beside the switch and links to the privacy policy without a modal", () => {
     const { container } = render(<GeneralPanel />);
-    const dialog = container.querySelector("dialog#analytics-consent.hidden");
-    expect(dialog).toBeTruthy();
-    expect(dialog!.getAttribute("aria-labelledby")).toBe(dialog!.querySelector("h1")!.id);
-    expect(dialog!.getAttribute("aria-describedby")).toBe(dialog!.querySelector("p")!.id);
-    expect(container.querySelector("#analytics-consent .consent-hero")).toBeTruthy();
-    expect(container.querySelector("button#opt-in")).toBeTruthy();
-    expect(container.querySelector("button#opt-out")).toBeTruthy();
+    expect(container.querySelector("dialog, #opt-in, #opt-out, [autofocus]")).toBeNull();
+    const row = container.querySelector("#analytics-consent-preference-item")!;
+    expect(row.querySelector("#share-data")!.getAttribute("aria-describedby")).toBe("analytics-purpose");
+    expect(row.querySelector("#analytics-purpose")!.textContent).toContain("Google Analytics");
+    expect(row.querySelector("a")!.getAttribute("href")).toBe("https://saypi.ai/legal/privacy");
+    expect(row.querySelector("#analytics-error[role=alert]")).toBeTruthy();
     expect(
       container.querySelector("#devtools #clear-preferences i[data-lucide='trash-2']"),
     ).toBeTruthy();

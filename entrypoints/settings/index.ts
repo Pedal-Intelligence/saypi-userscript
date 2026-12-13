@@ -25,7 +25,6 @@ import "./styles/base.css"; // reset + utilities (replaces the 2.9 MB Tailwind v
 import "../../src/popup/toggle.css";
 import "../../src/popup/language-picker.css";
 import "../../src/popup/status.css";
-import "../../src/popup/consent.css";
 import "../../src/popup/preferences.css";
 import "../../src/popup/usage.css";
 import "../../src/popup/beta.css";

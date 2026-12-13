@@ -22,60 +22,45 @@ import { MOCK_VOICE_CATALOG } from "../support/voice-catalog";
 const TABS = ["general", "chat", "dictation", "voices", "about"] as const;
 
 for (const shareData of [false, true]) {
-  test(`first-run consent keeps focus inside until the keyboard choice (shareData=${shareData})`, async ({
-    context,
-    extensionId,
-    serviceWorker,
+  test(`first-run settings are accessible before an optional keyboard choice (shareData=${shareData})`, async ({
+    context, extensionId, serviceWorker,
   }) => {
     const page = await context.newPage();
+    if (!shareData) await page.setViewportSize({ width: 360, height: 680 });
     await page.goto(`chrome-extension://${extensionId}/settings.html`);
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    await expect(dialog.locator("h1")).toBeFocused();
-    await expect(dialog).toHaveAccessibleName(await dialog.locator("h1").innerText());
-    await expect(dialog).toHaveAccessibleDescription(await dialog.locator("p").innerText());
-
-    // Inspect Chromium's actual accessibility tree. A painted overlay alone
-    // leaves the sidebar, sliders and switches available to a screen reader.
+    const toggle = page.locator("#share-data");
+    await expect(toggle).toBeEnabled();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toHaveAccessibleName(/analytics/i);
+    await expect(toggle).toHaveAccessibleDescription(/Google Analytics/);
     const cdp = await context.newCDPSession(page);
     const { nodes } = await cdp.send("Accessibility.getFullAXTree");
     await cdp.detach();
-    const exposed = nodes.filter(node => !node.ignored);
-    const modal = exposed.find(node => node.role?.value === "dialog");
-    expect(modal?.properties?.find(prop => prop.name === "modal")?.value.value).toBe(true);
-    const roles = exposed.map(node => node.role?.value);
-    for (const role of ["navigation", "slider", "checkbox"]) {
-      expect(roles).not.toContain(role);
-    }
-
+    const roles = nodes.filter(node => !node.ignored).map(node => node.role?.value);
+    for (const role of ["navigation", "slider", "checkbox"]) expect(roles).toContain(role);
     const readChoice = () => serviceWorker.evaluate(async () =>
       (await chrome.storage.local.get("shareData")).shareData,
     );
     await page.keyboard.press("Escape");
-    await expect(dialog).toBeVisible();
     expect(await readChoice()).toBeUndefined();
-
-    const privacy = dialog.getByRole("link");
-    const yes = dialog.locator("#opt-in");
-    const no = dialog.locator("#opt-out");
+    await toggle.focus();
     await page.keyboard.press("Tab");
+    const privacy = page.locator("#analytics-consent-preference-item a");
     await expect(privacy).toBeFocused();
+    await expect(privacy).toHaveAttribute("href", "https://saypi.ai/legal/privacy");
     await page.keyboard.press("Shift+Tab");
-    await expect(yes).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(privacy).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(no).toBeFocused();
-    if (shareData) {
-      await page.keyboard.press("Tab");
-      await expect(yes).toBeFocused();
-    }
-    await page.keyboard.press("Enter");
-    await expect(dialog).toBeHidden();
-    expect(await readChoice()).toBe(shareData);
-    const toggle = page.locator("#share-data");
     await expect(toggle).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect.poll(readChoice).toBe(true);
+    await expect(toggle).not.toHaveAttribute("aria-busy", "true");
+    if (!shareData) await page.keyboard.press("Space");
+    await expect.poll(readChoice).toBe(shareData);
+    await expect(toggle).toBeFocused();
+    await page.reload();
+    await expect(toggle).toBeEnabled();
     await expect(toggle).toBeChecked({ checked: shareData });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByRole("navigation")).toBeVisible();
     await page.close();
   });
@@ -87,10 +72,7 @@ test.describe("settings page (Preact migration)", () => {
     extensionId,
     serviceWorker,
   }) => {
-    // Seed an analytics-consent decision so the General tab renders in its
-    // steady state (what returning users see) rather than the first-run consent
-    // gate, whose full-width hero overlays the sidebar. `false` = declined,
-    // the privacy-preserving default.
+    // Exercise a returning user who opted out.
     await serviceWorker.evaluate(() =>
       chrome.storage.local.set({ shareData: false }),
     );

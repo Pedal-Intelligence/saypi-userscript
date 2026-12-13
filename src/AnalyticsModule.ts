@@ -12,46 +12,23 @@ class AnalyticsService {
   constructor(measurementId: string, apiKey: string, endpoint?: string) {
     this.measurementId = measurementId;
     this.apiKey = apiKey;
-    this.getOrCreateClientId().then((clientId) => {
-      this.clientId = clientId;
-    });
     if (endpoint) {
       this.endpoint = endpoint;
     }
     this.userPreferences = UserPreferenceModule.getInstance();
   }
 
-  /**
-   * Get or create a client ID for the user
-   * Load the client ID from storage sync if it exists, otherwise create a new one
-   * @returns {string} The client ID
-   */
-  async getOrCreateClientId(): Promise<string> {
-    // check if localStorage is available
-    if (typeof localStorage === "undefined") {
-      // used in tests
-      return this.createClientId();
-    }
-
-    let clientId = localStorage.getItem("ga_client_id");
-    if (!clientId) {
-      clientId = this.createClientId();
-      localStorage.setItem("ga_client_id", clientId);
-    }
-    return clientId;
-  }
-  createClientId(): string {
-    // check if crypto is available or the system is under test
-    if (typeof crypto === "undefined" || process.env.NODE_ENV === "test") {
-      // used in tests
-      return "test-client-id";
-    }
-    return self.crypto.randomUUID();
-  }
-
   async sendEvent(eventName: string, params: Record<string, unknown>) {
-    const consented = await this.userPreferences.getDataSharing();
-    if (!consented) {
+    try {
+      if ((await this.userPreferences.getDataSharing()) !== true) {
+        this.clientId = null;
+        return;
+      }
+      // A page-scoped ID keeps events together without reading or writing
+      // an identifier in the chat site's storage.
+      this.clientId ??= crypto.randomUUID();
+    } catch {
+      // Blocked storage must never interfere with a conversation.
       return;
     }
     const payload = {
