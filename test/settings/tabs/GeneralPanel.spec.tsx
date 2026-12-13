@@ -58,6 +58,7 @@ describe("GeneralPanel", () => {
 
   it("renders the upgrade button (hidden section) with its focus-ring classes", () => {
     const { container } = render(<GeneralPanel />);
+    expect(container.querySelectorAll("#upgrade-button")).toHaveLength(1);
     expect(container.querySelector("section#upgrade.hidden")).toBeTruthy();
     const btn = container.querySelector("#upgrade #upgrade-button") as HTMLElement;
     expect(btn).toBeTruthy();

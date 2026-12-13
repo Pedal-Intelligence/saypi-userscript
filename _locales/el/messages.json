@@ -1,4 +1,136 @@
 {
+  "studioAccount": {
+    "message": "Λογαριασμός",
+    "description": "Settings studio control or explanation."
+  },
+  "studioShared": {
+    "message": "Το ψευδώνυμο και οι ρυθμίσεις ήχου ισχύουν για όλους τους βοηθούς.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioMore": {
+    "message": "Περισσότερες επιλογές",
+    "description": "Settings studio control or explanation."
+  },
+  "helpAndAbout": {
+    "message": "Βοήθεια και πληροφορίες",
+    "description": "Settings studio control or explanation."
+  },
+  "darkTheme": {
+    "message": "Σκούρο θέμα",
+    "description": "Settings studio control or explanation."
+  },
+  "studioClose": {
+    "message": "Κλείσιμο",
+    "description": "Settings studio control or explanation."
+  },
+  "studioSignedIn": {
+    "message": "Συνδεθήκατε.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioEveryday": {
+    "message": "Καθημερινές",
+    "description": "Settings studio control or explanation."
+  },
+  "studioHD": {
+    "message": "HD",
+    "description": "Settings studio control or explanation."
+  },
+  "studioPinned": {
+    "message": "Καρφιτσωμένες",
+    "description": "Settings studio control or explanation."
+  },
+  "studioSearch": {
+    "message": "Αναζήτηση φωνών",
+    "description": "Settings studio control or explanation."
+  },
+  "studioFindLanguage": {
+    "message": "Αναζήτηση γλωσσών",
+    "description": "Settings studio control or explanation."
+  },
+  "studioNoSample": {
+    "message": "Δεν υπάρχει δείγμα",
+    "description": "Settings studio control or explanation."
+  },
+  "studioNoMatches": {
+    "message": "Δεν βρέθηκε αποτέλεσμα. Δοκιμάστε άλλο όνομα.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioCompare": {
+    "message": "Σύγκριση φωνών ανά τόνο",
+    "description": "Settings studio control or explanation."
+  },
+  "studioListen": {
+    "message": "Ακούστε τη συνομιλία",
+    "description": "Settings studio control or explanation."
+  },
+  "studioRead": {
+    "message": "Διαβάστε με τον ρυθμό σας",
+    "description": "Settings studio control or explanation."
+  },
+  "studioChatGPT": {
+    "message": "Το ChatGPT έχει δική του φωνή. Επιλέξτε τη στο ChatGPT.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioTiming": {
+    "message": "Δοκιμή παύσης",
+    "description": "Settings studio control or explanation."
+  },
+  "studioBrowse": {
+    "message": "Όλες οι φωνές",
+    "description": "Settings studio control or explanation."
+  },
+  "studioQuality": {
+    "message": "Ποιότητα μεταγραφής",
+    "description": "Settings studio control or explanation."
+  },
+  "studioBoth": {
+    "message": "Ισχύει για υπαγόρευση και συνομιλία.",
+    "description": "Settings studio control or explanation."
+  },
+  "studioClean": {
+    "message": "Χωρίς περιττές λέξεις",
+    "description": "Settings studio control or explanation."
+  },
+  "studioSpoken": {
+    "message": "Όπως ειπώθηκε",
+    "description": "Settings studio control or explanation."
+  },
+  "recordedExample": {
+    "message": "Ηχητικό παράδειγμα · Αγγλικά",
+    "description": "Settings studio control or explanation."
+  },
+  "studioCancelled": {
+    "message": "Η σύνδεση ακυρώθηκε. Μπορείτε να δοκιμάσετε ξανά.",
+    "description": "Feedback for sign-in or the current voice selection in Settings."
+  },
+  "studioLoginError": {
+    "message": "Δεν ήταν δυνατό το άνοιγμα της σύνδεσης. Δοκιμάστε ξανά.",
+    "description": "Feedback for sign-in or the current voice selection in Settings."
+  },
+  "studioKeep": {
+    "message": "Διατήρηση $voice$",
+    "description": "Feedback for sign-in or the current voice selection in Settings.",
+    "placeholders": {
+      "voice": {
+        "content": "$1",
+        "example": "Paola"
+      }
+    }
+  },
+  "studioSystem": {
+    "message": "Σύστημα ($locale$)",
+    "description": "Language used by the browser.",
+    "placeholders": {
+      "locale": {
+        "content": "$1",
+        "example": "ga-IE"
+      }
+    }
+  },
+  "studioConnecting": {
+    "message": "Συνδεθείτε στο παράθυρο που άνοιξε. Θα κλείσει αυτόματα μόλις ολοκληρώσετε τη σύνδεση.",
+    "description": "Settings studio control or explanation."
+  },
   "aboutSayPiSetupGuide": {
     "description": "Σύνδεσμος στην καρτέλα «Σχετικά» που ανοίγει ξανά τον οδηγό αρχικής ρύθμισης και τον έλεγχο μικροφώνου.",
     "message": "Άνοιγμα οδηγού ρύθμισης"

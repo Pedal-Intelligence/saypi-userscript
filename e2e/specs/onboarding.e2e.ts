@@ -16,10 +16,13 @@ test("returning customers can reach Sign In by keyboard without leaving the guid
   await guide.keyboard.press("Enter");
   await expect.poll(() => settings().length).toBe(1);
   await expect(settings()[0].getByRole("button", { name: "Sign In", exact: true })).toBeVisible();
+  await settings()[0].keyboard.press("Escape");
+  await expect(settings()[0].locator("#account-dialog")).toBeHidden();
   await guide.bringToFront();
   await shortcut.click();
   await expect.poll(() => settings()[0].evaluate(() => document.hasFocus())).toBe(true);
   expect(settings()).toHaveLength(1);
+  await expect(settings()[0].locator("#account-dialog #auth-button")).toBeVisible();
   await expect(guide.getByRole("link", { name: "Open Pi", exact: true })).toBeVisible();
 });
 

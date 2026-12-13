@@ -86,9 +86,12 @@ test("the header stays readable in dark mode and a saved voice survives another 
   await expect(page.locator(".apply-voice")).toHaveCount(0);
   expect(await voices()).toEqual(saved);
   await page.locator(".voice-choice button").click();
-  await expect(
-    page.locator('.voice-host-tab[data-host="claude"]'),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".voice-library")).toBeVisible();
+  await expect(page.locator(".assistant-picker select")).toHaveValue("claude");
+  await expect(page.locator(".pin-voice").first()).toBeVisible();
+  await page.locator(".library-actions button").last().click();
+  await expect(page.locator('.voice-host-tab[data-host="claude"]')).toHaveAttribute("aria-pressed","true");
+  await page.locator('nav [data-tab="general"]').click();
   await page.locator("#privacy-link").click();
   await expect(page.locator("#share-data")).toBeFocused();
   await expect(page.locator(".assistant-picker select")).toHaveValue("claude");

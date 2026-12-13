@@ -188,7 +188,7 @@
 .send-line { position: relative; height: 85%; border-left: 2px solid currentColor; color: #b94b0c; }
 .send-line::before { content: ""; position: absolute; width: .44em; height: .44em; border-radius: 50%; left: calc(-.22em - 1px); background: currentColor; }
 .send-line em { font-style: italic; top: auto; bottom: 116%; left: 0; width: max-content; transform: translateX(-62%); font-size: .9em; }
-@media (prefers-color-scheme: dark) { .send-line { color: #ffb268; } }
+[data-theme="dark"] .send-line { color: #ffb268; }
 .wave[data-beat="sent"] .send-line { color: var(--accent); }
 .wave[data-beat="first"] .last, .wave[data-beat="last"] .first { opacity: .4; }
 @media (prefers-reduced-motion: no-preference) {

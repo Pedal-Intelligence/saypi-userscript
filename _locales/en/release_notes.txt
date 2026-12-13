@@ -1,7 +1,7 @@
-Give your conversation the whole screen. Choose Focus in Pi’s sidebar, then tap the phone to start talking hands-free.
+Try a voice without losing your favourite. Open Conversation, choose Pi or Claude, and browse the library. You’ll hear a sample before you decide whether to switch. For ChatGPT, choose whether to read replies aloud.
 
-The ribbon opens as you speak, folds in while Pi thinks and turns green when Pi replies. You can see whose turn it is at a glance.
+Need a little more time to gather your thoughts? Pick a short, natural or long pause. Play the example to hear the difference, or try a practice call. We also fixed a case where a brief sound could leave Say, Pi waiting after you finished speaking.
 
-Focus follows your device’s light or dark theme. Use the sun or moon to choose your own. If you prefer a still image, turn on Reduce Motion on your device.
+In Dictation, search for your language and see how removing filler words changes a sentence. Transcription quality applies to both dictation and chat.
 
-You can also open Focus with Enter or Space and move through the controls with Tab.
+Open Account to sign in and check your usage. Settings now opens without an analytics prompt. You can change your sharing preference any time under Privacy.

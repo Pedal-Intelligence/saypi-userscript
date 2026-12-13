@@ -3,7 +3,7 @@
 export function GeneralPanel() {
   return (
     <>
-      <h2 class="panel-heading" data-i18n="sectionHeadingGeneral">
+      <h2 class="panel-heading" hidden data-i18n="sectionHeadingGeneral">
         General
       </h2>
 
@@ -218,18 +218,6 @@ export function GeneralPanel() {
         </div>
       </section>
 
-      <section id="upgrade" class="hidden">
-        <div class="flex items-center justify-center w-full max-w-lg">
-          <button
-            id="upgrade-button"
-            class="px-4 py-1.5 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-            data-i18n="upgradeButton"
-          >
-            Upgrade Plan
-          </button>
-        </div>
-      </section>
-
       <section id="devtools" class="hidden">
         <div class="user-preference-item w-full max-w-lg">
           <label class="wraper">
@@ -243,7 +231,7 @@ export function GeneralPanel() {
         </div>
       </section>
 
-      <section id="premium-upsell" class="hidden">
+      <section id="upgrade" class="hidden">
         <div class="premium-banner">
           <div class="premium-copy">
             <strong data-i18n="premiumBannerTitle">
@@ -254,8 +242,12 @@ export function GeneralPanel() {
               powerful agent tools with a Say, Pi plan.
             </p>
           </div>
-          <button id="upgrade-button" data-i18n="upgradeButton">
-            See plans
+          <button
+            id="upgrade-button"
+            class="px-4 py-1.5 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+            data-i18n="upgradeButton"
+          >
+            Upgrade Plan
           </button>
         </div>
       </section>

@@ -18,7 +18,7 @@ export function Ribbon({
     const canvas = ref.current!;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const dark = matchMedia("(prefers-color-scheme: dark)");
+
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const variant = id ? ribbonFamily(id) : 0;
     let motion = initialMotion("idle");
@@ -32,15 +32,15 @@ export function Ribbon({
         motion = advance(motion, "pi", null, (time - last) / 1000);
         last = time;
       }
-      drawBloom(ctx, motion, dark.matches, variant, small);
+      drawBloom(ctx, motion, document.documentElement.dataset.theme === "dark", variant, small);
     };
     const refresh = () => draw(performance.now());
     refresh();
-    dark.addEventListener("change", refresh);
+    document.addEventListener("studio-theme", refresh);
     reduced.addEventListener("change", refresh);
     return () => {
       cancelAnimationFrame(frame);
-      dark.removeEventListener("change", refresh);
+      document.removeEventListener("studio-theme", refresh);
       reduced.removeEventListener("change", refresh);
     };
   }, [id, playing, small]);

@@ -87,8 +87,3 @@ button#clear-preferences i[data-lucide] {
     width: 16px;
     height: 16px;
 }
-
-/* Hide redundant upgrade button - header already has Sign In / auth button */
-section#upgrade {
-    display: none !important;
-}

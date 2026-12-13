@@ -102,7 +102,7 @@ export function setupEnvironmentQuestion(root: ParentNode): void {
 
 function init(): void {
   applyOnboardingI18n(document, getMessage);
-  document.getElementById("onboarding-account")?.addEventListener("click", () => openSettings());
+  document.getElementById("onboarding-account")?.addEventListener("click", () => openSettings("account"));
   setupMicTest(document);
   setupEnvironmentQuestion(document);
 }

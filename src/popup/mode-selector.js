@@ -66,7 +66,10 @@
 			// active icon state
 			this.values.forEach((vv) => {
 				const iconEl = document.getElementById(vv.id);
-				if (iconEl) iconEl.classList.toggle('active', vv.id === v.id);
+				if (iconEl) {
+					iconEl.classList.toggle('active', vv.id === v.id);
+					iconEl.setAttribute('aria-pressed',String(vv.id === v.id));
+				}
 			});
 			// Icons are initialized centrally by index.ts
 		}

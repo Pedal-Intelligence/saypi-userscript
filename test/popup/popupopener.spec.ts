@@ -21,6 +21,12 @@ describe("openSettings deep-linking", () => {
     });
   });
 
+  it("targets Account on new and already open tabs without leaving a stale preference", () => {
+    openSettings("account");
+    expect(chrome.storage.local.set).not.toHaveBeenCalled();
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ action: "openPopup", account: true });
+  });
+
   it("stashes nothing when no tab is requested", () => {
     openSettings();
     expect(chrome.storage.local.set).not.toHaveBeenCalled();

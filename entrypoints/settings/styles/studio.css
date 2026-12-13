@@ -1,0 +1,619 @@
+/* Use one paper surface from the brand mark through the footer. */
+.settings-root {
+  --sea: #006044;
+  --warm: #ae481c;
+  --head: clamp(72px, 9.3vh, 99px);
+  --foot: clamp(58px, 7.3vh, 82px);
+  --sans: system-ui, sans-serif;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+[data-theme="dark"] .settings-root {
+  --sea: #aeefd5;
+  --warm: #ffba76;
+}
+.settings-root:has(dialog[open]) {
+  overflow: hidden;
+}
+.settings-header {
+  height: var(--head);
+  display: grid;
+  align-content: center;
+  padding-block: 0;
+}
+#account-link {
+  margin-left: auto;
+}
+#account-link svg,
+.settings-footer svg,
+dialog svg {
+  width: 1.13em;
+  height: 1.13em;
+  stroke-width: 1.65;
+}
+.settings-footer,
+.library-tools,
+.library-actions,
+.filters,
+.account-identity,
+.studio-find,
+.language-list button {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+}
+.settings-footer {
+  min-height: var(--foot);
+  gap: clamp(16px, 2.1vw, 32px);
+  font: 500 clamp(13px, 1.07vw, 16px)/1.3 var(--sans);
+  color: var(--muted);
+}
+.settings-footer button,
+dialog button {
+  background: none;
+  color: inherit;
+  font: inherit;
+  border: 0;
+}
+.settings-footer button:hover,
+dialog button:hover,
+.stage .back:hover,
+.library-actions button:hover,
+#more-link:hover {
+  color: var(--accent);
+}
+#theme-toggle,
+dialog .close-sheet {
+  display: grid;
+  place-items: center;
+  min-width: 2.3em;
+  height: 2.3em;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font: 1.05em var(--sans);
+  margin-left: auto;
+}
+[data-theme="dark"] .lucide-moon,
+[data-theme="light"] .lucide-sun {
+  display: none;
+}
+.settings-root #tab-dictation {
+  width: 100%;
+  margin: 0;
+}
+.settings-root .conversation-layout {
+  --row: clamp(52px, min(5.3vw, 7.6vh), 78px);
+  --mic: clamp(43px, 5.25vh, 59px);
+  min-height: calc(100svh - var(--head) - var(--foot));
+  padding: clamp(24px, 3.9vh, 52px) 0;
+  margin: 0;
+  font-size: clamp(19px, min(1.85vw, 2.79vh), 28px);
+}
+.settings-root .conversation-header {
+  padding: 0 1% 0.75em;
+  gap: 0.32em;
+}
+.settings-root .conversation-header h1 {
+  font-size: min(5.18vw, 7.9vh, 78px);
+}
+.settings-root .assistant-picker {
+  font-size: 0.89em;
+}
+.assistant-picker:has(option[value="chatgpt"]:checked) {
+  font-size: 0.79em;
+}
+.settings-root .bloom {
+  width: min(100%, 60vh, 645px);
+  margin-block: -6% -5.8%;
+}
+.settings-root .stage .sample-line {
+  font-size: 1.39em;
+}
+.stage .native-icon svg {
+  fill: none;
+}
+[data-theme="dark"] .stage .listen {
+  background: var(--accent);
+  color: var(--paper);
+}
+.settings-root .gallery {
+  margin-top: min(2.5vw, 2.65vh);
+  gap: 1.6%;
+}
+.settings-root .gallery .voice-tile {
+  width: 16.5%;
+}
+.stage .browse-voices {
+  display: flex;
+  gap: 0.48em;
+  align-items: center;
+  color: var(--accent);
+  font-size: 0.81em;
+  margin-top: min(3vh, 30px);
+}
+.browse-voices:hover,
+.voice-choice button:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+#more-link {
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+}
+.settings-root .practice {
+  margin-top: calc(var(--row) * 0.42);
+}
+.settings-root .practice-button {
+  font-size: 1.02em;
+  gap: 0.68em;
+}
+#chatgpt-slot .description {
+  display: block;
+  color: var(--muted);
+  font: 15px/1.35 var(--sans);
+  margin-top: 0.65em;
+}
+.voice-library {
+  width: 96%;
+  text-align: left;
+  max-width: 630px;
+  margin: auto;
+}
+.library-tools,
+.library-actions {
+  justify-content: space-between;
+  font-size: 0.78em;
+  flex-wrap: wrap;
+}
+.library-tools .back {
+  gap: 0.15em;
+}
+.studio-find {
+  flex: 1;
+  min-width: 8rem;
+  border: 1px solid var(--line);
+  border-radius: 40px;
+  padding: 0.64em 1em;
+  color: var(--muted);
+  font: 400 clamp(16px, 1.2vw, 18px)/1.3 var(--sans);
+}
+.studio-find:focus-within {
+  outline: 2px solid var(--accent);
+}
+.studio-find input {
+  width: 100%;
+  min-width: 0;
+  background: none;
+  color: var(--ink);
+  border: none;
+  outline: none !important;
+  font: inherit;
+}
+.studio-find input::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+.filters {
+  justify-content: center;
+  gap: 0.5em;
+  flex-wrap: wrap;
+  padding: 0.74em 0;
+  font-size: 0.76em;
+}
+.stage .filters button,
+.quality-options button.icon {
+  border-radius: 2em;
+  padding: 0.35em 0.72em;
+}
+.filters button[aria-pressed="true"],
+.quality-options button.active,
+.language-list button[aria-pressed="true"] {
+  background: var(--soft);
+}
+.library-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: clamp(12px, 1.9vh, 24px) 0.3em;
+  height: clamp(236px, 38vh, 465px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  overscroll-behavior: contain;
+  padding: 7px;
+  scroll-padding: 8px;
+  border-block: 1px solid var(--line);
+}
+.library-entry {
+  position: relative;
+  min-width: 0;
+}
+.settings-root .library-entry .voice-tile {
+  display: grid;
+  grid-template-columns: 100%;
+  width: 100%;
+  justify-items: center;
+  gap: 0.18em;
+  font-size: 0.78em;
+  line-height: 1.24;
+}
+.library-grid .voice-tile canvas {
+  width: min(88%, 10vh, 105px);
+  margin-inline: auto;
+}
+.library-entry .voice-tile svg {
+  position: absolute;
+  top: 0.3em;
+  left: 0.35em;
+}
+.library-entry .voice-tile small {
+  min-height: 0;
+  margin: 0;
+  font: 13px/1.2 var(--sans);
+  overflow-wrap: anywhere;
+}
+.library-entry .pin-voice {
+  position: absolute;
+  right: 0;
+  top: 0;
+  padding: 0.28em;
+  color: var(--muted);
+  font-size: 0.72em;
+}
+.pin-voice[aria-pressed="true"] svg {
+  color: var(--accent);
+  fill: currentColor;
+}
+.library-actions {
+  margin-top: 1.2em;
+  color: var(--accent);
+}
+.library-actions button:last-child {
+  margin-left: auto;
+}
+.controls .quality {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 0.65em;
+  padding-block: 0.9em;
+}
+.quality-options {
+  display: flex;
+  gap: 0.2em;
+  border: 1px solid var(--line);
+  padding: 0.14em;
+  border-radius: 1em;
+  font-size: 0.83em;
+  flex-wrap: wrap;
+}
+.quality-options button.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 0.35em;
+  text-transform: capitalize;
+  color: var(--ink);
+  font: inherit;
+  width: auto;
+  height: auto;
+}
+.quality .description:not(.selected) {
+  display: none;
+}
+.quality small,
+.quality small .description {
+  color: var(--muted);
+  font: 400 clamp(14px, 1.08vw, 16px)/1.42 var(--sans);
+}
+.quality small {
+  min-height: 2.85em;
+}
+.wavebox {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.stage .art {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.wavebox .listen {
+  position: absolute;
+}
+.settings-root .dict-stage .sample-line {
+  max-width: 14em;
+  font-size: 1.6em;
+  line-height: 1.2;
+  text-wrap: balance;
+  margin: 0.6em 0 0.25em;
+}
+.dict-stage .sample-line em {
+  color: var(--warm);
+}
+.dict-stage small {
+  min-height: 2.5em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .art.run g {
+    transform-origin: 50% 50%;
+    animation: flux 1s ease-in-out infinite alternate;
+  }
+  @keyframes flux {
+    from {
+      transform: scaleY(0.75);
+    }
+    to {
+      transform: scaleY(1.12);
+    }
+  }
+  .voice-library,
+  .dictation,
+  .pause-demo,
+  dialog[open] {
+    animation: enter 0.2s ease-out;
+  }
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+.settings-root dialog {
+  padding: clamp(22px, 3vw, 38px);
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  width: min(92%, 535px);
+  font: clamp(19px, 2vw, 23px)/1.28 var(--serif);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 24px 96px #04261125;
+  max-height: 90svh;
+  overscroll-behavior: contain;
+  letter-spacing: -0.02em;
+}
+dialog::backdrop {
+  background: rgba(4, 31, 20, 0.26);
+  backdrop-filter: blur(8px);
+}
+dialog .close-sheet {
+  float: right;
+  font-size: 0.85em;
+}
+dialog h2 {
+  color: inherit;
+  font: 400 1.7em/1.15 var(--serif);
+  letter-spacing: -0.05em;
+  margin: 0 0 0.65em;
+}
+dialog p,
+dialog small,
+#account-result,
+dialog #profile-status,
+dialog #profile-name {
+  font: 400 16px/1.48 var(--sans);
+  color: var(--muted);
+  letter-spacing: -0.01em;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+dialog .user-preference-item {
+  padding: 1em 0;
+  max-width: none;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+dialog .label-text {
+  font: inherit;
+}
+dialog #assistant-nickname {
+  border: 1px solid var(--line);
+  max-width: 100%;
+  min-width: 0;
+  width: 10em;
+  padding: 0.5em;
+  font: 16px var(--sans);
+}
+dialog #nickname-preference .wraper {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.settings-root dialog #analytics-consent-preference-item {
+  background: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#analytics-purpose {
+  margin: 0.9em 0;
+}
+#account-dialog .profile-identity {
+  justify-content: start;
+}
+#account-dialog #profile-status:not(.hidden) {
+  display: inline;
+}
+#account-dialog #auth-button {
+  font: inherit;
+  background: var(--accent);
+  color: var(--paper);
+  padding: 0.44em 1em;
+  white-space: nowrap;
+  border-radius: 2em;
+}
+.account-identity {
+  margin: 1em 0;
+  justify-content: space-between;
+}
+#account-dialog #premium-status,
+#help-dialog #application-status {
+  border: none;
+  border-top: 1px solid var(--line);
+  padding: 1em 0;
+  color: var(--ink);
+  background: none;
+  border-radius: 0;
+}
+#account-dialog .quota-progress {
+  width: 100%;
+  margin: 1rem 0;
+}
+#account-dialog
+  :is(
+    .progress-label,
+    .quota-percentage,
+    .text-gray-500,
+    .quota-remaining-value,
+    #quota-reset-date
+  ) {
+  color: var(--muted);
+}
+#account-dialog .progress-bar {
+  border-radius: 1em;
+  overflow: hidden;
+}
+#account-dialog a,
+#help-dialog a {
+  color: var(--accent);
+}
+#help-dialog .panel-heading {
+  display: none;
+}
+#help-dialog .social-links {
+  display: flex;
+  gap: 1em;
+}
+.language-list {
+  margin-top: 0.7em;
+  overflow: auto;
+  max-height: 50svh;
+}
+#language-dialog .language-list button {
+  width: 100%;
+  justify-content: start;
+  gap: 0.65em;
+  padding: 0.6em;
+  font-size: 0.9em;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.language-list button small {
+  margin-left: auto;
+}
+.language-list button:hover {
+  color: var(--accent);
+}
+@media (max-width: 1060px) {
+  .settings-header {
+    height: auto;
+    padding: 1em 0 0.4em;
+  }
+}
+@media (max-width: 900px) {
+  .settings-root .conversation-layout {
+    min-height: auto;
+    font-size: clamp(18px, 3.6vw, 25px);
+  }
+  .settings-root .conversation-header h1 {
+    font-size: min(10vw, 62px);
+  }
+  .settings-root .bloom {
+    width: min(85%, 42vh);
+  }
+  .settings-root .stage .sample-line {
+    font-size: 1.27em;
+  }
+  .voice-library {
+    width: 100%;
+  }
+}
+@media (max-width: 530px) {
+  .library-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .quality-options button.icon {
+    padding: 0.45em 0.2em;
+  }
+  .quality-options button.icon svg {
+    display: none;
+  }
+  .settings-root .conversation-header h1 {
+    font-size: 8.7vw;
+  }
+  .account-identity {
+    flex-wrap: wrap;
+  }
+  .library-tools .back {
+    font-size: 1rem;
+  }
+  .filters {
+    gap: 0.2em;
+    font-size: 0.87em;
+  }
+  .stage .filters button {
+    padding: 0.35em 0.47em;
+  }
+}
+
+#account-link.connected {
+  color: var(--accent);
+  border-color: currentColor;
+}
+#account-dialog #premium-status:not(:has(.quota-progress:not(.hidden))) {
+  display: none;
+}
+#account-dialog #auth-button:disabled {
+  opacity: 0.75;
+}
+#language-preference,
+#preference-selector {
+  display: flex;
+}
+#language-open {
+  width: 100%;
+}
+#language-open strong {
+  margin-left: auto;
+}
+#preference-selector .description.selected {
+  display: inline;
+}
+.settings-root .voice-choice button.keep-voice {
+  font-size: 0.8em;
+  color: var(--muted);
+  flex: 0 1 auto;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+@media (min-width: 901px) and (max-height: 820px) {
+  .settings-root .bloom {
+    width: min(90%, 51vh);
+  }
+  .settings-root .conversation-layout {
+    padding-block: 18px;
+    --row: clamp(47px, 7.1vh, 57px);
+  }
+  .settings-root .gallery {
+    margin-top: 1.6vh;
+  }
+  .settings-root .stage .browse-voices {
+    margin-top: 0.75em;
+  }
+}
+
+#account-dialog #upgrade-button {
+  background:var(--accent);
+  color:var(--paper);
+  padding:.55em 1em;
+  font:500 16px var(--sans);
+  border-radius:2em;
+}

@@ -57,7 +57,7 @@ export class TabNavigator {
   selectTab(tabId: string): void {
     // Update button states
     document.querySelectorAll<HTMLButtonElement>('.tab-button').forEach(btn => {
-      const active = btn.dataset.tab === tabId;
+      const active = btn.dataset.tab === (tabId === "voices" ? "general" : tabId);
       btn.classList.toggle('active', active);
       if (active) btn.setAttribute('aria-current', 'page');
       else btn.removeAttribute('aria-current');

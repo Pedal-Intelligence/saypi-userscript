@@ -7,7 +7,7 @@ import { TabNavigator } from "./components/tabs";
 import { GeneralTab } from "./tabs/general";
 import { ChatTab } from "./tabs/chat";
 import { DictationTab } from "./tabs/dictation";
-import { VoicesTab, setInitialVoicesHost } from "./tabs/voices";
+import { VoicesTab } from "./tabs/voices";
 import { AboutTab } from "./tabs/about";
 import { replaceI18n } from "./shared/i18n";
 import {
@@ -23,12 +23,13 @@ import {
 // Styles
 import "./styles/base.css"; // reset + utilities (replaces the 2.9 MB Tailwind v2 dump)
 import "../../src/popup/toggle.css";
-import "../../src/popup/language-picker.css";
 import "../../src/popup/status.css";
 import "../../src/popup/preferences.css";
 import "../../src/popup/usage.css";
 import "../../src/popup/beta.css";
 import "./styles/global.css";
+import { setupSheets, setupTheme } from "./components/studio";
+import "./styles/studio.css";
 import { openConversation } from "./conversation/Conversation";
 
 console.info("[Settings] Initializing");
@@ -62,6 +63,7 @@ class SettingsApp {
     // has always re-rendered on these signals; until this, nothing reconciled
     // the page's own JwtManager, so the Voices tab went on reading the
     // previous session until the user reloaded the tab.
+    setupTheme();
     installSettingsAuthSync();
     onSettingsAuthChange(() => {
       // The quota panel is auth-scoped too, and it is the OTHER half of "don't
@@ -87,7 +89,6 @@ class SettingsApp {
     await Promise.all([
       import("../../src/popup/simple-user-agent.js"),
       import("../../src/popup/mode-selector.js"),
-      import("../../src/popup/language-picker.js"),
       import("../../src/popup/auth-shared.js"),
     ]);
 
@@ -108,9 +109,9 @@ class SettingsApp {
       const link = parseSettingsDeepLink(stored?.[SETTINGS_DEEP_LINK_KEY]);
       if (link && this.tabs.has(link.tab)) {
         initialTab = link.tab;
-        if (link.tab === 'voices' && link.detail) {
-          setInitialVoicesHost(link.detail);
-        }
+        // Menu links go to the gallery. A reload inside the pitch comparison
+        // keeps the comparison open and restores its own selected voice.
+        if (link.tab === "voices") this.library = { host: link.detail };
       }
       if (stored?.[SETTINGS_DEEP_LINK_KEY] !== undefined) {
         await chrome.storage.local.remove(SETTINGS_DEEP_LINK_KEY);
@@ -123,6 +124,8 @@ class SettingsApp {
     // Both halves of Conversation use the existing, wired preferences.
     await this.loadTab("general");
     await this.loadTab("chat");
+    const sheet = initialTab === "about" ? "help" : initialTab === "chat" ? "more" : null;
+    if (sheet || this.library) initialTab = "general";
     await this.loadTab(initialTab);
 
     // Initialize tab navigator (adds icons to tab buttons)
@@ -133,11 +136,17 @@ class SettingsApp {
     // Select initial tab
     this.navigator.selectTab(initialTab);
 
-    document.querySelector("#privacy-link")?.addEventListener("click", () => {
-      this.navigator.selectTab("general");
-      document.getElementById("share-data")?.focus({ preventScroll: true });
-      document.getElementById("analytics-consent-preference-item")?.scrollIntoView({ block: "center" });
-    });
+    const show = setupSheets(() => this.loadTab("about"));
+    const openAccount = () => {
+      if (location.hash !== "#account") return;
+      history.replaceState(null, "", location.pathname + location.search);
+      document.querySelectorAll<HTMLDialogElement>("dialog[open]").forEach(dialog => dialog.close());
+      void show("account");
+    };
+    window.addEventListener("hashchange", openAccount);
+    if (location.hash === "#account") openAccount();
+    else if (sheet) void show(sheet);
+    document.addEventListener("studio-compare", () => this.navigator.selectTab("voices"));
 
     // Apply i18n after initial tab is loaded
     replaceI18n();
@@ -145,7 +154,7 @@ class SettingsApp {
     // Initialize icons ONCE after initial DOM is ready
     initIcons();
 
-    // Initialize auth (auth button is in header, always present)
+    // Initialize auth after its button is in Account.
     await import("../../src/popup/auth.js");
 
     // Load status subscription handler
@@ -177,6 +186,7 @@ class SettingsApp {
     }
   }
 
+  private library?: {host?:string};
   private closeConversation?: () => void;
 
   private async switchToTab(tabId: string): Promise<void> {
@@ -185,6 +195,7 @@ class SettingsApp {
     // the only signal a tab that owns something ongoing (the Voices player)
     // ever gets that nobody is looking at it. Guarded, because one tab's
     // teardown must not be able to stop the next tab from opening.
+    if (this.activeTabId !== tabId) document.dispatchEvent(new Event("studio-stop"));
     if (this.activeTabId !== null && this.activeTabId !== tabId) {
       try {
         this.tabs.get(this.activeTabId)?.onHidden?.();
@@ -196,7 +207,8 @@ class SettingsApp {
       this.closeConversation?.();
       this.closeConversation = undefined;
     } else {
-      this.closeConversation ??= openConversation();
+      this.closeConversation ??= openConversation(this.library);
+      this.library = undefined;
     }
     window.scrollTo(0, 0);
     this.activeTabId = tabId;

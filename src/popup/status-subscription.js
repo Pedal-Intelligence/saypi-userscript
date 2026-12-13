@@ -93,7 +93,7 @@ async function callApiJSON(url) {
 
 // Function to check if upgrade button should be shown
 function shouldShowUpgradeButton() {
-  // Do not show for unauthenticated users; primary Sign In lives in header
+  // Do not show for unauthenticated users; primary Sign In lives in Account
   if (!isUserAuthenticated) {
     return false;
   }
@@ -121,7 +121,7 @@ function shouldShowUpgradeButton() {
 
 // Function to update the upgrade button visibility
 function updateUpgradeButtonVisibility() {
-  const upgradeSection = document.getElementById("premium-upsell");
+  const upgradeSection = document.getElementById("upgrade");
   if (!upgradeSection) {
     return;
   }

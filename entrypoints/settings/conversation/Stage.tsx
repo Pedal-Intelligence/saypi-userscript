@@ -44,15 +44,17 @@ export function Gallery({
   stop: () => void;
 }) {
   const tagline = sample && getVoiceIdentity(sample).taglineKey;
-  const name = sample?.name || t("conversationDevice");
+  const missing = sample && !sample.sample_url;
+  const name = sample?.name || t("recordedExample");
   return (
     <>
       <div class="bloom">
         <Ribbon id={sample?.id} playing={playing} />
         <button
           class="listen"
+          disabled={!!missing}
           aria-label={
-            running ? t("voicesStopPlayback") : t("voicesPreview", name)
+            missing ? t("studioNoSample") : running ? t("voicesStopPlayback") : t("voicesPreview", name)
           }
           onClick={() => (running ? stop() : play(sample))}
         >
@@ -63,9 +65,10 @@ export function Gallery({
         {sample
           ? (tagline && t(tagline)) ||
             (sample.id === current ? name : t("conversationPreview", name))
-          : t("conversationSample")}
+          : <span lang="en">“Hi, I’m Cedar.”</span>}
       </p>
-      {!sample && <small>{t("conversationDevice")}</small>}
+      {missing && <small>{t("studioNoSample")}</small>}
+      {!sample && <small>{t("recordedExample")}</small>}
       {voices.length > 0 && (
         <div class="gallery">
           <button
@@ -146,8 +149,8 @@ export function PauseDemo({
             {bars.map((height) => (
               <i aria-hidden="true" style={{ height: height + "%" }} />
             ))}
-            <em>
-              {t(part === "first" ? "conversationFirst" : "conversationLast")}
+            <em lang="en">
+              {part === "first" ? "Hi," : "I’m Marin."}
             </em>
           </div>
         ))}
