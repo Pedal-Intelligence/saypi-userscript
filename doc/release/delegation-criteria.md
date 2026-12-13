@@ -10,38 +10,34 @@
 
 ## Design constraints (non-negotiable)
 
-1. **The credentials boundary is permanent.** Agents never read, copy, load, or echo
-   `.env.production` or store-publishing secrets — at *every* stage below. Today's
-   `release:build`/`release:submit` run on the founder's machine against local secrets,
-   so those exact commands can never be agent-run. Delegation therefore does **not**
-   mean "agent runs the founder's commands"; it means moving the secret-touching steps
-   into **GitHub Actions with environment-scoped secrets** the agent structurally cannot
-   read, and controlling *initiation* with GitHub **environment protection rules**
-   (required reviewer = founder, and/or a wait timer). The agent's privilege only ever
-   extends to *triggering* a pipeline whose secrets it cannot see. **Repo-level secrets
-   are explicitly forbidden here** — any workflow on any branch can read those, which
-   would bypass the environment gate; every release secret must live on the protected
-   `store-release` environment, which must also be **restricted to deployments from
-   `main`** so no side branch can reach them.
+1. **Keep secrets private.** On 2026-12-13 the founder delegated production builds
+   through the existing release process. The [local runbook](README.md) governs that
+   path. Only trusted tools may consume their designated configuration. Agents must
+   never inspect, copy or print secret values. Anything in a browser bundle is public.
+   The local grant leaves the CI requirements below intact. CI release credentials
+   must be environment-scoped on the protected `store-release` environment, with
+   deployments restricted to `main`. Repository-level secrets are forbidden.
 2. **Evidence bars are objective and checkable** — mirroring the e2e-promotion
    delegation (5 first-attempt-green runs), so "when met, the agent executes" needs no
    judgment call.
 3. **A stage can be revoked** by the founder at any time by reverting the AGENTS.md
    grant; the machinery must degrade cleanly to the previous stage.
 
-## Stage 0 — today (in force)
+## Local releases under founder direction
 
-Agent: `release:preflight` / `release:plan` / `release:packet` / `release:verify`
-(all read-only), changelog drafting in brand voice. Founder: `bump`, `build`, `tag`,
-`finalize`, `submit`. No change proposed — recorded for the record.
+Agents may prepare notes, run read-only checks and generate packets at any time.
+For an approved release they may prepare the version PR, build and verify the
+production packages, and submit to the authorized stores. A build-only request
+stops after verification. Tagging and finalization require separate close-out
+approval. The local grant leaves the evidence required for unattended releases
+and new CI infrastructure unchanged.
 
 ## Stage 1 — automated release-candidate prep (process change, no new trust)
 
 **What changes:** a scheduled hermetic routine (see #525) watches unreleased merges and,
 when the threshold trips, runs `release:plan` + `release:packet`, drafts the changelog,
 and opens a **release-candidate issue** carrying the packet, the derived version, and the
-`awaiting-founder` label. The founder's job becomes "review a prepared packet and run the
-gated steps", never "remember that releases exist".
+`awaiting-founder` label. The founder reviews the prepared packet and decides whether to release.
 
 **Threshold (tunable):** ≥5 user-facing merged PRs since the last store release, **or**
 ≥14 days since the last release with ≥1 user-facing merge waiting.
@@ -115,9 +111,6 @@ stay Stage 2 (explicit founder click) indefinitely.
 - `unpublish` / takedown decisions (incident-response calls them founder-decided).
 - Weakening any of the gates named in the evidence bars.
 
-## Decision requested (#523)
+## Decision history
 
-Accept / amend / decline each stage independently: **Stage 1** (enable now),
-**Stage 2** (build the workflow now, enable when its bar is met), **Stage 3** (agree
-the bar now, revisit when Stage 2 has history). Record the verdict on issue #523; on
-acceptance this doc drops its PROPOSAL banner and AGENTS.md gains the grant line.
+The founder accepted the staged criteria in [#538](https://github.com/Pedal-Intelligence/saypi-userscript/pull/538) on 2026-07-07 and delegated local production builds on 2026-12-13. See [AGENTS.md](../../AGENTS.md) for the operative grant.
