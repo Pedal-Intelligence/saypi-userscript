@@ -10,7 +10,7 @@ The four short MP3s under `entrypoints/settings/conversation/audio` come from Sa
 
 ## Sign-in and privacy
 
-Account uses the live profile and quota controls. The Welcome page and Claude’s sign-in shortcut open Account, including when Settings is already open. The browser manages its own sign-in window. For a separate login tab, the extension records which tab started the flow and which tab it opened. A successful return brings Settings forward before closing that login tab, and a cancelled attempt allows another try. No change to token exchange, cookie validation or permissions is required.
+Account uses the live profile and quota controls. The Welcome page and Claude’s sign-in shortcut open Account, including when Settings is already open. The browser manages its own sign-in window. For a separate login tab, the extension records which tab started the flow and which tab it opened. A successful return brings the Settings window forward. The login tab closes only if it still shows a sign-in route on the configured service. A cancelled attempt leaves Sign In ready for another try. No change to token exchange, cookie validation or permissions is required.
 
 Analytics remain optional under Privacy. Opening Settings or closing the dialog leaves the stored choice alone.
 

@@ -172,6 +172,14 @@ const playingState = (voiceId: string): AuditionState => ({
 });
 
 describe("VoicesController — release choice journey", () => {
+  it("does not adopt a first-use recommendation while browsing or returning", async () => {
+    const deps = makeDeps({ overrides: { hasVoice: vi.fn(async () => false) } });
+    const { controller } = await mount(deps);
+    controller.onShown();
+    await flushAsync();
+    expect(deps.getVoice).not.toHaveBeenCalled();
+  });
+
   it("asks for sign-in for an unresolved saved choice while signed out", async () => {
     const { container } = await mount(makeDeps({ authenticated: false, overrides: {
       hasVoice: vi.fn(async () => true),
@@ -1074,6 +1082,22 @@ describe("VoicesController — the menu summary, on hosts WITH a menu", () => {
     );
     // Substituted text must NOT carry data-i18n.
     expect(summary.dataset.i18n).toBeUndefined();
+  });
+
+  it("refreshes pins edited in the gallery before toggling them in comparison", async () => {
+    const deps = makeDeps({ claude: [mkVoice("marin"), mkVoice("ash")], claudeCurrent: mkVoice("marin") });
+    const { container, controller } = await mount(deps, { initialHost: "claude" });
+    controller.onShown();
+    await flushAsync();
+    controller.onHidden();
+    deps.loadPins.mockResolvedValue({ pinned: ["ash"], unpinned: [] });
+    controller.onShown();
+    await flushAsync();
+    const pin = pinToggleOf(container, "ash")!;
+    expect(pin.getAttribute("aria-pressed")).toBe("true");
+    pin.click();
+    await flushAsync();
+    expect(deps.setPinned).toHaveBeenCalledWith("claude", "ash", [], false);
   });
 
   it("keeps the pin toggle on every row, still gated on the menu cap", async () => {

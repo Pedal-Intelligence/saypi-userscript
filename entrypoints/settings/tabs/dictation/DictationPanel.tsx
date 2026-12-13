@@ -83,16 +83,37 @@ function Language() {
       (value) => {
         if (!el.isConnected) return;
         const list = Array.from(el.options);
-        const choice =
-          list.find((o) => o.value === value) ||
+        const system = navigator.language ?? "";
+        const code = typeof value === "string" ? value : system;
+        const match = (tag: string) =>
           list.find(
             (o) =>
-              o.lang ===
-              (typeof value === "string" ? value : "")
-                .toLowerCase()
-                .split("-")[0],
-          ) ||
-          list.at(-1)!;
+              o.value === tag || o.lang === tag.toLowerCase().split("-")[0],
+          );
+        const addLanguage = (tag: string, label: string) => {
+          const option = el.ownerDocument.createElement("option");
+          option.value = tag;
+          option.textContent = label;
+          option.lang = tag;
+          el.append(option);
+          return option;
+        };
+        // Do not mistake an unlisted system locale for an explicit auto choice.
+        const systemChoice = system
+          ? addLanguage(system, t("studioSystem", system))
+          : list.find((o) => o.value === "global")!;
+        let choice = match(code);
+        if (!choice) {
+          choice = systemChoice;
+          if (code !== system) {
+            try {
+              const name = names.of(code);
+              if (name) choice = addLanguage(code, name);
+            } catch {
+              // Invalid legacy settings cannot be used as language tags.
+            }
+          }
+        }
         el.value = choice.value;
         setSelected(choice);
       },

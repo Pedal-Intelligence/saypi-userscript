@@ -1492,7 +1492,9 @@ async function handleAuthReturnToContext() {
     if (authReturnUrl !== settings && context?.url !== settings) return;
     await browser.storage.local.remove("authReturnUrl");
     if (context && !(Date.now() - context.started < 15 * 60_000)) return;
-    await returnToSettings(browser.tabs, settings, config.authServerUrl, context);
+    await returnToSettings(browser.tabs, settings, config.authServerUrl, context,
+      (windowId) => browser.windows.update(windowId, { focused: true }),
+    );
   } catch {
     console.warn("Could not return to Say, Pi Settings");
   }

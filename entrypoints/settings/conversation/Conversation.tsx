@@ -81,16 +81,7 @@ function Conversation({ link }: { link?: LibraryLink }) {
   const closeMic = useRef<() => void>();
   const timer = useRef<number>();
   const generation = useRef(0);
-  // Looking at a sample must never trigger first-use adoption of the
-  // server's recommended voice. That belongs to a real conversation.
-  const deps = useMemo(() => {
-    const studio = voiceStudioDeps();
-    return {
-      ...studio,
-      getVoice: async (id: VoiceHostId) =>
-        (await studio.hasVoice?.(id)) ? studio.getVoice(id) : null,
-    };
-  }, []);
+  const deps = useMemo(voiceStudioDeps, []);
   const player = useMemo(
     () =>
       previewPlayer(deps, setPlaying, (voice) =>

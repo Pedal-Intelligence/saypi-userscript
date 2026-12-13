@@ -256,20 +256,27 @@ function auditionThrough(
   previewSequencer.play(items);
 }
 
+// Only a real conversation can adopt the recommended voice on first use.
+// In Settings, asking for an unsaved voice would itself write a preference.
+async function readStudioChoice(deps: VoiceStudioDeps, host: VoiceHostId) {
+  const saved = await deps.hasVoice?.(host);
+  const current = saved === false ? null : await deps.getVoice(host).catch(() => null);
+  return { current, unavailable: !!saved && !current };
+}
+
 // The settings page runs outside any host tab, so every preference call MUST
 // carry an explicit chatbot id — the no-arg default resolves to "web" here.
 export async function fetchStudio(deps: VoiceStudioDeps, host: VoiceHostId): Promise<HostStudioData> {
   let failed = false;
-  const [voices, current, overlay, saved] = await Promise.all([
+  const [voices, choice, overlay] = await Promise.all([
     deps.getVoices(host).catch(() => {
       failed = true;
       return [] as SpeechSynthesisVoiceRemote[];
     }),
-    deps.getVoice(host).catch(() => null),
+    readStudioChoice(deps, host).catch(() => ({ current: null, unavailable: true })),
     deps.loadPins(host).catch(() => null),
-    deps.hasVoice?.(host).catch(() => false) ?? Promise.resolve(false),
   ]);
-  return { voices, current, overlay, failed, unavailable: saved && !current };
+  return { voices, ...choice, overlay, failed };
 }
 
 export function voiceStudioDeps(): VoiceStudioDeps {
@@ -574,6 +581,7 @@ export class VoicesController {
     studio.appendChild(this.body);
     document.addEventListener("visibilitychange", this.onVisibilityChange);
     document.addEventListener("keydown", this.onDocumentKeyDown);
+    document.addEventListener("studio-stop", this.onPageHide);
     window.addEventListener("pagehide", this.onPageHide);
     // Both read before the first paint, and together: the chip is rendered by
     // the control bar, and a chip that flips a beat after the rail appears is a
@@ -682,13 +690,16 @@ export class VoicesController {
     }
     const token = ++this.currentReadToken;
     try {
-      const [current, saved] = await Promise.all([
-        this.deps.getVoice(host), this.deps.hasVoice?.(host) ?? Promise.resolve(false),
+      const [{ current, unavailable }, overlay] = await Promise.all([
+        readStudioChoice(this.deps, host),
+        this.deps.loadPins(host),
       ]);
       if (token !== this.currentReadToken || this.destroyed) return;
-      const unavailable = saved && !current;
+      // The gallery edits the same small ordered lists as the comparison.
       if ((data.current?.id ?? null) === (current?.id ?? null) && !!data.unavailable === unavailable &&
+        JSON.stringify(data.overlay) === JSON.stringify(overlay) &&
         this.renderedAuthenticated === this.deps.isAuthenticated()) return;
+      data.overlay = overlay;
       data.current = current;
       data.unavailable = unavailable;
       if (host === this.activeHost) {
@@ -782,6 +793,7 @@ export class VoicesController {
     this.wantsRailFocus = false;
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
     document.removeEventListener("keydown", this.onDocumentKeyDown);
+    document.removeEventListener("studio-stop", this.onPageHide);
     window.removeEventListener("pagehide", this.onPageHide);
     // The sequencer outlives this studio (module-scoped, so a host switch or a
     // tab remount never orphans sounding audio) — so a heard subscription left

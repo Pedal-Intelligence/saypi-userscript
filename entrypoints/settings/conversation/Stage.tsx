@@ -44,6 +44,7 @@ export function Gallery({
   stop: () => void;
 }) {
   const tagline = sample && getVoiceIdentity(sample).taglineKey;
+  const missing = sample && !sample.sample_url;
   const name = sample?.name || t("recordedExample");
   return (
     <>
@@ -51,8 +52,9 @@ export function Gallery({
         <Ribbon id={sample?.id} playing={playing} />
         <button
           class="listen"
+          disabled={!!missing}
           aria-label={
-            running ? t("voicesStopPlayback") : t("voicesPreview", name)
+            missing ? t("studioNoSample") : running ? t("voicesStopPlayback") : t("voicesPreview", name)
           }
           onClick={() => (running ? stop() : play(sample))}
         >
@@ -65,6 +67,7 @@ export function Gallery({
             (sample.id === current ? name : t("conversationPreview", name))
           : <span lang="en">“Hi, I’m Cedar.”</span>}
       </p>
+      {missing && <small>{t("studioNoSample")}</small>}
       {!sample && <small>{t("recordedExample")}</small>}
       {voices.length > 0 && (
         <div class="gallery">

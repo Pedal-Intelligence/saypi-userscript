@@ -131,16 +131,22 @@ async function redirectToLogin(loginUrl, returnUrl) {
   // Save the two tab IDs before the provider can complete a fast sign-in.
   // Never claim a dashboard tab that the user already had open.
   let loginId;
+  async function forgetReturn() {
+    const { authReturnUrl } = await browser.storage.local.get('authReturnUrl');
+    if (authReturnUrl?.loginId === loginId) {
+      await browser.storage.local.remove('authReturnUrl');
+    }
+  }
   async function closed(tabId) {
     if (loginId !== tabId) return;
     browser.tabs.onRemoved.removeListener(closed);
-    // A successful return consumes the context before closing the login tab.
-    const { authReturnUrl } = await browser.storage.local.get('authReturnUrl');
-    if (authReturnUrl?.loginId !== loginId) return;
-    await browser.storage.local.remove('authReturnUrl');
+    // Another Settings tab may own the next return. Always release our own
+    // pending button, but only clear a return record belonging to this tab.
+    await forgetReturn().catch(() => {});
     if (isAuthInProgress) {
       setAuthButtonLoading(false);
       accountStatus('studioCancelled');
+      document.getElementById('auth-button')?.focus();
     }
   }
   try {
@@ -155,6 +161,7 @@ async function redirectToLogin(loginUrl, returnUrl) {
   } catch {
     browser.tabs.onRemoved.removeListener(closed);
     if (loginId !== undefined) {
+      await forgetReturn().catch(() => {});
       const tab = await browser.tabs.get(loginId).catch(() => undefined);
       if (tab?.url === 'about:blank') await browser.tabs.remove(loginId).catch(() => {});
     }

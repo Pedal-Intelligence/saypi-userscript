@@ -1,3 +1,4 @@
+import { openSurface } from "../support/settings";
 import { test, expect } from "../fixtures/extension";
 
 test("the library, assistant settings and dictation share one studio without system speech", async ({
@@ -137,27 +138,33 @@ test("Account stays open and confirms sign-in after cancellation and retry", asy
   await page.close();
 });
 
-test("closing the fallback login tab leaves Account ready to retry and clears the return", async ({
-  context,
-  extensionId,
-  serviceWorker,
-}) => {
-  const page = await context.newPage();
+async function fallbackLogin(
+  context: import("@playwright/test").BrowserContext,
+  extensionId: string,
+) {
   const url = `chrome-extension://${extensionId}/settings.html`;
-  await page.goto(url + "#account");
-  const button = page.locator("#auth-button");
-  await expect(button).toHaveAttribute("data-i18n", "signIn");
-  await page.evaluate(() => {
-    const send = chrome.runtime.sendMessage.bind(chrome.runtime);
-    chrome.runtime.sendMessage = ((
-      message: { type: string },
-      callback: (response: unknown) => void,
-    ) => {
-      if (message.type === "AUTHENTICATE_WITH_PKCE")
-        return callback({ useFallback: true });
-      return send(message, callback);
-    }) as typeof chrome.runtime.sendMessage;
-  });
+  async function startLogin() {
+    const page = await context.newPage();
+    await page.goto(url + "#account");
+    const button = page.locator("#auth-button");
+    await expect(button).toHaveAttribute("data-i18n", "signIn");
+    await page.evaluate(() => {
+      const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = ((
+        message: { type: string },
+        callback: (response: unknown) => void,
+      ) => {
+        if (message.type === "AUTHENTICATE_WITH_PKCE")
+          return callback({ useFallback: true });
+        return send(message, callback);
+      }) as typeof chrome.runtime.sendMessage;
+    });
+    const newTab = context.waitForEvent("page");
+    await button.click();
+    const login = await newTab;
+    await expect(login).toHaveTitle("Mock sign-in");
+    return { page, login, button };
+  }
   // The local API mock has no login page. Serve just the landing document here.
   const loginUrl = "https://www.saypi.ai/auth/login";
   await context.route(loginUrl, (route) =>
@@ -166,10 +173,78 @@ test("closing the fallback login tab leaves Account ready to retry and clears th
       body: "<title>Mock sign-in</title>",
     }),
   );
-  const newTab = context.waitForEvent("page");
-  await button.click();
-  const login = await newTab;
-  await expect(login).toHaveTitle("Mock sign-in");
+  return { startLogin, url };
+}
+
+test("a successful fallback closes its login tab, focuses the original Account and persists through reload", async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { startLogin, url } = await fallbackLogin(context, extensionId);
+  const dashboard = await context.newPage();
+  const dashboardUrl = "https://www.saypi.ai/app/settings";
+  await dashboard.route(dashboardUrl, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<title>Dashboard</title>",
+    }),
+  );
+  await dashboard.goto(dashboardUrl);
+  const { page, login, button } = await startLogin();
+  // Only the remote provider is simulated. The extension's real cookie event,
+  // refresh, local storage, tab return and Account display all run together.
+  await serviceWorker.evaluate(() => {
+    const fetchResource = self.fetch.bind(self);
+    self.fetch = async (input, init) => {
+      if (String(input) === "https://www.saypi.ai/api/auth/refresh") {
+        const claims = btoa(
+          JSON.stringify({
+            name: "Demo",
+            sub: "mock",
+            exp: Math.floor(Date.now() / 1000) + 3600,
+          }),
+        );
+        return Response.json({
+          token: `e30.${claims}.hermetic`,
+          expiresIn: "1h",
+        });
+      }
+      return fetchResource(input, init);
+    };
+  });
+  await context.addCookies([
+    {
+      url: "https://www.saypi.ai",
+      name: "auth_session",
+      value: "hermetic",
+      secure: true,
+    },
+  ]);
+  await expect(button).toHaveAttribute("data-i18n", "signOut");
+  await expect.poll(() => login.isClosed()).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
+  await expect(page.locator("#account-result")).toHaveText("You’re signed in.");
+  expect(context.pages().filter((p) => p.url() === url)).toHaveLength(1);
+  expect(dashboard.isClosed()).toBe(false);
+  await page.reload();
+  await page.locator("#account-link").click();
+  await expect(page.locator("#profile-name")).toContainText("Demo");
+  await expect(button).toHaveAttribute("data-i18n", "signOut");
+});
+
+test("closing concurrent fallback login tabs leaves both accounts ready to retry", async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { startLogin, url } = await fallbackLogin(context, extensionId);
+  const first = await startLogin();
+  const { page, login, button } = await startLogin();
+  await first.login.close();
+  await expect(first.button).toBeEnabled();
+  await expect(first.page.locator("#account-result")).toHaveText(/cancelled/i);
+  await first.page.close();
   const contextStored = () =>
     serviceWorker.evaluate(
       async () =>
@@ -188,4 +263,45 @@ test("closing the fallback login tab leaves Account ready to retry and clears th
   await expect(page.locator("#account-result")).toHaveText(/cancelled/i);
   await expect.poll(contextStored).toBeUndefined();
   await page.close();
+});
+
+test("an unlisted system language can be restored separately from auto-detection", async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const page = await context.newPage();
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "language", { value: "ga-IE" }),
+  );
+  await page.goto(`chrome-extension://${extensionId}/settings.html`);
+  await openSurface(page, "dictation");
+  await expect(page.locator("#language-open")).toContainText("ga-IE");
+  await page.locator("#language-open").click();
+  await page.locator('#language-dialog button[lang=""]').click();
+  const stored = () =>
+    serviceWorker.evaluate(
+      async () => (await chrome.storage.local.get("language")).language,
+    );
+  await expect.poll(stored).toBe("");
+  await page.locator("#language-open").click();
+  await page.locator('#language-dialog button[lang="ga-IE"]').click();
+  await expect.poll(stored).toBe("ga-IE");
+});
+
+test("a dialog stops playback in comparison and owns Escape", async ({
+  context,
+  extensionId,
+}) => {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/settings.html`);
+  await openSurface(page, "voices");
+  await page.locator(".voice-play-all").click();
+  await expect(page.locator(".voice-play-label")).toHaveText(/Stop/);
+  await page.locator("#privacy-link").click();
+  await expect(page.locator(".voice-play-label")).toHaveText(/Play (all|new)/, {
+    timeout: 1500,
+  });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#privacy-dialog")).toBeHidden();
 });

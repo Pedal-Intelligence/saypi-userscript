@@ -117,6 +117,16 @@
       }
     }
   },
+  "studioSystem": {
+    "message": "System ($locale$)",
+    "description": "Language used by the browser.",
+    "placeholders": {
+      "locale": {
+        "content": "$1",
+        "example": "ga-IE"
+      }
+    }
+  },
   "studioConnecting": {
     "message": "Use the window that opened to sign in. It’ll close when you’re done.",
     "description": "Settings studio control or explanation."

@@ -117,6 +117,16 @@
       }
     }
   },
+  "studioSystem": {
+    "message": "System ($locale$)",
+    "description": "Language used by the browser.",
+    "placeholders": {
+      "locale": {
+        "content": "$1",
+        "example": "ga-IE"
+      }
+    }
+  },
   "studioConnecting": {
     "message": "Melde dich im neuen Fenster an. Danach schließt es sich automatisch.",
     "description": "Settings studio control or explanation."
