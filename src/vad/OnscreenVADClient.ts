@@ -142,8 +142,7 @@ export class OnscreenVADClient implements VADClientInterface {
           );
           // #420 — the audio WAS speech-like, just too faint to transcribe; show a
           // distinct detail rather than the self-contradictory "Non-speech audio detected".
-          this.statusIndicator.updateStatus(getMessage('vadStatusMisfire'), getMessage('vadDetailAudioTooFaint'));
-          setTimeout(() => this.statusIndicator.updateStatus(getMessage('vadStatusReady'), getMessage('vadDetailWaitingForSpeech')), 1500);
+          this.statusIndicator.updateStatus(getMessage('vadStatusMisfire'), getMessage('vadDetailAudioTooFaint'), 'ready');
           this.callbacks.onVADMisfire?.({
             reason: `admission-gate:${decision.reason}`,
             peakSpeechProb: stats.peakSpeechProb,
@@ -154,8 +153,7 @@ export class OnscreenVADClient implements VADClientInterface {
         }
 
         logger.debug(`[SayPi OnscreenVADClient] Speech ended. Duration: ${speechDuration}ms`);
-        this.statusIndicator.updateStatus(getMessage('vadStatusProcessing'), getMessage('vadDetailSpeechEndedDuration', speechDuration.toString()));
-        setTimeout(() => this.statusIndicator.updateStatus(getMessage('vadStatusReady'), getMessage('vadDetailWaitingForSpeech')), 1500);
+        this.statusIndicator.updateStatus(getMessage('vadStatusProcessing'), getMessage('vadDetailSpeechEndedDuration', speechDuration.toString()), 'ready');
 
         // In onscreen mode capture and receive timestamps are essentially the same.
         const captureTimestamp = speechStopTime;
@@ -180,8 +178,7 @@ export class OnscreenVADClient implements VADClientInterface {
       onVADMisfire: () => {
         logger.debug("[SayPi OnscreenVADClient] VAD misfire.");
         this.statsTracker.reset();
-        this.statusIndicator.updateStatus(getMessage('vadStatusMisfire'), getMessage('vadDetailNonSpeechAudioDetected'));
-        setTimeout(() => this.statusIndicator.updateStatus(getMessage('vadStatusReady'), getMessage('vadDetailWaitingForSpeech')), 1500);
+        this.statusIndicator.updateStatus(getMessage('vadStatusMisfire'), getMessage('vadDetailNonSpeechAudioDetected'), 'ready');
         this.callbacks.onVADMisfire?.();
       },
       onFrameProcessed: (probabilities, samples) => {
@@ -324,8 +321,7 @@ export class OnscreenVADClient implements VADClientInterface {
       this.statsTracker.reset();
       this.isStarted = false;
       
-      this.statusIndicator.updateStatus(getMessage('vadStatusStopped'), getMessage('vadDetailVADProcessingStopped'));
-      setTimeout(() => this.statusIndicator.updateStatus(getMessage('vadStatusReady'), getMessage('vadDetailWaitingForSpeech')), 1500);
+      this.statusIndicator.updateStatus(getMessage('vadStatusStopped'), getMessage('vadDetailVADProcessingStopped'), 'hide');
       
       // Call the callback if it exists
       this.callbacks.onStopped?.(true);
@@ -366,8 +362,7 @@ export class OnscreenVADClient implements VADClientInterface {
     
     this.releaseInstance();
     
-    this.statusIndicator.updateStatus(getMessage('vadStatusDestroyed'), getMessage('vadDetailVADServiceShutdown'));
-    setTimeout(() => this.statusIndicator.hide(), 2000);
+    this.statusIndicator.updateStatus(getMessage('vadStatusDestroyed'), getMessage('vadDetailVADServiceShutdown'), 'hide');
   }
 
   // Register VAD event callbacks - same interface as OffscreenVADClient
