@@ -14,6 +14,7 @@ vi.mock("../../src/prefs/PreferenceModule", () => ({
 
 describe("VAD feedback between phrases (#711)", () => {
   let receive: (message: object) => void;
+  let disconnect: () => void;
   let client: OffscreenVADClient;
   let indicator: HTMLElement;
   const send = (type: string) =>
@@ -25,7 +26,7 @@ describe("VAD feedback between phrases (#711)", () => {
       runtime: {
         connect: () => ({
           onMessage: { addListener: (listener: typeof receive) => { receive = listener; } },
-          onDisconnect: { addListener: vi.fn() },
+          onDisconnect: { addListener: (listener: () => void) => { disconnect = listener; } },
           disconnect: vi.fn(),
           postMessage: vi.fn(),
         }),
@@ -73,11 +74,26 @@ describe("VAD feedback between phrases (#711)", () => {
     expect(indicator.style.display).toBe("none");
   });
 
-  it("keeps a restarted call visible past the previous shutdown", () => {
+  it("does not leave an error when shutting down an already disconnected client", () => {
+    disconnect();
     client.destroy();
+    vi.advanceTimersByTime(3000);
+    expect(indicator.style.display).toBe("none");
+  });
+
+  it("keeps a restarted call visible past the previous shutdown", async () => {
+    client.destroy();
+    const previous = receive;
+    const init = client.initialize();
+    expect(receive).not.toBe(previous);
+    send("OFFSCREEN_VAD_INITIALIZE_REQUEST_RESPONSE");
+    await init;
+    const start = client.start();
     send("OFFSCREEN_VAD_START_REQUEST_RESPONSE");
+    await start;
     send("VAD_SPEECH_START");
     vi.advanceTimersByTime(3000);
     expect(indicator.style.display).toBe("flex");
+    client.destroy();
   });
 });

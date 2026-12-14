@@ -319,6 +319,11 @@ export class OffscreenVADClient implements VADClientInterface {
 
   public destroy(): void {
     this.endSession();
+    if (!this.isPortConnected) {
+      // An idle service worker recycle already closed this connection.
+      this.statusIndicator.hide();
+      return;
+    }
     this.statusIndicator.updateStatus(getMessage('vadStatusShuttingDown'), getMessage('vadDetailReleasingVADResources'), 'hide');
     this.sendMessage({ type: "VAD_DESTROY_REQUEST" });
     if (this.isPortConnected && this.port) {
