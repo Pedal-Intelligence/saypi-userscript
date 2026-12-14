@@ -10,6 +10,7 @@ import TranscriptionErrorManager from "../error-management/TranscriptionErrorMan
 import { TranscriptMergeService } from "../TranscriptMergeService";
 import { convertToWavBlob } from "../audio/AudioEncoder";
 import { persistAudioSegment } from "../audio/AudioSegmentPersistence";
+import { ContentEditableStrategy } from "../text-insertion/TextInsertionStrategy";
 import { TextInsertionManager } from "../text-insertion/TextInsertionManager";
 import { calculateDelay } from "../TimerModule";
 
@@ -101,7 +102,7 @@ interface AudioSegment {
 }
 
 /**
- * Caret/selection offsets captured from an input/textarea at dictation start, so
+ * Caret/selection offsets captured at dictation start, so
  * transcribed text can be inserted at that position rather than appended at the end
  * (#178). For a collapsed caret, start === end. A non-collapsed range means the user
  * had text selected; that range is replaced by the dictation.
@@ -115,7 +116,7 @@ interface DictationContext {
   transcriptions: Record<number, string>; // Global transcriptions for backwards compatibility
   transcriptionsByTarget: Record<string, Record<number, string>>; // Transcriptions grouped by target element ID
   initialTextByTarget: Record<string, string>; // Pre-existing text in each target when dictation started
-  caretRangeByTarget: Record<string, CaretRange>; // Caret/selection offset in each target when dictation started (#178; input/textarea only)
+  caretRangeByTarget: Record<string, CaretRange>; // Caret/selection offset in each target when dictation started (#178)
   isTranscribing: boolean;
   userIsSpeaking: boolean;
   timeUserStoppedSpeaking: number;
@@ -177,13 +178,7 @@ function smartJoinTwoTexts(firstText: string, secondText: string): string {
   }
 }
 
-/**
- * Capture the caret/selection offsets of an input/textarea so transcribed text can
- * later be inserted at that position rather than appended at the end (#178).
- *
- * Returns undefined for contenteditable and other elements — insert-at-caret there
- * is a follow-up; those targets continue to receive text appended at the end.
- */
+/** Capture the range before asynchronous transcription can move focus. */
 function captureCaretRange(element?: HTMLElement): CaretRange | undefined {
   if (
     element instanceof HTMLInputElement ||
@@ -200,17 +195,24 @@ function captureCaretRange(element?: HTMLElement): CaretRange | undefined {
       return undefined;
     }
   }
+  if (element?.contentEditable === "true") {
+    const strategy = textInsertionManager.getStrategyForTarget(element);
+    if (strategy instanceof ContentEditableStrategy) {
+      return strategy.captureSelection(element, getTextInTarget(element));
+    }
+  }
   return undefined;
 }
 
 /**
  * Compose the final field text while honoring the caret captured at dictation start
  * (#178). The initial text is split at the caret into `before` and `after`; the
- * dictated text is composed after `before` via `compose`, then `after` is re-attached.
+ * dictated text is composed independently for interior edits, then the two
+ * untouched slices are joined to it.
  *
  * Returns the composed text and the caret offset to restore (the position just after
  * the newly inserted text). When there is no caret to honor (`caretRange` undefined,
- * e.g. contenteditable), it composes against the full initial text and returns no
+ * e.g. a managed rich editor), it composes against the full initial text and returns no
  * caret offset — preserving the previous append-at-end behavior.
  *
  * Note the regression-safety property: when the caret sits at the end of the initial
@@ -232,7 +234,9 @@ function composeFinalTextAtCaret(
   const before = initialText.slice(0, start);
   const after = initialText.slice(end);
 
-  const composed = compose(before);
+  // For a replacement or interior caret the prefix belongs to the field.
+  // Never run transcript deduplication on it ("a " also occurs in "cat").
+  const composed = start < len ? smartJoinTwoTexts(before, compose("")) : compose(before);
   if (after === "") {
     return { text: composed, caretOffset: composed.length };
   }
@@ -1189,7 +1193,7 @@ export const machine = setup({
 
           // Insert the dictated text at the caret captured at dictation start (#178),
           // composing it after the text before the caret and re-attaching the text
-          // after the caret. When no caret was captured (e.g. contenteditable) this
+          // after the caret. When no caret was captured (e.g. a managed rich editor) this
           // composes against the full initial text — the previous append-at-end path.
           const caretRange = context.caretRangeByTarget[targetId];
           const { text: finalText, caretOffset } = composeFinalTextAtCaret(

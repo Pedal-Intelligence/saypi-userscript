@@ -63,7 +63,7 @@ import { createDictationMachine } from '../../src/state-machines/DictationMachin
  * #178 — Dictation should insert transcribed text at the caret position, preserving
  * text before and after, rather than always appending at the end of the field.
  *
- * Scope of this suite: <input> and <textarea> (selectionStart/selectionEnd). The
+ * Covers input, textarea and plain editable fields. The
  * worked example from the issue is: "Hello |world" + dictate "beautiful" ->
  * "Hello beautiful |world".
  *
@@ -103,6 +103,96 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
 
   afterEach(() => {
     if (service) service.stop();
+  });
+
+  it('replaces a backward selection across a line break and preserves the suffix on updates', () => {
+    const field = document.createElement('div');
+    field.contentEditable = 'true';
+    field.innerHTML = 'a &amp; b<br>old text';
+    document.body.appendChild(field);
+    try {
+      window.getSelection()!.setBaseAndExtent(field.lastChild!, 3, field.firstChild!, 4);
+      startOn(field);
+      transcribe(field, 'new');
+      expect(field.textContent).toBe('a & new text');
+      transcribe(field, 'words', 2);
+      expect(field.textContent).toBe('a & new words text');
+      expect(window.getSelection()!.anchorOffset).toBe('a & new words'.length);
+    } finally {
+      field.remove();
+    }
+  });
+
+  it('keeps literal text and the caret after a line break in a plain editable', () => {
+    const field = document.createElement('div');
+    field.contentEditable = 'true';
+    field.innerHTML = 'heading<br>tail';
+    document.body.appendChild(field);
+    try {
+      window.getSelection()!.collapse(field, 2);
+      startOn(field);
+      transcribe(field, 'a <b> tag');
+      expect(field.innerHTML).toBe('heading<br>a &lt;b&gt; tag tail');
+      expect(window.getSelection()!.anchorNode).toBe(field.lastChild);
+      expect(window.getSelection()!.anchorOffset).toBe('a <b> tag '.length);
+    } finally {
+      field.remove();
+    }
+  });
+
+  it('ignores a selection in another field', () => {
+    const other = document.createElement('div');
+    other.textContent = 'a different sentence';
+    const field = document.createElement('div');
+    field.contentEditable = 'true';
+    field.textContent = 'existing text';
+    document.body.append(other, field);
+    try {
+      window.getSelection()!.selectAllChildren(other);
+      startOn(field);
+      transcribe(field, 'more');
+      expect(field.textContent).toBe('existing text more');
+      expect(other.textContent).toBe('a different sentence');
+    } finally {
+      other.remove();
+      field.remove();
+    }
+  });
+
+  it('leaves managed editors in charge of their selection', () => {
+    const field = document.createElement('div');
+    field.contentEditable = 'true';
+    field.className = 'ProseMirror';
+    field.textContent = 'managed text';
+    document.body.append(field);
+    try {
+      window.getSelection()!.selectAllChildren(field);
+      startOn(field);
+      expect(service.state.context.caretRangeByTarget).toEqual({});
+    } finally {
+      field.remove();
+    }
+  });
+
+  it.each([false, true])('preserves a short prefix even when it occurs in the replacement (merged=%s)', (merged) => {
+    const field = document.createElement('div');
+    field.contentEditable = 'true';
+    field.textContent = 'a dog here';
+    document.body.appendChild(field);
+    try {
+      window.getSelection()!.setBaseAndExtent(field.firstChild!, 2, field.firstChild!, 5);
+      startOn(field);
+      if (merged) {
+        transcribe(field, 'kitten');
+        transcribe(field, 'cat', 2, [1]);
+      } else {
+        transcribe(field, 'cat');
+      }
+      expect(field.textContent).toBe('a cat here');
+      expect(window.getSelection()!.anchorOffset).toBe(5);
+    } finally {
+      field.remove();
+    }
   });
 
   it('inserts dictated text at a collapsed caret in a textarea (the issue example)', () => {
