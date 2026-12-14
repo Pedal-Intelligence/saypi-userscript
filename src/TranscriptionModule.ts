@@ -177,15 +177,6 @@ function checkForExpiredEntries() {
   });
 }
 
-function transcriptionSent(): number {
-  sequenceNum++;
-  sequenceNumsPendingTranscription.add({
-    seq: sequenceNum,
-    timestamp: Date.now(),
-  });
-  return sequenceNum;
-}
-
 function transcriptionReceived(seq: number): void {
   // delete entry with matching sequence number
   sequenceNumsPendingTranscription.forEach((entry) => {
@@ -241,8 +232,12 @@ export async function uploadAudioWithRetry(
   let retryCount = 0;
   let delay = 1000; // initial delay of 1 second
   const transcriptionStartTimestamp = Date.now();
-  const estimatedSequenceNumber = sequenceNum + 1;
-  
+  // The sequence identifies a spoken segment, not a network attempt. A retry
+  // must keep its place before newer speech and must not leave the original
+  // attempt blocking auto-submit until the pending timeout (#715).
+  const usedSequenceNumber = ++sequenceNum;
+  const pending = { seq: usedSequenceNumber, timestamp: transcriptionStartTimestamp };
+
   // Log timing information if timestamps are available
   if (captureTimestamp) {
     logTranscriptionDelay(
@@ -252,7 +247,7 @@ export async function uploadAudioWithRetry(
       {
         audioDurationMs: audioDurationMillis,
         audioBytes: audioBlob.size,
-        sequenceNumber: estimatedSequenceNumber,
+        sequenceNumber: usedSequenceNumber,
         inputType,
         inputLabel
       }
@@ -262,21 +257,21 @@ export async function uploadAudioWithRetry(
   const sleep = (ms: number) =>
     new Promise((resolve) => setTimeout(resolve, ms));
 
-  let usedSequenceNumber: number;
-  
   while (retryCount < maxRetries) {
-    try {
-      usedSequenceNumber = transcriptionSent();
-      if (onSequenceNumber) {
-        try {
-          onSequenceNumber(usedSequenceNumber);
-        } catch (callbackError) {
-          logger.error(
-            "[TranscriptionModule] onSequenceNumber callback threw an error",
-            callbackError
-          );
-        }
+    // Refresh the timeout for each attempt, keeping just one entry per clip.
+    pending.timestamp = Date.now();
+    sequenceNumsPendingTranscription.add(pending);
+    if (retryCount === 0 && onSequenceNumber) {
+      try {
+        onSequenceNumber(usedSequenceNumber);
+      } catch (callbackError) {
+        logger.error(
+          "[TranscriptionModule] onSequenceNumber callback threw an error",
+          callbackError
+        );
       }
+    }
+    try {
       await uploadAudio(
         audioBlob,
         audioDurationMillis,
@@ -317,7 +312,7 @@ export async function uploadAudioWithRetry(
         // Emit a specific failure event that UniversalDictationModule forwards to DictationMachine
         EventBus.emit("saypi:transcribeFailed");
         EventBus.emit("saypi:transcription:failed", {
-          sequenceNumber: sequenceNum,
+          sequenceNumber: usedSequenceNumber,
         });
         throw error; // Re-throw non-network errors to exit the retry loop
       }
@@ -331,7 +326,7 @@ export async function uploadAudioWithRetry(
   // Ensure DictationMachine leaves transcribing state on terminal failure
   EventBus.emit("saypi:transcribeFailed");
   EventBus.emit("saypi:transcription:failed", {
-    sequenceNumber: usedSequenceNumber!,
+    sequenceNumber: usedSequenceNumber,
   });
   throw new Error("Max retries reached");
 }

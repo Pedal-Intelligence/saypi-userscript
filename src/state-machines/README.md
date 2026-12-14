@@ -139,6 +139,12 @@ real continuation waits for its own transcription and a fresh deadline.
 A raw buffer can arrive before its encoded audio, so only an empty stop
 counts as a misfire. A late transcription error must leave recording alone.
 
+Each recorded phrase keeps its sequence number across network retries (#715).
+If the second phrase arrives while the first retries, the composer still needs
+the first one first. A successful retry clears that phrase's pending entry so
+auto-send can proceed as soon as the other phrases are ready. Dictation uses
+the same number to remember which field should receive the phrase.
+
 The submission-delay tests exercise both sides of the deadline. The
 Chromium test in `e2e/specs/turn-end.e2e.ts` plays synthetic speech,
 waits for the draft, and replays a speech start and misfire through

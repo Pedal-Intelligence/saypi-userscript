@@ -1,4 +1,4 @@
-import { describe, it, beforeAll, beforeEach, expect, vi } from 'vitest';
+import { describe, it, beforeAll, beforeEach, afterEach, expect, vi } from 'vitest';
 import * as ApiClient from '../src/ApiClient';
 
 // Mock ApiClient.callApi to control the response
@@ -78,3 +78,87 @@ describe('TranscriptionModule forwards tempo and pFinishedSpeaking', () => {
   });
 });
 
+
+describe('TranscriptionModule retry ordering (#715)', () => {
+  const blob = new Blob(['speech'], {type: 'audio/wav'});
+  const api = vi.mocked(ApiClient.callApi);
+  const respond: typeof ApiClient.callApi = async (_, options) => {
+    const sequenceNumber = Number((options?.body as FormData).get('sequenceNumber'));
+    return new Response(JSON.stringify({ text: 'a phrase', sequenceNumber }));
+  };
+
+  beforeEach(async () => {
+    const { clearPendingTranscriptions } = await import('../src/TranscriptionModule');
+    clearPendingTranscriptions();
+    api.mockReset().mockImplementation(respond);
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('unblocks the draft as soon as the retry succeeds and binds its dictation target once', async () => {
+    const { uploadAudioWithRetry, isTranscriptionPending } = await import('../src/TranscriptionModule');
+    api.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const bind = vi.fn();
+    const first = uploadAudioWithRetry(blob, 1200, {}, undefined, 3, undefined, undefined, undefined, undefined, bind);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(isTranscriptionPending()).toBe(true);
+    await vi.advanceTimersByTimeAsync(500);
+    const seq = await first;
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(isTranscriptionPending()).toBe(false);
+    expect(bind.mock.calls).toEqual([[seq]]);
+  });
+
+  it('keeps speech order if another phrase arrives during backoff', async () => {
+    const { uploadAudioWithRetry, isTranscriptionPending } = await import('../src/TranscriptionModule');
+    api.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const first = uploadAudioWithRetry(blob, 1200);
+    await vi.advanceTimersByTimeAsync(500);
+    const second = await uploadAudioWithRetry(blob, 800);
+    expect(isTranscriptionPending()).toBe(true);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await first).toBe(second - 1);
+    const sequences = api.mock.calls.map(([, options]) => Number((options?.body as FormData).get('sequenceNumber')));
+    expect(sequences).toEqual([second - 1, second, second - 1]);
+    expect(isTranscriptionPending()).toBe(false);
+  });
+
+  it('does not clear another phrase when the retry completes', async () => {
+    const { uploadAudioWithRetry, isTranscriptionPending } = await import('../src/TranscriptionModule');
+    let resume!: () => void;
+    const slow = new Promise<void>(resolve => { resume = resolve; });
+    api.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockImplementationOnce(async (...args) => {
+      await slow;
+      return respond(...args);
+    });
+    const first = uploadAudioWithRetry(blob, 1000);
+    await vi.advanceTimersByTimeAsync(500);
+    const other = uploadAudioWithRetry(blob, 500);
+    await vi.advanceTimersByTimeAsync(500);
+    await first;
+    expect(isTranscriptionPending()).toBe(true);
+    resume();
+    await other;
+    expect(isTranscriptionPending()).toBe(false);
+  });
+
+  it('attributes a failed retry to its own phrase even when another upload finished first', async () => {
+    const { uploadAudioWithRetry, getCurrentSequenceNumber } = await import('../src/TranscriptionModule');
+    const { default: bus } = await import('../src/events/EventBus');
+    const failed = vi.fn();
+    bus.once('saypi:transcription:failed', failed);
+    api.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const first = uploadAudioWithRetry(blob, 1200);
+    const firstSequence = getCurrentSequenceNumber();
+    await vi.advanceTimersByTimeAsync(500);
+    await uploadAudioWithRetry(blob, 800);
+    api.mockRejectedValueOnce(new Error('refused'));
+    const rejected = expect(first).rejects.toThrow('refused');
+    await vi.advanceTimersByTimeAsync(500);
+    await rejected;
+    expect(failed).toHaveBeenCalledWith({ sequenceNumber: firstSequence });
+  });
+});
