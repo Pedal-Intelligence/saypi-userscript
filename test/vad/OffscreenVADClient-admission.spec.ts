@@ -114,11 +114,13 @@ describe("#420 OffscreenVADClient forwards admission stats", () => {
     const indicator = indicatorInstances[0];
     expect(indicator.updateStatus).toHaveBeenCalledWith(
       "vadStatusMisfire",
-      "vadDetailAudioTooFaint"
+      "vadDetailAudioTooFaint",
+      "ready"
     );
     expect(indicator.updateStatus).not.toHaveBeenCalledWith(
       "vadStatusMisfire",
-      "vadDetailNonSpeechAudioDetected"
+      "vadDetailNonSpeechAudioDetected",
+      "ready"
     );
   });
 
@@ -137,7 +139,8 @@ describe("#420 OffscreenVADClient forwards admission stats", () => {
     const indicator = indicatorInstances[0];
     expect(indicator.updateStatus).toHaveBeenCalledWith(
       "vadStatusMisfire",
-      "vadDetailNonSpeechAudioDetected"
+      "vadDetailNonSpeechAudioDetected",
+      "ready"
     );
   });
 });

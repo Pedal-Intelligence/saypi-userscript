@@ -78,8 +78,7 @@ export class OffscreenVADClient implements VADClientInterface {
           this.callbacks.onSpeechStart?.();
           break;
         case "VAD_SPEECH_END":
-          this.statusIndicator.updateStatus(getMessage('vadStatusProcessing'), getMessage('vadDetailSpeechEndedDuration', message.duration.toString()));
-          setTimeout(() => this.statusIndicator.updateStatus(getMessage('vadStatusReady'), getMessage('vadDetailWaitingForSpeech')), 1500);
+          this.statusIndicator.updateStatus(getMessage('vadStatusProcessing'), getMessage('vadDetailSpeechEndedDuration', message.duration.toString()), 'ready');
           
           const speechDuration = message.duration;
           const captureTimestamp = message.captureTimestamp || 0;
@@ -118,8 +117,7 @@ export class OffscreenVADClient implements VADClientInterface {
           const misfireDetail = isGateDrop
             ? getMessage('vadDetailAudioTooFaint')
             : getMessage('vadDetailNonSpeechAudioDetected');
-          this.statusIndicator.updateStatus(getMessage('vadStatusMisfire'), misfireDetail);
-          setTimeout(() => this.statusIndicator.updateStatus(getMessage('vadStatusReady'), getMessage('vadDetailWaitingForSpeech')), 1500);
+          this.statusIndicator.updateStatus(getMessage('vadStatusMisfire'), misfireDetail, 'ready');
           if (isGateDrop) {
             logger.info(
               `[SayPi OffscreenVADClient] Admission gate dropped a segment (${message.reason}): ` +
@@ -188,8 +186,7 @@ export class OffscreenVADClient implements VADClientInterface {
             break;
         case "OFFSCREEN_VAD_STOP_REQUEST_RESPONSE":
           if (message.payload.success) {
-            this.statusIndicator.updateStatus(getMessage('vadStatusStopped'), getMessage('vadDetailVADProcessingStopped'));
-            setTimeout(() => this.statusIndicator.updateStatus(getMessage('vadStatusReady'), getMessage('vadDetailWaitingForSpeech')), 1500);
+            this.statusIndicator.updateStatus(getMessage('vadStatusStopped'), getMessage('vadDetailVADProcessingStopped'), 'hide');
           } else {
             const detail = message.payload.error ? getMessage('vadDetailStopError', message.payload.error) : getMessage('vadDetailStopErrorUnknown');
             this.statusIndicator.updateStatus(getMessage('vadStatusFailed'), detail);
@@ -202,7 +199,7 @@ export class OffscreenVADClient implements VADClientInterface {
             this.callbacks.onStopped?.(false, message.payload.error || getMessage('vadDetailStopErrorPromise'));
             break;
         case "OFFSCREEN_VAD_DESTROY_REQUEST_RESPONSE":
-          this.statusIndicator.updateStatus(getMessage('vadStatusDestroyed'), getMessage('vadDetailVADServiceShutdown'));
+          this.statusIndicator.updateStatus(getMessage('vadStatusDestroyed'), getMessage('vadDetailVADServiceShutdown'), 'hide');
           logger.info("[SayPi OffscreenVADClient] VAD destroyed in offscreen:", message.payload);
           break;
         default:
@@ -322,7 +319,7 @@ export class OffscreenVADClient implements VADClientInterface {
 
   public destroy(): void {
     this.endSession();
-    this.statusIndicator.updateStatus(getMessage('vadStatusShuttingDown'), getMessage('vadDetailReleasingVADResources'));
+    this.statusIndicator.updateStatus(getMessage('vadStatusShuttingDown'), getMessage('vadDetailReleasingVADResources'), 'hide');
     this.sendMessage({ type: "VAD_DESTROY_REQUEST" });
     if (this.isPortConnected && this.port) {
         try {
@@ -332,7 +329,6 @@ export class OffscreenVADClient implements VADClientInterface {
         }
     }
     this.isPortConnected = false;
-    setTimeout(() => this.statusIndicator.hide(), 2000);
   }
 
   // Register VAD event callbacks
