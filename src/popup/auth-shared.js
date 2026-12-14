@@ -70,6 +70,10 @@ function updateAuthUI(isAuthenticated, userData = null) {
   const authButton = document.getElementById('auth-button');
   const unauthenticatedMessage = document.getElementById('unauthenticated-message');
 
+  // A deep link can open Account before its first storage read finishes.
+  // Keep the action disabled until it has the right label and click handler.
+  const initializing = authButton.disabled && !isAuthInProgress;
+
   // Clear loading state
   if (isAuthInProgress) {
     setAuthButtonLoading(false);
@@ -118,6 +122,16 @@ function updateAuthUI(isAuthenticated, userData = null) {
     authButton.addEventListener('click', handleSignIn);
     if (unauthenticatedMessage) {
       unauthenticatedMessage.classList.remove('hidden');
+    }
+  }
+
+  if (initializing) {
+    authButton.disabled = false;
+    // showModal focuses Close while the primary action is disabled. Leave
+    // focus alone if the user has moved on or already dismissed Account.
+    const account = authButton.closest('#account-dialog[open]');
+    if (account && document.activeElement === account.querySelector('.close-sheet')) {
+      authButton.focus();
     }
   }
 }

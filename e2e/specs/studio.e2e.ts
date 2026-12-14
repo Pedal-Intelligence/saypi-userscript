@@ -305,3 +305,30 @@ test("a dialog stops playback in comparison and owns Escape", async ({
   await page.keyboard.press("Escape");
   await expect(page.locator("#privacy-dialog")).toBeHidden();
 });
+
+test("Account waits for its first action before accepting a click", async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const get = chrome.storage.local.get.bind(chrome.storage.local);
+    chrome.storage.local.get = ((keys: string[], ...args: unknown[]) => {
+      if (Array.isArray(keys) && keys.includes("jwtToken") && keys.includes("token")) {
+        document.documentElement.dataset.pendingAccount = "true";
+        return new Promise(resolve => {
+          window.addEventListener("release-account", () => resolve({}), { once: true });
+        });
+      }
+      return Reflect.apply(get, chrome.storage.local, [keys, ...args]);
+    }) as typeof chrome.storage.local.get;
+  });
+  await page.goto(`chrome-extension://${extensionId}/settings.html#account`);
+  const button = page.locator("#auth-button");
+  await expect(page.locator("html")).toHaveAttribute("data-pending-account", "true");
+  await expect(button).toBeVisible();
+  expect(await button.isDisabled()).toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("release-account")));
+  await expect(button).toBeEnabled();
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#account-dialog")).toBeHidden();
+  await page.close();
+});
