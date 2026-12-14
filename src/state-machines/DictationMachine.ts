@@ -207,7 +207,8 @@ function captureCaretRange(element?: HTMLElement): CaretRange | undefined {
 /**
  * Compose the final field text while honoring the caret captured at dictation start
  * (#178). The initial text is split at the caret into `before` and `after`; the
- * dictated text is composed after `before` via `compose`, then `after` is re-attached.
+ * dictated text is composed independently for interior edits, then the two
+ * untouched slices are joined to it.
  *
  * Returns the composed text and the caret offset to restore (the position just after
  * the newly inserted text). When there is no caret to honor (`caretRange` undefined,
@@ -233,7 +234,9 @@ function composeFinalTextAtCaret(
   const before = initialText.slice(0, start);
   const after = initialText.slice(end);
 
-  const composed = compose(before);
+  // For a replacement or interior caret the prefix belongs to the field.
+  // Never run transcript deduplication on it ("a " also occurs in "cat").
+  const composed = start < len ? smartJoinTwoTexts(before, compose("")) : compose(before);
   if (after === "") {
     return { text: composed, caretOffset: composed.length };
   }

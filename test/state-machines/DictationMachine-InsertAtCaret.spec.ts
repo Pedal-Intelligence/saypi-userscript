@@ -174,6 +174,27 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
+  it.each([false, true])('preserves a short prefix even when it occurs in the replacement (merged=%s)', (merged) => {
+    const field = document.createElement('div');
+    field.contentEditable = 'true';
+    field.textContent = 'a dog here';
+    document.body.appendChild(field);
+    try {
+      window.getSelection()!.setBaseAndExtent(field.firstChild!, 2, field.firstChild!, 5);
+      startOn(field);
+      if (merged) {
+        transcribe(field, 'kitten');
+        transcribe(field, 'cat', 2, [1]);
+      } else {
+        transcribe(field, 'cat');
+      }
+      expect(field.textContent).toBe('a cat here');
+      expect(window.getSelection()!.anchorOffset).toBe(5);
+    } finally {
+      field.remove();
+    }
+  });
+
   it('inserts dictated text at a collapsed caret in a textarea (the issue example)', () => {
     const textarea = document.createElement('textarea');
     textarea.id = 'caret-textarea';
