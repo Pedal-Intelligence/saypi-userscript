@@ -8,7 +8,7 @@ export interface TextInsertionStrategy {
   canHandle(target: HTMLElement): boolean;
   /**
    * @param caretOffset Optional character offset at which to leave the caret after
-   *   insertion. Supported by InputTextareaStrategy (#178 insert-at-caret); other
+   *   insertion. Supported by input, textarea and plain editable fields (#178). Other
    *   strategies may ignore it and fall back to positioning the caret at the end.
    */
   insertText(target: HTMLElement, text: string, replaceAll: boolean, caretOffset?: number): void;
@@ -600,15 +600,57 @@ export class ContentEditableStrategy implements TextInsertionStrategy {
     return target.contentEditable === "true";
   }
 
-  insertText(target: HTMLElement, text: string, replaceAll: boolean): void {
+  /** Only flat, plain editors map directly to the dictation buffer. A line
+   * break counts as one character. Leave rich or normalized layouts alone. */
+  captureSelection(target: HTMLElement, initialText: string) {
+    const selection = target.ownerDocument.getSelection();
+    if (!selection?.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    if (!target.contains(range.commonAncestorContainer)) return;
+
+    const children = Array.from(target.childNodes);
+    const offsets = [0];
+    for (const child of children) {
+      if (child.nodeType !== Node.TEXT_NODE && child.nodeName !== "BR") return;
+      offsets.push(offsets[offsets.length - 1] + (child.nodeName === "BR" ? 1 : child.textContent!.length));
+    }
+    // The existing reader normalizes some paired BRs to a single newline.
+    if (offsets[children.length] !== initialText.length) return;
+    const offsetOf = (node: Node, offset: number) =>
+      node === target ? offsets[offset] : offsets[children.findIndex(child => child === node)] + offset;
+    return {
+      start: offsetOf(range.startContainer, range.startOffset),
+      end: offsetOf(range.endContainer, range.endOffset),
+    };
+  }
+
+  private replaceText(target: HTMLElement, text: string, caretOffset?: number) {
+    // Keep literal angle brackets and ampersands intact when rebuilding the field.
+    const doc = target.ownerDocument;
+    const fragment = doc.createDocumentFragment();
+    let remaining = caretOffset ?? text.length;
+    let caret: Text | undefined;
+    for (const line of text.split("\n")) {
+      if (fragment.hasChildNodes()) fragment.append(doc.createElement("br"));
+      const node = doc.createTextNode(line);
+      fragment.append(node);
+      if (!caret) {
+        if (remaining <= line.length) caret = node;
+        else remaining -= line.length + 1;
+      }
+    }
+    target.replaceChildren(fragment);
+    if (caret) doc.getSelection()?.collapse(caret, Math.max(0, remaining));
+    else positionCursorAtEnd(target);
+  }
+
+  insertText(target: HTMLElement, text: string, replaceAll: boolean, caretOffset?: number): void {
     target.focus();
 
-    // Convert newlines to <br> tags for proper contenteditable display
-    const htmlText = convertNewlinesToBr(text);
-
     if (replaceAll) {
-      target.innerHTML = htmlText;
+      this.replaceText(target, text, caretOffset);
     } else {
+      const htmlText = convertNewlinesToBr(text);
       const selection = window.getSelection();
       if (selection && selection.rangeCount > 0) {
         const range = selection.getRangeAt(0);
@@ -624,9 +666,8 @@ export class ContentEditableStrategy implements TextInsertionStrategy {
         // Append to existing content
         target.innerHTML = (target.innerHTML || "") + htmlText;
       }
+      positionCursorAtEnd(target);
     }
-
-    positionCursorAtEnd(target);
     target.dispatchEvent(new Event("input", { bubbles: true }));
   }
 }

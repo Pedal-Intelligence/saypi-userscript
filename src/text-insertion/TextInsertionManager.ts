@@ -35,7 +35,7 @@ export class TextInsertionManager {
    * @param text The text to insert
    * @param replaceAll Whether to replace all existing text or append
    * @param caretOffset Optional character offset to leave the caret at after
-   *   insertion (#178 insert-at-caret). Honored by input/textarea targets;
+   *   insertion (#178 insert-at-caret). Honored by input, textarea and plain editable fields;
    *   ignored by strategies that don't support it.
    * @returns true if insertion was successful, false otherwise
    */
