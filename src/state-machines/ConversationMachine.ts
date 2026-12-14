@@ -131,6 +131,7 @@ interface ConversationContext {
   isMaintainanceMessage?: boolean; // is the current message a maintainance message?
   lastSequenceNumber?: number; // highest sequenceNumber seen this turn (endpointing decision point)
   lastPFinishedSpeaking?: number; // pFinishedSpeaking of that same /transcribe response
+  lastTempo?: number; // tempo of that same phrase
   pendingTurnOutcome?: PendingTurnOutcome | null; // snapshot for the in-flight turn's outcome event
 }
 
@@ -303,19 +304,16 @@ const machine = setup({
         });
       }
 
-      // Persist the endpointing decision point for the turn-outcome event (#505):
-      // the highest sequence number seen this turn and the pFinishedSpeaking of
-      // that same /transcribe response, kept together so the reported score and
-      // sequence number always describe the same utterance. Guarding on the
-      // highest seq keeps them consistent even if responses arrive out of order.
-      const prevSeq = context.lastSequenceNumber ?? -1;
-      const isNewestSeq = sequenceNumber >= prevSeq;
+      // Older responses still contribute text. Only the last spoken phrase
+      // controls the pause, response decision and turn outcome (#505, #715).
+      if (sequenceNumber < (context.lastSequenceNumber ?? -1)) return { transcriptions };
 
       return {
         transcriptions,
         shouldRespond: shouldRespondToThis ?? shouldAlwaysRespond(),
-        lastSequenceNumber: isNewestSeq ? sequenceNumber : context.lastSequenceNumber,
-        lastPFinishedSpeaking: isNewestSeq ? e.pFinishedSpeaking : context.lastPFinishedSpeaking,
+        lastSequenceNumber: sequenceNumber,
+        lastPFinishedSpeaking: e.pFinishedSpeaking,
+        lastTempo: e.tempo,
       };
     }),
 
@@ -635,6 +633,7 @@ const machine = setup({
       shouldRespond: () => shouldAlwaysRespond(), // reset response trigger for next message
       lastSequenceNumber: () => undefined, // reset endpointing decision point for next turn (#505)
       lastPFinishedSpeaking: () => undefined,
+      lastTempo: () => undefined,
     }),
     updatePreferences: assign({ shouldRespond: () => shouldAlwaysRespond() }),
     setMaintainanceFlag: assign(({ context }) => {
@@ -789,7 +788,7 @@ const machine = setup({
       if (event.type !== "saypi:transcribed") {
         return 0;
       }
-      const e = event as ConversationTranscribedEvent;
+      const { lastSequenceNumber, lastPFinishedSpeaking, lastTempo } = context;
 
       const maxDelay = pauseLimit(userPreferences.getCachedConversationPause?.());
 
@@ -799,8 +798,8 @@ const machine = setup({
       const timeElapsed = scheduledAt - context.timeUserStoppedSpeaking;
       const finalDelay = calculateDelay(
         context.timeUserStoppedSpeaking,
-        e.pFinishedSpeaking,
-        e.tempo,
+        lastPFinishedSpeaking,
+        lastTempo,
         maxDelay
       );
 
@@ -830,9 +829,9 @@ const machine = setup({
         logger.debug(
           "[ConversationMachine] submissionDelay:",
           JSON.stringify({
-            seq: (e as any).sequenceNumber,
-            pFinished: e.pFinishedSpeaking,
-            tempo: e.tempo,
+            seq: lastSequenceNumber,
+            pFinished: lastPFinishedSpeaking,
+            tempo: lastTempo,
             maxDelay,
             timeUserStoppedSpeaking: context.timeUserStoppedSpeaking,
             scheduledAt,

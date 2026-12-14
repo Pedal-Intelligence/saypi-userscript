@@ -135,6 +135,28 @@ describe('ConversationMachine submissionDelay scheduling', () => {
     service.send({ type: 'saypi:userStoppedSpeaking', duration: 0 });
   }
 
+  it('uses the last spoken phrase for timing even when an older upload finishes last', () => {
+    finishSegment();
+    finishSegment();
+    service.send({ type: 'saypi:transcribed', text: 'and then', sequenceNumber: 2,
+      pFinishedSpeaking: 0.1, tempo: 0.8 });
+    transcript();
+    expect(vi.mocked(calculateDelay).mock.calls.at(-1)).toEqual([
+      service.state.context.timeUserStoppedSpeaking, 0.1, 0.8, 7000,
+    ]);
+  });
+
+  it('does not let an old retry override the latest response decision', () => {
+    finishSegment();
+    finishSegment();
+    service.send({ type: 'saypi:transcribed', text: 'and then', sequenceNumber: 2,
+      responseAnalysis: { shouldRespond: false } });
+    transcript();
+    vi.advanceTimersByTime(500);
+    expect(service.state.context.shouldRespond).toBe(false);
+    expect(service.state.matches('listening')).toBe(true);
+  });
+
   it.each([50, 500, 11000])('submits a buffered draft after a rejected sound lasting %i ms', duration => {
     finishSegment();
     transcript();
