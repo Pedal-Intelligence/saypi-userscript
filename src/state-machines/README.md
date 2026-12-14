@@ -140,8 +140,8 @@ A raw buffer can arrive before its encoded audio, so only an empty stop
 counts as a misfire. A late transcription error must leave recording alone.
 
 Each recorded phrase keeps its sequence number across network retries (#715).
-If the second phrase arrives while the first retries, the composer still needs
-the first one first. A successful retry clears that phrase's pending entry so
+The retry keeps the original preceding text. If a later phrase arrives first,
+its score and tempo still determine how long the composer waits. A successful retry clears that phrase's pending entry so
 auto-send can proceed as soon as the other phrases are ready. Dictation uses
 the same number to remember which field should receive the phrase.
 

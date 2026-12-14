@@ -235,6 +235,9 @@ export async function uploadAudioWithRetry(
   // The sequence identifies a spoken segment, not a network attempt. A retry
   // must keep its place before newer speech and must not leave the original
   // attempt blocking auto-submit until the pending timeout (#715).
+  // Dictation updates this field's transcript map as later speech arrives.
+  // Never send those later words as preceding context on a retry.
+  const priorPhrases = { ...precedingTranscripts };
   const usedSequenceNumber = ++sequenceNum;
   const pending = { seq: usedSequenceNumber, timestamp: transcriptionStartTimestamp };
 
@@ -275,7 +278,7 @@ export async function uploadAudioWithRetry(
       await uploadAudio(
         audioBlob,
         audioDurationMillis,
-        precedingTranscripts,
+        priorPhrases,
         sessionId,
         captureTimestamp,
         transcriptionStartTimestamp,
@@ -295,6 +298,9 @@ export async function uploadAudioWithRetry(
             delay / 1000
           } seconds...`
         );
+        // An almost-timed-out upload can otherwise expire during backoff,
+        // letting a newer phrase submit alone. Keep the final failure bounded.
+        if (retryCount + 1 < maxRetries) pending.timestamp = Date.now();
         await sleep(delay);
 
         // Exponential backoff

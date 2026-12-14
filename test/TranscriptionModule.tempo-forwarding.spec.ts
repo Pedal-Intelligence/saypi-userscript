@@ -161,4 +161,44 @@ describe('TranscriptionModule retry ordering (#715)', () => {
     await rejected;
     expect(failed).toHaveBeenCalledWith({ sequenceNumber: firstSequence });
   });
+
+  it('only sends phrases that preceded the clip even if dictation updates the field during backoff', async () => {
+    const { uploadAudioWithRetry, getCurrentSequenceNumber } = await import('../src/TranscriptionModule');
+    const previous = getCurrentSequenceNumber();
+    const bucket: Record<number, string> = { [previous]: 'first' };
+    api.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const middle = uploadAudioWithRetry(blob, 1200, bucket);
+    await vi.advanceTimersByTimeAsync(500);
+    bucket[previous + 2] = 'third';
+    await vi.advanceTimersByTimeAsync(500);
+    await middle;
+    const messages = api.mock.calls.map(([, options]) =>
+      JSON.parse(String((options?.body as FormData).get('messages')))
+    );
+    const context = [{ role: 'user', content: 'first', sequenceNumber: previous }];
+    expect(messages).toEqual([context, context]);
+  });
+
+  it('keeps a slow failed attempt pending during the scheduled retry', async () => {
+    const { uploadAudioWithRetry, isTranscriptionPending } = await import('../src/TranscriptionModule');
+    api.mockImplementationOnce(async () => {
+      await new Promise(resolve => setTimeout(resolve, 9500));
+      throw new TypeError('Failed to fetch');
+    });
+    const first = uploadAudioWithRetry(blob, 1200);
+    await vi.advanceTimersByTimeAsync(10100);
+    expect(isTranscriptionPending()).toBe(true);
+    await vi.advanceTimersByTimeAsync(400);
+    await first;
+    expect(isTranscriptionPending()).toBe(false);
+  });
+
+  it('keeps the existing finite grace period for a terminal failure', async () => {
+    const { uploadAudioWithRetry, isTranscriptionPending } = await import('../src/TranscriptionModule');
+    api.mockRejectedValueOnce(new Error('refused'));
+    await expect(uploadAudioWithRetry(blob, 1200)).rejects.toThrow('refused');
+    expect(isTranscriptionPending()).toBe(true);
+    await vi.advanceTimersByTimeAsync(10001);
+    expect(isTranscriptionPending()).toBe(false);
+  });
 });
