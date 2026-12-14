@@ -5,6 +5,20 @@ test("returning customers can reach Sign In by keyboard without leaving the guid
 }) => {
   // Isolate account navigation from the first-run analytics decision.
   await serviceWorker.evaluate(() => chrome.storage.local.set({ shareData: false }));
+  // #708 — catch even a single startup render where Escape could be pressed
+  // on a visible Sign In button before the browser has a dialog to dismiss.
+  await context.addInitScript(() => {
+    if (location.pathname !== "/settings.html") return;
+    const watch = new MutationObserver(() => {
+      const button = document.querySelector("#auth-button");
+      if (!button) return;
+      if (button.getClientRects().length && !button.closest("#account-dialog[open]")) {
+        document.documentElement.dataset.earlySignIn = "visible";
+      }
+      if (button.closest("#account-dialog[open]")) watch.disconnect();
+    });
+    watch.observe(document, { childList: true, subtree: true, attributeFilter: ["open"] });
+  });
   const guide = await context.newPage();
   await guide.goto(`chrome-extension://${extensionId}/onboarding.html`);
   const shortcut = guide.getByRole("button", { name: "Sign In via Settings" });
@@ -20,6 +34,8 @@ test("returning customers can reach Sign In by keyboard without leaving the guid
   await expect.poll(() => settings().length).toBe(1);
   const original = settings()[0];
   await expect(original.getByRole("button", { name: "Sign In", exact: true })).toBeVisible();
+  expect(await original.evaluate(() => document.documentElement.dataset.earlySignIn)).toBeUndefined();
+  await expect(original.locator("#account-dialog #auth-button")).toBeFocused();
   await original.keyboard.press("Escape");
   await expect(original.locator("#account-dialog")).toBeHidden();
   await guide.bringToFront();

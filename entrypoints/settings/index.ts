@@ -82,6 +82,12 @@ class SettingsApp {
 
     this.header = new SettingsHeader(headerRoot);
     this.header.render();
+    // Keep Sign In inside the closed dialog before the first async import.
+    // Otherwise it briefly accepts focus in the header, where Escape does nothing.
+    document.querySelector("#account-dialog .account-identity")!.append(
+      headerRoot.querySelector(".profile-identity")!,
+      headerRoot.querySelector("#auth-button")!,
+    );
 
     setStaticIcons();
 
