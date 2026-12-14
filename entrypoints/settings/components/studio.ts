@@ -26,9 +26,6 @@ export function setupTheme() {
 export function setupSheets(loadHelp: () => Promise<void>) {
   const byId = (id: string) => document.getElementById(id)!;
   const account = byId("account-dialog");
-  account
-    .querySelector(".account-identity")!
-    .append(document.querySelector(".profile-identity")!, byId("auth-button"));
   for (const id of [
     "premium-status",
     "premium-status-loading",
