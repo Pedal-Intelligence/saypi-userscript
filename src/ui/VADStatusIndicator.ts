@@ -1,3 +1,4 @@
+import getMessage from "../i18n";
 import { UserPreferenceModule } from "../prefs/PreferenceModule";
 
 export class VADStatusIndicator {
@@ -5,6 +6,7 @@ export class VADStatusIndicator {
   private statusElement: HTMLElement | null = null;
   private detailsElement: HTMLElement | null = null;
   private visible: boolean = false;
+  private pendingStatus?: ReturnType<typeof setTimeout>;
 
   constructor() {
     // Delay creation until document.body is available, or ensure it's called appropriately
@@ -91,7 +93,13 @@ export class VADStatusIndicator {
     document.body.appendChild(this.container);
   }
 
-  public updateStatus(status: string, details: string = ''): void {
+  private cancelPendingStatus(): void {
+    clearTimeout(this.pendingStatus);
+    this.pendingStatus = undefined;
+  }
+
+  public updateStatus(status: string, details = "", after?: "ready" | "hide"): void {
+    this.cancelPendingStatus();
     if (!this.statusElement || !this.detailsElement || !this.container) return;
 
     this.statusElement.textContent = `VAD: ${status}`;
@@ -131,7 +139,17 @@ export class VADStatusIndicator {
           break;
     }
     this.statusElement.style.color = statusColor;
-    this.show(); // Ensure it's visible when status updates, unless explicitly hidden by user
+    this.show();
+
+    // A phrase can resume while the previous segment is still being processed.
+    // Only the most recent status may change the display later.
+    if (after === "ready") {
+      this.pendingStatus = setTimeout(() => {
+        this.updateStatus(getMessage("vadStatusReady"), getMessage("vadDetailWaitingForSpeech"));
+      }, 1500);
+    } else if (after === "hide") {
+      this.pendingStatus = setTimeout(() => this.hide(), 2000);
+    }
   }
 
   public show(): void {
@@ -151,7 +169,7 @@ export class VADStatusIndicator {
       this.container.style.display = 'flex';
       // Trigger transition
       setTimeout(() => {
-        if(this.container) {
+        if (this.container && this.visible) {
             this.container.style.opacity = '1';
             this.container.style.transform = 'translateY(0)';
         }
@@ -161,6 +179,7 @@ export class VADStatusIndicator {
   }
 
   public hide(): void {
+    this.cancelPendingStatus();
     if (!this.container) return;
     if (this.visible) {
       this.container.style.opacity = '0';
@@ -189,6 +208,7 @@ export class VADStatusIndicator {
   }
   
   public destroy(): void {
+    this.cancelPendingStatus();
     if (this.container) {
       this.container.remove();
       this.container = null;

@@ -6,6 +6,7 @@ import exitIconSVG from "./icons/exit.svg?raw";
 import maximizeIconSVG from "./icons/focus.svg?raw";
 import immersiveIconSVG from "./icons/focus.svg?raw";
 import settingsIconSVG from "./icons/settings.svg?raw";
+import piVoiceSettingsSVG from "./icons/pi-voice-settings.svg?raw";
 import lockIconSVG from "./icons/lock.svg?raw";
 import unlockIconSVG from "./icons/unlock.svg?raw";
 import getMessage from "./i18n.ts";
@@ -265,17 +266,22 @@ class ButtonModule {
   createMenuButton(options) {
     const { label, icon, iconElement, onClick, className = '' } = options;
 
+    const isPi = this.chatbot.getID() === "pi";
+    const hostClasses = isPi
+      ? "w-full text-text-secondary-base"
+      : "text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900";
+
     // Create button container matching Pi's structure. Height uses the standard
     // `h-10` utility (= 2.5rem) that the host compiles for its OWN nav items — the
     // arbitrary `h-[2.5rem]` we used before is never emitted by the host's Tailwind,
     // so it was a no-op and the button collapsed to ~22px content height, sitting
     // cramped against the 40px native rows. (#350 follow-up)
     const button = createElement("button", {
-      className: `${className} flex cursor-pointer flex-nowrap items-center rounded-lg text-left h-10 gap-3 px-3 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900`,
+      className: `${className} flex cursor-pointer flex-nowrap items-center rounded-lg text-left h-10 gap-3 px-3 ${hostClasses}`,
       type: "button",
       "aria-label": label,
       onclick: onClick,
-      style: "width: 100%"
+      ...(isPi ? {} : { style: "width: 100%" })
     });
 
     // Add icon
@@ -291,6 +297,7 @@ class ButtonModule {
     }
 
     if (svgElement) {
+      svgElement.setAttribute("aria-hidden", "true");
       svgElement.classList.add("size-[20px]");
       if (!svgElement.getAttribute("width")) {
         svgElement.setAttribute("width", "20");
@@ -303,7 +310,7 @@ class ButtonModule {
 
     // Add label
     const labelSpan = createElement("span", {
-      className: "text-sm font-medium",
+      className: isPi ? "text-body-s flex-1 truncate text-left" : "text-sm font-medium",
       textContent: label
     });
     button.appendChild(labelSpan);
@@ -319,20 +326,23 @@ class ButtonModule {
       className: 'immersive-mode-button'
     });
 
-    addChild(container, button, position);
+    // Pi means "first" here, whereas addChild treats zero as append.
+    if (position === 0) container.prepend(button);
+    else addChild(container, button, position);
     return button;
   }
 
   createSettingsMenuButton(container, position = 0) {
+    const isPi = this.chatbot.getID() === "pi";
     const button = this.createMenuButton({
       label: getMessage("voiceSettings"),
-      iconElement: IconModule.bubbleBw,
+      ...(isPi ? { icon: piVoiceSettingsSVG } : { iconElement: IconModule.bubbleBw }),
       onClick: () => openSettings(),
       className: 'settings-button'
     });
 
     const icon = button.querySelector('svg');
-    if (icon) {
+    if (icon && !isPi) {
       icon.classList.remove('size-[20px]');
       icon.classList.add('size-[18px]');
       icon.setAttribute('width', '18');

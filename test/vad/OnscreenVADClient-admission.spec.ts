@@ -161,7 +161,8 @@ describe("#420 OnscreenVADClient admission gate + stat forwarding", () => {
     const indicator = indicatorInstances[0];
     expect(indicator.updateStatus).toHaveBeenCalledWith(
       "vadStatusMisfire",
-      "vadDetailAudioTooFaint"
+      "vadDetailAudioTooFaint",
+      "ready"
     );
   });
 });

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect } from "../fixtures/extension";
 
 /**
@@ -129,4 +130,108 @@ test("SayPi's Pi action buttons are seamless with native (copy hidden, telemetry
     result.telColor,
     `telemetry icon must use pi's text-secondary (was ${result.telColor})`
   ).toBe("rgb(101, 94, 85)");
+});
+
+// Pi's nav labels moved from Legacy Oracle to text-body-s. Exercise the
+// extension's actual sidebar builder and change themes without remounting.
+test("Pi sidebar follows the host typography, icon stroke and collapsed layout", async ({ context }) => {
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      document.body.insertAdjacentHTML("afterbegin", `
+        <nav data-testid="side-navbar">
+          <div class="pt-4 pb-4"><div class="flex flex-col items-start">
+            <button><span class="text-body-s">Activities</span></button>
+          </div></div>
+        </nav><div class="flex items-center grow"></div>`);
+    });
+  });
+  await page.goto("https://pi.ai/talk");
+  await page.addStyleTag({ content: `
+    nav { width: 256px; font-family: DM_SANS, sans-serif; --font-oracle: LEGACY_ORACLE;
+          --color-text-secondary-base: #655e55; --color-secondary-hover: #e9ddcd; }
+    .dark nav { --color-text-secondary-base: #b4afa7; --color-secondary-hover: #4b4844; }
+    nav button { font: inherit; color: var(--color-text-secondary-base); }
+    .text-body-s { font-size: 16px; font-weight: 500; line-height: 1.4; letter-spacing: -0.01em; }
+    .flex { display: flex; } .flex-col { flex-direction: column; }
+    .h-10 { height: 40px; } .w-full { width: 100%; }
+  ` });
+  const nav = page.locator("#saypi-sidebar");
+  const native = nav.getByText("Activities");
+  const rows = [nav.locator(".immersive-mode-button"), nav.locator(".settings-button")];
+  await expect(rows[0]).toBeVisible({ timeout: 15_000 });
+  await expect(nav.getByRole("button")).toHaveText(["Focus", "Voice settings", "Activities"]);
+  for (const dark of [false, true]) {
+    await page.evaluate(d => document.documentElement.classList.toggle("dark", d), dark);
+    const reference = await native.evaluate(el => {
+      const { color, fontFamily, fontWeight, letterSpacing, lineHeight } = getComputedStyle(el);
+      return { color, fontFamily, fontWeight, letterSpacing, lineHeight };
+    });
+    for (const row of rows) {
+      const label = row.locator("span");
+      await expect(label).toHaveCSS("font-family", reference.fontFamily);
+      await expect(label).toHaveCSS("font-weight", reference.fontWeight);
+      await expect(label).toHaveCSS("letter-spacing", reference.letterSpacing);
+      await expect(label).toHaveCSS("line-height", reference.lineHeight);
+      await expect(label).toHaveCSS("color", reference.color);
+      const svg = row.locator("svg");
+      await expect(svg).toHaveCSS("width", "20px");
+      await expect(svg.locator("path").first()).toHaveCSS("stroke", reference.color);
+      const stroke = await svg.evaluate(el =>
+        parseFloat(getComputedStyle(el).strokeWidth) * el.getBoundingClientRect().width / (el as SVGSVGElement).viewBox.baseVal.width);
+      expect(stroke).toBeCloseTo(1.5);
+      await row.hover();
+      await expect(row).toHaveCSS("background-color", dark ? "rgb(75, 72, 68)" : "rgb(233, 221, 205)");
+    }
+  }
+  await nav.evaluate(el => el.classList.add("w-16"));
+  for (const row of rows) {
+    await expect(row).toHaveCSS("width", "40px");
+    await expect(row.locator("span")).toBeHidden();
+    await expect(row).toHaveAccessibleName(/.+/);
+  }
+});
+
+test("Pi voice actions match native icon and target sizes across themes", async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto("https://pi.ai/talk");
+  await expect(page.locator("body.pi")).toBeAttached({ timeout: 15_000 });
+  const icons = ["regenerate", "volume-mid"].map(icon =>
+    readFileSync(new URL(`../../src/icons/${icon}.svg`, import.meta.url), "utf8"));
+  await page.evaluate(([regenerate, speak]) => {
+    document.documentElement.classList.add("desktop-view");
+    const bar = document.createElement("div");
+    bar.className = "message-action-bar";
+    bar.innerHTML = '<div class="saypi-tts-controls pt-4 text-neutral-500 text-sm"></div>';
+    for (const [name, icon] of Object.entries({ regenerate, speak })) {
+      bar.firstElementChild!.insertAdjacentHTML("beforeend", `
+        <button class="text-center saypi-button tooltip tts-item saypi-${name}-button">
+          ${icon}
+        </button>`);
+    }
+    document.body.prepend(bar);
+  }, icons);
+  for (const dark of [false, true]) {
+    await page.evaluate(d => {
+      const root = document.documentElement;
+      root.classList.toggle("dark", d);
+      root.style.setProperty("--color-text-secondary", d ? "#b4afa7" : "#655e55");
+      root.style.setProperty("--color-fill-hover", d ? "#4b4844" : "#e9ddcd");
+    }, dark);
+    for (const name of ["regenerate", "speak"]) {
+      const button = page.locator(`.saypi-${name}-button`);
+      const box = await button.boundingBox();
+      expect(box).toMatchObject({ width: 32, height: 32 });
+      await expect(button).toHaveCSS("border-radius", "10px");
+      await expect(button.locator("svg")).toHaveCSS("width", "16px");
+      await expect(button.locator("svg")).toHaveCSS("height", "16px");
+      await expect(button.locator("path").first()).toHaveCSS("fill", dark ? "rgb(180, 175, 167)" : "rgb(101, 94, 85)");
+      await button.evaluate((el: HTMLButtonElement) => { el.disabled = true; });
+      await expect(button).toHaveCSS("opacity", "0.5");
+      await expect(button).toHaveCSS("pointer-events", "none");
+      await button.evaluate((el: HTMLButtonElement) => { el.disabled = false; });
+      await button.hover();
+      await expect(button).toHaveCSS("background-color", dark ? "rgb(75, 72, 68)" : "rgb(233, 221, 205)");
+    }
+  }
 });
