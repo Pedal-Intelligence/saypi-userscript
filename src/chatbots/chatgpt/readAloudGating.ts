@@ -121,8 +121,17 @@ export function trackChatGPTSubmit(prompt: HTMLElement, pathname = window.locati
   };
 }
 
+// Settle a pending gesture before a different action can clear the draft.
+// For instance, opening history may reset an editor whose Send was cancelled.
+function settleSend(event: Event): void {
+  if (!event.isTrusted || !pendingSend?.editor) return;
+  if (isCleared(pendingSend.editor.deref())) pendingSend.editor = undefined;
+  else pendingSend = undefined;
+}
+
 function observeManualSend(event: MouseEvent | KeyboardEvent): void {
   if (!event.isTrusted || callStartThreadId || !(event.target instanceof Element)) return;
+  settleSend(event);
   if (event instanceof MouseEvent && event.target.closest("a[href]")) {
     if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.target.closest('a[target="_blank"]')) {
       pendingSend = undefined;
@@ -201,6 +210,7 @@ export function captureMessagesPresentAtCallStart(
   pendingSend = undefined;
   if (!callStartThreadId) {
     const options = { capture: true, signal: currentCall.signal };
+    document.addEventListener("pointerdown", settleSend, options);
     document.addEventListener("click", observeManualSend, options);
     document.addEventListener("keydown", observeManualSend, options);
     // Browser history traversal is never the result of a first Send.
@@ -208,12 +218,7 @@ export function captureMessagesPresentAtCallStart(
       if (event.isTrusted) pendingSend = undefined;
     }, options);
     document.addEventListener("beforeinput", event => {
-      // Editing an unsent draft (including autocomplete and line breaks)
-      // cancels the gesture. Starting a new draft after a send does not.
-      const editor = pendingSend?.editor?.deref();
-      if (!event.isTrusted || !pendingSend || !editor || event.target !== editor) return;
-      if (isCleared(editor)) pendingSend.editor = undefined;
-      else pendingSend = undefined;
+      if (event.target === pendingSend?.editor?.deref()) settleSend(event);
     }, options);
   }
 }

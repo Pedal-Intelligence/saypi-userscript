@@ -209,24 +209,29 @@ for (const gesture of ["Enter", "click"]) {
 }
 
 for (const gesture of ["Enter", "click"]) {
-  test(`cancelled ${gesture} followed by opening history stays silent (#801)`, async ({ context }) => {
-    const { page, field, call } = await manualGuest(context);
-    await field.fill("Not sent");
-    await page.evaluate(() => {
-      const suppress = (event: Event) => event.preventDefault();
-      document.querySelector("textarea")!.addEventListener("keydown", suppress);
-      document.querySelector("[data-composer-submit]")!.addEventListener("click", suppress);
-      const older = document.createElement("button");
-      older.textContent = "Earlier conversation";
-      older.onclick = () => history.pushState(null, "", "/uc/earlier");
-      document.body.append(older);
+  for (const resetDraft of [false, true]) {
+    test(`cancelled ${gesture} then opening history (reset=${resetDraft}) stays silent (#801)`, async ({ context }) => {
+      const { page, field, call } = await manualGuest(context);
+      await field.fill("Not sent");
+      await page.evaluate(reset => {
+        const suppress = (event: Event) => event.preventDefault();
+        document.querySelector("textarea")!.addEventListener("keydown", suppress);
+        document.querySelector("[data-composer-submit]")!.addEventListener("click", suppress);
+        const older = document.createElement("button");
+        older.textContent = "Earlier conversation";
+        older.onclick = () => {
+          if (reset) document.querySelector("form")!.reset();
+          history.pushState(null, "", "/uc/earlier");
+        };
+        document.body.append(older);
+      }, resetDraft);
+      if (gesture === "Enter") await field.press("Enter");
+      else await page.locator("[data-composer-submit]").click();
+      await expect(field).toHaveValue("Not sent");
+      await page.getByText("Earlier conversation").click();
+      await expect(call).toHaveAttribute("data-call-state", "inactive", { timeout: 3000 });
     });
-    if (gesture === "Enter") await field.press("Enter");
-    else await page.locator("[data-composer-submit]").click();
-    await expect(field).toHaveValue("Not sent");
-    await page.getByText("Earlier conversation").click();
-    await expect(call).toHaveAttribute("data-call-state", "inactive", { timeout: 3000 });
-  });
+  }
 }
 
 test("starting the next draft keeps the first confirmed Send (#801)", async ({ context }) => {
