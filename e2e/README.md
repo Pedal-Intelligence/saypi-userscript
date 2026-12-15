@@ -367,3 +367,12 @@ When checking plain editable fields, repeat the word replacement with
 `contenteditable`, `contenteditable="true"` and `contenteditable="plaintext-only"`.
 Each host should offer exactly one button. Setting the attribute to
 `false` should remove it, including on an already focused editor.
+
+For an inline selection, split Friday across bold and italic runs, then link
+another word later in the paragraph. Dictate a replacement in two phrases.
+Both phrases should stay at the selection and the link should still work.
+In ProseMirror verify the editor's document too. Its selection may start at
+the end of the preceding text node. A selection that spans a locked widget
+or a block boundary must not trigger a rewrite of the editor.
+Check that a caret next to a nested mention accepts speech without replacing
+the mention. If there is no safe caret, leave the protected content alone.
