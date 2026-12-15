@@ -1,3 +1,4 @@
+import { waitForVoiceDefaults } from "../support/voices";
 import { test, expect } from "../fixtures/extension";
 import { MOCK_VOICE_IDS } from "../support/voice-catalog";
 import { resolve } from "node:path";
@@ -6,9 +7,7 @@ test("an open Pi conversation follows a voice selected in another extension docu
   context, serviceWorker, extensionId,
 }) => {
   // Wait for the fresh-install writer before seeding an existing user.
-  await expect.poll(() => serviceWorker.evaluate(async () =>
-    (await chrome.storage.local.get("saypi_voice_default_pending_hosts")).saypi_voice_default_pending_hosts,
-  )).toEqual(["claude", "pi"]);
+  await waitForVoiceDefaults(serviceWorker);
   await serviceWorker.evaluate(async () => {
     const expiresAt = Date.now() + 3_600_000;
     const claims = btoa(JSON.stringify({ sub: "ownership-test", exp: expiresAt / 1000 }));
@@ -88,4 +87,48 @@ test("an open Pi conversation follows a voice selected in another extension docu
   });
   await expect.poll(() => player.evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThan(0.15);
   expect(await player.evaluate((audio: HTMLAudioElement) => audio.muted)).toBe(false);
+});
+
+test("a signed-in fresh install keeps Pi playing until a voice is explicitly applied", async ({
+  context, serviceWorker, extensionId,
+}) => {
+  // Wait for installation, but leave the actual pending hosts and choices untouched.
+  await waitForVoiceDefaults(serviceWorker);
+  await serviceWorker.evaluate(async () => {
+    const expiresAt = Date.now() + 3_600_000;
+    const claims = btoa(JSON.stringify({ sub: "native-first-test", exp: expiresAt / 1000 }));
+    await chrome.storage.local.set({ jwtToken: `e30.${claims}.hermetic`, tokenExpiresAt: expiresAt });
+  });
+  const pi = await context.newPage();
+  await pi.route("https://pi.ai/api/chat/voice*", route => route.fulfill({
+    path: resolve(import.meta.dirname, "../fixtures/voices/onyx.mp3"), contentType: "audio/mpeg",
+  }));
+  await pi.goto("https://pi.ai/talk");
+  const player = pi.locator("audio#saypi-audio-main");
+  await player.evaluate(async (audio: HTMLAudioElement) => {
+    audio.src = "https://pi.ai/api/chat/voice?voice=voice4&messageSid=native-first";
+    audio.loop = true;
+    await audio.play();
+  });
+  const settings = await context.newPage();
+  await settings.goto(`chrome-extension://${extensionId}/settings.html`);
+  await settings.locator(".assistant-picker select").selectOption("pi");
+  const choice = settings.locator(".voice-choice strong");
+  await expect(settings.locator(".voice-tile").first()).toBeVisible();
+  const saved = () => serviceWorker.evaluate(async () =>
+    (await chrome.storage.local.get("voicePreferences")).voicePreferences?.pi);
+  const playing = () => player.evaluate((a: HTMLAudioElement) =>
+    !a.muted && !a.paused && a.volume > 0 && a.currentTime > 0.1);
+  expect(await saved()).toBeUndefined();
+  await expect(choice).toHaveText("Pi’s own voice");
+  await expect.poll(playing).toBe(true);
+  await settings.locator(".voice-tile").filter({ hasText: "Paola" }).click();
+  await expect(settings.locator(".apply-voice")).toBeVisible();
+  expect(await saved()).toBeUndefined();
+  expect(await playing()).toBe(true);
+  await settings.locator(".apply-voice").click();
+  await expect.poll(saved).toBeTruthy();
+  await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.muted)).toBe(true);
+  await settings.reload();
+  await expect(choice).toHaveText("Paola");
 });

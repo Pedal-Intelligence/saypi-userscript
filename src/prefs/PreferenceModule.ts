@@ -12,6 +12,7 @@ import { getJwtManager, getJwtManagerSync } from "../JwtManager";
 import { Chatbot } from "../chatbots/Chatbot";
 import { ChatbotIdentifier } from "../chatbots/ChatbotIdentifier";
 import {
+  DEFAULTABLE_HOST_IDS,
   VOICE_DEFAULT_PENDING_KEY,
   isDefaultPending,
   withHostDrained,
@@ -942,9 +943,10 @@ class UserPreferenceModule {
     const voiceIdToFetch = preferences[chatbotId] ?? null;
 
     if (!voiceIdToFetch) {
-      // No stored voice. On a fresh install this host may still be awaiting its
-      // default — adopt the server-recommended voice once (see maybeAdoptDefaultVoice).
-      return await this.maybeAdoptDefaultVoice(chatbotId, chatbot);
+      // Older installs can still have Pi pending at first sign-in. Let Pi
+      // keep its own voice unless the user has explicitly selected another.
+      if (!DEFAULTABLE_HOST_IDS.includes(chatbotId)) return null;
+      return this.maybeAdoptDefaultVoice(chatbotId, chatbot);
     }
 
     if (PiAIVoice.isPiVoiceId(voiceIdToFetch)) {

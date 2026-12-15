@@ -2,7 +2,7 @@
  * New-install voice defaulting (2026-07-05 shortlist redesign;
  * doc/plans/2026-07-05-voice-shortlist-pins-design.md).
  *
- * On a FRESH install only, each chat host is marked "pending" a default voice.
+ * On a fresh install only, Claude is marked "pending" a default voice.
  * The first time the user's voice is resolved for a pending host — once signed
  * in, so the catalog is available — the server-`recommended` voice is adopted,
  * persisted, and the host is drained from the pending set. Any explicit voice
@@ -27,7 +27,7 @@ import { isFreshInstall } from "./firstRun";
 export const VOICE_DEFAULT_PENDING_KEY = "saypi_voice_default_pending_hosts";
 
 /** Hosts that get an auto-adopted default voice on a fresh install. */
-export const DEFAULTABLE_HOST_IDS = ["claude", "pi"] as const;
+export const DEFAULTABLE_HOST_IDS: readonly string[] = ["claude"];
 
 export interface VoiceDefaultStorage {
   get: (key: string) => Promise<unknown>;

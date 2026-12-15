@@ -48,6 +48,7 @@ describe("seedVoiceDefaultsOnFreshInstall", () => {
     const wrote = await seedVoiceDefaultsOnFreshInstall("install", s);
     expect(wrote).toBe(true);
     expect(s.store[VOICE_DEFAULT_PENDING_KEY]).toEqual([...DEFAULTABLE_HOST_IDS]);
+    expect(s.store[VOICE_DEFAULT_PENDING_KEY]).toEqual(["claude"]);
   });
 
   it("does NOT seed on an update (existing users are grandfathered)", async () => {

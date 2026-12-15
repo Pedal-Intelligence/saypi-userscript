@@ -1,3 +1,4 @@
+import { waitForVoiceDefaults } from "../support/voices";
 import { test, expect } from "../fixtures/extension";
 import { MOCK_VOICE_IDS } from "../support/voice-catalog";
 import type { Worker } from "@playwright/test";
@@ -175,7 +176,8 @@ test.describe("Pi voice settings return path", () => {
     });
   }
 
-  test("an explicit native pick seals a pending first-install default even without an override", async ({ context, serviceWorker }) => {
+  test("an explicit native pick clears a legacy pending marker even without an override", async ({ context, serviceWorker }) => {
+    await waitForVoiceDefaults(serviceWorker);
     await serviceWorker.evaluate(() => chrome.storage.local.set({
       prefs_migration_completed: true,
       shareData: false,
@@ -185,7 +187,7 @@ test.describe("Pi voice settings return path", () => {
     const page = await context.newPage();
     await page.goto("https://pi.ai/profile/settings");
     await expect(page.locator("#saypi-voice-settings .saypi-more-voices")).toBeVisible({ timeout: 20_000 });
-    // Viewing settings does not opt the user out. Choosing a native card does.
+    // Only an explicit choice cleans up the old marker.
     await expect.poll(() => serviceWorker.evaluate(async () =>
       (await chrome.storage.local.get("saypi_voice_default_pending_hosts")).saypi_voice_default_pending_hosts.sort(),
     )).toEqual(["claude", "pi"]);
