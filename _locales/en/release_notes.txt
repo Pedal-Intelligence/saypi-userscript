@@ -1,7 +1,5 @@
-Try a voice without losing your favourite. Open Conversation, choose Pi or Claude, and browse the library. You’ll hear a sample before you decide whether to switch. For ChatGPT, choose whether to read replies aloud.
+Pi keeps its own voice when you sign in to Say, Pi. A previous version could switch you to Paola without asking. This update switches both editions of Paola back to Pi’s voice once, even if you chose Paola yourself. To use Paola again, open Say, Pi Settings, choose Conversation → Pi → Browse all voices, then select Paola and press “Use Paola”. If Pi is already open, refresh the tab.
 
-Need a little more time to gather your thoughts? Pick a short, natural or long pause. Play the example to hear the difference, or try a practice call. We also fixed a case where a brief sound could leave Say, Pi waiting after you finished speaking.
+The call button now follows your voice with the same ribbon you see in Focus. Listening stays visible when you resume after a pause, and a recovered message goes through without the extra wait.
 
-In Dictation, search for your language and see how removing filler words changes a sentence. Transcription quality applies to both dictation and chat.
-
-Open Account to sign in and check your usage. Settings now opens without an analytics prompt. Google Analytics is paused in this version. Your choice is saved under Privacy.
+Dictating over selected text in a plain editable field now replaces the selection. We also made signing in from Account more reliable.
