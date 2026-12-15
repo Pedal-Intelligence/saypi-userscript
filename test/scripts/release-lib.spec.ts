@@ -299,6 +299,10 @@ describe("renderPacket", () => {
     expect(md).toContain("# Say, Pi — submission packet v1.11.0");
     expect(md).toContain("explicit founder approval for this version and the intended stores");
     expect(md).toContain("A build request alone stops at verification");
+    expect(md).toContain("Agents can upload routine and incident releases");
+    expect(md).toContain("Unpublishing stays with the founder");
+    expect(md).toContain("Tagging and finalization require separate approval");
+    expect(md).not.toContain("Incident submissions and unpublishing remain with the founder");
     expect(md).not.toContain("not an agent's");
     expect(md).toContain("We made voice chat more reliable.");
     expect(md).toContain("Chrome Web Store");

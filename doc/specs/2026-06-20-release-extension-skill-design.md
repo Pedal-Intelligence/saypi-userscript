@@ -4,6 +4,9 @@
 **Status:** Approved (founder, this session) — building to completion.
 **Author:** Claude Code (autonomous session), with founder Ross Cadogan.
 
+> This document records the original design. The [release runbook](../release/README.md)
+> supersedes the manual steps below for production builds and approved uploads.
+
 ## Why
 
 Publishing a SayPi update is a tedious, founder-only ritual: build one versioned

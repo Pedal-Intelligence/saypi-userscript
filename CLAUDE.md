@@ -56,11 +56,11 @@ The layout is discoverable (`src/chatbots/`, `src/audio/`, `src/vad/`, `src/tts/
 
 #### Build Output
 
-`wxt build` emits to **`.output/<target>/`** (git-ignored) — e.g. `.output/chrome-mv3/` (MV3) and `.output/firefox-mv2/` (MV2). Store-submission packaging + the whole founder-run release flow is the **release runbook** — see **Releasing** below.
+`wxt build` emits to **`.output/<target>/`** (git-ignored) — e.g. `.output/chrome-mv3/` (MV3) and `.output/firefox-mv2/` (MV2). The **release runbook** covers packaging and store submission — see **Releasing** below.
 
 #### Releasing / publishing to the web stores
 
-**To cut, ship, or publish a release (Chrome Web Store, Edge Add-ons, Firefox AMO): START at [doc/release/README.md](doc/release/README.md)** — the `release-extension` runbook backed by `scripts/release.mjs` (npm `release:*` aliases). Under the founder’s 2026-12-13 grant in [AGENTS.md](AGENTS.md), agents run the standard production build for an approved release or build request, then verify the archives. The founder does not need to operate the terminal. Keep secret values private and out of the extension. Follow the runbook for approval of the release, store submissions and separate close-out. These tracked instructions supersede older local release skill copies.
+**To cut, ship, or publish a release (Chrome Web Store, Edge Add-ons, Firefox AMO): START at [doc/release/README.md](doc/release/README.md)** — the `release-extension` runbook backed by `scripts/release.mjs` (npm `release:*` aliases). Under the founder’s 2026-12-13 grant in [AGENTS.md](AGENTS.md), agents run the standard production build for an approved release or build request, then verify the archives. On 2026-12-15 the founder also delegated package uploads. After explicit publication approval, agents submit verified routine and incident releases to the authorized stores without a separate handoff. A build request alone stops at verification. Keep secret values private and out of the extension. Follow the runbook for approval of the release, store submissions and separate close-out. These tracked instructions supersede older local release skill copies.
 
 > `public/` is the static-asset **source** dir (ONNX/WASM/icons), **not** build output. To inspect actual artifacts, run a build and list `.output/`. Never hand-edit `.output/`, `dist/`, `.wxt/`, or generated files in `public/`.
 

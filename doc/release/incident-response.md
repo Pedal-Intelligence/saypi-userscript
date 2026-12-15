@@ -27,10 +27,11 @@ must itself pass store review.
 3. **Expedited patch release.** Prepare the smallest possible fix through the
    normal PR gates — they are fast; do **not** skip them, since a botched
    emergency patch is the worst outcome — then run the standard release flow
-   (`doc/release/README.md`) with the founder for `bump`/`build`/`tag`/`submit`.
-   Version per `doc/release/version-policy.md`. Submit to all stores at once;
-   review latency differs per store (Firefox is often fastest, Edge slowest), so
-   users recover at different times.
+   in the [release runbook](README.md). Derive the [patch version](version-policy.md)
+   and obtain the founder’s release decision. After review, verification and the
+   rollback check, the agent uploads to each authorized store. Record each
+   submission and check publication separately. Users may receive the fix at
+   different times.
 4. **Last resort: unpublish/unlist.** Hiding the listing stops **new** installs
    only — it does not remove or downgrade existing installs — and carries real
    reputational cost. Founder decision, always.
@@ -43,5 +44,8 @@ must itself pass store review.
   needed. **Interrupt the founder immediately** — a live user-facing incident is
   squarely inside the escalation list ("anything risking customer trust"); never
   batch it into a session handoff.
-- **Founder:** all incident store submissions and any unpublish decision.
-  The build delegation in [AGENTS.md](../../AGENTS.md) preserves these decisions.
+  The [2026-12-15 delegation](../../AGENTS.md) covers running the approved
+  incident uploads without a second handoff.
+- **Founder:** approve the release and its intended stores, decide whether to
+  unpublish and separately authorize any close-out. Only the founder runs the
+  current finalize command.

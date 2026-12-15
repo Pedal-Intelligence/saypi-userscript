@@ -12,7 +12,9 @@ initiative. It is kept in-repo so the mandate travels with the code, not a singl
 > `src/popup/popup-config.js` are generated — never hand-edit" (`public/` is a *source*
 > asset dir and no generated `popup-config.js` exists — see `AGENTS.md`); and the
 > "SHIPPED (this PR)" notes, which refer to the PRs that first landed those layers, not to
-> any current PR. Re-verify anything else here before relying on it.
+> any current PR. The founder delegated production builds on 2026-12-13 and uploads
+> of approved releases on 2026-12-15. See the [release runbook](release/README.md).
+> Re-verify anything else here before relying on it.
 
 ---
 
