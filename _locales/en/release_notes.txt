@@ -1,5 +1,5 @@
-Dictation now waits for a complete click, tap or keypress before it starts. If you cancel while the microphone is starting, Say, Pi releases it. Moving to a different form stops dictation, and a field that becomes read-only won’t receive a late transcript.
+If you’ve already typed something on Claude or Pi, Say, Pi now waits for you to send or clear it before starting a call. If you edit a message while Say, Pi is getting ready to send it, your draft stays put. Hanging up cancels a waiting message.
 
-You can replace a word by voice in more editors without losing nearby formatting or links. The microphone follows your field as you scroll. If there’s no room to show the Stop button, dictation ends.
+The call button and voice picker are back on Claude’s updated layout. You can start and stop a call from the keyboard without losing your place.
 
-Prefer the keyboard? Press F2 in a supported field to focus its microphone. Press Enter or Space to start or stop, and Shift+Tab to return to the field.
+On Firefox, you can speak to Claude and read the reply. The notice explaining why spoken replies are unavailable now appears beside the message box.
