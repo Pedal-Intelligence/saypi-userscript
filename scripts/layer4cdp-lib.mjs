@@ -22,6 +22,16 @@ export function parseLayer4CdpArgs(argv) {
     case "diagnose":
       return { command: "diagnose", url: positional[0] ?? DEFAULT_URL, headed };
     case "verify":
+      if (flags.has("--explore")) {
+        const supported = ["--explore", "--headed", "--headless", "--no-turn"];
+        if ([...flags].some((flag) => !supported.includes(flag)))
+          throw new Error("Unsupported option for exploratory verify. Pass the URL as a positional argument.");
+        // Mirror the host scope in entrypoints/saypi.content.ts.
+        const url = URL.parse(positional[0] ?? DEFAULT_URL);
+        const hosts = ["pi.ai", "claude.ai", "chatgpt.com", "chat.openai.com"];
+        if (positional.length > 1 || url?.protocol !== "https:" || !hosts.includes(url.host) || url.username || url.password)
+          throw new Error("Exploratory verify takes one HTTPS URL for Pi, Claude or ChatGPT.");
+      }
       return {
         command: "verify",
         url: positional[0] ?? DEFAULT_URL,

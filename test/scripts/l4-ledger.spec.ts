@@ -259,6 +259,41 @@ describe("l4-ledger (#533 — spend caps + resource ledger for Layer-4 runs)", (
       }
     });
 
+    it.each(["chtgpt", "chatgpt.com", "--host=chatgpt", "--no-trun", "--observe=x", "--claude-model=wrong"])(
+      "rejects a host exploration with invalid input %s instead of starting a default sweep", (arg) => {
+        expect(() => hostArgs([arg, "--explore"])).toThrow(/explor/i);
+        expect(() => hostArgs(["pi", arg, "--explore"])).toThrow(/explor/i);
+      }
+    );
+
+    it.each(["msitral", "--target=mistral", "--no-turn"])(
+      "rejects a dictation exploration with invalid input %s", (arg) => {
+        expect(() => dictationArgs([arg, "--explore"])).toThrow(/explor/i);
+        expect(() => dictationArgs(["fixture", arg, "--explore"])).toThrow(/explor/i);
+      }
+    );
+
+    it.each(["--url=https://chatgpt.com/", "--no-trun", "chtgpt", "https://chatgpt.co/"])(
+      "rejects an exploratory verify with invalid input %s", (arg) => {
+        expect(() => parseLayer4CdpArgs(["verify", arg, "--explore"])).toThrow(/explor/i);
+        expect(() => parseLayer4CdpArgs(["verify", "https://pi.ai/", arg, "--explore"])).toThrow(/explor/i);
+      }
+    );
+
+    it("keeps intentional defaults and recognized exploratory options", () => {
+      expect(hostArgs(["--explore"]).hosts).toEqual(hostArgs([]).hosts);
+      expect(dictationArgs(["--explore"]).targets).toEqual(dictationArgs([]).targets);
+      expect(parseLayer4CdpArgs(["verify", "--explore"]).url).toBe(parseLayer4CdpArgs(["verify"]).url);
+      expect(hostArgs([
+        "--explore", "chatgpt", "--no-turn", "--observe=1500", "--headless", "--no-select-voice", "--claude-model=KEEP",
+      ])).toMatchObject({
+        hosts: ["chatgpt"], noTurn: true, observeMs: 1500, headed: false, selectVoice: false, claudeModel: "keep",
+      });
+      expect(dictationArgs(["mistral", "--headless", "--explore"])).toMatchObject({ targets: ["mistral"], headed: false });
+      expect(parseLayer4CdpArgs(["verify", "https://chatgpt.com/", "--explore", "--no-turn", "--headed"]))
+        .toMatchObject({ url: "https://chatgpt.com/", noTurn: true, headed: true });
+    });
+
     it("records requested explorations beyond both limits and keeps ordinary launches capped", () => {
       const path = atCapLedgerFile();
       const exitSpy = vi.spyOn(process, "exit").mockImplementation(() => { throw exitError; });

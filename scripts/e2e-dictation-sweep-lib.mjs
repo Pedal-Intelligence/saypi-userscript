@@ -121,10 +121,16 @@ export function parseSweepArgs(argv = []) {
   const known = TARGETS.map((t) => t.key);
   const requested = positional.filter((p) => known.includes(p));
   const unknown = positional.filter((p) => !known.includes(p));
+  const exploratory = flags.includes("--explore");
+  if (exploratory) {
+    if (unknown.length) throw new Error(`Exploration requires target keys from: ${known.join(", ")}`);
+    if (flags.some((flag) => flag !== "--explore" && flag !== "--headless"))
+      throw new Error("Unsupported option for dictation exploration.");
+  }
   return {
     targets: requested.length ? requested : known,
     unknownTargets: unknown,
-    exploratory: flags.includes("--explore"),
+    exploratory,
     headed: !flags.includes("--headless"),
   };
 }

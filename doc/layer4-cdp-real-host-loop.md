@@ -146,6 +146,11 @@ SAYPI_L4_PURPOSE="Check reply playback" npm run e2e-host-sweep -- chatgpt --expl
 SAYPI_L4_PURPOSE="Replace selected text" npm run e2e-dictation-sweep -- mistral --explore
 ```
 
+With `--explore`, an invalid target or unsupported option stops the command
+before it records a run or opens Chrome. Verify takes a single HTTPS chat URL.
+Sweeps take keys such as `chatgpt` or `mistral`. Omitting targets intentionally
+selects Claude for verify and **all** supported targets for a sweep.
+
 All three commands record the time, harness, target and purpose before launching
 Chrome. The report marks explorations `[EXPLORATORY]`. If logging fails, an
 exploratory launch stops. For manual turns outside the harnesses record an entry
