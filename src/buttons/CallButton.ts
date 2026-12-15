@@ -332,6 +332,14 @@ export class CallButton {
         button.type = "button";
         button.classList.add("call-button", "saypi-button", "tooltip", "rounded-full");
         button.classList.add(...this.chatbot.getExtraCallButtonClasses());
+        // A held Enter repeats clicks as the action changes. Space activates
+        // on release, so a press begun during startup must also stay inert.
+        button.addEventListener("keydown", event => {
+            if ((event.key === "Enter" || event.key === " ") &&
+                (event.repeat || button.dataset.callState === "starting")) {
+                event.preventDefault();
+            }
+        });
         this.element = button; // Store reference
 
         // Attach FIRST, then render from state that is available synchronously.

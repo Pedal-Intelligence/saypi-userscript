@@ -95,6 +95,20 @@ describe("CallButton.createButton — synchronous mount (#593)", () => {
     expect(cb.sayPiActor.send).toHaveBeenLastCalledWith({ type: "saypi:hangup" });
   });
 
+  it("suppresses a Space press that begins during setup without intercepting Tab", async () => {
+    const cb = buildCallButton();
+    const transition = watchCall(cb);
+    const button = await cb.createButton(container);
+    const keydown = (key: string) => button.dispatchEvent(
+      new window.KeyboardEvent("keydown", { key, cancelable: true })
+    );
+    transition("callStarting");
+    expect(keydown(" ")).toBe(false);
+    expect(keydown("Tab")).toBe(true);
+    transition("listening");
+    expect(keydown(" ")).toBe(true);
+  });
+
   it("keeps a replacement handset inert while the same call connects", async () => {
     const cb = buildCallButton();
     const transition = watchCall(cb);
