@@ -517,9 +517,6 @@ export class UniversalDictationModule {
     // Get current machine state to preserve it
     const currentState = machine.getSnapshot();
     
-    // Update the target element in the machine - need to update the module-level variable
-    // Since the machine uses a module-level targetInputElement, we need to update that
-    // by sending an event that updates the target
     machine.send({ 
       type: "saypi:switchTarget", 
       targetElement: newTarget.element 

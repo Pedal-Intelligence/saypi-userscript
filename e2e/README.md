@@ -340,3 +340,10 @@ read-only before the local server answers. The button should disappear and the
 original value should survive. Unlocking restores one button. Also try locking
 a fieldset or changing an input from text to password. Use synthetic values for
 these checks. No account or real form submission is needed.
+
+For #178, select a single formatted word inside a paragraph and dictate a
+replacement. Check the surrounding marks, the caret and a second phrase.
+Verify the document model as well as visible text in ProseMirror. Replacing
+the draft before a reply arrives must leave the new draft alone. This
+case exercises selections inside one text node. Selections across marks or
+paragraphs need separate coverage.

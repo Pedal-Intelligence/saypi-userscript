@@ -506,7 +506,10 @@ function handleRefinementComplete(
     (before) => smartJoinTwoTexts(before, combinedRefinement)
   );
 
-  setTextInTarget(finalText, targetElement, caretOffset, caretRange);
+  if (!setTextInTarget(finalText, targetElement, caretOffset, caretRange)) {
+    retireTarget(context, targetElement);
+    return;
+  }
 
   // Update accumulated text if this is the current target
   if (targetElement === context.targetElement) {
@@ -768,32 +771,11 @@ function uploadAudioSegment(
 
 const mergeService = new TranscriptMergeService();
 
-let targetInputElement: HTMLElement | null = null;
-
-// Helper function to get the target element
-function getTargetElement(): HTMLElement | null {
-  return targetInputElement;
-}
-
-// Text insertion strategies are now imported from the shared module
-// Use TextInsertionManager for consistent text insertion across the app
-
-// Create a singleton instance of the text insertion manager
 const textInsertionManager = TextInsertionManager.getInstance();
 
-// Helper function to set text in a specific target element
-function setTextInTarget(text: string, targetElement: HTMLElement, caretOffset?: number, caretRange?: CaretRange) {
-  const target = targetElement || getTargetElement();
-  if (!target || !canDictateInto(target)) return;
-
-  // Helper to emit our content-updated event consistently
-  const emitContentUpdated = (content: string) => {
-    EventBus.emit("dictation:contentUpdated", {
-      targetElement: target,
-      content,
-      source: "dictation",
-    });
-  };
+// A delayed result belongs to the field that recorded it, even after focus moves.
+function setTextInTarget(text: string, target: HTMLElement, caretOffset?: number, caretRange?: CaretRange) {
+  if (!canDictateInto(target)) return false;
 
   // Mark this element as being updated programmatically by dictation.
   // Input listeners can use this to avoid treating these changes as manual edits.
@@ -805,7 +787,7 @@ function setTextInTarget(text: string, targetElement: HTMLElement, caretOffset?:
 
   try {
     if (caretRange?.replaceRun) {
-      if (!caretRange.replaceRun(text)) return;
+      if (!caretRange.replaceRun(text)) return false;
     } else if (!textInsertionManager.insertText(target, text, true, caretOffset)) {
       // Last resort for editors with no strategy.
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
@@ -817,7 +799,8 @@ function setTextInTarget(text: string, targetElement: HTMLElement, caretOffset?:
         target.textContent = text;
       }
     }
-    emitContentUpdated(text);
+    EventBus.emit("dictation:contentUpdated", { targetElement: target, content: text, source: "dictation" });
+    return true;
   } finally {
     setTimeout(() => {
       delete (target as any).__dictationUpdateInProgress;
@@ -1233,7 +1216,10 @@ export const machine = setup({
             `Merged text for target ${targetId}: ${finalText}`
           );
 
-          setTextInTarget(finalText, originatingTarget, caretOffset, caretRange);
+          if (!setTextInTarget(finalText, originatingTarget, caretOffset, caretRange)) {
+            retireTarget(context, originatingTarget);
+            return;
+          }
 
           // Finally, handle server-side merging if present, after those sequences have been referenced in composing the final text
           if (mergedSequences.length > 0) {
@@ -1307,10 +1293,6 @@ export const machine = setup({
 
       switchTargetElement: ({ context, event }: ActionArgs) => {
         const switchEvent = event as { type: string; targetElement: HTMLElement };
-        // Update the module-level targetInputElement to point to the new target
-        targetInputElement = switchEvent.targetElement;
-
-        // Also update the context for consistency
         context.targetElement = switchEvent.targetElement;
 
         // Capture the pre-existing text in the new target element
@@ -2153,8 +2135,9 @@ export const machine = setup({
 });
 
 
-export function createDictationMachine(targetElement?: HTMLElement) {
-  targetInputElement = targetElement || null;
+// Older callers also pass the field here. Each actor receives its own target
+// through startDictation, so there is no shared mutable "last field".
+export function createDictationMachine(_targetElement?: HTMLElement) {
   return machine;
 }
 

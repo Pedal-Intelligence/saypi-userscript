@@ -21,6 +21,7 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
   const after = initialText.slice(end);
   const textNode = node as Text;
   let previous = initialText;
+  let previousRun = textNode.data;
   let count = end - start;
   const offset = range.startOffset;
 
@@ -29,13 +30,14 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
     replaceRun(text: string): boolean {
       // The host may have moved on to another draft while STT was pending.
       // Never fall back to replacing the entire editor for a stale selection.
-      if (!target.contains(textNode) || target.textContent !== previous ||
+      if (!target.contains(textNode) || textNode.data !== previousRun || target.textContent !== previous ||
           textNode.parentElement?.closest('[contenteditable="false"]') ||
           !text.startsWith(before) || !text.endsWith(after)) return false;
       const replacement = text.slice(start, text.length - after.length);
       textNode.replaceData(offset, count, replacement);
       count = replacement.length;
       previous = text;
+      previousRun = textNode.data;
       const active = doc.getSelection();
       if (active && target.contains(active.anchorNode)) active.collapse(textNode, offset + count);
       target.dispatchEvent(new Event("input", { bubbles: true }));
