@@ -96,3 +96,38 @@ test("switching fields moves speech feedback with the microphone", async ({ page
   await expect(fields.last()).toHaveAttribute("placeholder", "To");
   await expect(fields.first()).toHaveAttribute("placeholder", "From");
 });
+
+for (const change of ["inner scroll", "layout shift"] as const) {
+  test(`the mic follows the field during ${change}`, async ({ page }) => {
+    await page.evaluate(() => {
+      const panel = document.createElement("section");
+      panel.style.cssText = "height:200px;overflow:auto;width:480px";
+      panel.innerHTML = '<div style="height:100px"></div><input style="width:380px;height:40px"><div style="height:250px"></div>';
+      document.body.prepend(panel);
+    });
+    const field = page.locator("section input");
+    await field.focus();
+    const mic = page.locator(".saypi-dictation-button:visible");
+    await expect(mic).toHaveCount(1);
+    const distance = () => field.evaluate(el => {
+      const input = el.getBoundingClientRect();
+      const button = [...document.querySelectorAll(".saypi-dictation-button")].find(b => b.getClientRects().length)!;
+      const rect = button.getBoundingClientRect();
+      return Math.abs((rect.top + rect.bottom - input.top - input.bottom) / 2);
+    });
+    await expect.poll(distance).toBeLessThan(1);
+    await page.locator("section").evaluate((el, change) => {
+      if (change === "inner scroll") el.scrollTop = 70;
+      else (el.firstElementChild as HTMLElement).style.height = "12px";
+    }, change);
+    await expect.poll(distance, { timeout: 1500 }).toBeLessThan(1);
+    await mic.click({ trial: true, timeout: 2000 });
+    await page.locator("section").evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect(mic).toHaveCount(0, { timeout: 1500 });
+    await page.locator("section").evaluate(el => { el.scrollTop = 0; });
+    await expect(mic).toHaveCount(1, { timeout: 1500 });
+    await expect.poll(distance).toBeLessThan(1);
+    await field.evaluate(el => el.remove());
+    await expect(mic).toHaveCount(0);
+  });
+}

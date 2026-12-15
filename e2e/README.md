@@ -367,3 +367,8 @@ When checking plain editable fields, repeat the word replacement with
 `contenteditable`, `contenteditable="true"` and `contenteditable="plaintext-only"`.
 Each host should offer exactly one button. Setting the attribute to
 `false` should remove it, including on an already focused editor.
+
+For dictation in a scrolling form, focus an input and scroll only the panel,
+then move the field without changing its size. The microphone should follow
+without refocusing. Check that it hides when scrolled out of view, returns
+with the field, and disappears when the field is removed.
