@@ -1,3 +1,5 @@
+import { subscribeFocusLevel } from "../vad/focusLevel";
+
 class GlowHelper {
 
     constructor() {
@@ -74,23 +76,59 @@ class GlowHelper {
   }
   
   
-  class GlowColorUpdater {
-  
-      constructor() {
-          this.glowHelper = new GlowHelper();
-          this.callButton = null;
+export class GlowColorUpdater {
+  // Pi uses loudness from the same rate-limited meter as Focus. Other
+  // hosts retain the original speech-probability glow.
+  setSpeaking(speaking) {
+    if (!speaking) {
+      this.stopMeter?.();
+      this.stopMeter = undefined;
+      return;
+    }
+    if (this.stopMeter || !document.body.classList.contains("pi")) return;
+
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    let unsubscribe;
+    const stop = () => {
+      unsubscribe?.();
+      unsubscribe = undefined;
+      this.updateGlowColor(0);
+    };
+    const sync = () => {
+      if (motion.matches || document.hidden || document.documentElement.classList.contains("immersive-view")) {
+        stop();
+      } else {
+        unsubscribe ??= subscribeFocusLevel(level => this.updateGlowColor(level));
       }
-  
-      updateGlowColor(probabilityOfSpeech) {
-        if (!this.callButton) {
-            this.callButton = document.getElementById("saypi-callButton");
-        }
-        
-        if (this.callButton) {
-            const color = this.glowHelper.interpolateColor(probabilityOfSpeech);
-            this.callButton.style.setProperty("--glow-color", color);
-        }
-      }
+    };
+    const mode = new MutationObserver(sync);
+    mode.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    this.stopMeter = () => {
+      mode.disconnect();
+      motion.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+      stop();
+    };
+    motion.addEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+    sync();
   }
-  
-  export { GlowColorUpdater };
+
+  updateGlowColor(level) {
+    if (!this.callButton?.isConnected) {
+      this.callButton = document.getElementById("saypi-callButton");
+      this.lastLevel = undefined;
+    }
+    if (!this.callButton) return;
+
+    if (document.body.classList.contains("pi")) {
+      const step = Math.round(level * 32) / 32;
+      if (step === this.lastLevel) return;
+      this.lastLevel = step;
+      this.callButton.style.setProperty("--saypi-speech", String(step));
+    } else {
+      this.glowHelper ??= new GlowHelper();
+      this.callButton.style.setProperty("--glow-color", this.glowHelper.interpolateColor(level));
+    }
+  }
+}

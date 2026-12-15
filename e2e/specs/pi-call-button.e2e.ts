@@ -127,3 +127,39 @@ test("Pi active call button keeps its visible grey disc even while disabled (rea
     `active call disc must be the intended grey #776d6d, got "${fill}" (cream = invisible on pi's composer)`
   ).toBe("rgb(119, 109, 109)");
 });
+
+test("Pi listening ribbon follows speech without resizing the handset or duplicating Focus", async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto("https://pi.ai/talk");
+  const button = page.locator("#saypi-callButton");
+  await expect(button).toBeVisible();
+  const before = await button.boundingBox();
+  await button.evaluate(b => b.classList.add("active", "glow"));
+  await expect(button).toHaveCSS("box-shadow", "none");
+  const ribbon = () => button.evaluate(b => {
+    const s = getComputedStyle(b, "::before");
+    return [s.content, s.pointerEvents, s.animationName, s.animationDuration, s.scale];
+  });
+  const quiet = await ribbon();
+  expect(quiet[0]).toBe('""');
+  expect(quiet[1]).toBe("none");
+  expect(quiet[2]).not.toBe("none");
+  await button.evaluate(b => b.style.setProperty("--saypi-speech", "1"));
+  await expect.poll(async () => (await ribbon())[4]).not.toBe(quiet[4]);
+  expect(await button.boundingBox()).toEqual(before);
+  await button.evaluate(b => {
+    b.classList.replace("glow", "glow-fade-out");
+    b.style.animationDuration = "3.5s";
+  });
+  expect((await ribbon())[3]).toBe("3.5s");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect((await ribbon())[2]).toBe("none");
+  await button.evaluate(b => b.classList.replace("glow-fade-out", "glow"));
+  expect((await ribbon())[2]).toBe("none");
+  await page.evaluate(() => document.documentElement.classList.add("immersive-view"));
+  expect((await ribbon())[0]).toBe("none");
+  await page.evaluate(() => document.documentElement.classList.remove("immersive-view"));
+  await button.evaluate(b => b.classList.remove("active", "glow"));
+  expect((await ribbon())[0]).toBe("none");
+  await page.close();
+});

@@ -51,6 +51,9 @@ export class CallButton {
       });
        // Listen for state machine changes that affect the button visually
        this.sayPiActor.subscribe((state: any) => {
+        this.glowColorUpdater.setSpeaking(
+          state.matches('listening.recording.userSpeaking') || state.matches('responding.userInterrupting')
+        );
         if (!this.element) return;
 
         // Glow management based on state
@@ -309,6 +312,7 @@ export class CallButton {
 
      // --- Glow Handling ---
     handleAudioFrame(probabilities: { isSpeech: number; notSpeech: number }) {
+       if (document.body.classList.contains("pi")) return;
        if (this.callIsActive) { // Only glow if call is active
            this.glowColorUpdater.updateGlowColor(probabilities.isSpeech);
        } else {
