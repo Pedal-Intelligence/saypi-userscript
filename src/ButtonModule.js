@@ -101,7 +101,13 @@ class ButtonModule {
   }
 
   simulateFormSubmit() {
-    // First try the standard SayPi submit button (for Pi.ai and other chatbots)
+    // ChatGPT reuses its action slot for Send, Voice and Stop. Even an
+    // element previously marked as Send needs a fresh check at click time.
+    if (this.chatbot?.getID?.() === "chatgpt") {
+      if (this.chatbot.simulateFormSubmit()) this.submissionsWithoutAnError++;
+      return;
+    }
+
     const submitButton = document.getElementById("saypi-submitButton");
 
     if (submitButton) {

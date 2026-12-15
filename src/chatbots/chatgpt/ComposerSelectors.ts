@@ -3,13 +3,14 @@
  * These avoid importing heavy chatbot classes to keep tests simple and prevent cycles.
  */
 
+const unified = 'form[data-type="unified-composer"]';
+const current = 'form:is([data-chatgpt-composer], [data-thread-find-composer="true"])';
+const composer = `${unified}, ${current}`;
+const trailing = '[data-composer-trailing-controls="true"]';
+
 export function findComposerForm(searchRoot: Element | Document): HTMLFormElement | null {
-  const root = (searchRoot as Document) || (searchRoot.ownerDocument as Document) || document;
-  return (
-    (searchRoot instanceof Element && (searchRoot.closest('form[data-type="unified-composer"]') as HTMLFormElement)) ||
-    (searchRoot.querySelector?.('form[data-type="unified-composer"]') as HTMLFormElement) ||
-    (root.querySelector('form[data-type="unified-composer"]') as HTMLFormElement)
-  );
+  return (searchRoot instanceof Element && searchRoot.closest<HTMLFormElement>(composer))
+    || searchRoot.querySelector<HTMLFormElement>(composer);
 }
 
 export function findPromptInputInComposer(searchRoot: Element | Document): HTMLElement | null {
@@ -34,6 +35,7 @@ export function findControlsContainerInComposer(searchRoot: Element | Document):
   const composerForm = findComposerForm(searchRoot);
   const scopedRoot: Element | Document = (composerForm as Element) || searchRoot || document;
   const controls =
+    scopedRoot.querySelector<HTMLElement>(trailing) ||
     (scopedRoot.querySelector?.('[grid-area="trailing"] .ms-auto') as HTMLElement | null) ||
     (scopedRoot.querySelector?.('[grid-area="trailing"]') as HTMLElement | null) ||
     (scopedRoot.querySelector?.('.ms-auto') as HTMLElement | null);
@@ -44,12 +46,54 @@ export function findControlsContainerInComposer(searchRoot: Element | Document):
   return anyButton?.parentElement || null;
 }
 
+// Temporary Chat has no test id. Only accept an exact Send label in its
+// trailing submit slot. Unknown translations stay available for manual send.
+const localizedSend = [
+  "Enviar", "Envoyer", "Senden", "Invia", "Verzenden", "Wyślij", "Skicka",
+  "Lähetä", "Gönder", "Odeslat", "Trimite", "Αποστολή", "Отправить", "Надіслати",
+  "送信", "发送", "傳送", "보내기", "إرسال", "שליחה", "Gửi", "Kirim", "ส่ง", "भेजें",
+];
+const sendLabels = ["Send", "Send message", "Send prompt"];
+const names = new Set([...localizedSend, ...sendLabels].map(name => name.toLowerCase()));
+
+// Bootstrap uses this frequently to position the call button. Keep it
+// small and never decorate the old speech container or Send feedback.
+const sendSelector = [`${unified} button`, `${current} ${trailing} button[type="submit"]`].flatMap(button => [
+  `${button}[data-testid="send-button"]`,
+  ...sendLabels.flatMap(label => [
+    `${button}:not([data-testid])[aria-label="${label}" i]`,
+    `${button}:not([data-testid]):not([aria-label])[title="${label}" i]`,
+  ]),
+]).join(", ");
+
 export function getScopedSubmitSelector(): string {
-  return [
-    'form[data-type="unified-composer"] button[type="submit"]',
-    'form[data-type="unified-composer"] [data-testid="send-button"]',
-    'form[data-type="unified-composer"] button[aria-label*="Send" i]',
-    'form[data-type="unified-composer"] button[title*="Send" i]',
-    'form[data-type="unified-composer"] div[data-testid="composer-speech-button-container"]',
-  ].join(', ');
+  return sendSelector;
+}
+
+function available(element: HTMLElement): boolean {
+  if (element.closest('[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]')) return false;
+  if (element.checkVisibility) return element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") return false;
+  }
+  return true;
+}
+
+export function findSendButton(prompt: HTMLElement | null): HTMLButtonElement | null {
+  const form = prompt?.closest<HTMLFormElement>(composer);
+  if (!form || !prompt?.matches('.ProseMirror[contenteditable="true"]') || !available(prompt)) return null;
+
+  // The newer form can have a separate Send action outside the trailing
+  // controls. Older unified forms also used type=button for the real Send.
+  const selector = form.matches(current) ? `${trailing} button[type="submit"]` : "button";
+  const candidates = Array.from(form.querySelectorAll<HTMLButtonElement>(selector))
+    .filter(button => {
+      if (button.form !== form || button.type === "reset" || button.matches(":disabled")) return false;
+      if (button.hasAttribute("data-testid") && button.dataset.testid !== "send-button") return false;
+      const label = (button.getAttribute("aria-label") || button.title || button.textContent || "").trim();
+      if (label ? !names.has(label.toLowerCase()) : button.dataset.testid !== "send-button") return false;
+      return available(button) && getComputedStyle(button).pointerEvents !== "none";
+    });
+  return candidates.length === 1 ? candidates[0] : null;
 }
