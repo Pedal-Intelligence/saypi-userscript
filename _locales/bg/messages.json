@@ -331,6 +331,14 @@
     "description": "Label for the checkbox to enable/disable automatic prompt submission.",
     "message": "Автоматично изпращане"
   },
+  "callDraftPresent": {
+    "description": "Shown when an unsent draft prevents a hands-free call from starting.",
+    "message": "Изпратете или изтрийте черновата си, преди да започнете разговор."
+  },
+  "callDraftPreserved": {
+    "description": "Shown when a hands-free call ends to keep the user's unsent draft in the message box.",
+    "message": "Разговорът приключи. Черновата ви е още тук."
+  },
   "callError": {
     "description": "The tooltip to display on the call button when a non-fatal error occurs.",
     "message": "Срещнахме нефатална грешка. Не се притеснявайте, все още ви слушаме."

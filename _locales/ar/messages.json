@@ -331,6 +331,14 @@
     "description": "Label for the checkbox to enable/disable automatic prompt submission.",
     "message": "الإرسال التلقائي"
   },
+  "callDraftPresent": {
+    "description": "Shown when an unsent draft prevents a hands-free call from starting.",
+    "message": "أرسل مسودتك أو امسحها قبل بدء المكالمة."
+  },
+  "callDraftPreserved": {
+    "description": "Shown when a hands-free call ends to keep the user's unsent draft in the message box.",
+    "message": "انتهت المكالمة. مسودتك لا تزال هنا."
+  },
   "callError": {
     "description": "The tooltip to display on the call button when a non-fatal error occurs.",
     "message": "تم مواجهة خطأ غير قاتل. لا تقلق، نحن ما زلنا نستمع."

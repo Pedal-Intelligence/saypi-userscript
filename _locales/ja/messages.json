@@ -331,6 +331,14 @@
     "description": "Label for the checkbox to enable/disable automatic prompt submission.",
     "message": "自動送信"
   },
+  "callDraftPresent": {
+    "description": "Shown when an unsent draft prevents a hands-free call from starting.",
+    "message": "通話を始める前に、下書きを送信するか削除してください。"
+  },
+  "callDraftPreserved": {
+    "description": "Shown when a hands-free call ends to keep the user's unsent draft in the message box.",
+    "message": "通話が終了しました。下書きはそのまま残っています。"
+  },
   "callError": {
     "description": "The tooltip to display on the call button when a non-fatal error occurs.",
     "message": "致命的でないエラーが発生しました。心配しないで、まだ聞いています。"

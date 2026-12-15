@@ -331,6 +331,14 @@
     "description": "Label for the checkbox to enable/disable automatic prompt submission.",
     "message": "स्वत: सबमिट"
   },
+  "callDraftPresent": {
+    "description": "Shown when an unsent draft prevents a hands-free call from starting.",
+    "message": "कॉल शुरू करने से पहले अपना ड्राफ़्ट भेजें या मिटाएँ।"
+  },
+  "callDraftPreserved": {
+    "description": "Shown when a hands-free call ends to keep the user's unsent draft in the message box.",
+    "message": "कॉल खत्म हो गई। आपका ड्राफ़्ट अभी भी यहीं है।"
+  },
   "callError": {
     "description": "The tooltip to display on the call button when a non-fatal error occurs.",
     "message": "गैर-घातक त्रुटि का सामना किया गया। घबराएं नहीं, हम अभी भी सुन रहे हैं।"

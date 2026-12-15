@@ -331,6 +331,14 @@
     "description": "Label for the checkbox to enable/disable automatic prompt submission.",
     "message": "Otomatik gönder"
   },
+  "callDraftPresent": {
+    "description": "Shown when an unsent draft prevents a hands-free call from starting.",
+    "message": "Arama başlatmadan önce taslağınızı gönderin veya silin."
+  },
+  "callDraftPreserved": {
+    "description": "Shown when a hands-free call ends to keep the user's unsent draft in the message box.",
+    "message": "Arama sona erdi. Taslağınız hâlâ burada."
+  },
   "callError": {
     "description": "The tooltip to display on the call button when a non-fatal error occurs.",
     "message": "Ölümcül olmayan bir hata ile karşılaşıldı. Panik yapmayın, hala dinliyoruz."

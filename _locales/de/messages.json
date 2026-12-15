@@ -463,6 +463,14 @@
     "description": "Label for the checkbox to enable/disable automatic prompt submission.",
     "message": "Automatisch senden"
   },
+  "callDraftPresent": {
+    "description": "Shown when an unsent draft prevents a hands-free call from starting.",
+    "message": "Senden oder löschen Sie Ihren Entwurf, bevor Sie einen Anruf starten."
+  },
+  "callDraftPreserved": {
+    "description": "Shown when a hands-free call ends to keep the user's unsent draft in the message box.",
+    "message": "Anruf beendet. Ihr Entwurf ist noch da."
+  },
   "callError": {
     "description": "The tooltip to display on the call button when a non-fatal error occurs.",
     "message": "Nicht schwerwiegender Fehler aufgetreten. Keine Panik, wir hören weiterhin zu."

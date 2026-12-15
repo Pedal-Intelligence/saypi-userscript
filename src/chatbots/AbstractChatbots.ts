@@ -155,15 +155,15 @@ export abstract class AbstractChatbot implements Chatbot {
      * @param transcript The prompt to be displayed in the prompt textarea
      */
     setDraft(transcript: string): void {
-      this.preferences.getAutoSubmit().then((autoSubmit) => {
-        if (autoSubmit) {
-          this.setPlaceholderText(`${transcript}`);
-        } else {
-          this.setPlaceholderText("");
-          this.clear();
-          this.typeText(`${transcript} `, false);
-        }
-      });
+      // Use the same preference snapshot as the conversation machine. Manual
+      // mode must commit the entire draft before returning, so no later
+      // preference callback or typing frame can overwrite a correction.
+      if (this.preferences.getCachedAutoSubmit()) {
+        this.setPlaceholderText(transcript);
+      } else {
+        this.setPlaceholderText("");
+        this.setText(`${transcript} `);
+      }
     }
 
     /**

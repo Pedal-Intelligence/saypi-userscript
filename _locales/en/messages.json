@@ -343,6 +343,14 @@
     "message": "Tap to interrupt",
     "description": "The tooltip to display on the call button when a call is in progress and manual interruption is possible."
   },
+  "callDraftPresent": {
+    "message": "Send or clear your draft before starting a call.",
+    "description": "Shown when an unsent draft prevents a hands-free call from starting."
+  },
+  "callDraftPreserved": {
+    "message": "Call ended. Your draft is still here.",
+    "description": "Shown when a hands-free call ends to keep the user's unsent draft in the message box."
+  },
   "callStarting": {
     "message": "Connecting...",
     "description": "The text to display on the call button's tooltip and in the prompt area when a call is starting."
