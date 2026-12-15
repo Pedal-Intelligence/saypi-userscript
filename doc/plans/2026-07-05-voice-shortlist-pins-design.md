@@ -36,7 +36,10 @@ ships sensible default pins, the user overrides at will.
 > Update (2026-12-15, #721). Only Claude adopts a recommendation automatically.
 > Pi keeps its own voice until the user applies another one, even if an earlier
 > install left Pi pending. A preview never changes the saved voice.
-> Existing saved choices remain in place.
+> The one exception for existing choices is #723. On the first upgrade, both
+> Paola editions on Pi return to native playback. Earlier versions recorded
+> no distinction between automatic and deliberate choices. Choosing Paola
+> again sticks. Claude choices and pins are unaffected.
 
 - **Marin** (OpenAI, standard-def, female) becomes the default for users who have
   **not chosen** a voice — new installs / first-TTS-activation. SD-not-HD is
