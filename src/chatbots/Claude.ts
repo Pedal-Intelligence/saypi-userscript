@@ -1,4 +1,5 @@
 import { AssistantResponse, UserMessage } from "../dom/MessageElements";
+import EventBus from "../events/EventBus";
 import { Observation } from "../dom/Observation";
 import { UserPreferenceModule } from "../prefs/PreferenceModule";
 import { VoiceSelector } from "../tts/VoiceMenu";
@@ -7,6 +8,60 @@ import { UserPrompt, SidebarConfig } from "./Chatbot";
 import { ClaudeVoiceMenu } from "./ClaudeVoiceMenu";
 import { ClaudeResponse } from "./claude/ClaudeResponse";
 import { dispatchSubmitWhenIdle, isClaudeGenerating } from "./claude/submitGate";
+
+// The prompt writer and the submit listener use different chatbot instances.
+// A single pending turn per document keeps a second final transcript from
+// reviving an earlier animation, preference lookup or deferred Enter (#751).
+let cancelPendingSubmit: (() => void) | undefined;
+
+function guardClaudeSubmit(composer: HTMLElement, preferences: UserPreferenceModule) {
+  cancelPendingSubmit?.();
+  const path = location.pathname;
+  // ProseMirror may wrap the plain transcript in a paragraph before the
+  // next frame. Match its text and cancel on input even if an edit is undone.
+  let draft = composer.textContent;
+  const controller = new AbortController();
+  const { signal } = controller;
+  const cancel = () => {
+    if (signal.aborted) return;
+    controller.abort();
+    EventBus.off("session:ended", cancel);
+    EventBus.off("session:started", cancel);
+    EventBus.off("userPreferenceChanged", onPreferenceChange);
+    cancelPendingSubmit = undefined;
+  };
+  const onPreferenceChange = (change: { autoSubmit?: boolean }) => {
+    if (change.autoSubmit === false) cancel();
+  };
+  cancelPendingSubmit = cancel;
+  EventBus.on("session:ended", cancel);
+  EventBus.on("session:started", cancel);
+  EventBus.on("userPreferenceChanged", onPreferenceChange);
+  window.addEventListener("pagehide", cancel, { signal });
+  window.addEventListener("popstate", cancel, { signal });
+  composer.addEventListener("input", cancel, { signal, capture: true });
+  composer.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") cancel();
+  }, { signal, capture: true });
+
+  return {
+    signal,
+    cancel,
+    recordDraft() {
+      draft = composer.textContent;
+    },
+    isCurrent() {
+      // A route change or programmatic edit need not emit an input event.
+      if (
+        location.pathname !== path ||
+        document.getElementById("saypi-prompt") !== composer ||
+        composer.textContent !== draft ||
+        !preferences.getCachedAutoSubmit()
+      ) cancel();
+      return !signal.aborted;
+    },
+  };
+}
 
 class ClaudeChatbot extends AbstractChatbot {
   private promptCache: Map<HTMLElement, ClaudePrompt> = new Map();
@@ -200,30 +255,44 @@ class ClaudeChatbot extends AbstractChatbot {
   }
 
   simulateFormSubmit(): boolean {
-    // Claude.ai uses the standard SayPi submit button, so fallback to keyboard events
-    const promptComposer = document.getElementById("saypi-prompt");
-    if (!promptComposer) {
-      console.error(
-        "Cannot submit prompt for Claude: No prompt composer found."
-      );
+    cancelPendingSubmit?.();
+    const composer = document.getElementById("saypi-prompt");
+    if (!composer) {
+      console.error("Cannot submit prompt for Claude: No prompt composer found.");
       return false;
     }
 
-    // Defer the Enter until Claude finishes any in-flight response. Dispatching
-    // it while the send control is in stop/streaming mode drops it silently and
-    // strands the transcript in the composer (issue #488). When idle — the
-    // common case — this dispatches synchronously with no delay.
+    const submit = () => {
+      const enterEvent = new KeyboardEvent("keydown", {
+        bubbles: true,
+        key: "Enter",
+        keyCode: 13,
+        which: 13,
+      });
+      composer.dispatchEvent(enterEvent);
+      console.debug("Dispatched Enter keydown event to Claude at", Date.now());
+    };
+    if (!isClaudeGenerating()) {
+      submit();
+      return true;
+    }
+
+    // Claude ignores Enter during generation (#488). The original turn's
+    // typing and preference checks have finished. Keep guarding the draft
+    // through every delayed poll, including the 30s best-effort attempt.
+    const pending = guardClaudeSubmit(composer, this.preferences);
+    let timer: number;
+    pending.signal.addEventListener("abort", () => window.clearTimeout(timer));
     dispatchSubmitWhenIdle({
-      isGenerating: () => isClaudeGenerating(),
+      isGenerating: isClaudeGenerating,
+      schedule: (poll, ms) => {
+        timer = window.setTimeout(() => {
+          if (pending.isCurrent()) poll();
+        }, ms);
+      },
       submit: () => {
-        const enterEvent = new KeyboardEvent("keydown", {
-          bubbles: true,
-          key: "Enter",
-          keyCode: 13,
-          which: 13,
-        });
-        promptComposer.dispatchEvent(enterEvent);
-        console.debug("Dispatched Enter keydown event to Claude at", Date.now());
+        pending.cancel();
+        submit();
       },
     });
     return true;
@@ -335,6 +404,10 @@ export function findAndDecorateCustomPlaceholderElement(
 }
 
 class ClaudePrompt extends AbstractUserPrompt {
+  protected beginSubmission() {
+    return guardClaudeSubmit(this.element, this.preferences);
+  }
+
   private placeholderInitialized = false;
   private promptElement: HTMLDivElement;
   private placeholderManager!: PlaceholderManager;

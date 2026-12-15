@@ -58,6 +58,18 @@ Cloudflare checkbox) → in that window enable **Developer mode** + **Load unpac
 must say **VERDICT: usable** before `verify`. Full guide:
 `doc/layer4-cdp-real-host-loop.md`.
 
+## Check delayed sends on Claude (#751)
+
+Use a local Claude composer with automatic sending enabled. Keep the previous
+reply marked `data-is-streaming="true"` while a synthetic turn lands in the
+editor. Watch the editor's Enter events. After you hang up, replace that draft
+and finish the previous reply. The replacement should remain unsent. Repeat
+without hanging up or editing. This time the original turn should send exactly
+once, even if ProseMirror wraps the transcript in a paragraph while it waits.
+
+The offline regression tests in `test/chatbots/ClaudeDeferredSubmit.spec.ts`
+also cover changing conversations, replacing the editor and restarting a call.
+
 ## Known limitations (#364)
 
 - **One synthetic utterance per call.** The synthetic audio source is one-shot — the
