@@ -51,11 +51,20 @@ export class CallButton {
       });
        // Listen for state machine changes that affect the button visually
        this.sayPiActor.subscribe((state: any) => {
+        this.glowColorUpdater.setSpeaking(
+          state.matches('listening.recording.userSpeaking') || state.matches('responding.userInterrupting')
+        );
         if (!this.element) return;
 
         // Glow management based on state
         if (state.matches('listening') || (state.matches('responding.piSpeaking') && this.userPreferences.getCachedAllowInterruptions() && state.context.lastState === 'listening') || state.matches('responding.userInterrupting')) {
-            AnimationModule.startAnimation("glow");
+            // The submission timer starts its fade before this snapshot arrives.
+            // Restarting the listening animation would erase it in the same frame.
+            const countingDown = this.element.classList.contains("glow-fade-out")
+              && document.body.classList.contains("pi")
+              && this.userPreferences.getCachedAutoSubmit()
+              && state.matches("listening.converting.accumulating");
+            if (!countingDown) AnimationModule.startAnimation("glow");
         } else {
             AnimationModule.stopAnimation("glow");
             if (!this.callIsActive) { // Ensure glow color is reset if call becomes fully inactive
@@ -309,6 +318,7 @@ export class CallButton {
 
      // --- Glow Handling ---
     handleAudioFrame(probabilities: { isSpeech: number; notSpeech: number }) {
+       if (document.body.classList.contains("pi")) return;
        if (this.callIsActive) { // Only glow if call is active
            this.glowColorUpdater.updateGlowColor(probabilities.isSpeech);
        } else {
