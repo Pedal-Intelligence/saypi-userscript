@@ -369,6 +369,15 @@ When checking plain editable fields, repeat the word replacement with
 Each host should offer exactly one button. Setting the attribute to
 `false` should remove it, including on an already focused editor.
 
+For #740, select just **Friday** in “Leave Friday at six.” in both a plain
+field and a formatted paragraph. Return `Saturday.` from the speech fixture.
+Expect “Leave Saturday at six.” with the caret after Saturday, including
+after a merged correction. Check that selecting Friday in “Leave Friday.”
+leaves one full stop and dictating a complete sentence keeps its punctuation.
+Repeat with “approx.” before “five minutes” and “Sept.” before a comma.
+Their periods belong to the abbreviations. Replacing the last word before
+a full stop with “U.S.” should leave just one period after S.
+
 For an inline selection, split Friday across bold and italic runs, then link
 another word later in the paragraph. Dictate a replacement in two phrases.
 Both phrases should stay at the selection and the link should still work.

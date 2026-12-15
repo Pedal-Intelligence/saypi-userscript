@@ -517,6 +517,78 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
+  it.each(["", "ProseMirror"])("leaves a replaced word inside a sentence after speech adds a full stop (%s)", (className) => {
+    const field = document.createElement("div");
+    field.contentEditable = "true";
+    field.tabIndex = 0;
+    field.className = className;
+    field.innerHTML = '<p>Leave <strong>Friday</strong> at <a href="#">six</a>.</p>';
+    document.body.append(field);
+    try {
+      const word = field.querySelector("strong")!.firstChild!;
+      const link = field.querySelector("a");
+      field.focus();
+      window.getSelection()!.setBaseAndExtent(word, 0, word, 6);
+      startOn(field);
+      transcribe(field, "Saturday.");
+      expect(field.textContent).toBe("Leave Saturday at six.");
+      expect(word.textContent).toBe("Saturday");
+      expect(window.getSelection()!.anchorOffset).toBe(8);
+      transcribe(field, "Sunday.", 2, [1]);
+      expect(field.textContent).toBe("Leave Sunday at six.");
+      expect(field.querySelector("a")).toBe(link);
+    } finally {
+      field.remove();
+    }
+  });
+
+  it.each([
+    ["Leave Friday at six.", "Friday", "Saturday.", "Leave Saturday at six."],
+    ["Leave Friday.", "Friday", "Saturday.", "Leave Saturday."],
+    ["Leave Friday, please.", "Friday", "Saturday.", "Leave Saturday, please."],
+    ["Leave Friday at six.", "Friday", "Saturday?", "Leave Saturday? at six."],
+    ["Leave Friday at six.", "Friday", "Saturday!", "Leave Saturday! at six."],
+    ["Friday at six.", "Friday", "Tomorrow.", "Tomorrow at six."],
+    ["Meet Doctor Jones.", "Doctor", "Dr.", "Meet Dr. Jones."],
+    ["Call Friday at six.", "Friday", "A.J.", "Call A.J. at six."],
+    ["Leave Friday. Stay here.", "Friday.", "Saturday.", "Leave Saturday. Stay here."],
+    ["Leave Friday", "Friday", "Saturday.", "Leave Saturday."],
+    ["Leave Friday at six.", "Friday", "Next Saturday.", "Leave Next Saturday. at six."],
+    ["Try Friday at six.", "Friday", "Étienne.", "Try Étienne at six."],
+    ["Try Friday at six.", "Friday", "Mrs.", "Try Mrs. at six."],
+    ["Allow approximately five minutes.", "approximately", "approx.", "Allow approx. five minutes."],
+    ["Visit in March for work.", "March", "Sept.", "Visit in Sept. for work."],
+    ["Visit in March, please.", "March", "Sept.", "Visit in Sept., please."],
+    ["Ask the office about it.", "office", "dept.", "Ask the dept. about it."],
+    ["They moved to the country.", "country", "U.S.", "They moved to the U.S."],
+    ["Meet Alex, please.", "Alex", "A.J.", "Meet A.J., please."],
+    ["Meet Alex at six.", "Alex", "Jordan.", "Meet Jordan at six."],
+    ["Meet Alex at six.", "Alex", "Alexandra.", "Meet Alexandra at six."],
+
+    ["Try Friday at six.", "Friday", "etc.", "Try etc. at six."],
+    ["Friday at six.", "Friday", "SAT.", "SAT. at six."],
+    ["Leave Friday. Stay here.", "Friday", "May.", "Leave May. Stay here."],
+    ["Leave Friday. Stay here.", "Friday", "Saturday.", "Leave Saturday. Stay here."],
+    ["Leave Friday. Stay here.", "Leave Friday.", "Wait.", "Wait. Stay here."],
+    ["Leave Friday at six.", "", "Saturday.", "Saturday. Leave Friday at six."],
+    ["Friday at six.", "Friday", "First. Second.", "First. Second. at six."],
+    ["Friday", "Friday", "Saturday.", "Saturday."],
+  ])("composes %s replacing %s with %s", (initial, word, spoken, expected) => {
+    const field = document.createElement("textarea");
+    field.value = initial;
+    const start = initial.indexOf(word);
+    field.setSelectionRange(start, start + word.length);
+    document.body.append(field);
+    try {
+      startOn(field);
+      transcribe(field, spoken);
+      expect(field.value).toBe(expected);
+      expect(field.selectionStart).toBe(expected.length - initial.length + start + word.length);
+    } finally {
+      field.remove();
+    }
+  });
+
   it('keeps punctuation adjoining a replaced formatted word', () => {
     const field = document.createElement('div');
     field.contentEditable = 'true';
