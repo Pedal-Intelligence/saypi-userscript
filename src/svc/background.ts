@@ -7,6 +7,7 @@ import { sendOnboardingHint, voiceGoalFromUrl } from "../auth/OnboardingHint";
 import { registerDevReloadHandler, DEV_FEED_SPEECH_MESSAGE } from "../dev/devReload";
 import { pickSyntheticSpeechClip } from "../offscreen/syntheticSpeechPool";
 import { maybeOpenFirstRunTab } from "../onboarding/firstRun";
+import { restorePiVoiceOnce } from "../onboarding/restorePiVoice";
 import { seedVoiceDefaultsOnFreshInstall } from "../onboarding/voiceDefaults";
 import { detectPermissionLoss, buildPermissionsUrl, MIC_GRANTED_FLAG } from "../permissions/permissionLossDetection";
 
@@ -406,6 +407,11 @@ function updateContextMenuTitle(tabId: number, isDictationActive: boolean) {
 
 // Context menu setup for dictation + first-run onboarding tab
 browser.runtime.onInstalled.addListener((details) => {
+  // Voice migration is independent of context menu support.
+  void restorePiVoiceOnce(details.reason, browser.storage.local).catch(() => {
+    console.warn("[SayPi] Could not restore Pi playback on update.");
+  });
+
   try {
     if (!browser.contextMenus || typeof browser.contextMenus.create !== 'function') return;
     const appName = getMessage("appName");
