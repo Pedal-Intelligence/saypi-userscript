@@ -88,7 +88,10 @@ export class ChatGPTMessageControls extends MessageControls {
       childList: true,
       subtree: true,
       characterData: message.element.matches(turnSelector),
-      attributeFilter: ['disabled', 'aria-disabled', 'data-disabled', 'aria-label', 'title', 'data-talvt-turn-state', 'data-message-complete'],
+      attributeFilter: [
+        'disabled', 'aria-disabled', 'data-disabled', 'aria-label', 'title',
+        'data-talvt-turn-state', 'data-message-complete', 'hidden', 'aria-hidden',
+      ],
     });
   }
 
@@ -136,11 +139,15 @@ export class ChatGPTMessageControls extends MessageControls {
   getReadAloudButton(): HTMLElement | null {
     const scope = this.getActionScope();
     if (!scope) return null;
+    // A dismissed menu can linger inside the toolbar. Its item shares
+    // the direct control's test ID but must pass the menu ownership checks.
+    const direct = (selector: string) => Array.from(scope.querySelectorAll<HTMLElement>(selector))
+      .find(item => !item.closest(`${MENU}, [role="menuitem"], [hidden], [aria-hidden="true" i]`));
     // The December layout has no test id. Match the label exactly so e.g.
     // "Replay animation" and "Stop reading aloud" cannot start playback.
-    return scope.querySelector<HTMLElement>(READ_ALOUD) ?? scope.querySelector(
+    return direct(READ_ALOUD) ?? direct(
       'button[aria-label="Read aloud" i], button[title="Read aloud" i], button[aria-label="Replay" i], button[title="Replay" i]'
-    );
+    ) ?? null;
   }
 
   getCopyButton(): HTMLButtonElement | null {

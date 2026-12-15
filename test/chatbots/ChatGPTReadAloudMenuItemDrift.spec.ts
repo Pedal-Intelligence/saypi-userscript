@@ -240,25 +240,29 @@ describe('ChatGPT auto Read Aloud — direct and overflow controls', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
+  async function waitForMoreActions() {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { section } = buildAssistantSection();
+    section.dataset.talvtTurnState = 'complete';
+    section.innerHTML = `
+      <div data-turn-response="answer"><div data-chatgpt-assistant-response>
+        <div data-response-body>Galway.</div>
+      </div></div>
+      <div class="turn-action-controls"><button aria-haspopup="menu" aria-label="More actions"></button></div>`;
+    const more = section.querySelector('button')!;
+    const open = vi.spyOn(more, 'click').mockImplementation(() => more.setAttribute('aria-expanded', 'true'));
+    const message = chatbot.getAssistantResponse(section, true, true);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(open).toHaveBeenCalledTimes(1);
+    return { more, message, open };
+  }
+
   it.each(['replace', 'append', 'hangup'])(
     'checks a late direct button during the More actions wait (%s)',
     async change => {
-      vi.useFakeTimers();
-      const chatbot = new ChatGPTChatbot();
-      EventBus.emit('session:started');
-      const { section } = buildAssistantSection();
-      section.dataset.talvtTurnState = 'complete';
-      section.innerHTML = `
-        <div data-turn-response="answer"><div data-chatgpt-assistant-response>
-          <div data-response-body>Galway.</div>
-        </div></div>
-        <div class="turn-action-controls"><button aria-haspopup="menu" aria-label="More actions"></button></div>`;
-      const more = section.querySelector('button')!;
-      const open = vi.spyOn(more, 'click');
-      const message = chatbot.getAssistantResponse(section, true, true);
-      await vi.advanceTimersByTimeAsync(20);
-      expect(open).toHaveBeenCalledTimes(1);
-
+      const { more, message, open } = await waitForMoreActions();
       const direct = document.createElement('button');
       direct.setAttribute('aria-label', 'Read aloud');
       const play = vi.spyOn(direct, 'click');
@@ -271,6 +275,50 @@ describe('ChatGPT auto Read Aloud — direct and overflow controls', () => {
       message.teardown();
     }
   );
+
+  it('ignores a dismissed inline menu and waits for a real direct button', async () => {
+    const { more, message, open } = await waitForMoreActions();
+    more.setAttribute('aria-expanded', 'false');
+    const stale = document.createElement('div');
+    stale.innerHTML = `
+      <div role="menu" hidden data-state="closed">
+        <div role="menuitem" data-testid="voice-play-turn-action-button">Read aloud</div>
+      </div>
+      <div role="menu"><button aria-label="Read aloud"></button></div>
+      <button role="menuitem" aria-label="Replay"></button>`;
+    const wrongClick = vi.fn();
+    stale.addEventListener('click', wrongClick);
+    more.after(stale);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(wrongClick).not.toHaveBeenCalled();
+
+    const direct = document.createElement('button');
+    direct.setAttribute('aria-label', 'Read aloud');
+    direct.dataset.state = 'closed'; // Radix tooltip, not a closed menu.
+    const play = vi.spyOn(direct, 'click');
+    stale.after(direct);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(wrongClick).not.toHaveBeenCalled();
+    message.teardown();
+  });
+
+  it.each(['hidden', 'aria-hidden'])('waits until a direct button loses its %s ancestor', async attribute => {
+    const { more, message } = await waitForMoreActions();
+    more.setAttribute('aria-expanded', 'false');
+    const wrapper = document.createElement('div');
+    wrapper.setAttribute(attribute, 'true');
+    wrapper.innerHTML = '<button aria-label="Read aloud"></button>';
+    const play = vi.spyOn(wrapper.querySelector('button')!, 'click');
+    more.after(wrapper);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(play).not.toHaveBeenCalled();
+    wrapper.removeAttribute(attribute);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(play).toHaveBeenCalledTimes(1);
+    message.teardown();
+  });
 
   it('uses the late direct button once and leaves an already open menu alone', async () => {
     vi.useFakeTimers();

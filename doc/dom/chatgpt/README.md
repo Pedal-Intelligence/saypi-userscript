@@ -55,7 +55,10 @@ the older section and article fixtures to check both layouts.
 The answer toolbar can show More actions before Read aloud. While waiting
 for the menu, check the current answer for a direct button even if the
 original trigger disappeared. Play that answer once and leave open menus
-alone. The timing tests in `test/chatbots/ChatGPTReadAloudMenuItemDrift.spec.ts`
+alone. A dismissed menu can leave its Read aloud item in the toolbar.
+Only use menu items through their own open menu. Wait for hidden buttons
+to become visible, and remember that a visible button can also have a
+closed tooltip. The timing tests in `test/chatbots/ChatGPTReadAloudMenuItemDrift.spec.ts`
 cover both button orders and hanging up during the wait.
 
 ## Usage
