@@ -202,6 +202,61 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
+  it.each(['', 'ProseMirror'])('replaces a formatted selection in place across updates (%s)', (className) => {
+    const field = document.createElement('div');
+    field.contentEditable = 'true';
+    field.className = className;
+    field.innerHTML = '<p>Leave <strong>Friday</strong> at <em>six.</em></p>';
+    document.body.append(field);
+    try {
+      const word = field.querySelector('strong')!.firstChild!;
+      const suffix = field.querySelector('em');
+      window.getSelection()!.setBaseAndExtent(word, 6, word, 0);
+      startOn(field);
+      transcribe(field, 'Saturday');
+      expect(field.innerHTML).toBe('<p>Leave <strong>Saturday</strong> at <em>six.</em></p>');
+      transcribe(field, 'morning', 2);
+      expect(field.querySelector('strong')?.textContent).toBe('Saturday morning');
+      expect(field.querySelector('em')).toBe(suffix);
+      expect(window.getSelection()!.anchorNode).toBe(word);
+      expect(window.getSelection()!.anchorOffset).toBe('Saturday morning'.length);
+    } finally {
+      field.remove();
+    }
+  });
+
+  it('inserts literal text at a caret inside a paragraph and keeps the suffix', () => {
+    const field = document.createElement('div');
+    field.contentEditable = 'true';
+    field.className = 'ProseMirror';
+    field.innerHTML = '<p>Meet at six.</p>';
+    document.body.append(field);
+    try {
+      window.getSelection()!.collapse(field.firstChild!.firstChild!, 5);
+      startOn(field);
+      transcribe(field, '<Sam>');
+      expect(field.innerHTML).toBe('<p>Meet &lt;Sam&gt; at six.</p>');
+    } finally {
+      field.remove();
+    }
+  });
+
+  it('does not replace a rich draft the editor changed while waiting for speech', () => {
+    const field = document.createElement('div');
+    field.contentEditable = 'true';
+    field.innerHTML = '<span>draft</span>';
+    document.body.append(field);
+    try {
+      window.getSelection()!.collapse(field.firstChild!.firstChild!, 2);
+      startOn(field);
+      field.innerHTML = '<em>another draft</em>';
+      transcribe(field, 'late');
+      expect(field.innerHTML).toBe('<em>another draft</em>');
+    } finally {
+      field.remove();
+    }
+  });
+
   it('leaves managed editors in charge of their selection', () => {
     const field = document.createElement('div');
     field.contentEditable = 'true';

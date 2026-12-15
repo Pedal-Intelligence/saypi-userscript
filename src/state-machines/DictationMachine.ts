@@ -10,8 +10,9 @@ import TranscriptionErrorManager from "../error-management/TranscriptionErrorMan
 import { TranscriptMergeService } from "../TranscriptMergeService";
 import { convertToWavBlob } from "../audio/AudioEncoder";
 import { persistAudioSegment } from "../audio/AudioSegmentPersistence";
-import { ContentEditableStrategy } from "../text-insertion/TextInsertionStrategy";
 import { canDictateInto } from "../text-insertion/dictationField";
+import { captureTextRun } from "../text-insertion/captureTextRun";
+import { ContentEditableStrategy, ProseMirrorEditorStrategy } from "../text-insertion/TextInsertionStrategy";
 import { TextInsertionManager } from "../text-insertion/TextInsertionManager";
 import { calculateDelay } from "../TimerModule";
 
@@ -110,6 +111,7 @@ interface AudioSegment {
  * had text selected; that range is replaced by the dictation.
  */
 interface CaretRange {
+  replaceRun?: (text: string) => boolean;
   start: number;
   end: number;
 }
@@ -200,7 +202,11 @@ function captureCaretRange(element?: HTMLElement): CaretRange | undefined {
   if (element?.contentEditable === "true") {
     const strategy = textInsertionManager.getStrategyForTarget(element);
     if (strategy instanceof ContentEditableStrategy) {
-      return strategy.captureSelection(element, getTextInTarget(element));
+      const initialText = getTextInTarget(element);
+      return strategy.captureSelection(element, initialText) ?? captureTextRun(element, initialText);
+    }
+    if (strategy instanceof ProseMirrorEditorStrategy) {
+      return captureTextRun(element, getTextInTarget(element));
     }
   }
   return undefined;
@@ -500,7 +506,7 @@ function handleRefinementComplete(
     (before) => smartJoinTwoTexts(before, combinedRefinement)
   );
 
-  setTextInTarget(finalText, targetElement, true, caretOffset); // Replace all content
+  setTextInTarget(finalText, targetElement, caretOffset, caretRange);
 
   // Update accumulated text if this is the current target
   if (targetElement === context.targetElement) {
@@ -776,7 +782,7 @@ function getTargetElement(): HTMLElement | null {
 const textInsertionManager = TextInsertionManager.getInstance();
 
 // Helper function to set text in a specific target element
-function setTextInTarget(text: string, targetElement?: HTMLElement, replaceAll: boolean = false, caretOffset?: number) {
+function setTextInTarget(text: string, targetElement: HTMLElement, caretOffset?: number, caretRange?: CaretRange) {
   const target = targetElement || getTargetElement();
   if (!target || !canDictateInto(target)) return;
 
@@ -797,44 +803,24 @@ function setTextInTarget(text: string, targetElement?: HTMLElement, replaceAll: 
     // ignore if property cannot be set
   }
 
-  // Get the appropriate strategy for this target element using the shared TextInsertionManager
-  const success = textInsertionManager.insertText(target, text, replaceAll, caretOffset);
-
-  if (success) {
-
-    emitContentUpdated(text);
-    // Clear the programmatic update flag on the next tick
-    setTimeout(() => {
-      try {
-        delete (target as any).__dictationUpdateInProgress;
-      } catch (_) {
-        /* no-op */
-      }
-    }, 0);
-  } else {
-    // Fallback: directly set value/textContent if no strategy is available
-    if ((target as any).value !== undefined) {
-      (target as any).value = text;
-      // Honor the requested caret offset for input/textarea (#178).
-      if (typeof caretOffset === "number" && typeof (target as any).setSelectionRange === "function") {
-        try {
-          const pos = Math.max(0, Math.min(caretOffset, ((target as any).value || "").length));
-          (target as any).setSelectionRange(pos, pos);
-        } catch (_) {
-          /* setSelectionRange unsupported for this input type; ignore */
+  try {
+    if (caretRange?.replaceRun) {
+      if (!caretRange.replaceRun(text)) return;
+    } else if (!textInsertionManager.insertText(target, text, true, caretOffset)) {
+      // Last resort for editors with no strategy.
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+        target.value = text;
+        if (typeof caretOffset === "number" && target.selectionStart !== null) {
+          target.setSelectionRange(caretOffset, caretOffset);
         }
+      } else {
+        target.textContent = text;
       }
-    } else if ((target as any).textContent !== undefined) {
-      (target as any).textContent = text;
     }
     emitContentUpdated(text);
-    // Clear the programmatic update flag on the next tick
+  } finally {
     setTimeout(() => {
-      try {
-        delete (target as any).__dictationUpdateInProgress;
-      } catch (_) {
-        /* no-op */
-      }
+      delete (target as any).__dictationUpdateInProgress;
     }, 0);
   }
 }
@@ -1247,7 +1233,7 @@ export const machine = setup({
             `Merged text for target ${targetId}: ${finalText}`
           );
 
-          setTextInTarget(finalText, originatingTarget, true, caretOffset); // true = replace all content
+          setTextInTarget(finalText, originatingTarget, caretOffset, caretRange);
 
           // Finally, handle server-side merging if present, after those sequences have been referenced in composing the final text
           if (mergedSequences.length > 0) {
