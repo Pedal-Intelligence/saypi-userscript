@@ -162,12 +162,6 @@ interface DictationContext {
   refinedTextByTarget: Record<string, string>;
 }
 
-/**
- * Smart join that doesn't add spaces when segments already start with whitespace
- */
-/**
- * Smart join two text segments with appropriate spacing logic
- */
 function smartJoinTwoTexts(firstText: string, secondText: string): string {
   if (!firstText) return secondText;
   if (!secondText) return firstText;
@@ -216,6 +210,29 @@ function captureCaretRange(element?: HTMLElement): CaretRange | undefined {
 }
 
 /**
+ * A recognizer can punctuate a single word as an entire utterance (#740).
+ * Only adjust the displayed replacement, keeping the transcript for later
+ * merges. A period already in the field belongs to the field, even for
+ * short words. Elsewhere leave possible initials, short abbreviations and
+ * ambiguous sentence boundaries alone.
+ */
+function fitWordReplacement(before: string, selected: string, after: string, spoken: string): string {
+  if (
+    !spoken.endsWith(".") || !after ||
+    (before && !/\s$/u.test(before)) ||
+    !/^\p{L}[\p{L}\p{M}]*$/u.test(selected) ||
+    !/^\p{L}[\p{L}\p{M}]*\.$/u.test(spoken)
+  ) return spoken;
+
+  const duplicateStop = /^\.(?![\p{L}\p{N}])/u.test(after);
+  const continuesSentence = /^(?:[,;:!?…]|[ \t]+\p{Ll})/u.test(after);
+  if (duplicateStop || (continuesSentence && /^\p{L}[\p{Ll}\p{M}]{3,}\.$/u.test(spoken))) {
+    return spoken.slice(0, -1);
+  }
+  return spoken;
+}
+
+/**
  * Compose the final field text while honoring the caret captured at dictation start
  * (#178). The initial text is split at the caret into `before` and `after`; the
  * dictated text is composed independently for interior edits, then the two
@@ -249,7 +266,16 @@ function composeFinalTextAtCaret(
   // Never run transcript deduplication on it ("a " also occurs in "cat").
   // A whitespace-only prefix is user input too. Trimming it during duplicate
   // detection would match the empty string in every transcript.
-  const composed = start < len || !before.trim() ? smartJoinTwoTexts(before, compose("")) : compose(before);
+  let composed: string;
+  if (start < len || !before.trim()) {
+    const spoken = compose("");
+    const insertion = start < end
+      ? fitWordReplacement(before, initialText.slice(start, end), after, spoken)
+      : spoken;
+    composed = smartJoinTwoTexts(before, insertion);
+  } else {
+    composed = compose(before);
+  }
   if (after === "") {
     return { text: composed, caretOffset: composed.length };
   }
