@@ -328,12 +328,11 @@ function getInputContext(element: HTMLElement): { inputType: string | null; inpu
 
   // Try to find associated label
   if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement) {
-    // Method 1: Check for <label for="id"> where id matches element.id
-    if (element.id) {
-      const associatedLabel = document.querySelector(`label[for="${element.id}"]`);
-      if (associatedLabel && associatedLabel.textContent) {
-        inputLabel = associatedLabel.textContent.trim();
-      }
+    // Native label resolution stays in the field's own document or shadow
+    // tree. Reused IDs in the page outside a component are unrelated.
+    const associatedLabel = element.labels?.[0];
+    if (associatedLabel?.htmlFor && associatedLabel.textContent) {
+      inputLabel = associatedLabel.textContent.trim();
     }
 
     // Method 2: Check if element is nested inside a <label>
@@ -363,7 +362,9 @@ function getInputContext(element: HTMLElement): { inputType: string | null; inpu
     if (!inputLabel) {
       const ariaLabelledBy = element.getAttribute('aria-labelledby');
       if (ariaLabelledBy) {
-        const labelElement = document.getElementById(ariaLabelledBy);
+        const root = element.getRootNode();
+        const labelElement = root instanceof Document || root instanceof window.ShadowRoot
+          ? root.getElementById(ariaLabelledBy) : null;
         if (labelElement && labelElement.textContent) {
           inputLabel = labelElement.textContent.trim();
         }
