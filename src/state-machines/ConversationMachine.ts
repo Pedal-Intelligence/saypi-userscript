@@ -27,6 +27,7 @@ import { ImmersionStateChecker } from "../ImmersionServiceLite";
 import TranscriptionErrorManager from "../error-management/TranscriptionErrorManager";
 import { logger } from "../LoggingModule";
 import { ChatbotIdentifier } from "../chatbots/ChatbotIdentifier";
+import { chatGPTRoute, readChatGPTDraft } from "../chatbots/chatgpt/VoiceDraft";
 import { postTurnOutcome } from "../TurnOutcomeModule";
 
 type ConversationTranscribedEvent = {
@@ -119,7 +120,8 @@ interface PendingTurnOutcome {
 }
 
 interface ConversationContext {
-  manualDraft?: { editor: HTMLElement; text: string };
+  chatGPTOrigin?: { editor: HTMLElement | null; path: string };
+  voiceDraft?: { editor: HTMLElement; text: string };
   transcriptions: Record<number, string>;
   isTranscribing: boolean; // duplicate of state.matches("listening.converting.transcribing")
   lastState: "inactive" | "listening";
@@ -176,11 +178,18 @@ function shouldAlwaysRespond(): boolean {
 let chatbot: Chatbot;
 // Before the first write a typed draft belongs to the user. With manual
 // sending, successive phrases can replace only our own unchanged text (#760).
-function hasUserDraft(previous?: ConversationContext["manualDraft"]): boolean {
+function hasUserDraft(context?: ConversationContext): boolean {
+  const previous = context?.voiceDraft;
   const host = chatbot?.getID?.();
-  if (host !== "pi" && host !== "claude") return false;
+  if (host !== "pi" && host !== "claude" && host !== "chatgpt") return false;
   const editor = document.getElementById("saypi-prompt");
   if (previous && previous.editor !== editor) return true;
+  if (host === "chatgpt") {
+    const origin = context?.chatGPTOrigin;
+    if (!editor || (origin && (origin.editor !== editor || origin.path !== chatGPTRoute()))) return true;
+    const text = readChatGPTDraft(editor);
+    return text === null || (previous ? previous.text !== text : text.trim().length > 0);
+  }
   if (!editor) return false;
   if (editor instanceof HTMLTextAreaElement || editor instanceof HTMLInputElement) {
     return previous ? editor.value !== previous.text : editor.value.trim().length > 0;
@@ -486,15 +495,25 @@ const machine = setup({
       }
     },
     resetStopTime: assign({ timeUserStoppedSpeaking: 0 }),
+    // ChatGPT can reuse an empty composer across conversations. Capture
+    // both identities when speech begins, before the first STT response.
+    rememberSpeechOrigin: assign(({ context }) => {
+      if (chatbot?.getID?.() !== "chatgpt" || context.isTranscribing || Object.keys(context.transcriptions).length) {
+        return {};
+      }
+      return {
+        chatGPTOrigin: { editor: document.getElementById("saypi-prompt"), path: chatGPTRoute() },
+      };
+    }),
     draftPrompt: assign(({ context }) => {
       const text = mergeService.mergeTranscriptsLocal(context.transcriptions).trim();
-      if (!text || hasUserDraft(context.manualDraft)) return {};
+      if (!text || hasUserDraft(context)) return {};
       const prompt = getPromptOrNull();
       const editor = document.getElementById("saypi-prompt");
       if (!prompt || !editor) return {};
       const intended = prompt.setDraft(text);
       if (intended === undefined) return {};
-      return { manualDraft: { editor, text: intended } };
+      return { voiceDraft: { editor, text: intended } };
     }),
     mergeAndSubmitTranscript: ({ context }) => {
       const text = mergeService
@@ -656,7 +675,8 @@ const machine = setup({
       clearPendingTranscriptions();
     },
     clearTranscriptsAction: assign({
-      manualDraft: () => undefined,
+      chatGPTOrigin: () => undefined,
+      voiceDraft: () => undefined,
       transcriptions: () => ({}),
       shouldRespond: () => shouldAlwaysRespond(), // reset response trigger for next message
       lastSequenceNumber: () => undefined, // reset endpointing decision point for next turn (#505)
@@ -1073,6 +1093,7 @@ const machine = setup({
                       animation: "userSpeaking",
                     },
                   },
+                  "rememberSpeechOrigin",
                   // Keep the last real speech end until we know this sound
                   // contains audio. A rejected sound has no transcript.
                   assign({ userIsSpeaking: true }),
@@ -1137,11 +1158,16 @@ const machine = setup({
                   // before Enter. Exit through normal hangup cleanup in either case.
                   {
                     guard: ({ context }) => Object.keys(context.transcriptions).length > 0 &&
-                      hasUserDraft(context.manualDraft),
+                      hasUserDraft(context),
                     target: "#conversation.inactive",
                     actions: [
                       ...endListening,
-                      () => textualNotifications.showNotification(getMessage("callDraftPreserved")),
+                      () => {
+                        // A destination change can leave us in an empty chat.
+                        if (chatbot?.getID?.() === "chatgpt" &&
+                          !document.getElementById("saypi-prompt")?.textContent?.trim()) return;
+                        textualNotifications.showNotification(getMessage("callDraftPreserved"));
+                      },
                     ],
                   },
                   { target: "submitting", guard: "submissionConditionsMet" },
@@ -1750,6 +1776,7 @@ const machine = setup({
               ],
             },
             entry: [
+              "rememberSpeechOrigin",
               {
                 type: "interruptingPiPrompt",
               },

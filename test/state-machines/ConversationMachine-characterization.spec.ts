@@ -760,7 +760,77 @@ describe('ConversationMachine characterization', () => {
     });
   });
 
-  describe.each(['pi', 'claude'])('%s typed drafts (#760)', (host) => {
+  describe('ChatGPT turn destination (#770)', () => {
+    beforeEach(() => {
+      vi.spyOn(StubChatbot, 'getID').mockReturnValue('chatgpt');
+      document.body.innerHTML = '<div id="saypi-prompt" contenteditable="true"><p><br></p></div>';
+    });
+
+    afterEach(() => window.history.replaceState(null, '', '/'));
+
+    it.each(['route', 'temporary chat', 'editor', 'locked editor', 'missing editor'])(
+      'keeps a late transcript out of a different %s', (change) => {
+        driveToTranscribing(service);
+        const editor = document.getElementById('saypi-prompt')!;
+        if (change === 'route') window.history.replaceState(null, '', '/c/other');
+        if (change === 'temporary chat') window.history.replaceState(null, '', '/?temporary-chat=true');
+        if (change === 'editor') editor.replaceWith(editor.cloneNode(true));
+        if (change === 'locked editor') editor.setAttribute('contenteditable', 'false');
+        if (change === 'missing editor') editor.remove();
+        service.send({ type: 'saypi:transcribed', text: 'Saturday', sequenceNumber: 1 });
+        vi.advanceTimersByTime(11000);
+        expect(service.state.matches('inactive')).toBe(true);
+        expect(spyPrompt.setDraft).not.toHaveBeenCalled();
+        expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+        expect(hoisted.showNotification).not.toHaveBeenCalledWith('callDraftPreserved');
+      }
+    );
+
+    it('checks the route again after drafting and before sending', () => {
+      driveToTranscribing(service);
+      service.send({ type: 'saypi:transcribed', text: 'Saturday', sequenceNumber: 1 });
+      expect(spyPrompt.setDraft).toHaveBeenCalledOnce();
+      window.history.replaceState(null, '', '/c/other');
+      vi.advanceTimersByTime(11000);
+      expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+      expect(service.state.matches('inactive')).toBe(true);
+    });
+
+    it('accepts a new conversation URL before a follow-up starts', () => {
+      window.history.replaceState(null, '', '/?temporary-chat=true');
+      driveToTranscribing(service);
+      service.send({ type: 'saypi:transcribed', text: 'hi', sequenceNumber: 1 });
+      vi.advanceTimersByTime(fixedDelayMs + 5);
+      window.history.replaceState(null, '', '/c/first');
+      document.body.innerHTML = '<div id="saypi-prompt" contenteditable="true"><p><br></p></div>';
+      service.send('saypi:piSpeaking');
+      service.send('saypi:piFinishedSpeaking');
+      service.send('saypi:userSpeaking');
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: audioBlob() });
+      service.send({ type: 'saypi:transcribed', text: 'another question', sequenceNumber: 2 });
+      vi.advanceTimersByTime(11000);
+      expect(spyPrompt.setFinal).toHaveBeenCalledTimes(2);
+    });
+
+    it('binds an interruption to the conversation where speech began', () => {
+      driveToTranscribing(service);
+      service.send({ type: 'saypi:transcribed', text: 'hi', sequenceNumber: 1 });
+      vi.advanceTimersByTime(fixedDelayMs + 5);
+      window.history.replaceState(null, '', '/c/first');
+      service.send('saypi:piSpeaking');
+      service.send('saypi:userSpeaking');
+      expect(service.state.matches({ responding: 'userInterrupting' })).toBe(true);
+      window.history.replaceState(null, '', '/c/other');
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: audioBlob() });
+      service.send({ type: 'saypi:transcribed', text: 'stop', sequenceNumber: 2 });
+      vi.advanceTimersByTime(11000);
+      expect(service.state.matches('inactive')).toBe(true);
+      expect(spyPrompt.setDraft).toHaveBeenCalledTimes(1);
+      expect(spyPrompt.setFinal).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe.each(['pi', 'claude', 'chatgpt'])('%s typed drafts (#760, #770)', (host) => {
     let editor: HTMLElement;
     const write = (value: string) => {
       if (editor instanceof HTMLTextAreaElement) editor.value = value;
@@ -770,8 +840,8 @@ describe('ConversationMachine characterization', () => {
 
     beforeEach(() => {
       vi.spyOn(StubChatbot, 'getID').mockReturnValue(host);
-      if (host === 'claude') {
-        document.body.innerHTML = '<div id="saypi-prompt" contenteditable><p><br></p></div>';
+      if (host !== 'pi') {
+        document.body.innerHTML = '<div id="saypi-prompt" contenteditable="true"><p><br></p></div>';
       }
       editor = document.getElementById('saypi-prompt')!;
     });

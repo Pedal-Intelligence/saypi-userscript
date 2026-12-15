@@ -9,6 +9,8 @@ import { findControlsContainerInComposer, findPromptInputInComposer, getScopedSu
 import { getAssistantContentSelector } from "./chatgpt/MessageSelectors";
 import { findThreadRoot } from "./chatgpt/HistorySelectors";
 import { ChatGPTResponse } from "./chatgpt/ChatGPTResponse";
+import { chatGPTRoute, readChatGPTDraft } from "./chatgpt/VoiceDraft";
+import { guardVoiceSubmit } from "./guardVoiceSubmit";
 import { initCallStartTracking } from "./chatgpt/readAloudGating";
 
 export const CHATGPT_FEATURES = {
@@ -391,8 +393,16 @@ class ChatGPTChatbot extends AbstractChatbot {
 class ChatGPTPrompt extends AbstractUserPrompt {
   readonly PROMPT_CHARACTER_LIMIT = 32000;
 
-  constructor(element: HTMLElement) {
-    super(element);
+  private writing = false;
+
+  protected beginSubmission() {
+    const route = chatGPTRoute();
+    return guardVoiceSubmit(
+      this.element,
+      this.preferences,
+      () => this.writing,
+      () => route === chatGPTRoute() ? readChatGPTDraft(this.element) : null,
+    );
   }
 
   getText(): string {
@@ -400,19 +410,31 @@ class ChatGPTPrompt extends AbstractUserPrompt {
   }
 
   setText(text: string): void {
-    const textInsertionManager = TextInsertionManager.getInstance();
+    // Focusing the editor can restore a local draft before insertion.
+    const before = readChatGPTDraft(this.element);
+    const route = chatGPTRoute();
     this.element.focus();
-    const success = textInsertionManager.insertText(this.element, text, true);
-    if (!success) {
-      this.element.textContent = text;
-      const inputEvent = new Event('input', { bubbles: true });
-      this.element.dispatchEvent(inputEvent);
+    if (before === null || !this.element.isConnected ||
+      route !== chatGPTRoute() || readChatGPTDraft(this.element) !== before) return;
+
+    // execCommand and the ProseMirror adapter both fire input synchronously.
+    // The guard checks the resulting text against our intended value too.
+    this.writing = true;
+    try {
+      if (!TextInsertionManager.getInstance().insertText(this.element, text, true)) {
+        this.element.textContent = text;
+        this.element.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    } finally {
+      this.writing = false;
     }
   }
 
-  setDraft(transcript: string): void {
+  setDraft(transcript: string): string {
     this.setPlaceholderText("");
-    this.setText(`${transcript} `);
+    const intended = `${transcript} `;
+    this.setText(intended);
+    return intended;
   }
 
   getPlaceholderText(): string {
