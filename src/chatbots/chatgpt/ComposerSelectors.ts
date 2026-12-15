@@ -20,7 +20,8 @@ export function findComposerForm(searchRoot: Element | Document): HTMLFormElemen
 
 export function isEditableGuestPrompt(field: HTMLElement): field is HTMLTextAreaElement {
   return field instanceof HTMLTextAreaElement && field.matches(guestPromptSelector)
-    && field.form === field.closest(guestForm) && !field.matches(":disabled, [readonly]") && available(field);
+    && field.form === field.closest(guestForm) && field.form?.elements.namedItem("prompt") === field
+    && !field.matches(":disabled, [readonly]") && available(field);
 }
 
 export function findPromptInputInComposer(searchRoot: Element | Document): HTMLElement | null {

@@ -118,6 +118,31 @@ describe("ChatGPT signed-out composer (#791)", () => {
     },
   );
 
+  it("keeps keyboard focus on Hang Up while writing a voice draft and sending it", async () => {
+    markPrompt(field);
+    const hangUp = document.createElement("button");
+    field.form!.append(hangUp);
+    hangUp.focus();
+    const prompt = bot.getPrompt(field);
+    prompt.setDraft("Saturday.");
+    expect(document.activeElement).toBe(hangUp);
+    await prompt.setFinal("Saturday. At noon.");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(document.activeElement).toBe(hangUp);
+    expect(sent).toEqual(["Saturday. At noon. "]);
+  });
+
+  it("does not submit a guest form with another prompt under the same name", () => {
+    markPrompt(field);
+    field.value = "Saturday";
+    submit.hidden = false;
+    submit.removeAttribute("aria-disabled");
+    field.form!.insertAdjacentHTML("afterbegin", '<textarea name="prompt" hidden>Other draft</textarea>');
+    expect(new FormData(field.form!).get("prompt")).toBe("Other draft");
+    expect(bot.simulateFormSubmit()).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
   it("prevents a raw form POST only when an automatic guest send falls through", () => {
     markPrompt(field);
     field.value = "Saturday";
@@ -136,7 +161,17 @@ describe("ChatGPT signed-out composer (#791)", () => {
     expect(fellThrough).toBe(false);
     expect(field.form!.dispatchEvent(submitEvent())).toBe(true);
     expect(field.value).toBe("Saturday");
-    field.form!.onsubmit = event => event.preventDefault();
+    field.form!.onsubmit = event => event.stopPropagation();
+    expect(bot.simulateFormSubmit()).toBe(false);
+    expect(fellThrough).toBe(false);
+    expect(field.form!.dispatchEvent(submitEvent())).toBe(true);
+    field.form!.onsubmit = null;
+    document.body.addEventListener("submit", event => event.stopPropagation(), { once: true });
+    expect(bot.simulateFormSubmit()).toBe(false);
+    document.body.addEventListener("submit", event => {
+      expect(event.defaultPrevented).toBe(false);
+      event.preventDefault();
+    }, { once: true });
     expect(bot.simulateFormSubmit()).toBe(true);
   });
 

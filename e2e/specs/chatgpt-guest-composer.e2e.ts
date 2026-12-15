@@ -64,7 +64,9 @@ test("the signed-out ChatGPT composer preserves native controls and sends the vo
   await page.keyboard.press("Enter");
   await expect(call).toHaveAttribute("data-call-state", "active");
   await expect(page.locator("output")).toHaveText(DEFAULT_TRANSCRIPT, { timeout: 30_000 });
-  await call.click({ timeout: 3_000 });
+  await expect(call).toBeFocused();
+  await call.click({ trial: true, timeout: 3_000 });
+  await page.keyboard.press("Space");
   await expect(call).toHaveAttribute("data-call-state", "inactive");
   await expect(page.locator("output")).toHaveText(DEFAULT_TRANSCRIPT);
 });

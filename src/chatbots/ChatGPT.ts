@@ -260,17 +260,25 @@ class ChatGPTChatbot extends AbstractChatbot {
     // Let the host act first. Only guard our own synchronous click.
     let handled = true;
     const preventNavigation = (event: SubmitEvent) => {
-      if (event.target === form && event.submitter === button && !event.defaultPrevented) {
-        event.preventDefault();
-        handled = false;
-      }
+      if (event.target !== form || event.submitter !== button || event.defaultPrevented) return;
+      // A delegated handler can stop propagation without preventing POST.
+      // Wait for the last bubble target so earlier handlers get first use.
+      if (event.currentTarget !== window && !event.cancelBubble) return;
+      event.preventDefault();
+      handled = false;
     };
-    window.addEventListener("submit", preventNavigation);
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
     try {
+      for (let node: HTMLElement | null = form; node; node = node.parentElement) {
+        node.addEventListener("submit", preventNavigation, options);
+      }
+      document.addEventListener("submit", preventNavigation, options);
+      window.addEventListener("submit", preventNavigation, options);
       button.click();
       return handled;
     } finally {
-      window.removeEventListener("submit", preventNavigation);
+      controller.abort();
     }
   }
 
@@ -405,9 +413,9 @@ class ChatGPTChatbot extends AbstractChatbot {
 class ChatGPTPrompt extends AbstractUserPrompt {
   readonly PROMPT_CHARACTER_LIMIT = 32000;
 
-  // The guest textarea's read-only state belongs to ChatGPT. Our draft
-  // guards must observe an actual lock even while finalizing off-focus.
-  protected readonly lockUnfocusedPrompt = false;
+  // Native value insertion needs no selection. Leave keyboard focus on
+  // Hang Up and let only the host control the textarea's read-only state.
+  protected readonly focusForInsertion = !(this.element instanceof HTMLTextAreaElement);
   private writing = false;
 
   protected beginSubmission() {
@@ -429,7 +437,7 @@ class ChatGPTPrompt extends AbstractUserPrompt {
     // Focusing the editor can restore a local draft before insertion.
     const before = readChatGPTDraft(this.element);
     const route = chatGPTRoute();
-    this.element.focus();
+    if (this.focusForInsertion) this.element.focus();
     if (before === null || !this.element.isConnected ||
       route !== chatGPTRoute() || readChatGPTDraft(this.element) !== before) return;
 
