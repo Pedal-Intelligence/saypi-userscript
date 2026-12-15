@@ -85,10 +85,7 @@ export function trackReadAloudTurn(element: HTMLElement) {
       const id = readAloudTurnId(element);
       if (originalId && id !== originalId) return false;
       if (id && (presentAtCallStart.has(id) || readThisCall.has(id))) return false;
-      // A new chat gets its first thread id while the reply is arriving.
-      const thread = threadIdFromPath(window.location.pathname);
-      callStartThreadId ??= thread;
-      return thread === callStartThreadId;
+      return !callLeftChatGPTThread();
     },
     markRead() {
       const id = readAloudTurnId(element);
@@ -101,6 +98,17 @@ export function trackReadAloudTurn(element: HTMLElement) {
 function threadIdFromPath(pathname: string): string | null {
   const match = pathname.match(/\/(u?c\/[^/?#]+)/);
   return match ? match[1] : null;
+}
+
+/**
+ * Bind the first URL a new chat receives. Compare against the live session,
+ * since a new call can start in the destination before the route poll runs.
+ */
+export function callLeftChatGPTThread(pathname = window.location.pathname): boolean {
+  if (!currentCall) return false;
+  const thread = threadIdFromPath(pathname);
+  callStartThreadId ??= thread;
+  return thread !== callStartThreadId;
 }
 
 /**
