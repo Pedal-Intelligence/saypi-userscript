@@ -6,7 +6,12 @@ import getMessage from "../i18n";
 import { AbstractChatbot, AbstractUserPrompt } from "./AbstractChatbots";
 import { UserPrompt, SidebarConfig } from "./Chatbot";
 import { findControlsContainerInComposer, findPromptInputInComposer, getScopedSubmitSelector } from "./chatgpt/ComposerSelectors";
-import { getAssistantContentSelector } from "./chatgpt/MessageSelectors";
+import {
+  answerBodySelector,
+  conversationSelector,
+  getAssistantContentSelector,
+  turnSelector,
+} from "./chatgpt/MessageSelectors";
 import { findThreadRoot } from "./chatgpt/HistorySelectors";
 import { ChatGPTResponse } from "./chatgpt/ChatGPTResponse";
 import { initCallStartTracking } from "./chatgpt/readAloudGating";
@@ -118,6 +123,11 @@ class ChatGPTChatbot extends AbstractChatbot {
   }
 
   getChatHistory(searchRoot: HTMLElement): HTMLElement {
+    // Attach even while empty. The prompt and answer can arrive in separate
+    // React passes, and the composer lives outside this list.
+    const conversation = searchRoot.closest<HTMLElement>(conversationSelector) ??
+      searchRoot.querySelector<HTMLElement>(conversationSelector);
+    if (conversation) return conversation;
     const thread = findThreadRoot(searchRoot) as HTMLElement | null;
     const scope: ParentNode = (thread as ParentNode) || (searchRoot as ParentNode) || document;
     const scopeEl = scope as Element | Document;
@@ -169,7 +179,7 @@ class ChatGPTChatbot extends AbstractChatbot {
     // Tag-agnostic (see getChatHistory): the turn container is a <section> as of
     // 2026-06 (was <article>); match the stable data-testid regardless of tag.
     const listByTurns = 'div:has(> [data-testid^="conversation-turn"])';
-    return ['#thread ' + listByTurns, listByTurns].join(', ');
+    return [conversationSelector, '#thread ' + listByTurns, listByTurns].join(', ');
   }
 
   getPastChatHistorySelector(): string {
@@ -189,9 +199,19 @@ class ChatGPTChatbot extends AbstractChatbot {
     return "";
   }
 
+  // Use the call-start snapshot to distinguish a late first answer from
+  // settled rows in the virtualised layout. Preserve legacy history handling.
+  get reportsStreamingState(): boolean {
+    return !!document.querySelector(conversationSelector);
+  }
+
   getAssistantResponseSelector(): string {
-    const sel = '[data-turn="assistant"]';
-    return ['#thread ' + sel, sel].join(', ');
+    return `[data-turn="assistant"], ${turnSelector}:has(${answerBodySelector})`;
+  }
+
+  getAssistantResponseSearchRoot(node: Element): Element {
+    // When just the answer is inserted, :has() starts matching its ancestor.
+    return node.closest(`${turnSelector}:not(.assistant-message)`) ?? node;
   }
 
   getAssistantResponseContentSelector(): string {
@@ -199,11 +219,11 @@ class ChatGPTChatbot extends AbstractChatbot {
   }
 
   getUserPromptSelector(): string {
-    return '[data-turn="user"]';
+    return '[data-turn="user"], [data-user-message-bubble][data-user-message-has-prompt]';
   }
 
   getUserMessageContentSelector(): string {
-    return '[data-message-author-role="user"] .whitespace-pre-wrap';
+    return '[data-message-author-role="user"] .whitespace-pre-wrap, [data-user-message-bubble] .whitespace-pre-wrap';
   }
 
   getExtraCallButtonClasses(): string[] {

@@ -15,7 +15,7 @@ import EventBus from "../../events/EventBus";
  * as "already read". The decoration path can't distinguish new from old in that
  * race; "was this turn present when the call started" can.
  *
- * Identity is the turn's `data-turn-id` — the same id `ChatGPTResponse.messageId`
+ * Identity is the turn's `data-turn-id` or `data-turn-key` — the same id `ChatGPTResponse.messageId`
  * uses — because it survives ChatGPT's React node replacements (an element-identity
  * snapshot would treat a re-rendered existing message as new and re-read it).
  */
@@ -24,6 +24,30 @@ let presentAtCallStart: Set<string> | null = null;
 // page (where the conversation only gets its `/c/<id>` once the first reply arrives).
 let callStartThreadId: string | null = null;
 let trackingRegistered = false;
+
+// Re-rendering a completed row must not create another speech stream. Native
+// playback is gated independently, since it can start after capture completes.
+const capturedTurns = new Set<string>();
+let currentCall: AbortController | undefined;
+
+export function currentCallSignal(): AbortSignal | undefined {
+  return currentCall?.signal;
+}
+
+export function readAloudTurnId(element: Element): string | undefined {
+  return element.getAttribute("data-turn-id")?.trim() ||
+    element.closest("[data-turn-key]")?.getAttribute("data-turn-key")?.trim() || undefined;
+}
+
+export function needsTurnCapture(element: Element): boolean {
+  const id = readAloudTurnId(element);
+  return !!id && isMessageNewSinceCallStart(id) && !capturedTurns.has(id);
+}
+
+export function markTurnCaptured(element: Element): void {
+  const id = readAloudTurnId(element);
+  if (id && presentAtCallStart) capturedTurns.add(id);
+}
 
 /** The `/c/<id>` thread id in a ChatGPT path (also matches `/g/.../c/<id>`), or null. */
 function threadIdFromPath(pathname: string): string | null {
@@ -40,16 +64,22 @@ export function captureMessagesPresentAtCallStart(
   pathname: string = window.location.pathname
 ): void {
   const ids = new Set<string>();
-  root.querySelectorAll("[data-turn-id]").forEach((el) => {
-    const id = el.getAttribute("data-turn-id")?.trim();
+  root.querySelectorAll("[data-turn-id], [data-turn-key]").forEach((el) => {
+    const id = readAloudTurnId(el);
     if (id) ids.add(id);
   });
+  currentCall?.abort();
+  currentCall = new AbortController();
+  capturedTurns.clear();
   presentAtCallStart = ids;
   callStartThreadId = threadIdFromPath(pathname);
 }
 
 /** Drop the snapshot. Called when a call ends so stale state can't read messages. */
 export function clearMessagesPresentAtCallStart(): void {
+  currentCall?.abort();
+  currentCall = undefined;
+  capturedTurns.clear();
   presentAtCallStart = null;
   callStartThreadId = null;
 }

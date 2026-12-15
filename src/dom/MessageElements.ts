@@ -112,6 +112,8 @@ abstract class AssistantResponse {
 
   // Positive host evidence distinguishes a live first turn from old history.
   readonly streamingOnArrival?: boolean;
+  // A reply tied to one hands-free call must not outlive that call.
+  readonly speechSignal?: AbortSignal;
   abstract get contentSelector(): string;
   abstract createTextStream(
     content: HTMLElement,
