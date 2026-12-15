@@ -157,6 +157,38 @@ describe('ChatGPT auto Read Aloud — direct and overflow controls', () => {
     expect(switchClickSpy).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['linked portal', 1],
+    ['unlinked portal', 0],
+    ['hidden toolbar', 0],
+    ['hidden turn', 0],
+    ['hidden portal', 0],
+    ['hidden list', 0],
+  ] as const)('checks menu ownership when Radix hides the background (%s)', async (scenario, plays) => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { list, section } = buildAssistantSection();
+    const message = chatbot.getAssistantResponse(section, true, true);
+    const { more, readAloud, readAloudClickSpy } = buildActionBar(section);
+    const menu = readAloud.parentElement!;
+    menu.id = 'answer-menu';
+    if (scenario !== 'unlinked portal') more.setAttribute('aria-controls', menu.id);
+    const focus = vi.spyOn(readAloud, 'focus');
+    await vi.advanceTimersByTimeAsync(20);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(menu.parentElement).toBe(document.body);
+    list.setAttribute('aria-hidden', 'true');
+    if (scenario === 'hidden toolbar') more.parentElement!.setAttribute('aria-hidden', 'true');
+    if (scenario === 'hidden turn') section.setAttribute('aria-hidden', 'true');
+    if (scenario === 'hidden portal') menu.setAttribute('aria-hidden', 'true');
+    if (scenario === 'hidden list') list.hidden = true;
+    await vi.advanceTimersByTimeAsync(500);
+    expect(focus).toHaveBeenCalledTimes(plays);
+    expect(readAloudClickSpy).toHaveBeenCalledTimes(plays);
+    message.teardown();
+  });
+
   it.each(['hangup', 'restart', 'disabled', 'navigation', 'skip', 'detach', 'teardown'])(
     'does not activate a pending menu after %s',
     async action => {
@@ -238,6 +270,164 @@ describe('ChatGPT auto Read Aloud — direct and overflow controls', () => {
     button.disabled = false;
     await vi.advanceTimersByTimeAsync(500);
     expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  async function waitForMoreActions() {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { section } = buildAssistantSection();
+    section.dataset.talvtTurnState = 'complete';
+    section.innerHTML = `
+      <div data-turn-response="answer"><div data-chatgpt-assistant-response>
+        <div data-response-body>Galway.</div>
+      </div></div>
+      <div class="turn-action-controls"><button aria-haspopup="menu" aria-label="More actions"></button></div>`;
+    const more = section.querySelector('button')!;
+    const open = vi.spyOn(more, 'click').mockImplementation(() => more.setAttribute('aria-expanded', 'true'));
+    const message = chatbot.getAssistantResponse(section, true, true);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(open).toHaveBeenCalledTimes(1);
+    return { more, message, open };
+  }
+
+  it.each(['replace', 'append', 'hangup'])(
+    'checks a late direct button during the More actions wait (%s)',
+    async change => {
+      const { more, message, open } = await waitForMoreActions();
+      const direct = document.createElement('button');
+      direct.setAttribute('aria-label', 'Read aloud');
+      const play = vi.spyOn(direct, 'click');
+      if (change === 'replace') more.replaceWith(direct);
+      else more.after(direct);
+      if (change === 'hangup') EventBus.emit('session:ended');
+      await vi.advanceTimersByTimeAsync(500);
+      expect(play).toHaveBeenCalledTimes(change === 'hangup' ? 0 : 1);
+      expect(open).toHaveBeenCalledTimes(1);
+      message.teardown();
+    }
+  );
+
+  it('ignores a dismissed inline menu and waits for a real direct button', async () => {
+    const { more, message, open } = await waitForMoreActions();
+    more.setAttribute('aria-expanded', 'false');
+    const stale = document.createElement('div');
+    stale.innerHTML = `
+      <div role="menu" hidden data-state="closed">
+        <div role="menuitem" data-testid="voice-play-turn-action-button">Read aloud</div>
+      </div>
+      <div role="menu"><button aria-label="Read aloud"></button></div>
+      <button role="menuitem" aria-label="Replay"></button>`;
+    const wrongClick = vi.fn();
+    stale.addEventListener('click', wrongClick);
+    more.after(stale);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(wrongClick).not.toHaveBeenCalled();
+
+    const direct = document.createElement('button');
+    direct.setAttribute('aria-label', 'Read aloud');
+    direct.dataset.state = 'closed'; // Radix tooltip, not a closed menu.
+    const play = vi.spyOn(direct, 'click');
+    stale.after(direct);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(wrongClick).not.toHaveBeenCalled();
+    message.teardown();
+  });
+
+  it.each(['hidden', 'aria-hidden'])('waits until a direct button loses its %s ancestor', async attribute => {
+    const { more, message } = await waitForMoreActions();
+    more.setAttribute('aria-expanded', 'false');
+    const wrapper = document.createElement('div');
+    wrapper.setAttribute(attribute, 'true');
+    wrapper.innerHTML = '<button aria-label="Read aloud"></button>';
+    const play = vi.spyOn(wrapper.querySelector('button')!, 'click');
+    more.after(wrapper);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(play).not.toHaveBeenCalled();
+    wrapper.removeAttribute(attribute);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(play).toHaveBeenCalledTimes(1);
+    message.teardown();
+  });
+
+  it('leaves a hidden toolbar alone until it can play the direct action', async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { section } = buildAssistantSection();
+    const { more, readAloudClickSpy } = buildActionBar(section);
+    const toolbar = more.parentElement!;
+    toolbar.setAttribute('aria-hidden', 'true');
+    const direct = document.createElement('button');
+    direct.setAttribute('aria-label', 'Read aloud');
+    more.before(direct);
+    const play = vi.spyOn(direct, 'click');
+    const focus = vi.spyOn(more, 'focus');
+    const message = chatbot.getAssistantResponse(section, true, true);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(focus).not.toHaveBeenCalled();
+    expect(more.click).not.toHaveBeenCalled();
+    expect(play).not.toHaveBeenCalled();
+    toolbar.removeAttribute('aria-hidden');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(more.click).not.toHaveBeenCalled();
+    expect(readAloudClickSpy).not.toHaveBeenCalled();
+    message.teardown();
+  });
+
+  it.each(['trigger focus', 'waiting for menu', 'menu item focus'])(
+    'stops following a trigger when its toolbar becomes hidden during %s',
+    async phase => {
+      vi.useFakeTimers();
+      const chatbot = new ChatGPTChatbot();
+      EventBus.emit('session:started');
+      const { section } = buildAssistantSection();
+      const { more, readAloud, readAloudClickSpy } = buildActionBar(section);
+      const hide = () => more.parentElement!.setAttribute('hidden', '');
+      const focus = vi.spyOn(readAloud, 'focus');
+      if (phase === 'trigger focus') more.addEventListener('focus', hide);
+      if (phase === 'menu item focus') readAloud.addEventListener('focus', hide);
+      const message = chatbot.getAssistantResponse(section, true, true);
+      await vi.advanceTimersByTimeAsync(20);
+      if (phase === 'waiting for menu') hide();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(more.click).toHaveBeenCalledTimes(phase === 'trigger focus' ? 0 : 1);
+      expect(focus).toHaveBeenCalledTimes(phase === 'menu item focus' ? 1 : 0);
+      expect(readAloudClickSpy).not.toHaveBeenCalled();
+      expect(document.querySelector('[data-saypi-shielded]')).toBeNull();
+      message.teardown();
+    }
+  );
+
+  it('uses the late direct button once and leaves an already open menu alone', async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { section } = buildAssistantSection();
+    const { more, readAloud, readAloudClickSpy } = buildActionBar(section);
+    const menu = readAloud.parentElement!;
+    menu.id = 'answer-actions';
+    more.setAttribute('aria-controls', menu.id);
+    more.setAttribute('aria-expanded', 'true');
+    more.dataset.state = 'open';
+    document.body.append(menu);
+    readAloud.focus();
+    const message = chatbot.getAssistantResponse(section, true, true);
+    await vi.advanceTimersByTimeAsync(20);
+    const direct = document.createElement('button');
+    direct.setAttribute('aria-label', 'Read aloud');
+    const play = vi.spyOn(direct, 'click');
+    more.before(direct);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(readAloudClickSpy).not.toHaveBeenCalled();
+    expect(more.click).not.toHaveBeenCalled();
+    expect(menu.dataset.saypiShielded).toBeUndefined();
+    expect(document.activeElement).toBe(readAloud);
+    message.teardown();
   });
 
   it('does not click a popup dismissed synchronously on focus', async () => {
