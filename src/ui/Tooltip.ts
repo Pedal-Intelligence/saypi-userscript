@@ -120,7 +120,11 @@ export function initTooltip(): void {
     const target = (e.target as HTMLElement | null)?.closest?.(
       TOOLTIP_SELECTOR
     ) as HTMLElement | null;
-    if (target && target !== currentTarget) showFor(target);
+    if (!target || target === currentTarget) return;
+    // Replacing a button's SVG can fire pointerover even if the pointer
+    // never left the button. Only a fresh hover should reopen its hint.
+    if (e.relatedTarget instanceof Node && target.contains(e.relatedTarget)) return;
+    showFor(target);
   });
 
   document.addEventListener("pointerout", (e) => {
@@ -130,6 +134,12 @@ export function initTooltip(): void {
     // moves onto a child element of the button).
     if (!related || !currentTarget.contains(related)) hide();
   });
+
+  // A click also covers keyboard activation. Capture it before the control
+  // can replace its icon or stop propagation while changing its action.
+  document.addEventListener("click", (event) => {
+    if (currentTarget?.contains(event.target as Node)) hide();
+  }, true);
 
   // Keep the tooltip aligned while the page scrolls or resizes.
   window.addEventListener("scroll", reposition, true);
