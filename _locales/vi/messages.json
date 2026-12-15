@@ -331,6 +331,14 @@
     "description": "Label for the checkbox to enable/disable automatic prompt submission.",
     "message": "Tự động gửi"
   },
+  "callDraftPresent": {
+    "description": "Shown when an unsent draft prevents a hands-free call from starting.",
+    "message": "Hãy gửi hoặc xóa bản nháp trước khi bắt đầu cuộc gọi."
+  },
+  "callDraftPreserved": {
+    "description": "Shown when a hands-free call ends to keep the user's unsent draft in the message box.",
+    "message": "Cuộc gọi đã kết thúc. Bản nháp của bạn vẫn ở đây."
+  },
   "callError": {
     "description": "The tooltip to display on the call button when a non-fatal error occurs.",
     "message": "Gặp lỗi không nghiêm trọng. Đừng hoảng sợ, chúng tôi vẫn đang lắng nghe."

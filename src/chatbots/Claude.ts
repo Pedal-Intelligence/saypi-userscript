@@ -559,7 +559,8 @@ class PlaceholderManager {
 
   promptEmptied() {
     this.showCustomPlaceholder();
-    this.hideStandardPlaceholder();
+    // claude.scss hides only the native ::before label. Hiding the paragraph
+    // itself prevents typing into an empty Claude editor (#760).
   }
 
   promptFilled() {
@@ -586,19 +587,6 @@ class PlaceholderManager {
 
   getPlaceholder() {
     return this.placeholderText;
-  }
-
-  /**
-   * Get Claude's own placeholder element, which is hidden when the prompt is not empty
-   */
-  protected getStandardPlaceholder(): HTMLParagraphElement | null {
-    return this.input.querySelector("p[data-placeholder]");
-  }
-  private hideStandardPlaceholder() {
-    const placeholder = this.getStandardPlaceholder();
-    if (placeholder) {
-      placeholder.style.visibility = "hidden";
-    }
   }
 
   private getOrCreateCustomPlaceholder(): HTMLElement {

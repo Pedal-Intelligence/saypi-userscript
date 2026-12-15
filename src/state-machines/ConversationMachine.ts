@@ -119,6 +119,7 @@ interface PendingTurnOutcome {
 }
 
 interface ConversationContext {
+  manualDraft?: { editor: HTMLElement; text: string };
   transcriptions: Record<number, string>;
   isTranscribing: boolean; // duplicate of state.matches("listening.converting.transcribing")
   lastState: "inactive" | "listening";
@@ -173,6 +174,36 @@ function shouldAlwaysRespond(): boolean {
 }
 
 let chatbot: Chatbot;
+// Before the first write a typed draft belongs to the user. With manual
+// sending, successive phrases can replace only our own unchanged text (#760).
+function hasUserDraft(previous?: ConversationContext["manualDraft"]): boolean {
+  const host = chatbot?.getID?.();
+  if (host !== "pi" && host !== "claude") return false;
+  const editor = document.getElementById("saypi-prompt");
+  if (previous && previous.editor !== editor) return true;
+  if (!editor) return false;
+  if (editor instanceof HTMLTextAreaElement || editor instanceof HTMLInputElement) {
+    return previous ? editor.value !== previous.text : editor.value.trim().length > 0;
+  }
+  if (!previous) {
+    // An empty ProseMirror paragraph contains a layout <br>. A mention or
+    // image can have no text at all and still be part of the user's draft.
+    return !!editor.textContent?.trim() || !!editor.querySelector('img, [contenteditable="false"]');
+  }
+
+  // ProseMirror wraps a plain voice draft in one paragraph. Preserve any
+  // added marks or paragraphs, even when textContent would look identical.
+  const body = editor.childNodes.length === 1 && editor.firstElementChild?.tagName === "P"
+    ? editor.firstElementChild : editor;
+  if (body.querySelector(":not(br)")) return true;
+  const text = Array.from(body.childNodes, node =>
+    node.nodeName === "BR" ? "\n" : node.textContent
+  ).join("");
+  return previous.text !== text;
+}
+
+const endListening = ["stopRecording", "callHasEnded", "releaseWakeLock", "resetStopTime"] as const;
+
 function getPromptOrNull(): UserPrompt | null {
   if (!chatbot) {
     console.error("Chatbot not initialized when requested by state machine.");
@@ -398,14 +429,6 @@ const machine = setup({
       }
     },
     callStartingPrompt: () => {
-      // Show the "call starting" placeholder. (#403) Previously this also tried to
-      // back up the user's draft into defaultPlaceholderText via a discarded
-      // assign() — which never ran, and would have been wrong anyway:
-      // defaultPlaceholderText is the PLACEHOLDER (restored via setMessage in
-      // clearPrompt), so a backed-up draft would have reappeared as greyed-out
-      // placeholder text rather than editable content. Removed the dead code; a
-      // real "preserve draft across a call" feature would need its own field +
-      // setDraft restore, not this path.
       const message = getMessage("callStarting");
       if (message) {
         getPromptOrNull()?.setMessage(message);
@@ -462,13 +485,17 @@ const machine = setup({
         prompt.setMessage(context.defaultPlaceholderText);
       }
     },
-    draftPrompt: ({ context }) => {
-      const text = mergeService
-        .mergeTranscriptsLocal(context.transcriptions)
-        .trim();
-      if (text) getPromptOrNull()?.setDraft(text);
-    },
-
+    resetStopTime: assign({ timeUserStoppedSpeaking: 0 }),
+    draftPrompt: assign(({ context }) => {
+      const text = mergeService.mergeTranscriptsLocal(context.transcriptions).trim();
+      if (!text || hasUserDraft(context.manualDraft)) return {};
+      const prompt = getPromptOrNull();
+      const editor = document.getElementById("saypi-prompt");
+      if (!prompt || !editor) return {};
+      const intended = prompt.setDraft(text);
+      if (intended === undefined) return {};
+      return { manualDraft: { editor, text: intended } };
+    }),
     mergeAndSubmitTranscript: ({ context }) => {
       const text = mergeService
         .mergeTranscriptsLocal(context.transcriptions)
@@ -629,6 +656,7 @@ const machine = setup({
       clearPendingTranscriptions();
     },
     clearTranscriptsAction: assign({
+      manualDraft: () => undefined,
       transcriptions: () => ({}),
       shouldRespond: () => shouldAlwaysRespond(), // reset response trigger for next message
       lastSequenceNumber: () => undefined, // reset endpointing decision point for next turn (#505)
@@ -882,11 +910,13 @@ const machine = setup({
             ],
             description: `Update the context when the prompt area has been loaded in the UI.`,
           },
-          "saypi:call": {
-            target: "#conversation.callStarting",
-            description:
-              'Place a "call" to Pi.\nAttempts to start the microphone and begin active listening.',
-          },
+          "saypi:call": [
+            {
+              guard: () => hasUserDraft(),
+              actions: () => textualNotifications.showNotification(getMessage("callDraftPresent")),
+            },
+            { target: "#conversation.callStarting" },
+          ],
           "saypi:piSpeaking": {
             target: "#conversation.responding.piSpeaking",
           },
@@ -1080,18 +1110,7 @@ const machine = setup({
             on: {
               "saypi:hangup": {
                 target: "#conversation.inactive",
-                actions: [
-                  {
-                    type: "stopRecording",
-                  },
-                  {
-                    type: "callHasEnded",
-                  },
-                  {
-                    type: "releaseWakeLock",
-                  },
-                  assign({ timeUserStoppedSpeaking: 0 })  // Clear on call end
-                ],
+                actions: endListening,
                 description:
                   'Disable the VAD microphone.\n    Aka "call" Pi.\n    Stops active listening.',
               },
@@ -1114,6 +1133,17 @@ const machine = setup({
                   [USER_STOPPED_TIMEOUT_MS]: { actions: "markSubmissionDue" },
                 },
                 always: [
+                  // A draft may appear while waiting for STT or in the pause
+                  // before Enter. Exit through normal hangup cleanup in either case.
+                  {
+                    guard: ({ context }) => Object.keys(context.transcriptions).length > 0 &&
+                      hasUserDraft(context.manualDraft),
+                    target: "#conversation.inactive",
+                    actions: [
+                      ...endListening,
+                      () => textualNotifications.showNotification(getMessage("callDraftPreserved")),
+                    ],
+                  },
                   { target: "submitting", guard: "submissionConditionsMet" },
                   // Only speech can defer this check. Do not retry on unrelated
                   // events like a preference change or a tab becoming visible.

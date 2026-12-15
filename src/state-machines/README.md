@@ -172,3 +172,17 @@ The historical `pi` prefix on events and states applies to all hosts.
 Run the conversation characterization and turn-outcome specs alongside
 `piNativePlayerLifecycle.spec.ts` and the Focus browser test. The browser test
 uses local media, a synthetic waiting event and a fake microphone.
+
+### Hands-free calls and unsent drafts (#760)
+
+Claude and Pi share the chat box with the user. If it contains a draft,
+Say, Pi explains how to start a call and leaves the microphone off. If the
+user types while a transcript is on its way or while the send timer is
+running, the call ends and the user keeps the draft. The normal hangup
+actions stop recording and release the wake lock.
+
+With automatic sending off, Say, Pi can update its own draft as more speech
+arrives. Each write finishes synchronously. A later phrase can replace only
+the unchanged text in the same editor. The saved reference lasts for that
+listening turn. The final typing and submit checks handle edits made after
+automatic submission begins.

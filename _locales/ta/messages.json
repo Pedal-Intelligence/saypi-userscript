@@ -331,6 +331,14 @@
     "description": "Label for the checkbox to enable/disable automatic prompt submission.",
     "message": "தானியங்கி சமர்ப்பிக்க"
   },
+  "callDraftPresent": {
+    "description": "Shown when an unsent draft prevents a hands-free call from starting.",
+    "message": "அழைப்பைத் தொடங்கும் முன், நீங்கள் எழுதிய செய்தியை அனுப்பவும் அல்லது அழிக்கவும்."
+  },
+  "callDraftPreserved": {
+    "description": "Shown when a hands-free call ends to keep the user's unsent draft in the message box.",
+    "message": "அழைப்பு முடிந்தது. நீங்கள் எழுதிய செய்தி இன்னும் இங்கே உள்ளது."
+  },
   "callError": {
     "description": "The tooltip to display on the call button when a non-fatal error occurs.",
     "message": "மாற்று முடியாத பிழை ஏற்பட்டுள்ளது. அச்சம் வேந்டியிரு, நீங்கே,  ஆலோி்ிி்ி்ி்ி் ்"

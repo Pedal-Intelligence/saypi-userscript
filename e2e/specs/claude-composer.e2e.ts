@@ -195,3 +195,32 @@ test("Claude retires a hidden composer and stops its call before a draft can mov
   await expect(visible.locator("#saypi-callButton")).toHaveAttribute("data-call-state", "inactive");
   await expect(page.locator("#claude-voice-selector")).toHaveCount(1);
 });
+
+test("Claude keeps an existing draft private and explains why the call did not start (#760)", async ({
+  context,
+}) => {
+  const page = await context.newPage();
+  await page.route("https://claude.ai/new", route => route.fulfill({
+    contentType: "text/html; charset=utf-8", body: `<!doctype html><style>${layout}</style>${composer}`,
+  }));
+  await page.goto("https://claude.ai/new");
+  const call = page.locator("#saypi-callButton");
+  const editor = page.locator("#saypi-prompt");
+  await expect(call).toBeVisible();
+  await expect(editor.locator("p")).toBeVisible();
+  await editor.focus();
+  await page.keyboard.insertText("Private draft");
+  await expect(editor).toHaveText("Private draft");
+  await call.press("Enter");
+  const notice = page.locator("#saypi-notification");
+  await expect(notice).toBeVisible();
+  await expect(notice).toHaveAttribute("role", "status", { timeout: 1500 });
+  await expect(notice).toHaveText("Send or clear your draft before starting a call.");
+  await expect(editor).toHaveText("Private draft");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  await editor.fill("");
+  await call.press("Enter");
+  await expect(call).toHaveAttribute("aria-label", "End hands-free conversation");
+  await call.press("Space");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+});

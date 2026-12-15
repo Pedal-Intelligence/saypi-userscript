@@ -104,7 +104,8 @@ export interface SidebarConfig {
 
 export interface UserPrompt {
   getDraft(): string;
-  setDraft(transcript: string): void;
+  /** Return the intended manual draft when later phrases can replace it. */
+  setDraft(transcript: string): string | void;
   clear(): void;
   setText(text: string): void;
   getText(): string;

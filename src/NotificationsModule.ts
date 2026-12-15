@@ -91,8 +91,10 @@ export class TextualNotificationsModule implements INotificationsModule {
     // show new notification
     this.notificationElement!.classList.add("active");
     if (isDialog) {
+      this.notificationElement!.removeAttribute("role");
       this.notificationElement!.classList.add("dialog");
     } else {
+      this.notificationElement!.setAttribute("role", "status");
       this.notificationElement!.classList.remove("dialog");
     }
     if (iconName) {

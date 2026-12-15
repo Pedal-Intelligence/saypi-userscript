@@ -37,7 +37,7 @@ vi.mock('../../src/NotificationsModule', () => {
     callEnded() {}
     callFailed() {}
   }
-  class NoopTextual { showNotification() {}; hideNotification() {}; }
+  class NoopTextual { showNotification = hoisted.showNotification; hideNotification() {}; }
   class NoopVisual { listeningStopped() {}; listeningTimeRemaining() {}; }
   return {
     AudibleNotificationsModule: NoopAudible,
@@ -50,6 +50,7 @@ vi.mock('../../src/NotificationsModule', () => {
 // reference must be created via vi.hoisted (also hoisted) rather than a plain
 // const (which is still in the temporal dead zone when the factory runs).
 const hoisted = vi.hoisted(() => ({
+  showNotification: vi.fn(),
   activateAudioOutput: vi.fn(),
   requestWakeLock: vi.fn(),
   releaseWakeLock: vi.fn(),
@@ -119,6 +120,7 @@ const spyPrompt = {
   getDefaultPlaceholderText: () => 'NATIVE_PLACEHOLDER',
 };
 const StubChatbot = {
+  getID: () => 'pi',
   getName: () => 'Pi',
   getPrompt: (_el?: HTMLElement) => spyPrompt,
   getContextWindowCapacityCharacters: () => 1_000_000,
@@ -157,6 +159,7 @@ describe('ConversationMachine characterization', () => {
   let service: any;
 
   beforeEach(() => {
+    hoisted.showNotification.mockClear();
     prefs.autoSubmit = true;
     prefs.allowInterruptions = true;
     prefs.discretionary = false;
@@ -734,6 +737,107 @@ describe('ConversationMachine characterization', () => {
   // -------------------------------------------------------------------------
   // accumulating: draftPrompt entry + out-of-sequence saypi:transcribed
   // -------------------------------------------------------------------------
+  describe('manual Claude draft structure (#760)', () => {
+    it.each([
+      '<p>Monday<br> morning</p>',
+      '<p>Monday</p><p> morning</p>',
+      '<p><b>Monday</b> morning</p>',
+    ])('preserves a correction with unchanged textContent: %s', (edited) => {
+      vi.spyOn(StubChatbot, 'getID').mockReturnValue('claude');
+      document.body.innerHTML = '<div id="saypi-prompt" contenteditable><p><br></p></div>';
+      prefs.autoSubmit = false;
+      const editor = document.getElementById('saypi-prompt')!;
+      spyPrompt.setDraft.mockImplementationOnce((text: string) => {
+        editor.textContent = text;
+        return text;
+      });
+      driveToTranscribing(service);
+      service.send({ type: 'saypi:transcribed', text: 'Monday morning', sequenceNumber: 1 });
+      editor.innerHTML = edited;
+      service.send({ type: 'saypi:transcribed', text: 'early', sequenceNumber: 2 });
+      expect(spyPrompt.setDraft).toHaveBeenCalledTimes(1);
+      expect(service.state.matches('inactive')).toBe(true);
+    });
+  });
+
+  describe.each(['pi', 'claude'])('%s typed drafts (#760)', (host) => {
+    let editor: HTMLElement;
+    const write = (value: string) => {
+      if (editor instanceof HTMLTextAreaElement) editor.value = value;
+      else editor.textContent = value;
+      return value;
+    };
+
+    beforeEach(() => {
+      vi.spyOn(StubChatbot, 'getID').mockReturnValue(host);
+      if (host === 'claude') {
+        document.body.innerHTML = '<div id="saypi-prompt" contenteditable><p><br></p></div>';
+      }
+      editor = document.getElementById('saypi-prompt')!;
+    });
+
+    it('keeps the microphone off until an existing draft is cleared', () => {
+      write('Private note');
+      service.send('saypi:call');
+      expect(service.state.matches('inactive')).toBe(true);
+      expect(hoisted.showNotification).toHaveBeenCalledWith('callDraftPresent');
+      write('');
+      service.send('saypi:call');
+      expect(service.state.matches('callStarting')).toBe(true);
+    });
+
+    it.each([true, false])('stops before writing over a late edit (automatic sending %s)', (auto) => {
+      prefs.autoSubmit = auto;
+      driveToTranscribing(service);
+      write('Newer draft');
+      const events = captureEmits();
+      service.send({ type: 'saypi:transcribed', text: 'Saturday', sequenceNumber: 1 });
+      vi.advanceTimersByTime(11000);
+      expect(service.state.matches('inactive')).toBe(true);
+      expect(spyPrompt.setDraft).not.toHaveBeenCalled();
+      expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+      expect(releaseWakeLock).toHaveBeenCalled();
+      expect(events).toContain('session:ended');
+      expect(events).not.toContain('session:message-sent');
+      expect(hoisted.showNotification).toHaveBeenCalledWith('callDraftPreserved');
+    });
+
+    it('rechecks the box after the pause before automatic submission', () => {
+      driveToTranscribing(service);
+      service.send({ type: 'saypi:transcribed', text: 'Saturday', sequenceNumber: 1 });
+      write('Private note');
+      vi.advanceTimersByTime(11000);
+      expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+      expect(service.state.matches('inactive')).toBe(true);
+    });
+
+    it('never claims text restored by the host inside an input handler', () => {
+      prefs.autoSubmit = false;
+      spyPrompt.setDraft.mockImplementationOnce((text: string) => {
+        write('Restored draft');
+        return text;
+      });
+      driveToTranscribing(service);
+      service.send({ type: 'saypi:transcribed', text: 'Monday', sequenceNumber: 1 });
+      service.send({ type: 'saypi:transcribed', text: 'morning', sequenceNumber: 2 });
+      expect(spyPrompt.setDraft).toHaveBeenCalledTimes(1);
+      expect(service.state.matches('inactive')).toBe(true);
+    });
+
+    it('updates its own voice draft across pauses but stops after a correction', () => {
+      prefs.autoSubmit = false;
+      spyPrompt.setDraft.mockImplementationOnce(write).mockImplementationOnce(write);
+      driveToTranscribing(service);
+      service.send({ type: 'saypi:transcribed', text: 'Friday', sequenceNumber: 1 });
+      service.send({ type: 'saypi:transcribed', text: 'morning', sequenceNumber: 2 });
+      expect(spyPrompt.setDraft).toHaveBeenLastCalledWith('Friday morning');
+      write('Saturday morning');
+      service.send({ type: 'saypi:transcribed', text: 'early', sequenceNumber: 3 });
+      expect(spyPrompt.setDraft).toHaveBeenCalledTimes(2);
+      expect(service.state.matches('inactive')).toBe(true);
+    });
+  });
+
   describe('accumulating draftPrompt + out-of-sequence transcription', () => {
     it('entering accumulating after a transcript drafts the merged text into the prompt', () => {
       driveToTranscribing(service);

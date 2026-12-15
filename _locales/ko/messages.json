@@ -331,6 +331,14 @@
     "description": "Label for the checkbox to enable/disable automatic prompt submission.",
     "message": "자동 제출"
   },
+  "callDraftPresent": {
+    "description": "Shown when an unsent draft prevents a hands-free call from starting.",
+    "message": "통화를 시작하기 전에 작성 중인 메시지를 보내거나 지워 주세요."
+  },
+  "callDraftPreserved": {
+    "description": "Shown when a hands-free call ends to keep the user's unsent draft in the message box.",
+    "message": "통화가 종료됐습니다. 작성 중이던 메시지는 그대로 남아 있습니다."
+  },
   "callError": {
     "description": "The tooltip to display on the call button when a non-fatal error occurs.",
     "message": "치명적이지 않은 오류 발생. 걱정마세요, 계속 듣고 있습니다."
