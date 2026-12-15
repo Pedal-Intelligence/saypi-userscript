@@ -117,3 +117,41 @@ test("entering an unsupported component editor stops dictation and does not offe
   await expect(mic).toHaveCount(0);
   await expect(page.locator('.saypi-dictation-button:not([aria-label="Start dictation"])')).toHaveCount(0);
 });
+
+for (const component of [false, true]) {
+  test(`revisiting another form stops recording (component ${component})`, async ({ page }) => {
+    await page.evaluate(component => {
+      const host = document.createElement("section");
+      document.body.append(host);
+      const root = component ? host.attachShadow({ mode: "open" }) : host;
+      root.innerHTML = '<form><input id="one" style="width:300px;height:40px"></form>' +
+        '<form><input id="two" style="width:300px;height:40px"></form>';
+    }, component);
+    const first = page.locator("#one");
+    const second = page.locator("#two");
+    await second.focus();
+    await first.focus();
+    const mic = page.locator(".saypi-dictation-button:visible");
+    await mic.click();
+    await expect(mic).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+    await page.keyboard.press("Tab");
+    await expect(second).toBeFocused();
+    await expect(mic).toHaveAttribute("aria-label", "Start dictation", { timeout: 1400 });
+    await expect(page.locator('.saypi-dictation-button:not([aria-label="Start dictation"])')).toHaveCount(0);
+  });
+}
+
+test("uses form ownership even for fields positioned outside their forms", async ({ page }) => {
+  await page.evaluate(() => {
+    document.body.innerHTML = '<form id="a"></form><form id="b"></form>' +
+      '<input form="a" id="one" style="width:300px;height:40px">' +
+      '<input form="b" id="two" style="width:300px;height:40px">';
+  });
+  await page.locator("#one").focus();
+  const mic = page.locator(".saypi-dictation-button:visible");
+  await mic.click();
+  await expect(mic).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#two")).toBeFocused();
+  await expect(mic).toHaveAttribute("aria-label", "Start dictation", { timeout: 1400 });
+});

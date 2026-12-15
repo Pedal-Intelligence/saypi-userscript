@@ -212,4 +212,22 @@ describe("UniversalDictationModule — root-node decoration (issue #502)", () =>
     expect(module.getCurrentTarget()).toBe(b);
     (module as any).currentActiveTarget = null;
   });
+
+  it("retires a removed component field even when a different target owns the microphone", async () => {
+    const host = document.createElement("section");
+    const field = document.createElement("textarea");
+    const outside = document.createElement("input");
+    document.body.append(host, outside);
+    host.attachShadow({ mode: "open" }).append(field);
+    await flushMutations();
+    field.focus();
+    outside.focus();
+    const machine = { send: vi.fn() };
+    (module as any).currentActiveTarget = { element: outside, machine };
+    host.remove();
+    await flushMutations();
+    expect(machine.send).toHaveBeenCalledWith({ type: "saypi:retireTarget", targetElement: field });
+    expect(module.getCurrentTarget()).toBe(outside);
+    (module as any).currentActiveTarget = null;
+  });
 });

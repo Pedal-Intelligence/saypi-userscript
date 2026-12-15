@@ -211,12 +211,7 @@ export class UniversalDictationModule {
 
   private reconcileField(element: HTMLElement): void {
     if (!canDictateInto(element)) {
-      // A pending turn may belong to a previous field in the same session.
-      // Retire its work even if the host unlocks it before the reply arrives.
-      if (this.decoratedElements.has(element)) {
-        this.currentActiveTarget?.machine?.send({ type: "saypi:retireTarget", targetElement: element });
-        this.cleanupElement(element);
-      }
+      this.cleanupElement(element);
     } else if (!this.decoratedElements.has(element)) {
       this.decorateInput(element);
     }
@@ -617,6 +612,13 @@ export class UniversalDictationModule {
   private switchDictationTarget(newTarget: DictationTarget): void {
     if (!this.currentActiveTarget) return;
 
+    // The target's focus listener fires before the document focusin
+    // listener. Check ownership while we still know the original form.
+    if (!this.isWithinSameForm(newTarget.element, this.currentActiveTarget.element)) {
+      this.stopDictation();
+      return;
+    }
+
     const previousTarget = this.currentActiveTarget;
     const { machine } = previousTarget;
 
@@ -703,7 +705,9 @@ export class UniversalDictationModule {
     const target = this.decoratedElements.get(element);
     if (!target) return;
 
-    // Stop dictation if this is the current active target
+    // A prior field may still have speech in flight. Drop its routing
+    // before a host can reuse the locked or detached node for a new draft.
+    this.currentActiveTarget?.machine?.send({ type: "saypi:retireTarget", targetElement: element });
     if (this.currentActiveTarget === target) {
       this.stopDictation();
     }
@@ -1091,23 +1095,18 @@ export class UniversalDictationModule {
   }
 
   private isWithinSameForm(targetElement: HTMLElement, currentElement: HTMLElement): boolean {
-    // Find the closest form for both elements
-    const targetForm = targetElement.closest('form');
-    const currentForm = currentElement.closest('form');
-    
-    // If both elements are within forms, check if they're the same form
-    if (targetForm && currentForm) {
-      return targetForm === currentForm;
-    }
-    
-    // If neither element is within a form, consider them to be in the same "virtual form"
-    // This handles cases where form elements exist outside of <form> tags
-    if (!targetForm && !currentForm) {
-      return true;
-    }
-    
-    // If only one is within a form, they're not in the same form context
-    return false;
+    const owner = (element: HTMLElement): HTMLFormElement | null => {
+      // The form attribute can associate a field with a non-ancestor form.
+      if ("form" in element && (element.form instanceof window.HTMLFormElement || element.hasAttribute("form"))) {
+        return element.form as HTMLFormElement | null;
+      }
+      const form = element.closest("form");
+      const root = element.getRootNode();
+      return !form && root instanceof window.ShadowRoot && root.host instanceof HTMLElement
+        ? owner(root.host) : form;
+    };
+    // Two unowned fields share a virtual form, as before.
+    return owner(targetElement) === owner(currentElement);
   }
 
   private registerDictationEvents(dictationService: any): void {
