@@ -270,6 +270,7 @@ function interruptPendingReply(phase: "thinking" | "thinkingTool" | "writing" | 
     target: "#conversation.responding.userInterrupting." + phase,
     guard: "interruptionsAllowed",
     actions: [
+      "rememberSpeechOrigin",
       { type: "emitTurnOutcome", params: { kind: "resumed" } },
       "clearPendingTurnOutcome",
     ],
@@ -1359,9 +1360,16 @@ const machine = setup({
               },
             ],
           },
-          "saypi:piSpeaking": {
-            target: "#conversation.responding.piSpeaking",
-          },
+          "saypi:piSpeaking": [
+            // Read aloud can start after a correction is already on its
+            // way. Exiting listening would discard its transcript and timer.
+            {
+              guard: ({ context }) => context.isTranscribing ||
+                (Object.keys(context.transcriptions).length > 0 && userPreferences.getCachedAutoSubmit()),
+              actions: "pauseAudio",
+            },
+            { target: "#conversation.responding.piSpeaking" },
+          ],
           "saypi:visible": {
             actions: {
               type: "requestWakeLock",
@@ -1409,12 +1417,6 @@ const machine = setup({
               },
             ],
             description: "End call while Pi is speaking.",
-          },
-          "saypi:userSpeaking": {
-            target: "#conversation.responding.userInterrupting",
-            guard: {
-              type: "interruptionsAllowed",
-            },
           },
         },
         entry: [
@@ -1512,8 +1514,7 @@ const machine = setup({
               },
               // The user resumed speaking before the response started — a
               // false finish (we cut them off). Captured only when interruptions
-              // are enabled (the default); this is the same transition the parent
-              // `responding` region uses, with the outcome emit attached. (#505)
+              // are enabled (the default). Close the outcome window here (#505).
               "saypi:userSpeaking": interruptPendingReply("thinking"),
             },
             entry: [
@@ -1576,17 +1577,15 @@ const machine = setup({
                 guard: {
                   type: "interruptionsAllowed",
                 },
-                actions: {
-                  type: "pauseAudio",
-                },
-                description:
-                  "The user starting speaking while Pi was speaking.",
+                actions: ["rememberSpeechOrigin", "pauseAudio"],
               },
               "saypi:interrupt": [
                 {
                   target: "waitingForPiToStopSpeaking",
                   description: `The user has forced an interruption, i.e. tapped to interrupt Pi, during a call.`,
-                  actions: "pauseAudio",
+                  // Exiting piSpeaking resumes recording immediately, even
+                  // before the player acknowledges the pause.
+                  actions: ["rememberSpeechOrigin", "pauseAudio"],
                   guard: "wasListening",
                 },
                 {
@@ -1677,11 +1676,7 @@ const machine = setup({
               },
               // Resume-window CLOSE: the user has SEEN the reply but HEARD nothing
               // and started talking again — a plausible false finish, which v1
-              // mis-filed as an out-of-scope barge-in (#510). Same target and guard
-              // as the parent `responding` region's transition (which would
-              // otherwise handle this event identically — v5 transitions are
-              // internal by default, so neither re-enters `responding`); restated
-              // here only to attach the outcome emit, as piThinking does.
+              // mis-filed as an out-of-scope barge-in (#510).
               "saypi:userSpeaking": interruptPendingReply("writing"),
             },
             exit: {
@@ -1691,9 +1686,10 @@ const machine = setup({
           },
           waitingForPiToStopSpeaking: {
             on: {
-              "saypi:piStoppedSpeaking": {
-                target: "userInterrupting",
-              },
+              // The caller already requested the interruption. A short
+              // correction can finish before the 500ms fallback.
+              "saypi:userSpeaking": "userInterrupting",
+              "saypi:piStoppedSpeaking": "userInterrupting",
             },
             after: {
               500: {
@@ -1781,7 +1777,6 @@ const machine = setup({
               ],
             },
             entry: [
-              "rememberSpeechOrigin",
               {
                 type: "interruptingPiPrompt",
               },
