@@ -216,31 +216,35 @@ function captureCaretRange(element?: HTMLElement): CaretRange | undefined {
 }
 
 /**
- * A recognizer can punctuate a single word as an entire utterance (#740).
- * Only adjust the displayed replacement, keeping the transcript for later
- * merges. A period already in the field belongs to the field, even for
- * short words. Elsewhere leave possible initials, short abbreviations and
- * ambiguous sentence boundaries alone.
+ * A recognizer can punctuate a word or phrase as an entire utterance.
+ * Adjust only the displayed replacement, keeping the transcript for later
+ * merges (#740, #794).
  */
 function fitWordReplacement(before: string, selected: string, after: string, spoken: string): string {
-  if (
-    !spoken.endsWith(".") || !after ||
-    (before && !/\s$/u.test(before)) ||
-    !/^\p{L}[\p{L}\p{M}]*$/u.test(selected)
-  ) return spoken;
+  if (!spoken.endsWith(".") || !after || (before && !/\s$/u.test(before))) return spoken;
+
+  // Directly adjoining punctuation is strong evidence for a phrase edit.
+  // Skip only whole, unpunctuated words so "No. Saturday morning." stays
+  // intact. Across whitespace keep the existing single-word rule.
+  const existingStop = /^\.(?![\p{L}\p{N}])/u.test(after);
+  const adjacent = existingStop || /^[,;:!?…]/u.test(after);
+  if (!adjacent && !/^[ \t]+\p{Ll}/u.test(after)) return spoken;
+  const plainPrefix = /^(?:\p{L}[\p{L}\p{M}]*[ \t]+)+/u;
+  const selectedEnd = adjacent ? selected.replace(plainPrefix, "") : selected;
+  if (!/^\p{L}[\p{L}\p{M}]*$/u.test(selectedEnd)) return spoken;
+  const spokenEnd = adjacent ? spoken.replace(plainPrefix, "") : spoken;
 
   // A single existing stop also completes an abbreviation like "U.S.".
-  if (/^\.(?![\p{L}\p{N}])/u.test(after)) {
-    return /^(?:\p{L}[\p{L}\p{M}]*\.|(?:\p{L}\.){2,})$/u.test(spoken)
+  if (existingStop) {
+    return /^(?:\p{L}[\p{L}\p{M}]*\.|(?:\p{L}\.){2,})$/u.test(spokenEnd)
       ? spoken.slice(0, -1)
       : spoken;
   }
 
   // Without an existing stop we need stronger evidence. Leave short words,
   // dotted initials, acronyms and common longer abbreviations intact.
-  if (!/^(?:[,;:!?…]|[ \t]+\p{Ll})/u.test(after)) return spoken;
-  if (!/^\p{L}[\p{Ll}\p{M}]{3,}\.$/u.test(spoken)) return spoken;
-  if (/^(?:approx|appt|asst|blvd|capt|corp|dept|excl|incl|misc|prof|sept|thurs|univ)\.$/iu.test(spoken)) {
+  if (!/^\p{L}[\p{Ll}\p{M}]{3,}\.$/u.test(spokenEnd)) return spoken;
+  if (/^(?:approx|appt|asst|blvd|capt|corp|dept|excl|incl|misc|prof|sept|thurs|univ)\.$/iu.test(spokenEnd)) {
     return spoken;
   }
   return spoken.slice(0, -1);

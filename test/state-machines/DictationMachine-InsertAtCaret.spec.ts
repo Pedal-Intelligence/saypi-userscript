@@ -667,7 +667,49 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
+  it.each(["", "ProseMirror", "ql-editor"])("fits a replacement phrase before punctuation in formatted text (%s)", (className) => {
+    const field = document.createElement("div");
+    field.contentEditable = "true";
+    field.tabIndex = 0;
+    field.className = className;
+    field.innerHTML = '<p>Plan for <strong>Friday afternoon</strong>, if the <a href="#">weather</a> holds.</p>';
+    document.body.append(field);
+    try {
+      const phrase = field.querySelector("strong")!.firstChild!;
+      const link = field.querySelector("a");
+      field.focus();
+      window.getSelection()!.setBaseAndExtent(phrase, 0, phrase, "Friday afternoon".length);
+      startOn(field);
+      transcribe(field, "Saturday morning.");
+      expect(field.textContent).toBe("Plan for Saturday morning, if the weather holds.");
+      expect(phrase.textContent).toBe("Saturday morning");
+      expect(window.getSelection()!.anchorOffset).toBe("Saturday morning".length);
+      expect(service.state.context.transcriptions[1]).toBe("Saturday morning.");
+      transcribe(field, "Sunday evening.", 2, [1]);
+      expect(field.textContent).toBe("Plan for Sunday evening, if the weather holds.");
+      expect(field.querySelector("a")).toBe(link);
+    } finally {
+      field.remove();
+    }
+  });
+
   it.each([
+    ["Plan for Friday afternoon, if the weather holds.", "Friday afternoon", "Saturday morning.", "Plan for Saturday morning, if the weather holds."],
+    ["Plan for Friday, please.", "Friday", "Saturday morning.", "Plan for Saturday morning, please."],
+    ["Plan for Friday afternoon, please.", "Friday afternoon", "Saturday.", "Plan for Saturday, please."],
+    ["Meet Friday afternoon. Stay here.", "Friday afternoon", "Saturday morning.", "Meet Saturday morning. Stay here."],
+    ["Plan for Friday afternoon?", "Friday afternoon", "Saturday morning.", "Plan for Saturday morning?"],
+    ["Visit the city, please.", "the city", "the U.S.", "Visit the U.S., please."],
+    ["Meet our manager, please.", "our manager", "Jordan Jr.", "Meet Jordan Jr., please."],
+    ["Ask the team, please.", "the team", "the dept.", "Ask the dept., please."],
+    ["Leave Friday afternoon... please.", "Friday afternoon", "Saturday morning.", "Leave Saturday morning... please."],
+    ["Leave Friday afternoon… please.", "Friday afternoon", "Saturday morning.", "Leave Saturday morning… please."],
+    // As in the PRD tests, speech ellipses are normalized as pauses before insertion.
+    ["Leave Friday afternoon, please.", "Friday afternoon", "Saturday morning...", "Leave Saturday morning, please."],
+    ["Leave Friday afternoon, please.", "Friday afternoon", "Saturday morning!", "Leave Saturday morning!, please."],
+    ["Meet Friday afternoon, please.", "Friday afternoon", "No. Saturday morning.", "Meet No. Saturday morning., please."],
+    ["Meet Friday afternoon.", "Friday afternoon.", "Saturday morning.", "Meet Saturday morning."],
+    ["Meet Friday afternoon", "Friday afternoon", "Saturday morning.", "Meet Saturday morning."],
     ["Leave Friday at six.", "Friday", "Saturday.", "Leave Saturday at six."],
     ["Leave Friday.", "Friday", "Saturday.", "Leave Saturday."],
     ["Leave Friday, please.", "Friday", "Saturday.", "Leave Saturday, please."],

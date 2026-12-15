@@ -158,6 +158,18 @@ Chromium test in `e2e/specs/turn-end.e2e.ts` plays synthetic speech,
 waits for the draft, and replays a speech start and misfire through
 the offscreen document. The mock chat receives one submit click.
 
+## Fitting dictated replacements into a sentence
+
+Select “Friday afternoon” in “Plan for Friday afternoon, if the weather holds.”
+If the recognizer returns “Saturday morning.”, the comma already in the field
+tells us where the phrase ends. Insert “Saturday morning” and leave the caret
+before the comma. Keep the original transcript for later speech refinements.
+
+This adjustment applies to plain words adjoining punctuation. Across whitespace
+only a single-word replacement uses the earlier rule. Keep the period when the
+last word looks like an initial or abbreviation, and preserve complete sentences
+and intentional question or exclamation marks (#740, #794).
+
 ## What counts as a spoken reply
 
 The conversation machine uses the same response phases for every assistant.
