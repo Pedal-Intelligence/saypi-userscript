@@ -670,6 +670,169 @@ describe('ConversationMachine characterization', () => {
       expect(service.state.matches('responding.piSpeaking.audible')).toBe(true);
     });
 
+    function startChatGPTReply() {
+      vi.spyOn(StubChatbot, 'getID').mockReturnValue('chatgpt');
+      document.body.innerHTML = '<div id="saypi-prompt" contenteditable="true"><p><br></p></div>';
+      driveToPiThinking(service);
+      expect(spyPrompt.setFinal).toHaveBeenCalledTimes(1);
+    }
+
+    function interruptWithSpeech(phase: string) {
+      startChatGPTReply();
+      spyPrompt.setFinal.mockClear();
+      spyPrompt.setDraft.mockClear();
+      if (phase === 'writing') service.send('saypi:piWriting');
+      if (phase === 'tool') service.send('saypi:tts:tool-use:start');
+      if (phase === 'speaking' || phase === 'forced') service.send('saypi:piSpeaking');
+      if (phase === 'forced') {
+        service.send('saypi:interrupt');
+        vi.advanceTimersByTime(501);
+      } else {
+        service.send('saypi:userSpeaking');
+      }
+      expect(service.state.matches('responding.userInterrupting')).toBe(true);
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: audioBlob() });
+      expect(service.state.matches('listening.converting.transcribing')).toBe(true);
+    }
+
+    it.each(['thinking', 'writing', 'speaking', 'tool', 'forced'])(
+      'sends a spoken correction once after the usual pause when interrupting %s (#774)', (phase) => {
+        interruptWithSpeech(phase);
+        service.send({ type: 'saypi:transcribed', text: 'Actually, Saturday', sequenceNumber: 2 });
+        expect(spyPrompt.setDraft.mock.calls[0][0]).toBe('Actually, Saturday');
+        vi.advanceTimersByTime(fixedDelayMs - 1);
+        expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(spyPrompt.setFinal).toHaveBeenCalledTimes(1);
+        expect(spyPrompt.setFinal.mock.calls[0][0]).toBe('Actually, Saturday');
+        vi.advanceTimersByTime(11_000);
+        expect(spyPrompt.setFinal).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it.each(['transcription', 'pause'])(
+      'pauses late reply audio without losing a correction during %s', (when) => {
+        interruptWithSpeech('writing');
+        const events = captureEmits();
+        if (when === 'transcription') service.send('saypi:piSpeaking');
+        service.send({ type: 'saypi:transcribed', text: 'Actually, Saturday', sequenceNumber: 2 });
+        vi.advanceTimersByTime(fixedDelayMs - 1);
+        if (when === 'pause') service.send('saypi:piSpeaking');
+        service.send('saypi:piStoppedSpeaking');
+        expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(11_000);
+        expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(['Actually, Saturday']);
+        expect(events).toContain('audio:output:pause');
+      }
+    );
+
+    it.each(['real', 'misfire'])(
+      'handles late playback while a %s follow-up is still being detected', (kind) => {
+        startChatGPTReply();
+        service.send('saypi:piWriting');
+        service.send('saypi:piStoppedWriting');
+        service.send('saypi:userSpeaking');
+        const events = captureEmits();
+        service.send('saypi:piSpeaking');
+        service.send('saypi:piStoppedSpeaking');
+        if (kind === 'real') {
+          service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: audioBlob() });
+          service.send({ type: 'saypi:transcribed', text: 'Actually, Saturday', sequenceNumber: 2 });
+          vi.advanceTimersByTime(11_000);
+          expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(['hi', 'Actually, Saturday']);
+          expect(events).not.toContain('audio:output:resume');
+        } else {
+          service.send({ type: 'saypi:userStoppedSpeaking', duration: 0 });
+          expect(events).toContain('audio:output:resume');
+          expect(uploadAudioWithRetry).toHaveBeenCalledOnce();
+        }
+        expect(events).toContain('audio:output:pause');
+      }
+    );
+
+    it('keeps waiting for a correction after an empty continuation when playback starts', () => {
+      interruptWithSpeech('writing');
+      service.send('saypi:userSpeaking');
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: audioBlob() });
+      hoisted.pending.mockReturnValue(true);
+      service.send({ type: 'saypi:transcribedEmpty', requestSequence: 3 });
+      service.send('saypi:piSpeaking');
+      hoisted.pending.mockReturnValue(false);
+      service.send({ type: 'saypi:transcribed', text: 'Actually, Saturday', sequenceNumber: 2 });
+      vi.advanceTimersByTime(11_000);
+      expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(['Actually, Saturday']);
+    });
+
+    it.each(['timeout', 'playback stop', 'speech before pause'])(
+      'keeps a forced interruption in its original chat across %s', (when) => {
+        startChatGPTReply();
+        prefs.allowInterruptions = false;
+        service.send('saypi:piSpeaking');
+        service.send('saypi:interrupt');
+        if (when === 'speech before pause') service.send('saypi:userSpeaking');
+        const original = window.location.href;
+        try {
+          window.history.replaceState(null, '', '/c/second');
+          if (when === 'playback stop') service.send('saypi:piStoppedSpeaking');
+          else vi.advanceTimersByTime(501);
+          service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: audioBlob() });
+          service.send({ type: 'saypi:transcribed', text: 'Private correction', sequenceNumber: 2 });
+          vi.advanceTimersByTime(11_000);
+          expect(spyPrompt.setFinal).toHaveBeenCalledTimes(1);
+          expect(spyPrompt.setDraft).toHaveBeenCalledTimes(1);
+          expect(service.state.matches('inactive')).toBe(true);
+        } finally {
+          window.history.replaceState(null, '', original);
+        }
+      }
+    );
+
+    it('accepts short speech after a tap even if playback has not yet reported a stop', () => {
+      driveToPiThinking(service);
+      prefs.allowInterruptions = false;
+      service.send('saypi:piSpeaking');
+      service.send('saypi:interrupt');
+      service.send('saypi:userSpeaking');
+      vi.advanceTimersByTime(290);
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 290, blob: audioBlob() });
+      service.send({ type: 'saypi:transcribed', text: 'No', sequenceNumber: 2 });
+      vi.advanceTimersByTime(11_000);
+      expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(['hi', 'No']);
+    });
+
+    it('keeps an interruption as a draft when automatic sending is off', () => {
+      interruptWithSpeech('speaking');
+      prefs.autoSubmit = false;
+      service.send({ type: 'saypi:transcribed', text: 'Actually, Saturday', sequenceNumber: 2 });
+      vi.advanceTimersByTime(11_000);
+      expect(spyPrompt.setDraft.mock.calls[0][0]).toBe('Actually, Saturday');
+      expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+    });
+
+    it('preserves a draft typed while a spoken interruption is transcribing', () => {
+      interruptWithSpeech('speaking');
+      document.getElementById('saypi-prompt')!.textContent = 'New keyboard draft';
+      service.send({ type: 'saypi:transcribed', text: 'Actually, Saturday', sequenceNumber: 2 });
+      vi.advanceTimersByTime(11_000);
+      expect(spyPrompt.setDraft).not.toHaveBeenCalled();
+      expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+      expect(service.state.matches('inactive')).toBe(true);
+    });
+
+    it('ignores stray microphone events during standalone playback outside a call', () => {
+      service.send('saypi:piSpeaking');
+      service.send('saypi:userSpeaking');
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: audioBlob() });
+      expect(uploadAudioWithRetry).not.toHaveBeenCalled();
+      expect(service.state.matches('responding.piSpeaking')).toBe(true);
+    });
+
+    it('returns to inactive when standalone playback finishes naturally', () => {
+      service.send('saypi:piSpeaking');
+      service.send('saypi:piFinishedSpeaking');
+      expect(service.state.matches('inactive')).toBe(true);
+    });
+
     it('userInterrupting: stopped speaking WITH audio transcribes and returns to listening.converting.transcribing', () => {
       driveToPiThinking(service);
       service.send('saypi:piSpeaking');

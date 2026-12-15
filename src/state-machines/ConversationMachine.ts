@@ -1,5 +1,6 @@
 import {
   setup,
+  and,
   raise,
   assign,
 } from "xstate";
@@ -128,6 +129,7 @@ interface ConversationContext {
   isTranscribing: boolean; // duplicate of state.matches("listening.converting.transcribing")
   lastState: "inactive" | "listening";
   userIsSpeaking: boolean; // duplicate of state.matches("listening.recording.userSpeaking")
+  resumeOnMisfire?: boolean;
   timeUserStoppedSpeaking: number;
   submissionDue: boolean;
   defaultPlaceholderText: string;
@@ -213,7 +215,14 @@ function hasUserDraft(context?: ConversationContext): boolean {
   return previous.text !== text;
 }
 
-const endListening = ["stopRecording", "callHasEnded", "releaseWakeLock", "resetStopTime"] as const;
+const endListening = ["stopRecording", "callHasEnded", "releaseWakeLock"] as const;
+
+// Playback can also start outside a call. Only return to listening if we
+// were listening before the audio began, whether it stopped or finished.
+const afterPlayback = [
+  { target: "#conversation.listening", guard: "wasListening" },
+  { target: "#conversation.inactive", guard: "wasInactive" },
+] as const;
 
 function getPromptOrNull(): UserPrompt | null {
   if (!chatbot) {
@@ -263,6 +272,7 @@ function interruptPendingReply(phase: "thinking" | "thinkingTool" | "writing" | 
     target: "#conversation.responding.userInterrupting." + phase,
     guard: "interruptionsAllowed",
     actions: [
+      "rememberSpeechOrigin",
       { type: "emitTurnOutcome", params: { kind: "resumed" } },
       "clearPendingTurnOutcome",
     ],
@@ -496,7 +506,6 @@ const machine = setup({
         prompt.setMessage(context.defaultPlaceholderText);
       }
     },
-    resetStopTime: assign({ timeUserStoppedSpeaking: 0 }),
     // ChatGPT can reuse an empty composer across conversations. Capture
     // both identities when speech begins, before the first STT response.
     rememberSpeechOrigin: assign(({ context }) => {
@@ -684,6 +693,9 @@ const machine = setup({
       chatGPTOrigin: () => undefined,
       voiceDraft: () => undefined,
       transcriptions: () => ({}),
+      // Clear the old deadline on exit. A real interruption records its
+      // own stop *before* entering listening to await transcription (#774).
+      timeUserStoppedSpeaking: 0,
       shouldRespond: () => shouldAlwaysRespond(), // reset response trigger for next message
       lastSequenceNumber: () => undefined, // reset endpointing decision point for next turn (#505)
       lastPFinishedSpeaking: () => undefined,
@@ -837,14 +849,8 @@ const machine = setup({
     wasInactive: ({ context }) => {
       return context.lastState === "inactive";
     },
-    interruptionsAllowed: () => {
-      const allowInterrupt = userPreferences.getCachedAllowInterruptions();
-      return allowInterrupt;
-    },
-    interruptionsNotAllowed: () => {
-      const allowInterrupt = userPreferences.getCachedAllowInterruptions();
-      return !allowInterrupt;
-    },
+    interruptionsAllowed: ({ context }) =>
+      context.lastState === "listening" && userPreferences.getCachedAllowInterruptions(),
   },
   delays: {
     submissionDelay: ({ context, event }) => {
@@ -1043,9 +1049,6 @@ const machine = setup({
           {
             type: "acquireMicrophone",
           },
-          assign({ 
-            timeUserStoppedSpeaking: 0  // Reset when starting fresh listening session
-          }),
         ],
         exit: [
           {
@@ -1116,7 +1119,7 @@ const machine = setup({
                   { type: "cancelCountdownAnimation" },
                 ],
                 exit: [
-                  assign({ userIsSpeaking: false }),
+                  assign({ userIsSpeaking: false, resumeOnMisfire: false }),
                   { type: "stopAnimation", params: { animation: "userSpeaking" } },
                 ],
                 on: {
@@ -1138,8 +1141,10 @@ const machine = setup({
                     },
                     {
                       target: "notSpeaking",
-                      guard: "hasNoAudio",
+                      guard: and(["hasNoAudio", ({ context }) => !!context.resumeOnMisfire]),
+                      actions: "resumeAudio",
                     },
+                    { target: "notSpeaking", guard: "hasNoAudio" },
                   ],
                 },
               },
@@ -1359,9 +1364,23 @@ const machine = setup({
               },
             ],
           },
-          "saypi:piSpeaking": {
-            target: "#conversation.responding.piSpeaking",
-          },
+          "saypi:piSpeaking": [
+            // Read aloud can start after a correction is already on its
+            // way. Exiting listening would discard its transcript and timer.
+            {
+              guard: ({ context }) => context.isTranscribing ||
+                (context.timeUserStoppedSpeaking > 0 && hasPendingVoiceUpload(context)) ||
+                (Object.keys(context.transcriptions).length > 0 && userPreferences.getCachedAutoSubmit()),
+              actions: "pauseAudio",
+            },
+            // No confirmed correction yet. Resume only if this sound turns
+            // out to be noise, just as when speech starts during playback.
+            {
+              guard: ({ context }) => context.userIsSpeaking,
+              actions: ["pauseAudio", assign({ resumeOnMisfire: true })],
+            },
+            { target: "#conversation.responding.piSpeaking" },
+          ],
           "saypi:visible": {
             actions: {
               type: "requestWakeLock",
@@ -1409,12 +1428,6 @@ const machine = setup({
               },
             ],
             description: "End call while Pi is speaking.",
-          },
-          "saypi:userSpeaking": {
-            target: "#conversation.responding.userInterrupting",
-            guard: {
-              type: "interruptionsAllowed",
-            },
           },
         },
         entry: [
@@ -1512,8 +1525,7 @@ const machine = setup({
               },
               // The user resumed speaking before the response started — a
               // false finish (we cut them off). Captured only when interruptions
-              // are enabled (the default); this is the same transition the parent
-              // `responding` region uses, with the outcome emit attached. (#505)
+              // are enabled (the default). Close the outcome window here (#505).
               "saypi:userSpeaking": interruptPendingReply("thinking"),
             },
             entry: [
@@ -1569,39 +1581,22 @@ const machine = setup({
               },
             },
             on: {
-              "saypi:piStoppedSpeaking": [
-                {
-                  target: "#conversation.listening",
-                  guard: {
-                    type: "wasListening",
-                  },
-                },
-                {
-                  target: "#conversation.inactive",
-                  guard: {
-                    type: "wasInactive",
-                  },
-                },
-              ],
-              "saypi:piFinishedSpeaking": {
-                target: "#conversation.listening",
-              },
+              "saypi:piStoppedSpeaking": afterPlayback,
+              "saypi:piFinishedSpeaking": afterPlayback,
               "saypi:userSpeaking": {
                 target: "userInterrupting",
                 guard: {
                   type: "interruptionsAllowed",
                 },
-                actions: {
-                  type: "pauseAudio",
-                },
-                description:
-                  "The user starting speaking while Pi was speaking.",
+                actions: ["rememberSpeechOrigin", "pauseAudio"],
               },
               "saypi:interrupt": [
                 {
                   target: "waitingForPiToStopSpeaking",
                   description: `The user has forced an interruption, i.e. tapped to interrupt Pi, during a call.`,
-                  actions: "pauseAudio",
+                  // Exiting piSpeaking resumes recording immediately, even
+                  // before the player acknowledges the pause.
+                  actions: ["rememberSpeechOrigin", "pauseAudio"],
                   guard: "wasListening",
                 },
                 {
@@ -1692,11 +1687,7 @@ const machine = setup({
               },
               // Resume-window CLOSE: the user has SEEN the reply but HEARD nothing
               // and started talking again — a plausible false finish, which v1
-              // mis-filed as an out-of-scope barge-in (#510). Same target and guard
-              // as the parent `responding` region's transition (which would
-              // otherwise handle this event identically — v5 transitions are
-              // internal by default, so neither re-enters `responding`); restated
-              // here only to attach the outcome emit, as piThinking does.
+              // mis-filed as an out-of-scope barge-in (#510).
               "saypi:userSpeaking": interruptPendingReply("writing"),
             },
             exit: {
@@ -1706,9 +1697,10 @@ const machine = setup({
           },
           waitingForPiToStopSpeaking: {
             on: {
-              "saypi:piStoppedSpeaking": {
-                target: "userInterrupting",
-              },
+              // The caller already requested the interruption. A short
+              // correction can finish before the 500ms fallback.
+              "saypi:userSpeaking": "userInterrupting",
+              "saypi:piStoppedSpeaking": "userInterrupting",
             },
             after: {
               500: {
@@ -1796,7 +1788,6 @@ const machine = setup({
               ],
             },
             entry: [
-              "rememberSpeechOrigin",
               {
                 type: "interruptingPiPrompt",
               },
@@ -1841,19 +1832,16 @@ const machine = setup({
     },
   }
 );
-function readyToSubmitOnAllowedState(
-  allowedState: boolean,
-  context: ConversationContext
-): boolean {
-  const empty = Object.keys(context.transcriptions).length === 0;
-  const pending = isTranscriptionPending(context.chatGPTOrigin?.firstSequence);
-  const ready = allowedState && !empty && !pending;
-  return ready;
+
+function hasPendingVoiceUpload(context: ConversationContext): boolean {
+  return isTranscriptionPending(context.chatGPTOrigin?.firstSequence);
 }
+
 function provisionallyReadyToSubmit(context: ConversationContext): boolean {
-  const allowedState = !(context.userIsSpeaking || context.isTranscribing); // we don't have access to the state, so we read from a copy in the context (!DRY)
-  return readyToSubmitOnAllowedState(allowedState, context);
+  return !context.userIsSpeaking && !context.isTranscribing &&
+    Object.keys(context.transcriptions).length > 0 && !hasPendingVoiceUpload(context);
 }
+
 function isTimeoutReached(context: ConversationContext): boolean {
   // If timeUserStoppedSpeaking hasn't been updated yet, there's no timeout.
   if (context.timeUserStoppedSpeaking === 0) {
