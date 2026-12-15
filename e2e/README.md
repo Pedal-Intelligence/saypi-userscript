@@ -393,6 +393,9 @@ result and Quill's `getContents()` retain the formatting and link. Repeat
 with a delayed result after switching fields or changing the draft. Check
 that F2 and Enter work in a blank editor even if the selection disappears
 when the microphone gains focus.
+Repeat in a later paragraph with an intervening blank line and a nonbreaking
+space. Compare each paragraph and the saved document. Only replace a blank
+line with an unambiguous caret, and leave protected breaks untouched.
 
 For dictation in a scrolling form, focus an input and scroll only the panel,
 then move the field without changing its size. The microphone should follow

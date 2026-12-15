@@ -404,6 +404,58 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     },
   );
 
+  it.each([
+    "<p>Subject</p><p><br></p><p>Leave <strong>Friday</strong> at six.</p>",
+    "<p>Leave&nbsp;<strong>Friday</strong> at six.</p>",
+    "<p>First line.</p><p><strong>Friday</strong> at six.</p>",
+    "<p>Leave <strong>Friday</strong></p><p>Next line.</p>",
+  ])("composes only within the selected Quill paragraph (%s)", (html) => {
+    const field = document.createElement("div");
+    field.contentEditable = "true";
+    field.className = "ql-editor";
+    field.innerHTML = html;
+    document.body.append(field);
+    try {
+      const word = field.querySelector("strong")!.firstChild!;
+      window.getSelection()!.setBaseAndExtent(word, 0, word, 6);
+      startOn(field);
+      transcribe(field, "Saturday");
+      expect(field.innerHTML).toBe(html.replace("Friday", "Saturday"));
+      transcribe(field, "Sunday.", 2, [1]);
+      const expected = html.includes(" at six.") ? "Sunday" : "Sunday.";
+      expect(field.innerHTML).toBe(html.replace("Friday", expected));
+    } finally {
+      field.remove();
+    }
+  });
+
+  it.each(["editable", "locked", "late lock", "unlocked later", "ambiguous"])(
+    "respects the exact break in a blank Quill paragraph (%s)", (state) => {
+      const field = document.createElement("div");
+      field.contentEditable = "true";
+      field.className = "ql-editor";
+      field.innerHTML = state === "editable" || state === "ambiguous"
+        ? "<p>Earlier</p><p><br></p><p>Later</p>"
+        : "<p><br></p>";
+      document.body.append(field);
+      try {
+        const br = field.querySelector("br")!;
+        if (state === "locked" || state === "unlocked later") br.setAttribute("contenteditable", "false");
+        if (state === "ambiguous") window.getSelection()!.removeAllRanges();
+        else window.getSelection()!.collapse(br.parentNode!, 0);
+        startOn(field);
+        if (state === "late lock") br.setAttribute("aria-readonly", "true");
+        if (state === "unlocked later") br.removeAttribute("contenteditable");
+        const original = field.innerHTML;
+        transcribe(field, "Saturday");
+        transcribe(field, "morning", 2);
+        expect(field.innerHTML).toBe(state === "editable" ? original.replace("<br>", "Saturday morning") : original);
+      } finally {
+        field.remove();
+      }
+    },
+  );
+
   it('inserts literal text at a caret inside a paragraph and keeps the suffix', () => {
     const field = document.createElement('div');
     field.contentEditable = 'true';

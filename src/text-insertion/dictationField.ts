@@ -29,13 +29,10 @@ export function canDictateInto(element: HTMLElement): boolean {
   return element instanceof HTMLTextAreaElement || isEditingHost(element);
 }
 
-/** The break in Quill's only blank paragraph is a placeholder, not a newline. */
-export function quillPlaceholder(element: HTMLElement): Element | null {
-  if (!element.classList.contains("ql-editor") || element.childNodes.length !== 1) return null;
-  const paragraph = element.firstElementChild;
-  if (paragraph?.tagName !== "P" || paragraph.childNodes.length !== 1) return null;
-  const child = paragraph.firstElementChild;
-  return child?.tagName === "BR" ? child : null;
+// Each top-level Quill block is a line. Keep the text nodes verbatim so
+// offsets from Range.toString() also work for nonbreaking spaces.
+export function readQuillText(element: HTMLElement): string {
+  return Array.from(element.childNodes, block => block.textContent).join("\n");
 }
 
 /** The edit listener and speech composer need the same view of the draft. */
@@ -47,7 +44,7 @@ export function readDictationField(element?: HTMLElement): string {
   if (!isEditingHost(element)) return "";
   if (isPlainTextHost(element) && !element.childElementCount) return element.textContent ?? "";
 
-  if (quillPlaceholder(element)) return "";
+  if (element.classList.contains("ql-editor")) return readQuillText(element);
 
   // A pair of breaks after Enter includes one temporary placeholder.
   // Decode ampersands last so literal encoded text survives a round trip.
@@ -70,6 +67,6 @@ export function readInitialDraft(element: HTMLElement): string {
     const hint = element.querySelector("[data-slate-placeholder]");
     if (hint && text.replace(/\uFEFF/g, "").trim() === hint.textContent?.trim()) return "";
   }
-  if (text.trim() || !isEditingHost(element) || isPlainTextHost(element)) return text;
+  if (text.trim() || !isEditingHost(element) || isPlainTextHost(element) || element.classList.contains("ql-editor")) return text;
   return /<br|<div|&nbsp;/i.test(element.innerHTML) ? text : "";
 }
