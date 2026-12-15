@@ -201,10 +201,15 @@ function transcriptionReceived(seq: number): void {
   });
 }
 
-export function isTranscriptionPending(): boolean {
+export function isTranscriptionPending(firstSequence = 0): boolean {
   checkForExpiredEntries();
   logger.debug(`[TranscriptionModule] in-flight transcription requests: ${sequenceNumsPendingTranscription.size}`);
-  return sequenceNumsPendingTranscription.size > 0;
+  // A retry can wake after the previous call ended and rejoin the set.
+  // It must not consume the new turn's submission deadline (#770).
+  for (const entry of sequenceNumsPendingTranscription) {
+    if (entry.seq >= firstSequence) return true;
+  }
+  return false;
 }
 
 // call after completed user input is submitted

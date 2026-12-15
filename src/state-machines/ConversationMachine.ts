@@ -1846,7 +1846,7 @@ function readyToSubmitOnAllowedState(
   context: ConversationContext
 ): boolean {
   const empty = Object.keys(context.transcriptions).length === 0;
-  const pending = isTranscriptionPending();
+  const pending = isTranscriptionPending(context.chatGPTOrigin?.firstSequence);
   const ready = allowedState && !empty && !pending;
   return ready;
 }

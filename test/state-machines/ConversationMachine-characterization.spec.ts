@@ -56,6 +56,7 @@ const hoisted = vi.hoisted(() => ({
   releaseWakeLock: vi.fn(),
   uploadAudioWithRetry: vi.fn(() => Promise.resolve(1)),
   clearPendingTranscriptions: vi.fn(),
+  pending: vi.fn((_firstSequence = 0) => false),
   // Mutable preference toggles consulted by the mocked PreferenceModule.
   prefs: { autoSubmit: true, allowInterruptions: true, discretionary: false },
 }));
@@ -83,7 +84,7 @@ vi.mock('../../src/TimerModule', () => ({
 
 vi.mock('../../src/TranscriptionModule', () => ({
   uploadAudioWithRetry: (...args: unknown[]) => hoisted.uploadAudioWithRetry(...(args as [])),
-  isTranscriptionPending: vi.fn(() => false),
+  isTranscriptionPending: hoisted.pending,
   clearPendingTranscriptions: () => hoisted.clearPendingTranscriptions(),
   getCurrentSequenceNumber: () => hoisted.uploadAudioWithRetry.mock.calls.length,
 }));
@@ -171,6 +172,7 @@ describe('ConversationMachine characterization', () => {
     releaseWakeLock.mockClear();
     uploadAudioWithRetry.mockClear();
     clearPendingTranscriptions.mockClear();
+    hoisted.pending.mockReset();
     document.body.innerHTML = '<textarea id="saypi-prompt"></textarea>';
     vi.useFakeTimers();
     vi.setSystemTime(new Date(1_000_000));
@@ -805,6 +807,19 @@ describe('ConversationMachine characterization', () => {
       vi.advanceTimersByTime(11000);
       expect(spyPrompt.setDraft.mock.calls).toEqual(next === 'silent' ? [] : [['second']]);
       expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(next === 'silent' ? [] : ['second']);
+    });
+
+    it('sends on time when an old retry is still in flight', () => {
+      driveToTranscribing(service);
+      service.send('saypi:hangup');
+      driveToTranscribing(service);
+      hoisted.pending.mockImplementation((firstSequence = 0) => firstSequence <= 1);
+      service.send({ type: 'saypi:transcribed', text: 'second', sequenceNumber: 2, requestSequence: 2 });
+      vi.advanceTimersByTime(fixedDelayMs + 5);
+      expect(spyPrompt.setFinal).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(11000);
+      service.send({ type: 'saypi:transcribed', text: 'old', sequenceNumber: 1, requestSequence: 1 });
+      expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(['second']);
     });
 
     it.each(['saypi:transcribedEmpty', 'saypi:transcribeFailed'])('ignores a prior call’s %s', (type) => {
