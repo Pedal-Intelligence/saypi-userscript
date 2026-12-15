@@ -10,10 +10,9 @@ Design rationale: [`doc/specs/2026-06-20-release-extension-skill-design.md`](../
 
 ## Who can run a release
 
-On 2026-12-13 the founder [delegated production builds](../../AGENTS.md). An agent
-can take an approved release through packaging and verification without asking
-Ross to run a terminal command. This replaces the earlier manual build step in
-local copies of the release skill.
+The founder [delegated production builds on 2026-12-13 and store uploads on
+2026-12-15](../../AGENTS.md). These instructions supersede older local copies of
+the release skill that require Ross to run those commands.
 
 - **Preparation** includes read-only checks, draft notes and a submission packet.
 - **Build approval** lets an agent run the standard production build and verify it.
@@ -24,9 +23,10 @@ local copies of the release skill.
   execution denial.
 - **A full release request** covers the approved version PR, build, verification
   and submission to the authorized stores. Review the rollback checklist first.
-  A build-only request ends with the verified packages. Incident submissions and
-  unpublishing stay with the founder. Store submission can lead
-  to automatic publication, so confirm the intended version before sending.
+  Once the founder approves publication, the agent runs the uploads for that
+  version, including during an incident. No second delegation is needed. A
+  build-only request ends with the verified packages. Only the founder can
+  unpublish an extension.
 - **Close-out** still requires a separate go-ahead for tagging and finalization.
   All changes reach `main` through reviewed PRs. Never push directly to `main`.
 - **Shipped something bad?** The reverse path is
@@ -170,8 +170,10 @@ Detail + gotchas in `chrome-web-store.md`, `edge-addons.md`, `firefox-amo.md`. K
 provisioned, run `npm run release:submit -- <store> --dry-run` to check readiness.
 Only after the founder explicitly approves publication of this version to the
 intended stores may the agent run `npm run release:submit -- <store> --yes`.
-Follow the Edge configuration instructions below when applicable. Use the
-manual packet for listing changes and as a fallback.
+Follow the Edge configuration instructions below when applicable. Submit only
+to the approved stores. Record each response and distinguish acceptance for review
+from publication. If the result is unclear, check the store before retrying to
+avoid a duplicate submission. Use the manual packet for listing changes and as a fallback.
 
 **Guards on `submit` (v1.14.0 lessons):** it refuses to run off `main` or from a linked
 worktree, re-runs the artifact verification against the target version before uploading,

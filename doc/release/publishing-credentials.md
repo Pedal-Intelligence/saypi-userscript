@@ -2,8 +2,9 @@
 
 `node scripts/release.mjs submit <chrome|edge|firefox>` submits a built artifact to a store's
 **publishing API** — no dashboard, no browser. This is the headless alternative to the manual
-packet. It's **founder-only and irreversible**: a real submit publishes to a live store, so it
-requires `--yes`; `--dry-run` only auth-checks (no upload/publish).
+packet. An agent may run `--yes` after the founder explicitly approves publication
+of this version to the intended stores, including for an incident fix. A submission
+can lead to automatic publication. Use `--dry-run` to check readiness without uploading.
 
 > ⚠️ **Browser-driving is impossible** for Chrome (extensions-gallery block) and file-picker-gated
 > everywhere — the API is the only real automation path. See `chrome-web-store.md`.
@@ -29,7 +30,7 @@ npm run release:submit -- chrome  --dry-run
 npm run release:submit -- edge    --dry-run
 npm run release:submit -- firefox --dry-run
 
-# Real submission (founder-only; publishes to the live store):
+# After release approval and verification, run only the authorized store commands.
 npm run release:submit -- chrome  --yes
 npm run release:submit -- edge    --yes
 npm run release:submit -- firefox --yes
@@ -188,5 +189,6 @@ date, so the issued date is recorded manually at each rotation). Exit code: `1` 
 
 ## Status
 The machinery is built + unit-tested (`scripts/release-publish.mjs`, `scripts/release-lib.mjs`).
-The remaining steps are founder-only: provision the credentials above, then `--dry-run` each store,
-then run a real `--yes` submission on the next release. Tracked in **#412**.
+The founder provisions and rotates credentials. Agents use the approved tools
+for readiness checks and [authorized submissions](README.md) without inspecting
+or copying secret values.

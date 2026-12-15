@@ -615,7 +615,6 @@ async function cmdSubmit({ store, version, yes, dryRun }) {
   // tree with no .env.publish. Refuse anything but the main checkout on `main`.
   assertOnMain(`submit ${store}`);
   assertMainCheckout(`submit ${store}`);
-  loadPublishEnv();
   if (!dryRun) requireYes(`submit ${store}`, { yes });
   const v = version || pkgVersion();
   log(`${C.bold}${dryRun ? "Dry-run" : "Submitting"} ${store} — v${v}${C.reset}`);
@@ -635,6 +634,7 @@ async function cmdSubmit({ store, version, yes, dryRun }) {
     "No private configuration is needed. Source in source-code.zip " +
     "(pre-minification). The onnxruntime eval() is in the WASM-unused fallback path and is never executed.";
   try {
+    loadPublishEnv();
     const result = await submitToStore(store, {
       env: process.env,
       dryRun,

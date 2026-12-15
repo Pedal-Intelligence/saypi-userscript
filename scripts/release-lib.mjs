@@ -351,9 +351,10 @@ export function renderPacket({ version, dateISO, baseline, stores, releaseNotes,
     );
   }
   out.push(
-    "> One versioned build, submitted to every store the same day. Work top to bottom: Chrome → Edge → Firefox.",
-    "> Store submissions are **irreversible once users auto-update**. An agent may submit with explicit founder approval for this version and the intended stores.",
-    "> A build request alone stops at verification. Incident submissions and unpublishing remain with the founder. Tagging and finalization require separate approval.",
+    "> Use the same verified build for the approved stores in order (Chrome → Edge → Firefox). Review rollback risks before submission.",
+    "> Agents can upload routine and incident releases with explicit founder approval for this version and the intended stores.",
+    "> Store submissions are **irreversible once users auto-update**. Record each receipt and check publication separately.",
+    "> A build request alone stops at verification. Unpublishing stays with the founder. Tagging and finalization require separate approval.",
     "",
     "**Pre-submission checks (release-level):**",
     "- [ ] **Kill-switch coverage** — every payload change with a user-visible failure mode is " +

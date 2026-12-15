@@ -29,9 +29,10 @@ Agents may prepare notes, run read-only checks and generate packets at any time.
 For an approved release they may prepare the version PR, build and verify the
 production packages, and submit to the authorized stores. A build-only request
 stops after verification. Tagging and finalization require separate close-out
-approval. The founder handles the current finalize command, incident submissions
-and unpublishing. The local grant leaves the evidence required for unattended releases
-and new CI infrastructure unchanged.
+approval. The same upload authority applies to explicitly approved incident
+releases. The founder handles unpublishing and the current finalize command.
+The local grant leaves the evidence required for unattended releases and new CI
+infrastructure unchanged.
 
 ## Stage 1 — automated release-candidate prep (process change, no new trust)
 
@@ -114,4 +115,4 @@ stay Stage 2 (explicit founder click) indefinitely.
 
 ## Decision history
 
-The founder accepted the staged criteria in [#538](https://github.com/Pedal-Intelligence/saypi-userscript/pull/538) on 2026-07-07 and delegated local production builds on 2026-12-13. See [AGENTS.md](../../AGENTS.md) for the operative grant.
+The founder accepted the staged criteria in [#538](https://github.com/Pedal-Intelligence/saypi-userscript/pull/538) on 2026-07-07, delegated local production builds on 2026-12-13 and delegated approved store uploads on 2026-12-15. See [AGENTS.md](../../AGENTS.md) for the operative grant.
