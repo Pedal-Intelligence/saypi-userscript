@@ -81,6 +81,26 @@ When ChatGPT's UI changes significantly:
 4. Test and update related selector logic in the codebase
 5. Consider archiving old versions with date suffixes if breaking changes occur
 
+## Signed-out composer
+
+The signed-out home page on 15 December 2026 used a mobile composer even
+at desktop widths. Its `data-mobile-composer-prompt` textarea is the real
+editor. A textarea inside the older unified form is a temporary placeholder
+while ProseMirror starts up.
+
+Keep the guest editor ID, native control order and form membership intact.
+Changing the form layout during startup caused even a typed Send to leave
+ChatGPT for a Bad Request page. The call button follows the native actions
+and sits outside `form.elements`. If the guest app fails to handle an
+automatic submit, leave the transcript for review and prevent that raw form
+navigation. Manual sends remain under ChatGPT’s control.
+
+The shared fixture in `test/fixtures/chatgpt-guest-composer.html` covers
+the empty prompt and the transition to Send. Its `data-visually-disabled`
+attribute remains present after Send becomes available. Check the visible
+action, its accessible name and disabled state before clicking. The Chromium
+test also checks the 44px target and keyboard focus at narrow widths.
+
 ## Sending a voice turn
 
 In Temporary Chat on 15 December 2026 the editor lived in a form marked

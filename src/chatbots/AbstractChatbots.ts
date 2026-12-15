@@ -1,3 +1,4 @@
+import { getDecoratedPrompt } from "./PromptElement";
 import { Chatbot, UserPrompt, SidebarConfig } from "./Chatbot";
 import { UserPreferenceModule } from "../prefs/PreferenceModule";
 import EventBus from "../events/EventBus";
@@ -142,6 +143,7 @@ export abstract class AbstractChatbot implements Chatbot {
   export abstract class AbstractUserPrompt implements UserPrompt {
     // Opt in before any async work, including nickname lookup and typing.
     protected beginSubmission?(): PendingSubmission;
+    protected readonly lockUnfocusedPrompt: boolean = true;
 
     protected readonly element: HTMLElement;
     protected readonly preferences = UserPreferenceModule.getInstance();
@@ -210,15 +212,12 @@ export abstract class AbstractChatbot implements Chatbot {
       transcript: string,
       isMaintainanceMessage?: boolean
     ): Promise<void> {
-      const textarea = document.getElementById(
-        "saypi-prompt"
-      ) as HTMLTextAreaElement;
+      const textarea = getDecoratedPrompt() as HTMLTextAreaElement;
 
       const pending = this.beginSubmission?.();
       const isFocused = document.activeElement === textarea;
-      if (!isFocused) {
-        textarea.readOnly = true;
-      }
+      const lock = !isFocused && this.lockUnfocusedPrompt;
+      if (lock) textarea.readOnly = true;
 
       // Add custom instruction for maintainance messages
       if (isMaintainanceMessage) {
@@ -258,7 +257,7 @@ ${internalMonologueInstruction}
       this.typeText(immersive ? transcript : `${transcript} `, true, pending, !immersive);
       if (!isFocused) {
         textarea.blur();
-        textarea.readOnly = false;
+        if (lock) textarea.readOnly = false;
       }
     }
 

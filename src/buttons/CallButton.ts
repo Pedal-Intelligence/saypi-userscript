@@ -1,4 +1,5 @@
 import { Chatbot } from "../chatbots/Chatbot";
+import { guestForm } from "../chatbots/chatgpt/ComposerSelectors";
 import { UserPreferenceModule } from "../prefs/PreferenceModule";
 import StateMachineService from "../StateMachineService";
 import EventBus from "../events/EventBus";
@@ -330,6 +331,8 @@ export class CallButton {
         const button = document.createElement("button");
         button.id = "saypi-callButton";
         button.type = "button";
+        // Keep the host's form.elements and default action unchanged.
+        if (container.closest(guestForm)) button.setAttribute("form", "");
         button.classList.add("call-button", "saypi-button", "tooltip", "rounded-full");
         button.classList.add(...this.chatbot.getExtraCallButtonClasses());
         // A held Enter repeats clicks as the action changes. Space activates

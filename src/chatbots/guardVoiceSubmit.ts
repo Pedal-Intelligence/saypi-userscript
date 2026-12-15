@@ -1,3 +1,4 @@
+import { getDecoratedPrompt } from "./PromptElement";
 import EventBus from "../events/EventBus";
 import { ImmersionStateChecker } from "../ImmersionServiceLite";
 import type { UserPreferenceModule } from "../prefs/PreferenceModule";
@@ -75,7 +76,7 @@ export function guardVoiceSubmit(
       // A route change or programmatic edit need not emit an input event.
       if (
         location.pathname !== path ||
-        document.getElementById("saypi-prompt") !== composer ||
+        getDecoratedPrompt() !== composer ||
         composer.closest("fieldset.opacity-0") ||
         draft === null || readDraft() !== draft ||
         (!preferences.getCachedAutoSubmit() && !ImmersionStateChecker.isViewImmersive())
