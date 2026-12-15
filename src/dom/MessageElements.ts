@@ -110,6 +110,8 @@ abstract class AssistantResponse {
   private textStream: ElementTextStream | null = null; // Added to track the text stream
   protected _messageId?: string;
 
+  // Positive host evidence distinguishes a live first turn from old history.
+  readonly streamingOnArrival: boolean = false;
   abstract get contentSelector(): string;
   abstract createTextStream(
     content: HTMLElement,
@@ -703,7 +705,7 @@ abstract class MessageControls {
         for (const node of [...mutation.addedNodes]) {
           if (node instanceof HTMLElement) {
             const addedElement = node as HTMLElement;
-            if (addedElement.querySelector(this.getActionBarSelector())) {
+            if (addedElement.matches(this.getActionBarSelector()) || addedElement.querySelector(this.getActionBarSelector())) {
               observer.disconnect();
               callback();
               return;

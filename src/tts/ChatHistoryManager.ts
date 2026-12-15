@@ -248,6 +248,10 @@ export class ChatHistorySpeechManager implements ResourceReleasable {
     );
     const initialMessages =
       await existingMessagesObserver.runOnce(recentContainer);
+    if (this.disposed || recentContainer !== this.observedPresentContainer) {
+      existingMessagesObserver.disconnect();
+      return null;
+    }
     if (initialMessages.length > 0) {
       logger.debug(
         `Found ${initialMessages.length} recent assistant message(s)`
@@ -271,29 +275,14 @@ export class ChatHistorySpeechManager implements ResourceReleasable {
     this.observers.push(newMessagesObserver);
     this.newMessageObserver = newMessagesObserver;
 
-    // The container does not always mount BETWEEN turns. On the first turn of a
-    // new pi.ai conversation there is no chat history to find until the turn is
-    // already under way, so the last message above may be Pi's answer caught
-    // half-written — settled-looking, but still growing. Offer it to the
-    // additions observer, which takes it over only if more text actually
-    // arrives (#365).
-    //
-    // Narrowly, though. This method is shared by every host, and on Claude and
-    // ChatGPT the "recent" container IS the whole chat history, so without a
-    // gate the last message of any thread the user opens would be offered up —
-    // settled, already read, already paid for. Two conditions keep that from
-    // happening:
-    //   - the host must be one whose history can be born mid-turn at all, and
-    //   - it must be the FIRST populated container this manager binds, which is
-    //     the only binding that can have happened during a turn we joined late.
-    //     (A manager is built per chat-history element, and pi.ai replaces that
-    //     element per conversation, so this is once per conversation.)
-    // The growth check in adoptIfStillWriting is what makes it safe even then.
+    // A first turn may already be rendering as the feed mounts. Only adopt
+    // a host-marked live answer (Claude), or probe for actual growth on a
+    // host without an explicit signal (Pi). Opening history must stay silent.
     const lastInitialMessage = initialMessages[initialMessages.length - 1];
     if (
       lastInitialMessage &&
       !this.adoptionOffered &&
-      this.chatbot.mountsChatHistoryMidTurn?.()
+      (lastInitialMessage.streamingOnArrival || this.chatbot.mountsChatHistoryMidTurn?.())
     ) {
       this.adoptionOffered = true;
       void newMessagesObserver.adoptIfStillWriting(lastInitialMessage);
@@ -436,8 +425,11 @@ export class ChatHistorySpeechManager implements ResourceReleasable {
     });
   }
 
+  private disposed = false;
+
   // Teardown method to disconnect event listeners and release resources
   teardown(): void {
+    this.disposed = true;
     this.eventListeners.forEach(({ event, listener }) => {
       EventBus.off(event, listener);
     });

@@ -16,11 +16,8 @@ export interface Chatbot {
    * Can this host's chat history come into existence in the MIDDLE of a turn —
    * i.e. can we first attach to it while a reply is already being written?
    *
-   * Only pi.ai does, as far as we have verified: it renders no chat history at
-   * all until a conversation exists, so the first turn of a new conversation
-   * builds the containers around a reply that is already streaming (#365).
-   * Every other host has its history on screen before a turn starts, so a
-   * message found during setup there is settled history and must be left alone.
+   * Pi can build the container around an answer. Hosts with explicit
+   * per-message evidence of streaming use AssistantResponse.streamingOnArrival.
    *
    * Optional, and false when omitted: a host opts IN to the mid-turn adoption
    * in {@link ChatHistorySpeechManager.registerPresentChatHistoryListener}.
