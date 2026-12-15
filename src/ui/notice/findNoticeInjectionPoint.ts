@@ -22,8 +22,16 @@ export function findNoticeInjectionPoint(chatbotId: string): HTMLElement | null 
         'form[data-type="unified-composer"]',
       ) as HTMLElement | null;
 
-    case "claude":
-      return document.querySelector("fieldset.w-full") as HTMLElement | null;
+    case "claude": {
+      // Firefox may report unavailable playback before Say, Pi decorates
+      // the editor. Claude's current fieldset no longer carries w-full.
+      // Skip the hidden composer Claude pre-renders alongside the live one.
+      const fieldset = 'fieldset:not(.opacity-0, [hidden], [aria-hidden="true"])';
+      return (
+        document.querySelector(`${fieldset} [data-testid="chat-input"]`)?.closest("fieldset") ??
+        document.querySelector<HTMLElement>(`${fieldset}.w-full`)
+      );
+    }
 
     case "pi":
       return (

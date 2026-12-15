@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { CompatibilityNotificationUI } from "../../src/compat/CompatibilityNotificationUI";
 
@@ -41,8 +42,8 @@ vi.mock("../../src/icons/IconModule", () => ({
 vi.mock("../../src/chatbots/ChatbotService", () => ({
   ChatbotService: {
     getChatbot: vi.fn().mockResolvedValue({
-      getID: () => "pi",
-      getName: () => "Pi",
+      getID: () => "claude",
+      getName: () => "Claude",
     }),
   },
 }));
@@ -115,6 +116,26 @@ describe("CompatibilityNotificationUI", () => {
     expect(text.children.length).toBe(0);
 
     expect(notice.querySelector(".saypi-compat-notice-close")).toBeTruthy();
+  });
+
+  it.each(["current", "legacy"])("dismisses inside Claude’s %s form without sending a draft", async layout => {
+    document.body.innerHTML = layout === "current"
+      ? readFileSync(new URL("../fixtures/claude-composer.html", import.meta.url), "utf8")
+      : '<form><fieldset class="w-full"><div contenteditable="true" enterkeyhint="enter"></div></fieldset></form>';
+    const form = document.querySelector("form")!;
+    const editor = form.querySelector("[contenteditable]")!;
+    editor.textContent = "Keep this draft";
+    const submit = vi.fn((event: Event) => event.preventDefault());
+    form.addEventListener("submit", submit);
+
+    await ui.forceShowNotice(issue);
+    const close = form.querySelector<HTMLButtonElement>("fieldset + .saypi-compat-notice button");
+    expect(close).toBeTruthy();
+    close!.click();
+
+    expect(submit).not.toHaveBeenCalled();
+    expect(editor.textContent).toBe("Keep this draft");
+    expect(close!.type).toBe("button");
   });
 
   it("persists the dismissed issue key when the close button is clicked", async () => {

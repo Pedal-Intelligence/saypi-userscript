@@ -62,6 +62,7 @@ export function Notice(props: NoticeProps) {
         )}
 
         <button
+          type="button"
           class={`${p}-close`}
           aria-label={props.dismissLabel}
           onClick={props.onDismiss}
