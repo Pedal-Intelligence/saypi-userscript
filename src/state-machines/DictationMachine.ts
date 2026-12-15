@@ -10,7 +10,7 @@ import TranscriptionErrorManager from "../error-management/TranscriptionErrorMan
 import { TranscriptMergeService } from "../TranscriptMergeService";
 import { convertToWavBlob } from "../audio/AudioEncoder";
 import { persistAudioSegment } from "../audio/AudioSegmentPersistence";
-import { canDictateInto, isEditingHost, readDictationField } from "../text-insertion/dictationField";
+import { canDictateInto, isEditingHost, readDictationField, readInitialDraft } from "../text-insertion/dictationField";
 import { captureTextRun } from "../text-insertion/captureTextRun";
 import { ContentEditableStrategy, ProseMirrorEditorStrategy } from "../text-insertion/TextInsertionStrategy";
 import { TextInsertionManager } from "../text-insertion/TextInsertionManager";
@@ -247,7 +247,9 @@ function composeFinalTextAtCaret(
 
   // For a replacement or interior caret the prefix belongs to the field.
   // Never run transcript deduplication on it ("a " also occurs in "cat").
-  const composed = start < len ? smartJoinTwoTexts(before, compose("")) : compose(before);
+  // A whitespace-only prefix is user input too. Trimming it during duplicate
+  // detection would match the empty string in every transcript.
+  const composed = start < len || !before.trim() ? smartJoinTwoTexts(before, compose("")) : compose(before);
   if (after === "") {
     return { text: composed, caretOffset: composed.length };
   }
@@ -768,6 +770,9 @@ const textInsertionManager = TextInsertionManager.getInstance();
 // A delayed result belongs to the field that recorded it, even after focus moves.
 function setTextInTarget(text: string, target: HTMLElement, caretOffset?: number, caretRange?: CaretRange) {
   if (!canDictateInto(target)) return false;
+  // A full rewrite would flatten locked mentions and other protected widgets.
+  // Only an in-place replacement may write to a host containing these nodes.
+  if (!caretRange?.replaceRun && target.querySelector('[contenteditable="false" i]')) return false;
 
   // Mark this element as being updated programmatically by dictation.
   // Input listeners can use this to avoid treating these changes as manual edits.
@@ -1251,24 +1256,7 @@ export const machine = setup({
 
         // Capture the pre-existing text in the new target element
         const targetId = context.targetKey(switchEvent.targetElement);
-        const initialText = readDictationField(switchEvent.targetElement);
-
-        // For contenteditable elements, distinguish between DOM formatting whitespace vs user-entered content
-        let cleanedInitialText = initialText;
-        if (isEditingHost(switchEvent.targetElement) && initialText.trim() === "") {
-          // Check if this is just DOM formatting whitespace (spaces, tabs, newlines without <br> tags)
-          // vs user-entered whitespace (which would contain <br> tags or other HTML)
-          const innerHTML = switchEvent.targetElement.innerHTML || '';
-          const hasUserEnteredContent = innerHTML.includes('<br') || innerHTML.includes('<div') || innerHTML.includes('&nbsp;');
-          
-          if (!hasUserEnteredContent) {
-            // This is just DOM formatting whitespace, treat as empty
-            cleanedInitialText = "";
-          }
-          // Otherwise preserve the whitespace as it represents user-entered content
-        }
-          
-        context.initialTextByTarget[targetId] = cleanedInitialText;
+        context.initialTextByTarget[targetId] = readInitialDraft(switchEvent.targetElement);
 
         // Capture the caret/selection in the new target so transcribed text is
         // inserted at that position rather than appended at the end (#178).
@@ -1278,8 +1266,6 @@ export const machine = setup({
         } else {
           delete context.caretRangeByTarget[targetId];
         }
-
-        console.log(`Captured initial text for target ${targetId}:`, JSON.stringify(cleanedInitialText));
 
         // Clear only global transcriptions, preserve target-specific mappings
         // This allows in-flight transcriptions to complete for their original targets
@@ -1721,27 +1707,7 @@ export const machine = setup({
                   const startEvent = event as DictationStartEvent;
                   if (startEvent.targetElement) {
                     const targetId = context.targetKey(startEvent.targetElement);
-                    const initialText = readDictationField(startEvent.targetElement);
-
-                    // For contenteditable elements, distinguish between DOM formatting whitespace vs user-entered content
-                    let cleanedInitialText = initialText;
-                    if (isEditingHost(startEvent.targetElement) && initialText.trim() === "") {
-                      // Check if this is just DOM formatting whitespace (spaces, tabs, newlines without <br> tags)
-                      // vs user-entered whitespace (which would contain <br> tags or other HTML)
-                      const innerHTML = startEvent.targetElement.innerHTML || '';
-                      const hasUserEnteredContent = innerHTML.includes('<br') || innerHTML.includes('<div') || innerHTML.includes('&nbsp;');
-                      
-                      if (!hasUserEnteredContent) {
-                        // This is just DOM formatting whitespace, treat as empty
-                        cleanedInitialText = "";
-                      }
-                      // Otherwise preserve the whitespace as it represents user-entered content
-                    }
-                      
-                    const updated = { ...context.initialTextByTarget };
-                    updated[targetId] = cleanedInitialText;
-                    console.log(`Captured initial text for target ${targetId} on start:`, JSON.stringify(cleanedInitialText));
-                    return updated;
+                    return { ...context.initialTextByTarget, [targetId]: readInitialDraft(startEvent.targetElement) };
                   }
                   return context.initialTextByTarget;
                 },

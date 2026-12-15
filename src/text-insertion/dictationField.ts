@@ -2,6 +2,10 @@
 // descendants share their host's button.
 const editingHosts = '[contenteditable="true" i], [contenteditable=""], [contenteditable="plaintext-only" i]';
 
+export function isPlainTextHost(element: HTMLElement): boolean {
+  return element.contentEditable === "plaintext-only" || element.matches('[contenteditable="plaintext-only" i]');
+}
+
 export function isEditingHost(element: HTMLElement): boolean {
   return element.contentEditable === "true" || element.contentEditable === "plaintext-only" ||
     element.matches(editingHosts);
@@ -32,6 +36,7 @@ export function readDictationField(element?: HTMLElement): string {
     return element.value;
   }
   if (!isEditingHost(element)) return "";
+  if (isPlainTextHost(element) && !element.childElementCount) return element.textContent ?? "";
 
   // A pair of breaks after Enter includes one temporary placeholder.
   // Decode ampersands last so literal encoded text survives a round trip.
@@ -44,4 +49,11 @@ export function readDictationField(element?: HTMLElement): string {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&");
+}
+
+/** Only rich markup can have indentation that is not part of the draft. */
+export function readInitialDraft(element: HTMLElement): string {
+  const text = readDictationField(element);
+  if (text.trim() || !isEditingHost(element) || isPlainTextHost(element)) return text;
+  return /<br|<div|&nbsp;/i.test(element.innerHTML) ? text : "";
 }

@@ -167,6 +167,67 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
+  it.each(["button", "input"])("a late plain-text result leaves focus on the %s", (tag) => {
+    const field = document.createElement("div");
+    const next = document.createElement(tag);
+    field.setAttribute("contenteditable", "plaintext-only");
+    field.tabIndex = 0;
+    field.textContent = "Meet Friday at six.";
+    document.body.append(field, next);
+    try {
+      field.focus();
+      window.getSelection()!.setBaseAndExtent(field.firstChild!, 5, field.firstChild!, 11);
+      startOn(field);
+      next.focus();
+      if (next instanceof HTMLInputElement) {
+        next.value = "other field";
+        next.setSelectionRange(1, 4);
+      }
+      transcribe(field, "Saturday");
+      expect(field.textContent).toBe("Meet Saturday at six.");
+      expect(document.activeElement).toBe(next);
+      if (next instanceof HTMLInputElement) expect([next.selectionStart, next.selectionEnd]).toEqual([1, 4]);
+    } finally {
+      next.remove();
+      field.remove();
+    }
+  });
+
+  it.each(["first\nsecond", "  \n"])("preserves literal line breaks in a plain-text draft %j", (draft) => {
+    const field = document.createElement("div");
+    field.setAttribute("contenteditable", "plaintext-only");
+    field.textContent = draft;
+    document.body.append(field);
+    try {
+      window.getSelection()!.collapse(field.firstChild!, draft.length);
+      startOn(field);
+      transcribe(field, "more");
+      const expected = draft + (draft.endsWith("\n") ? "" : " ") + "more";
+      expect(field.textContent).toBe(expected);
+      transcribe(field, "words", 2);
+      expect(field.textContent).toBe(expected + " words");
+    } finally {
+      field.remove();
+    }
+  });
+
+  it("does not flatten a locked mention when the caret sits beside it", () => {
+    const field = document.createElement("div");
+    field.setAttribute("contenteditable", "");
+    field.innerHTML = 'Meet <span contenteditable="false">@Pat</span>';
+    document.body.append(field);
+    try {
+      const mention = field.lastChild;
+      window.getSelection()!.collapse(field, 2);
+      startOn(field);
+      transcribe(field, "today");
+      expect(field.querySelector("span")).toBe(mention);
+      expect(mention!.textContent).toBe("@Pat");
+    } finally {
+      field.remove();
+    }
+  });
+
   it('replaces a backward selection across a line break and preserves the suffix on updates', () => {
     const field = document.createElement('div');
     field.contentEditable = 'true';

@@ -4,7 +4,7 @@
  * across different platforms and editor types.
  */
 
-import { isEditingHost } from "./dictationField";
+import { isEditingHost, isPlainTextHost } from "./dictationField";
 
 export interface TextInsertionStrategy {
   canHandle(target: HTMLElement): boolean;
@@ -632,7 +632,8 @@ export class ContentEditableStrategy implements TextInsertionStrategy {
     const fragment = doc.createDocumentFragment();
     let remaining = caretOffset ?? text.length;
     let caret: Text | undefined;
-    for (const line of text.split("\n")) {
+    const lines = isPlainTextHost(target) ? [text] : text.split("\n");
+    for (const line of lines) {
       if (fragment.hasChildNodes()) fragment.append(doc.createElement("br"));
       const node = doc.createTextNode(line);
       fragment.append(node);
@@ -642,16 +643,17 @@ export class ContentEditableStrategy implements TextInsertionStrategy {
       }
     }
     target.replaceChildren(fragment);
+    // A delayed reply may arrive while another field or the mic has focus.
+    if (doc.activeElement !== target && doc.activeElement !== doc.body) return;
     if (caret) doc.getSelection()?.collapse(caret, Math.max(0, remaining));
     else positionCursorAtEnd(target);
   }
 
   insertText(target: HTMLElement, text: string, replaceAll: boolean, caretOffset?: number): void {
-    target.focus();
-
     if (replaceAll) {
       this.replaceText(target, text, caretOffset);
     } else {
+      target.focus();
       const htmlText = convertNewlinesToBr(text);
       const selection = window.getSelection();
       if (selection && selection.rangeCount > 0) {
