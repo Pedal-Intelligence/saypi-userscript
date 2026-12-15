@@ -1,3 +1,4 @@
+import { ChatbotIdentifier } from "../chatbots/ChatbotIdentifier";
 import getMessage from "../i18n";
 import { UserPreferenceModule } from "../prefs/PreferenceModule";
 
@@ -29,9 +30,12 @@ export class VADStatusIndicator {
 
     this.container = document.createElement('div');
     this.container.className = 'saypi-vad-status-indicator'; // Unique class name
+    // ChatGPT puts Hang Up in the bottom-right. Keep the dismissible
+    // panel below the header, clear of the composer even during fade-out.
+    const chatGPT = ChatbotIdentifier.isInChatMode() && ChatbotIdentifier.isChatbotType("chatgpt");
     this.container.style.cssText = `
       position: fixed;
-      bottom: 20px;
+      ${chatGPT ? 'top: 72px' : 'bottom: 20px'};
       right: 20px;
       background: rgba(30, 30, 30, 0.85);
       color: #e0e0e0;

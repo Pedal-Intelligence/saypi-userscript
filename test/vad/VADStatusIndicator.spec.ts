@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ChatbotIdentifier } from "../../src/chatbots/ChatbotIdentifier";
+import { VADStatusIndicator } from "../../src/ui/VADStatusIndicator";
 import { OffscreenVADClient } from "../../src/vad/OffscreenVADClient";
 
 vi.mock("../../src/LoggingModule", () => ({
@@ -9,7 +11,10 @@ vi.mock("../../src/offscreen/media_coordinator", () => ({
   sanitizeMessageForLogs: (message: unknown) => message,
 }));
 vi.mock("../../src/prefs/PreferenceModule", () => ({
-  UserPreferenceModule: { getInstance: () => ({ getCachedVadStatusIndicatorEnabled: () => true }) },
+  UserPreferenceModule: { getInstance: () => ({
+    getCachedVadStatusIndicatorEnabled: () => true,
+    setVadStatusIndicatorEnabled: vi.fn(),
+  }) },
 }));
 
 describe("VAD feedback between phrases (#711)", () => {
@@ -95,5 +100,39 @@ describe("VAD feedback between phrases (#711)", () => {
     vi.advanceTimersByTime(3000);
     expect(indicator.style.display).toBe("flex");
     client.destroy();
+  });
+});
+
+describe("Speech status placement (#784)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["chatgpt", true, "top"],
+    ["chatgpt", false, "bottom"],
+    ["pi", true, "bottom"],
+    ["claude", true, "bottom"],
+    ["web", false, "bottom"],
+  ] as const)("keeps %s status in chat mode %s at the %s", (host, inChat, edge) => {
+    vi.useFakeTimers();
+    vi.spyOn(ChatbotIdentifier, "identifyChatbot").mockReturnValue(host);
+    vi.spyOn(ChatbotIdentifier, "isInChatMode").mockReturnValue(inChat);
+    const status = new VADStatusIndicator();
+    try {
+      status.updateStatus("Listening", "Speech detected");
+      vi.advanceTimersByTime(350);
+      const panel = document.querySelector<HTMLElement>(".saypi-vad-status-indicator")!;
+      expect(panel.style[edge]).not.toBe("");
+      expect(panel.style[edge === "top" ? "bottom" : "top"]).toBe("");
+      expect(panel.style.pointerEvents).not.toBe("none");
+      status.updateStatus("Stopped", "Microphone released", "hide");
+      panel.querySelector<HTMLButtonElement>('button[aria-label="Close VAD Status"]')!.click();
+      vi.advanceTimersByTime(350);
+      expect(panel.style.display).toBe("none");
+    } finally {
+      status.destroy();
+    }
   });
 });
