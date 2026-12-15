@@ -125,7 +125,7 @@ test("a signed-in fresh install keeps Pi playing until a voice is explicitly app
   await settings.locator(".voice-tile").filter({ hasText: "Paola" }).click();
   await expect(settings.locator(".apply-voice")).toBeVisible();
   expect(await saved()).toBeUndefined();
-  expect(await playing()).toBe(true);
+  await expect.poll(playing).toBe(true);
   await settings.locator(".apply-voice").click();
   await expect.poll(saved).toBeTruthy();
   await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.muted)).toBe(true);
