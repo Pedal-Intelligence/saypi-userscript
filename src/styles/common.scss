@@ -81,5 +81,6 @@ html:not(.immersive-view) .theme-toggle-button {
 
 @include meta.load-css("./progress-ring.scss");
 @include meta.load-css("./neon.scss");
+@include meta.load-css("./call-ribbon.scss");
 @include meta.load-css("./notifications.scss");
 @include meta.load-css("./voices.scss");

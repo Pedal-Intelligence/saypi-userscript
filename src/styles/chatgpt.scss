@@ -65,7 +65,7 @@ body.chatgpt {
   #saypi-callButton {
     position: relative;
   }
-  #saypi-callButton::before {
+  #saypi-callButton:not(.glow, .glow-fade-out)::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -76,16 +76,17 @@ body.chatgpt {
   }
   /* Theme-aware hover wash: darker on light theme, lighter on dark theme */
   @media (hover: hover) {
-    html:not(.dark) & #saypi-callButton:hover::before {
+    html:not(.dark) & #saypi-callButton:not(.glow, .glow-fade-out):hover::before {
       background-color: var(--interactive-bg-secondary-hover, rgba(0,0,0,0.06));
     }
-    html.dark & #saypi-callButton:hover::before {
+    html.dark & #saypi-callButton:not(.glow, .glow-fade-out):hover::before {
       background-color: rgba(255,255,255,0.08);
     }
   }
 
   /* ChatGPT theme-aware call button colors using accent theme */
   #saypi-callButton.chatgpt-call-button {
+    --saypi-ribbon-focus-offset: -5px;
     /* Set custom properties for SVG colors based on ChatGPT's accent theme */
     --call-button-bg: var(--theme-secondary-btn-bg, var(--theme-user-msg-bg, var(--saypi-green)));
     --call-button-bg-starting: #4e84be; /* Keep blue for starting state */
@@ -153,6 +154,9 @@ body.chatgpt {
   // The signed-out page has no button reset or rounded-full utility.
   // Match the native 44px touch targets and their 32px inner icons.
   form[data-mobile-composer][data-logged-out] #saypi-callButton.chatgpt-call-button {
+    // The guest button already has 6px of space around its 32px disc.
+    --saypi-ribbon-inset: 0px;
+    --saypi-ribbon-focus-offset: -10px;
     --call-button-bg: var(--saypi-green);
     --call-button-bg-hangup: #776d6d;
     display: inline-flex;
@@ -171,7 +175,7 @@ body.chatgpt {
     cursor: pointer;
 
     svg { width: 32px; height: 32px; }
-    &:focus-visible { outline: 2px solid var(--saypi-green); outline-offset: -2px; }
+    &:not(.glow, .glow-fade-out):focus-visible { outline: 2px solid var(--saypi-green); outline-offset: -2px; }
     &[aria-disabled="true"] { cursor: progress; }
     &[data-call-state="active"] { --call-button-bg: var(--call-button-bg-hangup); }
   }

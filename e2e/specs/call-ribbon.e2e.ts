@@ -1,0 +1,85 @@
+import { readFileSync } from "node:fs";
+import { test, expect } from "../fixtures/extension";
+
+const signedIn = `<main><form data-chatgpt-composer data-thread-find-composer="true">
+  <div id="prompt-textarea" contenteditable="true" class="ProseMirror"><p><br></p></div>
+  <div data-composer-trailing-controls="true"><div class="flex">
+    <button type="button" aria-label="Dictate">Mic</button>
+    <button type="button" aria-label="Start Voice">Voice</button>
+  </div></div>
+</form></main>`;
+const fixture = (name: string) =>
+  readFileSync(new URL(`../../test/fixtures/${name}.html`, import.meta.url), "utf8");
+
+for (const [name, url, composer] of [
+  ["ChatGPT", "https://chatgpt.com/", signedIn],
+  ["ChatGPT guest", "https://chatgpt.com/", fixture("chatgpt-guest-composer")],
+  ["Claude", "https://claude.ai/new", fixture("claude-composer")],
+]) {
+  test(`${name} ribbon follows the mic, theme and countdown without moving the button (#813)`, async ({
+    context, serviceWorker,
+  }) => {
+    await serviceWorker.evaluate(() => chrome.storage.local.set({ autoSubmit: true, conversationPause: "long" }));
+    const page = await context.newPage();
+    await page.route(url, route => route.fulfill({
+      contentType: "text/html", body: `<!doctype html><style>
+        button { border: 0; padding: 0 }
+        .actions, .mock-footer, .flex { display: flex; align-items: center }
+      </style>${composer}`,
+    }));
+    await page.goto(url);
+    const call = page.locator("#saypi-callButton");
+    await expect(call).toBeVisible();
+    const idle = await call.boundingBox();
+    await call.hover();
+    await call.press("Enter");
+    await expect(call).toHaveClass(/\bglow\b/, { timeout: 15_000 });
+    const layers = () => call.evaluate(button => ["::before", "::after"].map(pseudo => {
+      const css = getComputedStyle(button, pseudo);
+      return {
+        mask: css.maskImage !== "none", gradient: css.backgroundImage,
+        pointer: css.pointerEvents, motion: css.animationName, z: css.zIndex,
+        width: parseFloat(css.width), disc: button.querySelector("svg")!.getBoundingClientRect().width,
+      };
+    }));
+    const light = await layers();
+    for (const layer of light) {
+      expect(layer).toMatchObject({ mask: true, pointer: "none", motion: "saypi-ribbon" });
+      expect(layer.z).not.toBe("-1");
+      expect(layer.width).toBeGreaterThan(layer.disc);
+      expect(layer.width).toBeLessThanOrEqual(layer.disc * 1.41);
+    }
+    await expect(call).toHaveCSS("box-shadow", "none");
+    await expect(call).toBeFocused();
+    // The focus indicator must fit inside the disc, clear of the moving
+    // strands and the countdown arc (the outer 4 of 64 SVG units).
+    const focus = await call.evaluate(button => {
+      const css = getComputedStyle(button);
+      const width = button.getBoundingClientRect().width;
+      const disc = button.querySelector("svg")!.getBoundingClientRect().width;
+      return {
+        visible: button.matches(":focus-visible") && css.outlineStyle !== "none",
+        outerEdge: width / 2 + parseFloat(css.outlineOffset) + parseFloat(css.outlineWidth),
+        arc: disc * 28 / 64,
+      };
+    });
+    expect(focus.visible).toBe(true);
+    expect(focus.outerEdge).toBeLessThanOrEqual(focus.arc);
+    expect(await call.boundingBox()).toEqual(idle);
+    await page.evaluate(claude => {
+      if (claude) document.documentElement.dataset.mode = "dark";
+      else document.documentElement.classList.add("dark");
+    }, name === "Claude");
+    expect((await layers())[0].gradient).not.toBe(light[0].gradient);
+    await expect.poll(() => call.evaluate(b => Number(b.style.getPropertyValue("--saypi-speech"))),
+      { timeout: 15_000 }).toBeGreaterThan(0);
+    await expect(call).toHaveClass(/glow-fade-out/, { timeout: 12_000 });
+    expect((await layers()).map(s => s.motion)).toEqual(["saypi-ribbon-fade", "saypi-ribbon-fade"]);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect((await layers()).map(s => s.motion)).toEqual(["none", "none"]);
+    await call.click();
+    await expect(call).not.toHaveClass(/glow/);
+    expect((await layers()).some(s => s.mask)).toBe(false);
+    await page.close();
+  });
+}

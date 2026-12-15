@@ -383,7 +383,6 @@ export class VisualNotificationsModule implements INotificationsModule {
     this.callButton.classList.remove("glow");
     this.callButton.classList.add("glow-fade-out");
     this.callButton.style.animationDuration = `${secondsRemaining}s`;
-    //this.callButton.style.animationTimingFunction = 'ease-out !important';
   }
 
   private stopGlowFade() {
@@ -392,8 +391,7 @@ export class VisualNotificationsModule implements INotificationsModule {
       return;
     }
     this.callButton.classList.remove("glow-fade-out");
-    this.callButton.style.animationDuration = "1.5s"; // reset to default glow duration - see neon.scss for source definition
-    //void this.callButton.style.animationTimingFunction;
+    this.callButton.style.removeProperty("animation-duration");
   }
 
   public listeningStopped(): void {

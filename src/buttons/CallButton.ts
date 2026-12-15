@@ -4,7 +4,7 @@ import { UserPreferenceModule } from "../prefs/PreferenceModule";
 import StateMachineService from "../StateMachineService";
 import EventBus from "../events/EventBus";
 import AnimationModule from "../AnimationModule";
-import { GlowColorUpdater } from "./GlowColorUpdater";
+import { CallRibbon } from "./CallRibbon";
 import { addChild, createSVGElement } from "../dom/DOMModule"; // Assuming createSVGElement is okay for full SVGs now, or stick to createElementNS
 import getMessage from "../i18n";
 import { computeGeometry, computeSegmentPaths, type SegmentStatus } from "./callButtonGeometry";
@@ -27,7 +27,7 @@ export class CallButton {
     private chatbot: Chatbot;
     private userPreferences: UserPreferenceModule;
     private sayPiActor: typeof StateMachineService.conversationActor;
-    private glowColorUpdater: GlowColorUpdater;
+    private readonly ribbon = new CallRibbon();
 
     private callIsActive: boolean = false;
     private segments: Segment[] = [];
@@ -39,38 +39,28 @@ export class CallButton {
         this.chatbot = chatbot;
         this.userPreferences = UserPreferenceModule.getInstance();
         this.sayPiActor = StateMachineService.conversationActor;
-        this.glowColorUpdater = new GlowColorUpdater();
 
         this.registerTranscriptionEvents();
         this.registerOtherEvents();
     }
 
     registerOtherEvents() {
-      // Listen for audio frames to update glow
-      EventBus.on("audio:frame", (probabilities: { isSpeech: number; notSpeech: number }) => {
-        this.handleAudioFrame(probabilities);
-      });
-       // Listen for state machine changes that affect the button visually
-       this.sayPiActor.subscribe((state: any) => {
-        this.glowColorUpdater.setSpeaking(
+      this.sayPiActor.subscribe((state: any) => {
+        this.ribbon.setSpeaking(
           state.matches('listening.recording.userSpeaking') || state.matches('responding.userInterrupting')
         );
         if (!this.element) return;
 
-        // Glow management based on state
+        // Keep the ribbon visible while listening, including between phrases.
         if (state.matches('listening') || (state.matches('responding.piSpeaking') && this.userPreferences.getCachedAllowInterruptions() && state.context.lastState === 'listening') || state.matches('responding.userInterrupting')) {
             // The submission timer starts its fade before this snapshot arrives.
             // Restarting the listening animation would erase it in the same frame.
             const countingDown = this.element.classList.contains("glow-fade-out")
-              && document.body.classList.contains("pi")
               && this.userPreferences.getCachedAutoSubmit()
               && state.matches("listening.converting.accumulating");
             if (!countingDown) AnimationModule.startAnimation("glow");
         } else {
             AnimationModule.stopAnimation("glow");
-            if (!this.callIsActive) { // Ensure glow color is reset if call becomes fully inactive
-                 this.glowColorUpdater.updateGlowColor(0);
-            }
         }
 
         if (state.matches('inactive')) {
@@ -316,16 +306,6 @@ export class CallButton {
         });
     }
 
-     // --- Glow Handling ---
-    handleAudioFrame(probabilities: { isSpeech: number; notSpeech: number }) {
-       if (document.body.classList.contains("pi")) return;
-       if (this.callIsActive) { // Only glow if call is active
-           this.glowColorUpdater.updateGlowColor(probabilities.isSpeech);
-       } else {
-           this.glowColorUpdater.updateGlowColor(0); // Ensure glow stops when inactive
-       }
-    }
-
     // --- Button Creation and State Updates ---
     public async createButton(container: HTMLElement, position: number = 0): Promise<HTMLButtonElement> {
         const button = document.createElement("button");
@@ -480,7 +460,6 @@ export class CallButton {
         // 8. Handle glow animation (primarily managed by state machine subscription).
         if (!this.callIsActive) {
             AnimationModule.stopAnimation("glow");
-            this.glowColorUpdater.updateGlowColor(0);
         }
     }
 
@@ -512,8 +491,6 @@ export class CallButton {
                 this.ensureBackgroundVisible(originalBackground);
             }
         }
-        
-         // AnimationModule.startAnimation("glow"); // Ensure glow is on -- Handled by subscription
     }
 
     callInterruptible(button: HTMLButtonElement | null = this.element) {
@@ -524,7 +501,6 @@ export class CallButton {
             this.updateCallButton(button, interruptIconSVG, label, () => {
                  this.sayPiActor.send({ type: "saypi:interrupt" });
             }, true, "interruptible"); // Active state
-             // AnimationModule.startAnimation("glow"); // Ensure glow is on -- Handled by subscription
         } else {
             // If hands-free interrupt is ON, just show the regular hangup icon
             if (this.callIsActive) {
