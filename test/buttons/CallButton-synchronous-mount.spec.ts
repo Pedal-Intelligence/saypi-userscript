@@ -8,11 +8,6 @@ vi.mock("../../src/AnimationModule", () => ({
   default: { startAnimation: vi.fn(), stopAnimation: vi.fn() },
 }));
 vi.mock("../../src/StateMachineService", () => ({ default: { actor: null } }));
-vi.mock("../../src/buttons/GlowColorUpdater", () => ({
-  GlowColorUpdater: class {
-    updateGlowColor() {}
-  },
-}));
 
 import { CallButton } from "../../src/buttons/CallButton";
 
@@ -36,7 +31,6 @@ function buildCallButton(overrides: Record<string, any> = {}) {
   cb.currentSegment = null;
   cb.callIsActive = false;
   cb.element = null;
-  cb.glowColorUpdater = { updateGlowColor: vi.fn() };
   cb.chatbot = {
     getName: () => "Pi",
     getID: () => "pi",
@@ -62,7 +56,7 @@ describe("CallButton.createButton — synchronous mount (#593)", () => {
     const snapshot = { matches: (name: string) => name === current };
     cb.sayPiActor.subscribe = (listener: typeof report) => { report = listener; };
     cb.sayPiActor.getSnapshot = () => snapshot;
-    cb.glowColorUpdater.setSpeaking = vi.fn();
+    cb.ribbon = { setSpeaking: vi.fn() };
     cb.registerOtherEvents();
     return (state: string) => {
       current = state;

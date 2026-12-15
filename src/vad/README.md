@@ -59,9 +59,11 @@ words from 8% to 0% and noise/music false-accepts from 41% to 15% on our benchma
 - `ortRuntime.ts` — the `ortConfig` both clients use: single-threaded, no proxy worker.
 - `VADConfigs.ts` — presets and `selectVADPreset`. `segmentAdmission.ts` — the #420 gate.
 
-### Microphone levels for Pi Focus
+### Microphone levels for Focus and the call ribbon
 
-The Focus view subscribes through `focusLevel.ts` while visible with motion enabled.
+Pi Focus and the call buttons on Pi, ChatGPT and Claude share one meter. During
+speech and interruptions the button subscribes only in normal view. Both use
+`focusLevel.ts` while visible with motion enabled.
 Speech confidence often stays near 1 through an entire sentence. To follow the changes
 in loudness, the meter reads roughly every third existing VAD frame and computes a
 normalized RMS level. It opens no new stream and retains no samples.

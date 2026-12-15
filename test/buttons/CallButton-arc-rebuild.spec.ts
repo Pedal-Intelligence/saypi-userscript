@@ -6,11 +6,6 @@ vi.mock("../../src/AnimationModule", () => ({
   default: { startAnimation: vi.fn(), stopAnimation: vi.fn() },
 }));
 vi.mock("../../src/StateMachineService", () => ({ default: { actor: null } }));
-vi.mock("../../src/buttons/GlowColorUpdater", () => ({
-  GlowColorUpdater: class {
-    updateGlowColor() {}
-  },
-}));
 
 import { CallButton } from "../../src/buttons/CallButton";
 
@@ -35,7 +30,6 @@ describe("CallButton — arc rebuild churn (#203)", () => {
     cb.segments = [];
     cb.currentSegment = null;
     cb.callIsActive = false;
-    cb.glowColorUpdater = { updateGlowColor: vi.fn() };
     cb.chatbot = { getName: () => "Pi", getNickname: async () => "Pi", getID: () => "pi" };
   });
 

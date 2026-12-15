@@ -129,10 +129,6 @@ function setupVADEventListeners() {
     EventBus.emit("saypi:vadMisfire");
   });
 
-  vadClient.on('onFrameProcessed', (probabilities: { isSpeech: number; notSpeech: number }) => {
-    EventBus.emit("saypi:vadFrameProcessed", probabilities);
-  });
-
   vadClient.on('onPreempted', () => {
     // Another tab took over the single shared microphone (#320). End this tab's
     // call cleanly via the normal hang-up path rather than letting it sit there
@@ -198,11 +194,6 @@ EventBus.on("saypi:vadMisfire", () => {
     captureTimestamp: Date.now(),
     clientReceiveTimestamp: Date.now()
   });
-});
-
-EventBus.on("saypi:vadFrameProcessed", (probabilities: { isSpeech: number; notSpeech: number }) => {
-  // This event is debounced in the VAD clients, so don't expect to receive every single frame
-  EventBus.emit("audio:frame", probabilities);
 });
 
 async function monitorAudioInputDevices() {

@@ -1,41 +1,53 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { CallRibbon } from "../../src/buttons/CallRibbon";
 import { hasFocusLevelListeners, reportFocusLevel } from "../../src/vad/focusLevel";
 
-import { expect, it, vi } from "vitest";
-import { GlowColorUpdater } from "../../src/buttons/GlowColorUpdater";
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  document.getElementById("saypi-callButton")?.remove();
+  document.body.classList.remove("pi", "chatgpt", "claude");
+  document.documentElement.classList.remove("immersive-view");
+});
 
-it("updates the Pi ribbon only when the speech level changes, including after a remount", () => {
-  document.body.classList.add("pi");
+it.each(["pi", "chatgpt", "claude"])("updates the %s ribbon only for new levels and remounts", host => {
+  document.body.classList.add(host);
   const button = document.createElement("button");
   button.id = "saypi-callButton";
   document.body.append(button);
-  const updater = new GlowColorUpdater();
+  const ribbon = new CallRibbon();
   const writes = vi.spyOn(button.style, "setProperty");
-  updater.updateGlowColor(1);
-  updater.updateGlowColor(0.999);
+  ribbon.setLevel(1);
+  ribbon.setLevel(0.999);
   expect(button.style.getPropertyValue("--saypi-speech")).toBe("1");
   expect(writes).toHaveBeenCalledTimes(1);
   const replacement = document.createElement("button");
   replacement.id = button.id;
   button.replaceWith(replacement);
-  updater.updateGlowColor(0.5);
+  ribbon.setLevel(0.5);
   expect(replacement.style.getPropertyValue("--saypi-speech")).toBe("0.5");
-  replacement.remove();
-  document.body.classList.remove("pi");
 });
 
-it("requests levels only during visible, motion-enabled Pi speech", async () => {
+it.each(["pi", "chatgpt", "claude"])("requests levels only during visible, motion-enabled %s speech", async host => {
   const media = Object.assign(document.createDocumentFragment(), { matches: false });
   vi.stubGlobal("matchMedia", () => media);
-  document.body.classList.add("pi");
+  document.body.classList.add(host);
   const button = document.createElement("button");
   button.id = "saypi-callButton";
   document.body.append(button);
-  const updater = new GlowColorUpdater();
+  const ribbon = new CallRibbon();
   try {
-    updater.setSpeaking(true);
-    updater.setSpeaking(true);
+    ribbon.setSpeaking(true);
+    ribbon.setSpeaking(true);
     reportFocusLevel(0.75);
     expect(button.style.getPropertyValue("--saypi-speech")).toBe("0.75");
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(hasFocusLevelListeners()).toBe(false);
+    expect(button.style.getPropertyValue("--saypi-speech")).toBe("0");
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(hasFocusLevelListeners()).toBe(true);
     media.matches = true;
     media.dispatchEvent(new Event("change"));
     expect(hasFocusLevelListeners()).toBe(false);
@@ -48,12 +60,10 @@ it("requests levels only during visible, motion-enabled Pi speech", async () => 
     document.documentElement.classList.remove("immersive-view");
     await Promise.resolve();
     expect(hasFocusLevelListeners()).toBe(true);
-    updater.setSpeaking(false);
+    ribbon.setSpeaking(false);
     expect(hasFocusLevelListeners()).toBe(false);
     expect(button.style.getPropertyValue("--saypi-speech")).toBe("0");
   } finally {
-    button.remove();
-    document.body.classList.remove("pi");
-    vi.unstubAllGlobals();
+    ribbon.setSpeaking(false);
   }
 });

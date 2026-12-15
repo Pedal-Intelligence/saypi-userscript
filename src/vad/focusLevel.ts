@@ -7,7 +7,7 @@ export const FOCUS_LEVEL_BATCH_SIZE = 32;
 const listeners = new Set<(value: number) => void>();
 let requestLevels: ((enabled: boolean) => void) | undefined;
 
-/** Subscribe while Pi Focus is visible and motion is enabled. No microphone is opened. */
+/** Subscribe for visible Focus or call ribbon motion. No microphone is opened. */
 export function subscribeFocusLevel(callback: (value: number) => void): () => void {
   const listener = (value: number) => callback(value);
   listeners.add(listener);
