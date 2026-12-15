@@ -146,3 +146,52 @@ for (const mobile of [false, true]) {
     await expect(trigger).toBeFocused();
   });
 }
+
+test("Claude retires a hidden composer and stops its call before a draft can move to another editor", async ({
+  context, serviceWorker,
+}) => {
+  await serviceWorker.evaluate(() => chrome.storage.local.set({ autoSubmit: true }));
+  const page = await context.newPage();
+  await page.route("https://claude.ai/new", route => route.fulfill({
+    contentType: "text/html; charset=utf-8", body: `<!doctype html><style>${layout}</style>${composer}`,
+  }));
+  await page.goto("https://claude.ai/new");
+  const call = page.locator("#saypi-callButton");
+  await expect(call).toBeVisible();
+  await page.evaluate(() => {
+    document.addEventListener("keydown", event => {
+      if (event.key === "Enter") document.body.append(document.createElement("output"));
+    }, true);
+    window.dispatchEvent(new CustomEvent("saypi:dev-feed-speech"));
+  });
+  await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
+  await call.click();
+  // Wait for a real draft so this also exercises cancellation of auto-send.
+  await expect(page.locator("#claude-placeholder")).toHaveAttribute("data-placeholder", DEFAULT_TRANSCRIPT, {
+    timeout: 30_000,
+  });
+  await page.evaluate(html => {
+    const old = document.querySelector("fieldset")!;
+    old.classList.add("opacity-0");
+    old.style.opacity = "0";
+    document.body.insertAdjacentHTML("beforeend", html);
+  }, composer);
+  const visible = page.locator("fieldset:not(.opacity-0)");
+  await expect(visible.locator("#saypi-prompt")).toHaveCount(1);
+  await expect(visible.locator("#saypi-callButton")).toHaveAttribute("data-call-state", "inactive");
+  await expect(visible.locator("#claude-voice-selector > button")).toBeVisible();
+  await expect(call).toHaveCount(1);
+  await expect(page.getByTestId("chat-input")).toHaveText(["", ""]);
+  await expect(page.locator("output")).toHaveCount(0);
+
+  // The host can also re-use both editors, switching only their classes.
+  await page.evaluate(() => {
+    document.querySelectorAll("fieldset").forEach(fieldset => {
+      fieldset.style.opacity = "";
+      fieldset.classList.toggle("opacity-0");
+    });
+  });
+  await expect(visible.locator("#saypi-prompt")).toHaveCount(1);
+  await expect(visible.locator("#saypi-callButton")).toHaveAttribute("data-call-state", "inactive");
+  await expect(page.locator("#claude-voice-selector")).toHaveCount(1);
+});

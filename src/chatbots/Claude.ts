@@ -55,6 +55,7 @@ function guardClaudeSubmit(composer: HTMLElement, preferences: UserPreferenceMod
       if (
         location.pathname !== path ||
         document.getElementById("saypi-prompt") !== composer ||
+        composer.closest("fieldset.opacity-0") ||
         composer.textContent !== draft ||
         !preferences.getCachedAutoSubmit()
       ) cancel();
@@ -65,6 +66,7 @@ function guardClaudeSubmit(composer: HTMLElement, preferences: UserPreferenceMod
 
 class ClaudeChatbot extends AbstractChatbot {
   private promptCache: Map<HTMLElement, ClaudePrompt> = new Map();
+  private composerControls?: HTMLElement;
 
   getName(): string {
     return "Claude";
@@ -96,7 +98,7 @@ class ClaudeChatbot extends AbstractChatbot {
   getPromptInput(searchRoot: Element): HTMLElement {
     const selector = this.getPromptTextInputSelector();
     const localPromptInput = searchRoot.querySelector(selector) as HTMLElement;
-    if (localPromptInput) {
+    if (localPromptInput?.isConnected) {
       return localPromptInput;
     }
     return document.querySelector(selector) as HTMLElement;
@@ -120,8 +122,10 @@ class ClaudeChatbot extends AbstractChatbot {
     if (existing) return existing;
     const footer = promptContainer.querySelector('[data-testid="model-selector-dropdown"]')
       ?.closest("fieldset > div");
-    const controls = document.createElement("div");
-    controls.className = "saypi-claude-controls";
+    // Retain the same button and voice picker when the host replaces its
+    // footer so the active state and subscription stay on the same nodes.
+    const controls = this.composerControls ??= document.createElement("div");
+    controls.classList.add("saypi-claude-controls");
     const host = footer && !footer.contains(editor) ? footer : promptContainer;
     host.append(controls);
     return controls;
@@ -257,7 +261,7 @@ class ClaudeChatbot extends AbstractChatbot {
   simulateFormSubmit(): boolean {
     cancelPendingSubmit?.();
     const composer = document.getElementById("saypi-prompt");
-    if (!composer) {
+    if (!composer || composer.closest("fieldset.opacity-0")) {
       console.error("Cannot submit prompt for Claude: No prompt composer found.");
       return false;
     }

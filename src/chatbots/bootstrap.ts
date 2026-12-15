@@ -34,11 +34,34 @@ export class DOMObserver {
   // permanently-failing create can't spin once per mutation batch (#593).
   private callButtonRestoreAttempts = new WeakMap<HTMLElement, number>();
   private static readonly MAX_CALL_BUTTON_RESTORE_ATTEMPTS = 3;
+  // Claude can leave its old composer mounted but hidden while introducing
+  // a new textbox. The existing IDs must not bind speech to the old draft.
+  private claudeComposer?: { prompt: HTMLElement; fieldset: HTMLElement };
+
+  private retireStaleClaudeComposer(): boolean {
+    if (!this.claudeComposer) return false;
+    const { prompt, fieldset } = this.claudeComposer;
+    if (prompt.isConnected && fieldset.contains(prompt) && !fieldset.classList.contains("opacity-0")) {
+      return false;
+    }
+    this.claudeComposer = undefined;
+    // End the old turn BEFORE assigning #saypi-prompt to another editor.
+    // This also cancels a deferred Enter waiting for Claude to finish (#751).
+    EventBus.emit("saypi:hangup");
+    prompt.removeAttribute("id");
+    fieldset.classList.remove("saypi-prompt-container");
+    fieldset.querySelector(".saypi-claude-controls")?.remove();
+    fieldset.querySelector("#claude-placeholder")?.removeAttribute("id");
+    return true;
+  }
+
   private domMutationCallback = (mutations: MutationRecord[]) => {
+    const retired = this.retireStaleClaudeComposer();
     // Skip decoration work entirely on non-chatable pages
     if (!this.shouldDecorateUI()) {
       return;
     }
+    if (retired) this.startInitialDecoration();
     mutations.forEach((mutation) => {
       [...mutation.addedNodes]
         .filter((node) => node instanceof HTMLElement)
@@ -379,6 +402,14 @@ export class DOMObserver {
         // in src/chatbots/ChatGPT.ts. Also verify the chosen container selector.
       }
 
+      if (this.chatbot.getID?.() === "claude" && prompt.matches('[data-testid="chat-input"]')) {
+        this.claudeComposer = { prompt, fieldset: promptContainer };
+        // A pre-rendered pair can swap visibility without adding a single
+        // node. Observe just this fieldset's class, never the whole page.
+        this.domObserver?.observe(promptContainer, { attributes: true, attributeFilter: ["class"] });
+        const placeholder = prompt.nextElementSibling;
+        if (placeholder?.classList.contains("custom-placeholder")) placeholder.id = "claude-placeholder";
+      }
       promptContainer.classList.add("saypi-prompt-container");
       const controlsContainer = this.chatbot.getPromptControlsContainer(promptContainer);
       if (controlsContainer) {
