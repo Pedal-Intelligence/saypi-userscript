@@ -52,6 +52,19 @@ describe("Dictation session ownership", () => {
     document.body.innerHTML = "";
   });
 
+  it("does not start via the context menu if the Stop control cannot fit", () => {
+    toggle();
+    const button = document.querySelector<HTMLElement>(".saypi-dictation-button")!;
+    button.style.visibility = "hidden";
+    const emit = vi.spyOn(EventBus, "emit");
+    toggle();
+    expect(module.isDictationActive()).toBe(false);
+    expect(emit).not.toHaveBeenCalledWith("audio:startRecording");
+    button.style.visibility = "visible";
+    toggle();
+    expect(module.getCurrentTarget()).toBe(a);
+  });
+
   it("ignores an edit to a stopped field during setup in another", () => {
     toggle();
     b.focus();

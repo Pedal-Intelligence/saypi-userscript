@@ -17,6 +17,7 @@ interface DictationTarget {
   element: HTMLElement;
   button: HTMLElement | null;
   decorated: boolean;
+  stopPositioning?: () => void;
   machine?: any;
   originalPlaceholder?: string; // Store original placeholder text
 }
@@ -166,7 +167,6 @@ export class UniversalDictationModule {
       };
 
       this.decoratedElements.set(inputElement, target);
-      this.positionButton(inputElement, dictationButton);
       this.setupInputEventListeners(target);
 
       // A field the host focused before we decorated it will never emit another
@@ -175,7 +175,7 @@ export class UniversalDictationModule {
       // the listener's showButton(), which would also switch an active dictation
       // target; decoration is not a user focus gesture.
       if (document.activeElement === inputElement) {
-        dictationButton.style.display = "flex";
+        this.showMicrophone(target);
       }
 
       console.debug("Decorated input element with dictation button:", inputElement);
@@ -192,7 +192,8 @@ export class UniversalDictationModule {
     button.setAttribute("aria-keyshortcuts", "F2");
     button.setAttribute("title", "Start dictation with Say, Pi (F2 to focus)");
     button.style.cssText = `
-      position: absolute;
+      position: fixed;
+      margin: 0;
       z-index: 9999;
       width: 28px;
       height: 28px;
@@ -203,15 +204,14 @@ export class UniversalDictationModule {
       display: none;
       align-items: center;
       justify-content: center;
-      transition: all 0.2s ease;
       padding: 0;
       transform: translateY(-50%);
     `;
 
     // Add bubble icon - sized to fill button (idle state: black & white)
     const bubbleIcon = IconModule.bubbleBw.cloneNode(true) as SVGElement;
-    bubbleIcon.setAttribute("width", "28");
-    bubbleIcon.setAttribute("height", "28");
+    bubbleIcon.setAttribute("width", "100%");
+    bubbleIcon.setAttribute("height", "100%");
     bubbleIcon.style.cssText = `
       transition: all 0.2s ease;
       filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
@@ -227,105 +227,93 @@ export class UniversalDictationModule {
       bubbleIcon.style.transform = "scale(1)";
     });
 
-    // Add to document body for absolute positioning
+    // Add to document body for viewport positioning
     document.body.appendChild(button);
 
     return button;
   }
 
-  private positionButton(inputElement: HTMLElement, button: HTMLElement): void {
-    const BTN_W = 28; // Default button width
-    const GAP = 4;    // Gap from field edge
+  private showMicrophone(target: DictationTarget): void {
+    const { element, button } = target;
+    if (!button || target.stopPositioning) return;
+    button.style.display = "flex";
 
-    const updatePosition = () => {
-      const rect = inputElement.getBoundingClientRect();
-      const scrollX = window.pageXOffset || document.documentElement.scrollLeft;
-      const scrollY = window.pageYOffset || document.documentElement.scrollTop;
-
-      // Dynamic button sizing for small inputs
-      const buttonSize = Math.min(rect.height * 0.8, BTN_W);
-      button.style.width = `${buttonSize}px`;
-      button.style.height = `${buttonSize}px`;
-      
-      // Update SVG icon size to match button
-      const icon = button.querySelector('svg');
-      if (icon) {
-        icon.setAttribute('width', buttonSize.toString());
-        icon.setAttribute('height', buttonSize.toString());
-      }
-
-      // Position button with proper centering using CSS transforms
-      button.style.left = `${rect.right - buttonSize - GAP + scrollX}px`;
-      button.style.top = `${rect.top + rect.height / 2 + scrollY}px`;
-      button.style.transform = 'translateY(-50%)';
-      
-      // Basic overlap detection - check if another button/icon occupies this space
-      if (this.isPositionOccupied(button, buttonSize)) {
-        // Nudge left if occupied
-        button.style.left = `${rect.right - (buttonSize * 2) - (GAP * 2) + scrollX}px`;
+    // Only the shown field needs tracking. A layout shift can move it
+    // without resizing it, scrolling, or changing the visible fraction.
+    let last: DOMRectReadOnly | undefined;
+    let frame: number | undefined;
+    const follow = () => {
+      const rect = element.getBoundingClientRect();
+      if (!last || rect.right !== last.right || rect.top !== last.top ||
+          rect.width !== last.width || rect.height !== last.height) {
+        refresh();
+      } else {
+        frame = requestAnimationFrame(follow);
       }
     };
-
-    // Initial positioning
-    updatePosition();
-
-    // Update position on scroll/resize with intersection observer for visibility
-    const resizeObserver = new ResizeObserver(updatePosition);
-    resizeObserver.observe(inputElement);
-
-    const intersectionObserver = new IntersectionObserver(
-      ([entry]) => {
-        button.style.visibility = entry.isIntersecting ? 'visible' : 'hidden';
-      },
-      { root: null, threshold: 0 }
-    );
-    intersectionObserver.observe(inputElement);
-
-    window.addEventListener("scroll", updatePosition, { passive: true });
-    window.addEventListener("resize", updatePosition, { passive: true });
-
-    // Store cleanup functions
-    (button as any).__positionCleanup = () => {
-      resizeObserver.disconnect();
-      intersectionObserver.disconnect();
-      window.removeEventListener("scroll", updatePosition);
-      window.removeEventListener("resize", updatePosition);
+    // Ask the browser for the new intersection, including all clipping
+    // ancestors. Resize and scroll can change that box even if the field
+    // itself stays still. No hit tests or style writes on stationary frames.
+    const refresh = () => {
+      if (target.stopPositioning !== stop) return;
+      observer.unobserve(element);
+      observer.observe(element);
     };
+    const observer = new IntersectionObserver(entries => {
+      if (target.stopPositioning !== stop) return;
+      const entry = entries[entries.length - 1];
+      last = entry.boundingClientRect;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = entry.isIntersecting ? requestAnimationFrame(follow) : undefined;
+      const shown = entry.isIntersecting && this.positionButton(element, button, entry.intersectionRect);
+      button.style.visibility = shown ? "visible" : "hidden";
+      // Never leave a running microphone without an accessible Stop button.
+      if (!shown && this.currentActiveTarget === target) this.stopDictation();
+    });
+    const resize = new ResizeObserver(refresh);
+    const stop = () => {
+      observer.disconnect();
+      resize.disconnect();
+      window.removeEventListener("scroll", refresh, true);
+      window.removeEventListener("resize", refresh);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+    target.stopPositioning = stop;
+    for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+      resize.observe(parent);
+    }
+    window.addEventListener("scroll", refresh, { capture: true, passive: true });
+    window.addEventListener("resize", refresh);
+    // Keep the new control immediately reachable with Tab and F2.
+    this.positionButton(element, button, element.getBoundingClientRect());
+    observer.observe(element);
   }
 
-  private isPositionOccupied(button: HTMLElement, buttonSize: number): boolean {
-    const rect = button.getBoundingClientRect();
-    const centerX = rect.x + buttonSize / 2;
-    const centerY = rect.y + buttonSize / 2;
-    
-    const elementsAtPosition = document.elementsFromPoint(centerX, centerY);
-    
-    return elementsAtPosition.some(el => {
-      if (el === button) return false; // Ignore our own button
-      
-      const tagName = el.tagName.toLowerCase();
-      const element = el as HTMLElement;
-      
-      // Check for other buttons, icons, or small interactive elements
-      if (['svg', 'button', 'img'].indexOf(tagName) !== -1) {
-        // Consider it occupied if it's a small element (likely an icon/button)
-        return element.offsetWidth <= 40 && element.offsetHeight <= 40;
-      }
-      
-      // Check for known extension button classes
-      const classList = element.classList;
-      if (classList) {
-        const knownExtensionClasses = [
-          'onepassword-button',
-          'voicy-speech-input-button',
-          '_1PasswordExtensionButton',
-          'bitwarden-browser-extension-button'
-        ];
-        return knownExtensionClasses.some(className => classList.contains(className));
-      }
-      
-      return false;
-    });
+  private hideMicrophone(target: DictationTarget): void {
+    target.stopPositioning?.();
+    target.stopPositioning = undefined;
+    if (target.button) target.button.style.display = "none";
+  }
+
+  private positionButton(element: HTMLElement, button: HTMLElement, rect: DOMRectReadOnly): boolean {
+    const gap = 4;
+    const size = Math.min(element.getBoundingClientRect().height * 0.8, 28);
+    if (!size || rect.height < size) return false;
+    const centerY = rect.top + rect.height / 2;
+    // Leave room for password managers and search controls. Never cover a
+    // sticky heading, even when the field is still behind it in the hit list.
+    for (let slot = 1; slot <= 3; slot++) {
+      const left = rect.right - slot * (size + gap);
+      if (left < rect.left) return false;
+      const hit = document.elementsFromPoint(left + size / 2, centerY)
+        .find(node => !button.contains(node));
+      if (!hit || !element.contains(hit) || hit.closest("button, a, [role=button]")) continue;
+      button.style.width = button.style.height = `${size}px`;
+      button.style.left = `${left}px`;
+      button.style.top = `${centerY}px`;
+      return true;
+    }
+    return false;
   }
 
   private setupInputEventListeners(target: DictationTarget): void {
@@ -337,7 +325,7 @@ export class UniversalDictationModule {
     const showButton = () => {
       if (!canDictateInto(element)) return;
       button.tabIndex = 0;
-      button.style.display = "flex";
+      this.showMicrophone(target);
       
       // If dictation is active on another field, switch to this field
       if (this.currentActiveTarget && this.currentActiveTarget !== target) {
@@ -351,7 +339,7 @@ export class UniversalDictationModule {
         // A quick Tab must never land on the previous field's button.
         button.tabIndex = -1;
         if (event.relatedTarget) {
-          button.style.display = "none";
+          this.hideMicrophone(target);
           return;
         }
       }
@@ -359,7 +347,7 @@ export class UniversalDictationModule {
       setTimeout(() => {
         if (this.currentActiveTarget !== target &&
             document.activeElement !== element && document.activeElement !== button) {
-          button.style.display = "none";
+          this.hideMicrophone(target);
         }
       }, 150);
     };
@@ -491,10 +479,8 @@ export class UniversalDictationModule {
       button.removeEventListener("blur", hideWhenUnfocused);
       EventBus.off("dictation:contentUpdated", onContentUpdated);
       EventBus.off("dictation:terminatedByManualEdit", onManualEdit);
-      
-      if ((button as any).__positionCleanup) {
-        (button as any).__positionCleanup();
-      }
+
+      this.hideMicrophone(target);
     };
   }
 
@@ -514,7 +500,10 @@ export class UniversalDictationModule {
   private startDictation(target: DictationTarget): void {
     const { element, button } = target;
 
-    if (!button || !canDictateInto(element)) return;
+    // The context menu can request a start without clicking the button.
+    // A clipped field must have a reachable Stop control before acquisition.
+    if (!button || button.style.display === "none" || button.style.visibility === "hidden" ||
+        !canDictateInto(element)) return;
 
     console.log("Starting dictation for element:", element);
 
@@ -579,12 +568,12 @@ export class UniversalDictationModule {
       if (target.button) {
         if (target === newTarget) {
           // Show and update the new target button with current state
-          target.button.style.display = "flex";
+          this.showMicrophone(target);
           this.updateButtonForState(target, currentState);
           this.updatePlaceholderForState(target, currentState);
         } else {
           // Hide all other buttons and set them to idle state
-          target.button.style.display = "none";
+          this.hideMicrophone(target);
           this.updateButtonForIdleState(target);
           this.restoreOriginalPlaceholder(target);
         }
@@ -614,6 +603,9 @@ export class UniversalDictationModule {
     // Explicitly update button to idle state to ensure it's updated properly
     // even when machine transitions don't trigger the normal state update
     this.updateButtonForIdleState(currentTarget);
+    if (document.activeElement !== currentTarget.element && document.activeElement !== currentTarget.button) {
+      this.hideMicrophone(currentTarget);
+    }
 
     // Notify background script that dictation stopped
     this.notifyDictationStateChanged(false);
@@ -738,8 +730,8 @@ export class UniversalDictationModule {
       icon = IconModule.bubble(color);
     }
     
-    icon.setAttribute("width", "28");
-    icon.setAttribute("height", "28");
+    icon.setAttribute("width", "100%");
+    icon.setAttribute("height", "100%");
     icon.style.cssText = `
       transition: all 0.2s ease;
       filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
@@ -768,8 +760,8 @@ export class UniversalDictationModule {
     button.innerHTML = "";
     
     const icon = IconModule.bubbleBw.cloneNode(true) as SVGElement;
-    icon.setAttribute("width", "28");
-    icon.setAttribute("height", "28");
+    icon.setAttribute("width", "100%");
+    icon.setAttribute("height", "100%");
     icon.style.cssText = `
       transition: all 0.2s ease;
       filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));

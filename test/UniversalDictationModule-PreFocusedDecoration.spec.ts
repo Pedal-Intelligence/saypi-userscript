@@ -126,6 +126,31 @@ describe("UniversalDictationModule — decoration of an already-focused field (i
     expect(buttonDisplay()).toBe("none");
   });
 
+  it("tracks only the shown field and releases it on blur and teardown", () => {
+    const active = new Set<Element>();
+    (global as any).IntersectionObserver = class {
+      private field?: Element;
+      observe(field: Element) {
+        this.field = field;
+        active.add(field);
+      }
+      disconnect() {
+        if (this.field) active.delete(this.field);
+      }
+    };
+    const a = document.createElement("input");
+    const b = document.createElement("textarea");
+    document.body.append(a, b);
+    module.initialize();
+    expect(active.size).toBe(0);
+    a.focus();
+    expect([...active]).toEqual([a]);
+    b.focus();
+    expect([...active]).toEqual([b]);
+    module.destroy();
+    expect(active.size).toBe(0);
+  });
+
   it("keeps the button visible after a blur followed by rapid refocus (#622)", () => {
     vi.useFakeTimers();
     const input = document.createElement("input");

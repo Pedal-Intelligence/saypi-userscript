@@ -96,3 +96,131 @@ test("switching fields moves speech feedback with the microphone", async ({ page
   await expect(fields.last()).toHaveAttribute("placeholder", "To");
   await expect(fields.first()).toHaveAttribute("placeholder", "From");
 });
+
+for (const change of ["inner scroll", "layout shift"] as const) {
+  test(`the mic follows the field during ${change}`, async ({ page }) => {
+    await page.evaluate(() => {
+      const panel = document.createElement("section");
+      panel.style.cssText = "height:200px;overflow:auto;width:480px";
+      panel.innerHTML = '<div style="height:100px"></div><input style="width:380px;height:40px"><div style="height:250px"></div>';
+      document.body.prepend(panel);
+    });
+    const field = page.locator("section input");
+    await field.focus();
+    const mic = page.locator(".saypi-dictation-button:visible");
+    await expect(mic).toHaveCount(1);
+    const distance = () => field.evaluate(el => {
+      const input = el.getBoundingClientRect();
+      const button = [...document.querySelectorAll(".saypi-dictation-button")].find(b => b.getClientRects().length)!;
+      const rect = button.getBoundingClientRect();
+      return Math.abs((rect.top + rect.bottom - input.top - input.bottom) / 2);
+    });
+    await expect.poll(distance).toBeLessThan(1);
+    await page.locator("section").evaluate((el, change) => {
+      if (change === "inner scroll") el.scrollTop = 70;
+      else (el.firstElementChild as HTMLElement).style.height = "12px";
+    }, change);
+    await expect.poll(distance, { timeout: 1500 }).toBeLessThan(1);
+    await mic.click({ trial: true, timeout: 2000 });
+    await page.locator("section").evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect(mic).toHaveCount(0, { timeout: 1500 });
+    await page.locator("section").evaluate(el => { el.scrollTop = 0; });
+    await expect(mic).toHaveCount(1, { timeout: 1500 });
+    await expect.poll(distance).toBeLessThan(1);
+    await field.evaluate(el => el.remove());
+    await expect(mic).toHaveCount(0);
+  });
+}
+
+test("a tall editor keeps a keyboard stop control in the visible area", async ({ page }) => {
+  await page.evaluate(() => {
+    document.body.innerHTML = '<section style="overflow:auto;height:200px;width:300px">' +
+      '<textarea style="width:380px;height:600px"></textarea></section>';
+  });
+  const field = page.locator("textarea");
+  await field.focus();
+  const panel = page.locator("section");
+  await panel.evaluate(el => { el.scrollTop = 18; el.scrollLeft = 4; });
+  const mic = page.locator(".saypi-dictation-button");
+  await expect(mic).toBeVisible({ timeout: 1500 });
+  await mic.click({ timeout: 2000 });
+  await expect(mic).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+  await panel.evaluate(el => { el.scrollTop = 340; });
+  await page.keyboard.press("F2");
+  await expect(mic).toBeFocused({ timeout: 1500 });
+  await page.keyboard.press("Space");
+  await expect(mic).toHaveAttribute("aria-label", "Start dictation");
+});
+
+test("resizing a clipping panel keeps the entire microphone inside it", async ({ page }) => {
+  await page.evaluate(() => {
+    document.body.innerHTML = '<section style="overflow:hidden;width:400px;height:80px">' +
+      '<input style="width:380px;height:40px"></section>';
+  });
+  const panel = page.locator("section");
+  await panel.locator("input").focus();
+  const mic = page.locator(".saypi-dictation-button");
+  await expect(mic).toBeVisible();
+  for (const width of [300, 400]) {
+    await panel.evaluate((el, width) => { el.style.width = width + "px"; }, width);
+    await expect.poll(() => panel.evaluate(el => {
+      const field = el.querySelector("input")!.getBoundingClientRect();
+      const rect = document.querySelector(".saypi-dictation-button")!.getBoundingClientRect();
+      return Math.min(field.right, el.getBoundingClientRect().right) - rect.right;
+    }), { timeout: 1500 }).toBeCloseTo(4);
+  }
+  await panel.evaluate(el => { el.style.height = "10px"; });
+  await expect(mic).toBeHidden({ timeout: 1500 });
+});
+
+test("a mic cannot cover a sticky heading or leave an invisible recording running", async ({ page }) => {
+  await page.evaluate(() => {
+    document.body.innerHTML = '<section style="height:180px;width:420px;overflow:auto">' +
+      '<header style="position:sticky;top:0;height:80px;background:white">Heading</header>' +
+      '<input style="width:380px;height:40px"><div style="height:300px"></div></section>';
+  });
+  await page.locator("section input").focus();
+  const mic = page.locator(".saypi-dictation-button");
+  await mic.click();
+  await expect(mic).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+  await page.locator("section").evaluate(el => { el.scrollTop = 70; });
+  await expect(mic).toBeHidden({ timeout: 1500 });
+  await expect(mic).toHaveAttribute("aria-label", "Start dictation", { timeout: 1500 });
+  await page.locator("section").evaluate(el => { el.scrollTop = 0; });
+  await expect(mic).toBeVisible();
+});
+
+test("stopping after moving to a select hides the previous microphone", async ({ page }) => {
+  await page.evaluate(() => {
+    document.querySelector("input")!.after(document.createElement("select"), document.createElement("p"));
+    document.querySelector("p")!.textContent = "Outside";
+  });
+  const mic = page.locator(".saypi-dictation-button");
+  await mic.click();
+  await expect(mic).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+  await page.keyboard.press("Tab");
+  await expect(page.locator("select")).toBeFocused();
+  await page.waitForTimeout(250);
+  await page.locator("p").click();
+  await expect(mic).toHaveAttribute("aria-label", "Start dictation");
+  await expect(mic).toBeHidden({ timeout: 1500 });
+});
+
+test("context menu cannot start with a hidden Stop button and works after resize", async ({ page, serviceWorker }) => {
+  const field = page.getByRole("textbox");
+  const button = page.locator(".saypi-dictation-button");
+  const start = () => serviceWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: "https://hey.pi.ai/*" });
+    return chrome.tabs.sendMessage(tab.id!, { type: "start-dictation-from-context-menu" });
+  });
+  await field.evaluate(el => { el.style.width = "16px"; });
+  await expect(button).toBeHidden();
+  await start();
+  await expect(button).toHaveAttribute("aria-label", "Start dictation", { timeout: 1000 });
+  await field.evaluate(el => { el.style.width = "320px"; });
+  await expect(button).toBeVisible();
+  await start();
+  await expect(button).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+  await button.click();
+  await expect(button).toHaveAttribute("aria-label", "Start dictation");
+});
