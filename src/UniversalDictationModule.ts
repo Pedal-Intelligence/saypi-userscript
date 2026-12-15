@@ -189,7 +189,8 @@ export class UniversalDictationModule {
     button.type = "button";
     button.className = "saypi-dictation-button";
     button.setAttribute("aria-label", "Start dictation");
-    button.setAttribute("title", "Start dictation with Say, Pi");
+    button.setAttribute("aria-keyshortcuts", "F2");
+    button.setAttribute("title", "Start dictation with Say, Pi (F2 to focus)");
     button.style.cssText = `
       position: absolute;
       z-index: 9999;
@@ -335,7 +336,8 @@ export class UniversalDictationModule {
     // Show/hide button on focus/blur with dictation switching support
     const showButton = () => {
       if (!canDictateInto(element)) return;
-      if (button) button.style.display = "flex";
+      button.tabIndex = 0;
+      button.style.display = "flex";
       
       // If dictation is active on another field, switch to this field
       if (this.currentActiveTarget && this.currentActiveTarget !== target) {
@@ -343,7 +345,16 @@ export class UniversalDictationModule {
       }
     };
 
-    const hideWhenUnfocused = () => {
+    const hideWhenUnfocused = (event: FocusEvent) => {
+      if (event.relatedTarget === element || event.relatedTarget === button) return;
+      if (this.currentActiveTarget !== target) {
+        // A quick Tab must never land on the previous field's button.
+        button.tabIndex = -1;
+        if (event.relatedTarget) {
+          button.style.display = "none";
+          return;
+        }
+      }
       // Moving between the field and its button is still inside this control.
       setTimeout(() => {
         if (this.currentActiveTarget !== target &&
@@ -368,7 +379,7 @@ export class UniversalDictationModule {
         }
       }
 
-      hideWhenUnfocused();
+      hideWhenUnfocused(event);
     };
 
     // Track last known dictated content to detect manual edits
@@ -455,6 +466,20 @@ export class UniversalDictationModule {
       this.toggleDictation(target);
     };
 
+    // Buttons live outside the host form. Keep its ordinary Tab order,
+    // with an explicit way to focus this mic before moving to another field.
+    const moveFocus = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey ||
+          event.ctrlKey || event.repeat || !event.isTrusted) return;
+      const fromButton = event.currentTarget === button;
+      const toggle = event.key === "F2" && !event.shiftKey;
+      const back = fromButton && event.shiftKey && event.key === "Tab";
+      if ((!toggle && !back) || document.activeElement !== event.currentTarget) return;
+      event.preventDefault();
+      (fromButton ? element : button).focus({ preventScroll: true });
+    };
+    element.addEventListener("keydown", moveFocus);
+    button.addEventListener("keydown", moveFocus);
     button.addEventListener("mousedown", retainSelection);
     button.addEventListener("click", activate);
     button.addEventListener("blur", hideWhenUnfocused);
@@ -464,6 +489,8 @@ export class UniversalDictationModule {
       element.removeEventListener("focus", showButton);
       element.removeEventListener("blur", hideButton);
       element.removeEventListener("input", handleContentChange);
+      element.removeEventListener("keydown", moveFocus);
+      button.removeEventListener("keydown", moveFocus);
       button.removeEventListener("mousedown", retainSelection);
       button.removeEventListener("click", activate);
       button.removeEventListener("blur", hideWhenUnfocused);
@@ -765,7 +792,8 @@ export class UniversalDictationModule {
 
     // Update accessibility attributes for idle state
     button.setAttribute("aria-label", "Start dictation");
-    button.setAttribute("title", "Start dictation with Say, Pi");
+    button.setAttribute("aria-keyshortcuts", "F2");
+    button.setAttribute("title", "Start dictation with Say, Pi (F2 to focus)");
   }
 
   private updatePlaceholderForState(target: DictationTarget, state: any): void {

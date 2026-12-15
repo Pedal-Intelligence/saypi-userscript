@@ -352,4 +352,6 @@ paragraphs need separate coverage.
 The dictation activation test checks the actual extension button with a fake
 microphone. Right-click, middle-click, cancelled presses and page-generated
 events must leave it idle. Tab to the button, then use Enter and Space to
-start and stop. Keep the existing field selection when clicking with a mouse.
+start and stop. F2 moves between the current field and its microphone, and
+Shift+Tab from the microphone returns to that field. Tab between fields should
+keep working as usual. Keep the existing field selection when clicking with a mouse.

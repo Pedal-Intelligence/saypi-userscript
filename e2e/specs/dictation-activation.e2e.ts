@@ -37,13 +37,39 @@ test("Tab reaches the mic, Enter starts and Space stops it", async ({ page }) =>
   await page.waitForTimeout(300);
   await expect(button).toBeFocused({ timeout: 1000 });
   await page.keyboard.press("Enter");
-  await expect(button).not.toHaveAttribute("aria-label", "Start dictation");
+  await expect(button).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
   await page.keyboard.press("Space");
   await expect(button).toHaveAttribute("aria-label", "Start dictation");
   await page.keyboard.press("Shift+Tab");
-  // The optional speech status panel can add its close button in between.
-  if (await page.locator('button[aria-label="Close VAD Status"]:focus').count()) {
-    await page.keyboard.press("Shift+Tab");
-  }
   await expect(page.getByRole("textbox")).toBeFocused();
+});
+
+test("rapid Tab reaches only the last field's microphone", async ({ page }) => {
+  await page.evaluate(() => { document.querySelector("input")!.after(document.createElement("input")); });
+  const fields = page.getByRole("textbox");
+  const buttons = page.locator(".saypi-dictation-button");
+  await expect(buttons).toHaveCount(2);
+  await page.keyboard.press("Tab");
+  await expect(fields.last()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(buttons.last()).toBeFocused({ timeout: 1000 });
+  await page.keyboard.press("Shift+Tab");
+  await expect(fields.last()).toBeFocused();
+});
+
+test("reach the first microphone without tabbing through the rest of the form", async ({ page }) => {
+  await page.evaluate(() => { document.querySelector("input")!.after(document.createElement("input"), document.createElement("button")); });
+  const fields = page.getByRole("textbox");
+  const mic = page.locator(".saypi-dictation-button").first();
+  await page.keyboard.press("F2");
+  await expect(mic).toBeFocused({ timeout: 1000 });
+  await page.keyboard.press("Enter");
+  await expect(mic).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+  await page.keyboard.press("Space");
+  await expect(mic).toHaveAttribute("aria-label", "Start dictation");
+  await page.keyboard.press("Shift+Tab");
+  await expect(fields.first()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(fields.last()).toBeFocused();
+  await expect(fields.last()).toHaveValue("");
 });
