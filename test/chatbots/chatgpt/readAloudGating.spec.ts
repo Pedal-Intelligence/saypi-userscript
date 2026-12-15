@@ -5,6 +5,7 @@ import {
   clearMessagesPresentAtCallStart,
   isMessageNewSinceCallStart,
   initCallStartTracking,
+  callLeftChatGPTThread,
 } from "../../../src/chatbots/chatgpt/readAloudGating";
 
 describe("ChatGPT read-aloud call-start gating", () => {
@@ -73,6 +74,26 @@ describe("ChatGPT read-aloud call-start gating", () => {
     expect(isMessageNewSinceCallStart("x")).toBe(true);
     clearMessagesPresentAtCallStart();
     expect(isMessageNewSinceCallStart("x")).toBe(false);
+  });
+
+  it.each([
+    ["/", "/uc/one", "/uc/two"],
+    ["/", "/c/one", "/"],
+    ["/g/project", "/g/project/c/one", "/c/two"],
+  ])("keeps the first chat URL from %s but detects leaving %s (#799)", (start, first, next) => {
+    captureMessagesPresentAtCallStart(document, start);
+    expect(callLeftChatGPTThread(first)).toBe(false);
+    expect(callLeftChatGPTThread(first + "/")).toBe(false);
+    expect(callLeftChatGPTThread(next)).toBe(true);
+  });
+
+  it("checks the current call when navigation and a restart race (#799)", () => {
+    captureMessagesPresentAtCallStart(document, "/c/old");
+    clearMessagesPresentAtCallStart();
+    expect(callLeftChatGPTThread("/c/new")).toBe(false);
+    captureMessagesPresentAtCallStart(document, "/c/new");
+    expect(callLeftChatGPTThread("/g/project/c/new")).toBe(false);
+    expect(callLeftChatGPTThread("/c/old")).toBe(true);
   });
 
   it("captures on session:started and clears on session:ended", () => {

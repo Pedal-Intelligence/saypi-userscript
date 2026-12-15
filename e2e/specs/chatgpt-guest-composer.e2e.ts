@@ -1,3 +1,4 @@
+import type { BrowserContext, Worker } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { test, expect } from "../fixtures/extension";
 import { hasOffscreenDocument } from "../support/lifecycle";
@@ -71,9 +72,7 @@ test("the signed-out ChatGPT composer preserves native controls and sends the vo
   await expect(page.locator("output")).toHaveText(DEFAULT_TRANSCRIPT);
 });
 
-test("a guest reply returns the call to listening without a timeout (#793)", async ({
-  context, serviceWorker,
-}) => {
+async function startGuestReply(context: BrowserContext, serviceWorker: Worker) {
   await serviceWorker.evaluate(() => chrome.storage.local.set({ autoSubmit: true }));
   const page = await context.newPage();
   await page.route("https://chatgpt.com/uc/first", route => route.fulfill({
@@ -111,6 +110,13 @@ test("a guest reply returns the call to listening without a timeout (#793)", asy
   const reply = page.locator("#pending-a");
   await expect(reply).toBeAttached({ timeout: 30_000 });
   await expect(field).toHaveAttribute("placeholder", /thinking/i);
+  return { page, field, call, reply };
+}
+
+test("a guest reply returns the call to listening without a timeout (#793)", async ({
+  context, serviceWorker,
+}) => {
+  const { field, call, reply } = await startGuestReply(context, serviceWorker);
   await reply.evaluate(el => {
     el.id = "answer";
     el.setAttribute("data-assistant-content-started", "");
@@ -120,4 +126,23 @@ test("a guest reply returns the call to listening without a timeout (#793)", asy
   await expect(field).toHaveAttribute("placeholder", /listening/i, { timeout: 4000 });
   await call.click();
   await expect(call).toHaveAttribute("data-call-state", "inactive");
+});
+
+test("switching chats while ChatGPT writes ends the previous call (#799)", async ({
+  context, serviceWorker,
+}) => {
+  const { page, field, call, reply } = await startGuestReply(context, serviceWorker);
+  await reply.evaluate(el => {
+    el.id = "answer";
+    el.setAttribute("data-assistant-content-started", "");
+    el.innerHTML = "<div data-assistant-markdown data-assistant-markdown-root>Howth is</div>";
+  });
+  await expect(field).toHaveAttribute("placeholder", /writing/i);
+  await page.evaluate(() => {
+    history.pushState(null, "", "/uc/second");
+    document.querySelector("ol")!.replaceChildren();
+  });
+  await expect(call).toHaveAttribute("data-call-state", "inactive", { timeout: 3000 });
+  await expect(field).not.toHaveAttribute("placeholder", /writing/i);
+  await expect(field).toHaveValue("");
 });
