@@ -1,8 +1,17 @@
+// Only explicit editing hosts should get buttons. Inherited editable
+// descendants share their host's button.
+const editingHosts = '[contenteditable="true" i], [contenteditable=""], [contenteditable="plaintext-only" i]';
+
+export function isEditingHost(element: HTMLElement): boolean {
+  return element.contentEditable === "true" || element.contentEditable === "plaintext-only" ||
+    element.matches(editingHosts);
+}
+
 // Match candidates even while locked so a fieldset toggle can reconcile them.
 export const dictationFieldSelector = [
   'input:not([type])', 'input[type="text"]', 'input[type="email"]',
   'input[type="search"]', 'input[type="url"]', 'input[type="tel"]',
-  'textarea', '[contenteditable="true"]',
+  'textarea', editingHosts,
 ].join(", ");
 
 /** The host can lock a field between focus, recording and the last STT reply. */
@@ -13,6 +22,26 @@ export function canDictateInto(element: HTMLElement): boolean {
   if (element instanceof HTMLInputElement) {
     return ["text", "email", "search", "url", "tel"].includes(element.type);
   }
-  return element instanceof HTMLTextAreaElement || element.contentEditable === "true" ||
-    element.matches('[contenteditable="true"]');
+  return element instanceof HTMLTextAreaElement || isEditingHost(element);
+}
+
+/** The edit listener and speech composer need the same view of the draft. */
+export function readDictationField(element?: HTMLElement): string {
+  if (!element) return "";
+  if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+    return element.value;
+  }
+  if (!isEditingHost(element)) return "";
+
+  // A pair of breaks after Enter includes one temporary placeholder.
+  // Decode ampersands last so literal encoded text survives a round trip.
+  return element.innerHTML
+    .replace(/<br\s*\/?>\s*<br\s*\/?>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<div>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
 }

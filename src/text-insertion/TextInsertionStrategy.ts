@@ -4,6 +4,8 @@
  * across different platforms and editor types.
  */
 
+import { isEditingHost } from "./dictationField";
+
 export interface TextInsertionStrategy {
   canHandle(target: HTMLElement): boolean;
   /**
@@ -597,7 +599,7 @@ export class ProseMirrorEditorStrategy implements TextInsertionStrategy {
 export class ContentEditableStrategy implements TextInsertionStrategy {
   canHandle(target: HTMLElement): boolean {
     // Generic contenteditable fallback - should be last in priority order
-    return target.contentEditable === "true";
+    return isEditingHost(target);
   }
 
   /** Only flat, plain editors map directly to the dictation buffer. A line

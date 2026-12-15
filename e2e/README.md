@@ -362,3 +362,8 @@ later speech events. Also test stopping during microphone setup with a fake
 device. An idle button alone is insufficient evidence of release. Verify that
 the audio track ends or the offscreen document closes, and that setup cannot
 start recording after cancellation.
+
+When checking plain editable fields, repeat the word replacement with
+`contenteditable`, `contenteditable="true"` and `contenteditable="plaintext-only"`.
+Each host should offer exactly one button. Setting the attribute to
+`false` should remove it, including on an already focused editor.

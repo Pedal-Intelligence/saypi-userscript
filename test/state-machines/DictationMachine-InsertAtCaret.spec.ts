@@ -148,6 +148,25 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     expect(a.value).toBe('Host replacement only new words');
   });
 
+  it.each(["", "plaintext-only"])("keeps the selection and suffix in editable mode %j", (mode) => {
+    const field = document.createElement("div");
+    field.setAttribute("contenteditable", mode);
+    field.textContent = "Meet Friday at six.";
+    document.body.append(field);
+    try {
+      const word = field.firstChild!;
+      window.getSelection()!.setBaseAndExtent(word, 11, word, 5);
+      startOn(field);
+      transcribe(field, "Saturday");
+      expect(field.textContent).toBe("Meet Saturday at six.");
+      expect(window.getSelection()!.anchorOffset).toBe(13);
+      transcribe(field, "morning", 2);
+      expect(field.textContent).toBe("Meet Saturday morning at six.");
+    } finally {
+      field.remove();
+    }
+  });
+
   it('replaces a backward selection across a line break and preserves the suffix on updates', () => {
     const field = document.createElement('div');
     field.contentEditable = 'true';
