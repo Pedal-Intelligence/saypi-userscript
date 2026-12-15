@@ -300,6 +300,10 @@ describe("renderPacket", () => {
     expect(md).toContain("explicit founder approval for this version and the intended stores");
     expect(md).toContain("A build request alone stops at verification");
     expect(md).toContain("Agents can upload routine and incident releases");
+    expect(md).toContain("withdraw an older pending submission for the same listing");
+    expect(md).toContain("verified, approved replacement supersedes it");
+    expect(md).toContain("Confirm withdrawal before submitting");
+    expect(md).toContain("Never unpublish the live version");
     expect(md).toContain("Unpublishing stays with the founder");
     expect(md).toContain("Tagging and finalization require separate approval");
     expect(md).not.toContain("Incident submissions and unpublishing remain with the founder");

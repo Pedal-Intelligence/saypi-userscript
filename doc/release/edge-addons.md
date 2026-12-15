@@ -2,9 +2,15 @@
 
 Item: **Say, Pi** · MV3 · the **same package as Chrome** (`dist/saypi.edge.zip` is a copy of the Chrome zip).
 Dashboard: Microsoft **Partner Center** → Edge program (https://partner.microsoft.com/dashboard/microsoftedge/).
-Facts current 2026-06-20; sources at the bottom.
+Use the dashboard link in [stores.json](stores.json) to check the listing.
 
-> **Product ID is not recorded in-repo.** Capture it on first run from Partner Center → Extension overview → **Extension identity** (or the GUID in the dashboard URL) and write it into `stores.json` (`stores.edge.id`).
+## When another update is in review
+
+Partner Center can verify a new package and keep it **In draft** while an older
+version is **In review**. If the API reports `InProgressSubmission`, check
+**Extension overview** for both versions. Follow the [replacement procedure](README.md#replacing-a-pending-submission).
+Use **Cancel submission** only on the confirmed superseded review. Wait for
+cancellation to finish before publishing the replacement. Leave the live listing alone.
 
 ## Update flow
 1. Sign in to **Partner Center → Edge**.

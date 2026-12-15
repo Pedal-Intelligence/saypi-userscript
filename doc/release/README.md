@@ -181,6 +181,26 @@ and probes the listing URLs. The Edge status poll retries transient network erro
 it still can't confirm, says so explicitly (the operation may have succeeded — poll it before
 re-submitting, or Edge answers `InProgressSubmission`). Issue #628.
 
+### Replacing a pending submission
+
+On 15 December 2026 the founder [authorized agents](../../AGENTS.md) to withdraw
+a superseded pending submission on any store. No separate withdrawal approval
+is needed. Withdrawing can cost the older submission its place in the queue.
+
+1. Verify the replacement package, release approval, listing and store readiness.
+   Confirm the newer release supersedes the pending one. A higher number alone
+   cannot tell you whether it includes the changes being replaced.
+2. Check the store's current listing, live version, pending version and draft.
+   A conflict such as Edge's `InProgressSubmission` can also mean the desired
+   release is already in review. If it is pending or live, record that and stop.
+   When the target is unclear, leave the submission alone until you can identify it.
+3. Withdraw only the confirmed older pending submission on that listing. Never
+   unpublish the live version. Refresh until the store confirms the withdrawal.
+   If the older version went live meanwhile, leave it live and use the normal update flow.
+4. Recheck the draft against the verified replacement and submit it promptly.
+   Record the withdrawal and the replacement's status separately. If submission
+   fails, check the store before retrying and flag any gap in review immediately.
+
 ### Store checks and retries
 
 Use the primary checkout for every store. When the rotated Edge key is provided

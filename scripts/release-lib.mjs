@@ -357,6 +357,9 @@ export function renderPacket({ version, dateISO, baseline, stores, releaseNotes,
     "> A build request alone stops at verification. Unpublishing stays with the founder. Tagging and finalization require separate approval.",
     "",
     "**Pre-submission checks (release-level):**",
+    "- [ ] Agents may withdraw an older pending submission for the same listing only when a " +
+      "verified, approved replacement supersedes it. Confirm withdrawal before submitting the replacement. " +
+      "Never unpublish the live version. See [replacement steps](../doc/release/README.md#replacing-a-pending-submission).",
     "- [ ] **Kill-switch coverage** — every payload change with a user-visible failure mode is " +
       "neutralizable server-side (flag / config / feature-absence on saypi-api) or its residual risk " +
       "is explicitly accepted. Rule + test: `doc/release/kill-switch-policy.md`.",

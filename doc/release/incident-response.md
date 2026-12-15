@@ -29,8 +29,9 @@ must itself pass store review.
    emergency patch is the worst outcome — then run the standard release flow
    in the [release runbook](README.md). Derive the [patch version](version-policy.md)
    and obtain the founder’s release decision. After review, verification and the
-   rollback check, the agent uploads to each authorized store. Record each
-   submission and check publication separately. Users may receive the fix at
+   rollback check, the agent uploads to each authorized store. If an earlier
+   review blocks the fix, use the [pending submission procedure](README.md#replacing-a-pending-submission).
+   Record each submission and check publication separately. Users may receive the fix at
    different times.
 4. **Last resort: unpublish/unlist.** Hiding the listing stops **new** installs
    only — it does not remove or downgrade existing installs — and carries real
