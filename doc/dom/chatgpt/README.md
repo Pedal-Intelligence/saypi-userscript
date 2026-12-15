@@ -43,6 +43,13 @@ text, its row must say complete, and the assistant controls below the
 transcript must be present. A Copy button inside the prompt
 or a code sample does not mean the answer is finished.
 
+The signed-in layout also uses `.turn-action-controls` twice per turn.
+The nested toolbar belongs to the prompt (Copy message and Edit message).
+Only the toolbar directly under the turn holds the answer’s Read aloud
+button. Wait for that toolbar even when the prompt controls appear first.
+With a fresh Temporary Chat, check the first and second answers separately
+and hang up while the next answer is still arriving (#806).
+
 The local fixture in `test/tts/ChatHistoryManager-newMessageStreaming.spec.ts`
 uses invented text and turn keys. It exercises delayed attachment, two
 successive replies, row replacement, late text and hanging up early.

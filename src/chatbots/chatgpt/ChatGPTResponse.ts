@@ -69,6 +69,10 @@ export class ChatGPTResponse extends AssistantResponse {
   }
 }
 
+// The prompt toolbar is nested in the same turn. Only the answer toolbar
+// is a direct child. The base observer also tests newly added nodes with
+// matches(), so its selector needs a real parent instead of :scope.
+const ANSWER_TOOLBAR = ':scope > .turn-action-controls';
 const MENU = '[role="menu"],[data-radix-menu-content],[data-radix-dropdown-menu-content]';
 const READ_ALOUD = '[data-testid="voice-play-turn-action-button"]';
 
@@ -115,7 +119,9 @@ export class ChatGPTMessageControls extends MessageControls {
     // On the virtualized layout, the transcript can contain unrelated actions
     // (e.g. Replay). Wait for the response's own row below the transcript.
     if (this.message.element.matches(guestAnswer)) return '[data-assistant-message-actions]';
-    if (this.message.element.hasAttribute('data-talvt-turn-state')) return '.turn-action-controls';
+    if (this.message.element.hasAttribute('data-talvt-turn-state')) {
+      return '[data-talvt-turn-state] > .turn-action-controls';
+    }
     return [
       '.turn-action-controls',
       'div:has(> [data-testid="voice-play-turn-action-button"])',
@@ -126,11 +132,18 @@ export class ChatGPTMessageControls extends MessageControls {
     ].join(', ');
   }
 
+  override findActionBar(): HTMLElement | null {
+    if (this.message.element.hasAttribute('data-talvt-turn-state')) {
+      return this.message.element.querySelector(ANSWER_TOOLBAR + '.message-action-bar');
+    }
+    return super.findActionBar();
+  }
+
   private getActionScope(): HTMLElement | null {
     const element = this.message.element;
     if (element.matches(guestAnswer)) return element.querySelector('[data-assistant-message-actions]');
-    return element.querySelector<HTMLElement>('.turn-action-controls') ??
-      (element.hasAttribute('data-talvt-turn-state') ? null : element);
+    if (element.hasAttribute('data-talvt-turn-state')) return element.querySelector(ANSWER_TOOLBAR);
+    return element.querySelector<HTMLElement>('.turn-action-controls') ?? element;
   }
 
   getReadAloudButton(): HTMLElement | null {
@@ -141,10 +154,6 @@ export class ChatGPTMessageControls extends MessageControls {
     return scope.querySelector<HTMLElement>(READ_ALOUD) ?? scope.querySelector(
       'button[aria-label="Read aloud" i], button[title="Read aloud" i], button[aria-label="Replay" i], button[title="Replay" i]'
     );
-  }
-
-  getCopyButton(): HTMLButtonElement | null {
-    return this.message.element.querySelector('button[data-testid="copy-turn-action-button"], button[aria-label*="Copy"], button[title*="Copy"]') as HTMLButtonElement;
   }
 
   private getActionMenuTriggers(): HTMLButtonElement[] {
@@ -428,7 +437,7 @@ export class ChatGPTTextBlockCapture extends ElementTextStream {
     if (scope.matches(guestAnswer)) return hasCompletedAnswer(scope);
     if (scope.matches(turnSelector)) {
       // Ignore Copy or menu controls in the user prompt and in code blocks.
-      return !!scope.querySelector(":scope > .turn-action-controls button") && hasCompletedAnswer(scope);
+      return !!scope.querySelector(ANSWER_TOOLBAR + ' button') && hasCompletedAnswer(scope);
     }
     const sel = [
       '.message-action-bar',

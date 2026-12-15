@@ -447,6 +447,59 @@ describe('ChatGPT auto Read Aloud — direct and overflow controls', () => {
     message.teardown();
   });
 
+  function mountWithPromptToolbar() {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    document.body.innerHTML = `<div class="present-messages" data-thread-find-target="conversation">
+      <div data-turn-key="story">
+        <div data-talvt-turn-state="complete">
+          <div><div class="turn-action-controls">
+            <button aria-label="Copy message"></button><button aria-label="Edit message"></button>
+          </div></div>
+          <div data-turn-response="answer"><div data-chatgpt-assistant-response>
+            <div data-response-body>Do not answer the knocking.</div>
+          </div></div>
+        </div>
+      </div>
+    </div>`;
+    const row = document.querySelector<HTMLElement>(chatbot.getAssistantResponseSelector())!;
+    const prompt = row.querySelector<HTMLElement>('.turn-action-controls')!;
+    const actions = document.createElement('div');
+    actions.className = 'turn-action-controls';
+    actions.innerHTML = '<button aria-label="Copy"></button><button aria-label="Read aloud"></button>';
+    const play = vi.spyOn(actions.querySelector<HTMLButtonElement>('[aria-label="Read aloud"]')!, 'click');
+    return { row, prompt, actions, play, message: chatbot.getAssistantResponse(row) };
+  }
+
+  it('uses the late answer toolbar when the signed-in row also contains prompt controls', async () => {
+    const { row, prompt, actions, play, message } = mountWithPromptToolbar();
+    await vi.advanceTimersByTimeAsync(20);
+    row.append(actions);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(prompt.classList.contains('message-action-bar')).toBe(false);
+    expect(actions.classList.contains('message-action-bar')).toBe(true);
+    message.teardown();
+  });
+
+  it('leaves nested actions alone while waiting and stays silent after hangup', async () => {
+    const { row, prompt, actions, play, message } = mountWithPromptToolbar();
+    prompt.innerHTML = '<button aria-label="Replay"></button>';
+    const replay = vi.spyOn(prompt.querySelector('button')!, 'click');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(replay).not.toHaveBeenCalled();
+    prompt.innerHTML = '<button aria-haspopup="menu" aria-label="More actions"></button>';
+    const open = vi.spyOn(prompt.querySelector('button')!, 'click');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(open).not.toHaveBeenCalled();
+    EventBus.emit('session:ended');
+    row.append(actions);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(play).not.toHaveBeenCalled();
+    message.teardown();
+  });
+
   function mountSharedTurn(chatbot: ChatGPTChatbot, key: string, text: string) {
     document.body.innerHTML = `<div class="present-messages" data-thread-find-target="conversation">
       <div data-turn-key="${key}">
