@@ -1,5 +1,5 @@
-If you’ve already typed something on Claude or Pi, Say, Pi now waits for you to send or clear it before starting a call. If you edit a message while Say, Pi is getting ready to send it, your draft stays put. Hanging up cancels a waiting message.
+If you switch chats while Say, Pi is still transcribing, it now stops the call when it detects the switch. This keeps words from the previous chat out of the new one.
 
-The call button and voice picker are back on Claude’s updated layout. You can start and stop a call from the keyboard without losing your place.
+On ChatGPT, Say, Pi leaves your typed drafts alone. If Send is unavailable, you can review the words in the message box and send them yourself.
 
-On Firefox, you can speak to Claude and read the reply. The notice explaining why spoken replies are unavailable now appears beside the message box.
+When you interrupt an answer, Say, Pi keeps listening for your correction. On ChatGPT, automatic read-aloud follows the latest reply and cancels any waiting playback when you hang up.
