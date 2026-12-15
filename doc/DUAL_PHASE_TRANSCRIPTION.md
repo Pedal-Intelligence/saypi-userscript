@@ -75,6 +75,8 @@ after focusing the new field. Dictation takes that selection when you start
 speaking. Going back to the first field keeps any pending reply anchored to
 its original selection. A switch in the middle of speech uses the selection
 at the switch because some of that audio already belongs to the new field.
+If the site silently changes the previous draft, dictation drops the delayed
+reply and leaves the new text in place.
 
 ### Multiple Refinement Passes
 **Important**: A given dictation target may receive **multiple refinement passes** before field switch or session end.

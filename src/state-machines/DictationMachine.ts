@@ -123,6 +123,7 @@ interface DictationContext {
   transcriptions: Record<number, string>; // Global transcriptions for backwards compatibility
   transcriptionsByTarget: Record<string, Record<number, string>>; // Transcriptions grouped by target element ID
   initialTextByTarget: Record<string, string>; // Pre-existing text in each target when dictation started
+  lastWrittenByTarget: Record<string, string>;
   refreshSelectionOnSpeech?: boolean;
   caretRangeByTarget: Record<string, CaretRange>; // Caret/selection offset in each target when dictation started (#178)
   isTranscribing: boolean;
@@ -180,10 +181,13 @@ function smartJoinTwoTexts(firstText: string, secondText: string): string {
   }
 }
 
-function captureDraft(context: DictationContext, field: HTMLElement) {
+function captureDraft(context: DictationContext, field: HTMLElement, refresh = false) {
   const id = context.targetKey(field);
-  context.initialTextByTarget[id] = readInitialDraft(field);
   const caret = captureCaretRange(field);
+  // Moving focus to Stop can clear the browser selection. Keep the
+  // existing range and its draft together if there is no replacement.
+  if (refresh && !caret && context.caretRangeByTarget[id]) return;
+  context.initialTextByTarget[id] = readInitialDraft(field);
   if (caret) context.caretRangeByTarget[id] = caret;
   else delete context.caretRangeByTarget[id];
 }
@@ -550,7 +554,7 @@ function handleRefinementComplete(
     (before) => smartJoinTwoTexts(before, combinedRefinement)
   );
 
-  if (!setTextInTarget(finalText, targetElement, caretOffset, caretRange)) {
+  if (!setTextInTarget(context, finalText, targetElement, caretOffset, caretRange)) {
     self.send({ type: "saypi:staleDraft", targetElement });
     return;
   }
@@ -692,6 +696,7 @@ function retireTarget(context: DictationContext, element: HTMLElement) {
   }
   delete context.transcriptionsByTarget[id];
   delete context.initialTextByTarget[id];
+  delete context.lastWrittenByTarget[id];
   delete context.caretRangeByTarget[id];
   delete context.refinedTextByTarget[id];
   clearAudioForTarget(context, id);
@@ -818,8 +823,20 @@ const mergeService = new TranscriptMergeService();
 const textInsertionManager = TextInsertionManager.getInstance();
 
 // A delayed result belongs to the field that recorded it, even after focus moves.
-function setTextInTarget(text: string, target: HTMLElement, caretOffset?: number, caretRange?: CaretRange) {
+function setTextInTarget(
+  context: DictationContext, text: string, target: HTMLElement, caretOffset?: number, caretRange?: CaretRange
+) {
   if (!canDictateInto(target)) return false;
+  // A site may change a field without firing input while it is unfocused.
+  // A rich run verifies its own contents. Check plain replacements against
+  // the last text we wrote, or the original draft before our first write.
+  const id = context.targetKey(target);
+  const plain = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ||
+    (caretRange && !caretRange.replaceRun);
+  if (plain) {
+    const expected = context.lastWrittenByTarget[id] ?? context.initialTextByTarget[id];
+    if (expected !== undefined && readInitialDraft(target) !== expected) return false;
+  }
   // Never flatten a protected child through the generic replace-all path.
   // Managed editors such as Slate handle their own non-editable placeholders.
   const protectedChild = !caretRange?.replaceRun && target.querySelector(lockedWidgetSelector);
@@ -851,6 +868,7 @@ function setTextInTarget(text: string, target: HTMLElement, caretOffset?: number
         target.textContent = text;
       }
     }
+    if (plain) context.lastWrittenByTarget[id] = text;
     EventBus.emit("dictation:contentUpdated", { targetElement: target, content: text, source: "dictation" });
     return true;
   } finally {
@@ -1099,7 +1117,7 @@ export const machine = setup({
         if (context.targetElement) {
           // Focus precedes a drag or Shift+Arrow selection. Once speech starts,
           // keep this anchor for all its segments, even if the caret moves (#795).
-          if (context.refreshSelectionOnSpeech) captureDraft(context, context.targetElement);
+          if (context.refreshSelectionOnSpeech) captureDraft(context, context.targetElement, true);
           context.provisionalTranscriptionTarget = {
             sequenceNumber: provisionalSequenceNum,
             element: context.targetElement
@@ -1185,6 +1203,7 @@ export const machine = setup({
               // Clear initial text (and the now-meaningless caret offset) for this
               // target since the field was cleared.
               delete context.initialTextByTarget[targetId];
+              delete context.lastWrittenByTarget[targetId];
               delete context.caretRangeByTarget[targetId];
 
               // Reset accumulated text if this is the current target
@@ -1230,7 +1249,7 @@ export const machine = setup({
             `Merged text for target ${targetId}: ${finalText}`
           );
 
-          if (!setTextInTarget(finalText, originatingTarget, caretOffset, caretRange)) {
+          if (!setTextInTarget(context, finalText, originatingTarget, caretOffset, caretRange)) {
             self.send({ type: "saypi:staleDraft", targetElement: originatingTarget });
             return;
           }
@@ -1267,6 +1286,7 @@ export const machine = setup({
         startupTimedOut: false,
         targetKey: () => createTargetKey(),
         initialTextByTarget: () => ({}),
+        lastWrittenByTarget: () => ({}),
         transcriptions: () => ({}),
         transcriptionsByTarget: () => ({}),
         caretRangeByTarget: () => ({}),
@@ -1317,11 +1337,12 @@ export const machine = setup({
         // A return to a field must not redirect a pending reply or rebase a
         // live transcript on itself. Mid-phrase switches already have audio
         // to split, so use the selection at the instant of the switch.
-        const anchored = Object.values(context.transcriptionTargets).includes(field) ||
-          (context.userIsSpeaking && (context.speechStartTarget === field ||
-            context.targetSwitchesDuringSpeech?.some(entry => entry.target === field)));
-        if (!anchored) captureDraft(context, field);
-        context.refreshSelectionOnSpeech = !anchored && !context.userIsSpeaking;
+        const hasTranscript = Object.values(context.transcriptionTargets).includes(field);
+        const hasCurrentAudio = context.userIsSpeaking && (context.speechStartTarget === field ||
+          context.targetSwitchesDuringSpeech?.some(entry => entry.target === field));
+        if (!hasTranscript && !hasCurrentAudio) captureDraft(context, field);
+        // Audio in progress may still turn out to be a false start.
+        context.refreshSelectionOnSpeech = !hasTranscript;
 
         // Clear only global transcriptions, preserve target-specific mappings
         // This allows in-flight transcriptions to complete for their original targets
@@ -1726,6 +1747,7 @@ export const machine = setup({
       transcriptions: {},
       transcriptionsByTarget: {},
       initialTextByTarget: {},
+      lastWrittenByTarget: {},
       caretRangeByTarget: {},
       isTranscribing: false,
       userIsSpeaking: false,

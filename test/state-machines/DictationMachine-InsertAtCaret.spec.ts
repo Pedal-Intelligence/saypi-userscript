@@ -156,6 +156,30 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
+  it('keeps the existing formatted selection if focusing Stop clears the range before speech (#795)', () => {
+    startOn(document.createElement('textarea'));
+    const field = document.createElement('div');
+    field.setAttribute('contenteditable', 'true');
+    field.innerHTML = 'On <strong>Friday</strong> at the <a href="#">pier</a>.';
+    const stop = document.createElement('button');
+    document.body.append(field, stop);
+    try {
+      const word = field.querySelector('strong')!.firstChild!;
+      const selection = window.getSelection()!;
+      selection.setBaseAndExtent(word, 0, word, 6);
+      service.send('saypi:switchTarget', { targetElement: field });
+      stop.focus();
+      selection.removeAllRanges();
+      service.send('saypi:userSpeaking');
+      transcribe(field, 'Saturday');
+      expect(field.innerHTML).toBe('On <strong>Saturday</strong> at the <a href="#">pier</a>.');
+      expect(document.activeElement).toBe(stop);
+    } finally {
+      field.remove();
+      stop.remove();
+    }
+  });
+
   it('collapses a formatted element selection after replacing the whole word (#795)', () => {
     startOn(document.createElement('input'));
     const field = document.createElement('div');
@@ -181,12 +205,13 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
-  it('waits for real speech before locking a new field’s selection (#795)', () => {
+  it.each(['before', 'during'])('waits for real speech when switching %s a VAD misfire (#795)', (when) => {
     startOn(document.createElement('input'));
     const field = document.createElement('textarea');
     field.value = 'Visit Paris on Friday.';
+    if (when === 'during') service.send('saypi:userSpeaking');
     service.send('saypi:switchTarget', { targetElement: field });
-    service.send('saypi:userSpeaking');
+    if (when === 'before') service.send('saypi:userSpeaking');
     service.send('saypi:userStoppedSpeaking', { blob: new Blob([]), duration: 0 });
     field.setSelectionRange(6, 11);
     service.send('saypi:userSpeaking');
@@ -205,6 +230,48 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     field.setSelectionRange(15, 21);
     transcribe(field, 'Cork');
     expect(field.value).toBe('Visit Cork on Friday.');
+  });
+
+  it.each(['away', 'returned', 'after first phrase'])('rejects a silent site edit before a delayed response (%s, #795)', (when) => {
+    const first = document.createElement('textarea');
+    first.value = 'Visit Paris on Friday.';
+    first.setSelectionRange(6, 11);
+    startOn(first);
+    if (when === 'after first phrase') transcribe(first, 'Cork');
+    service.state.context.transcriptionTargets[2] = first;
+    const second = document.createElement('input');
+    service.send('saypi:switchTarget', { targetElement: second });
+    first.value = 'A new meeting from the server.';
+    const input = vi.fn();
+    first.addEventListener('input', input);
+    if (when !== 'away') service.send('saypi:switchTarget', { targetElement: first });
+    service.send('saypi:transcribed', { text: 'Dublin', sequenceNumber: 2 });
+    expect(first.value).toBe('A new meeting from the server.');
+    expect(input).not.toHaveBeenCalled();
+    if (when === 'away') {
+      transcribe(second, 'Safe', 3);
+      expect(second.value).toBe('Safe');
+    }
+  });
+
+  it('keeps new content in a plain editor after switching back (#795)', () => {
+    const field = document.createElement('div');
+    field.setAttribute('contenteditable', 'true');
+    field.textContent = 'Visit Paris on Friday.';
+    document.body.append(field);
+    try {
+      const node = field.firstChild!;
+      window.getSelection()!.setBaseAndExtent(node, 6, node, 11);
+      startOn(field);
+      service.state.context.transcriptionTargets[1] = field;
+      service.send('saypi:switchTarget', { targetElement: document.createElement('input') });
+      field.textContent = 'A new meeting from the server.';
+      service.send('saypi:switchTarget', { targetElement: field });
+      service.send('saypi:transcribed', { text: 'Dublin', sequenceNumber: 1 });
+      expect(field.textContent).toBe('A new meeting from the server.');
+    } finally {
+      field.remove();
+    }
   });
 
   it('leaves the first selection anchored on a round trip while its transcription is pending (#795)', () => {
