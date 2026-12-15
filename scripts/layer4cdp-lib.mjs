@@ -26,6 +26,7 @@ export function parseLayer4CdpArgs(argv) {
         command: "verify",
         url: positional[0] ?? DEFAULT_URL,
         headed,
+        exploratory: flags.has("--explore"),
         noTurn: flags.has("--no-turn"),
       };
     case "self-test":

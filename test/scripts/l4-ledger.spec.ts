@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { existsSync, mkdtempSync, readdirSync, writeFileSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -16,6 +17,9 @@ import {
   formatReport,
 } from "../../scripts/l4-ledger-lib.mjs";
 import { loadLedger, saveLedger, enforceSpendCap } from "../../scripts/l4-ledger.mjs";
+import { parseLayer4CdpArgs } from "../../scripts/layer4cdp-lib.mjs";
+import { parseSweepArgs as hostArgs } from "../../scripts/e2e-host-sweep-lib.mjs";
+import { parseSweepArgs as dictationArgs } from "../../scripts/e2e-dictation-sweep-lib.mjs";
 
 const NOW = Date.parse("2026-07-07T12:00:00Z");
 const HOURS = 60 * 60 * 1000;
@@ -245,6 +249,76 @@ describe("l4-ledger (#533 — spend caps + resource ledger for Layer-4 runs)", (
       writeFileSync(path, JSON.stringify({ runs: [runAt(1 * HOURS), runAt(2 * HOURS)] }));
       return path;
     }
+
+    it("only explicit --explore opts into the grant on each harness", () => {
+      for (const flags of [[], ["--explore"], ["--explore=false"]]) {
+        const requested = flags.includes("--explore");
+        expect(parseLayer4CdpArgs(["verify", ...flags]).exploratory).toBe(requested);
+        expect(hostArgs(["chatgpt", ...flags]).exploratory).toBe(requested);
+        expect(dictationArgs(["fixture", ...flags]).exploratory).toBe(requested);
+      }
+    });
+
+    it("records requested explorations beyond both limits and keeps ordinary launches capped", () => {
+      const path = atCapLedgerFile();
+      const exitSpy = vi.spyOn(process, "exit").mockImplementation(() => { throw exitError; });
+      const args = {
+        harness: "e2e-host-sweep", target: "chatgpt", purpose: "test a pause",
+        now: NOW, log: vi.fn(),
+        env: { SAYPI_L4_LEDGER_PATH: path, SAYPI_L4_CAP_SESSION: "2", SAYPI_L4_CAP_WEEK: "2" },
+      };
+      enforceSpendCap({ ...args, exploratory: true });
+      expect(exitSpy).not.toHaveBeenCalled();
+      expect(() => enforceSpendCap(args)).toThrow(exitError);
+      expect(exitSpy).toHaveBeenCalledWith(2);
+      const { ledger } = loadLedger(path);
+      expect(ledger.runs).toHaveLength(3);
+      expect(ledger.runs[2]).toEqual({
+        timestamp: new Date(NOW).toISOString(), harness: args.harness,
+        target: args.target, purpose: args.purpose, exploratory: true,
+      });
+      const report = formatReport(ledger, resolveCaps(args.env, ledger), NOW);
+      expect(report).toContain("[EXPLORATORY]");
+      expect(report).toContain("3/2");
+      expect(report).not.toContain("[OVERRIDE]");
+    });
+
+    it("rejects an exploratory launch in CI even below the limits", () => {
+      const path = atCapLedgerFile();
+      expect(() => enforceSpendCap({
+        harness: "test", target: "chatgpt", purpose: "test a pause", exploratory: true,
+        env: { SAYPI_L4_LEDGER_PATH: path, CI: "true" }, now: NOW, log: vi.fn(),
+      })).toThrow(/CI/);
+      expect(loadLedger(path).ledger.runs).toHaveLength(2);
+    });
+
+    it("keeps the previous ledger if an exploration cannot read its history", () => {
+      const dir = mkdtempSync(join(tmpdir(), "l4-ledger-"));
+      // A directory is present but cannot be read as a ledger. Stop before attempting to write.
+      expect(() => enforceSpendCap({
+        harness: "test", target: "chatgpt", purpose: "test a pause", exploratory: true,
+        env: { SAYPI_L4_LEDGER_PATH: dir }, now: NOW, log: vi.fn(),
+      })).toThrow(/read ledger/);
+    });
+
+    it("stops a requested exploration if it cannot record the run", () => {
+      const path = join(mkdtempSync(join(tmpdir(), "l4-ledger-")), "missing", "ledger.json");
+      expect(() => enforceSpendCap({
+        harness: "test", target: "chatgpt", purpose: "test a pause", exploratory: true,
+        env: { SAYPI_L4_LEDGER_PATH: path }, now: NOW, log: vi.fn(),
+      })).toThrow(/ledger/);
+    });
+
+    it("includes manually recorded explorations in the same report", () => {
+      const path = atCapLedgerFile();
+      execFileSync(process.execPath, [
+        resolve(__dirname, "../../scripts/l4-ledger.mjs"), "record", "--explore",
+        "--harness", "dev-rig", "--target", "chatgpt", "--purpose", "test a pause",
+      ], { env: { SAYPI_L4_LEDGER_PATH: path } });
+      const { ledger } = loadLedger(path);
+      expect(ledger.runs[2]).toMatchObject({ exploratory: true, harness: "dev-rig", purpose: "test a pause" });
+      expect(formatReport(ledger, DEFAULT_CAPS, Date.now())).toContain("[EXPLORATORY]");
+    });
 
     it("refuses with exit code 2 at cap, without ledgering the refused run", () => {
       const path = atCapLedgerFile();

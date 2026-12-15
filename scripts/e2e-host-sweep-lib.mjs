@@ -17,6 +17,7 @@ export const DEFAULT_OBSERVE_MS = 28_000;
  *   [host ...]            one or more host keys (default: all three)
  *   --observe=<ms>        how long to watch the conversation after the transcript lands
  *   --no-turn             decoration-only (don't drive a voice turn)
+ *   --explore           requested on-demand exploration (logged and uncapped)
  *   --headless            opt-in headless (Cloudflare-walled on real hosts; for re-testing only)
  *   --no-select-voice     skip auto-selecting a SayPi voice (test the voice-off path instead)
  *   --claude-model=<m>    claude.ai model to select before the turn: haiku (default, fastest —
@@ -42,6 +43,7 @@ export function parseSweepArgs(argv = []) {
     unknownHosts: unknown,
     observeMs,
     noTurn: flags.includes("--no-turn"),
+    exploratory: flags.includes("--explore"),
     headed: !flags.includes("--headless"),
     // Default ON: auto-select a SayPi voice (on hosts that support one) before the
     // turn so the sweep actually exercises SayPi's TTS engine. --no-select-voice

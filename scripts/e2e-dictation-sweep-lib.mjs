@@ -112,6 +112,7 @@ export function flattenFields(targets = TARGETS) {
 /**
  * Parse argv (without node/script) into a sweep descriptor.
  *   [target ...]   one or more target keys (default: all)
+ *   --explore           requested on-demand exploration (logged and uncapped)
  *   --headless     opt-in headless (for re-testing only; real-host targets may wall this)
  */
 export function parseSweepArgs(argv = []) {
@@ -123,6 +124,7 @@ export function parseSweepArgs(argv = []) {
   return {
     targets: requested.length ? requested : known,
     unknownTargets: unknown,
+    exploratory: flags.includes("--explore"),
     headed: !flags.includes("--headless"),
   };
 }

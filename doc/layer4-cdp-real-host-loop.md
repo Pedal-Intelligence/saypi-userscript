@@ -131,26 +131,37 @@ running `seed`, **Ctrl-C** now shuts Chrome down gracefully too.
 
 ## Costs & caps (#533)
 
-Every real-host run spends the founder's resources (host plan quota, SayPi STT/TTS
-credits), so runs are **ledgered and capped**. `verify` and both sweep harnesses
-record each run — `{timestamp, harness, target, purpose}` — to `.l4-ledger.json` at
-the repo root (gitignored; personal operational data) and **refuse to launch** once a
-cap is reached. Check spend before planning real-host work, and include it in the
-session handoff:
+Real turns spend host quota and Say, Pi speech credits. Check usage before
+starting and include it in the handoff with `node scripts/l4-ledger.mjs report`.
 
-    node scripts/l4-ledger.mjs report
+On 15 December 2026 the founder [permanently lifted both limits](../AGENTS.md)
+for requested on-demand exploratory testing. Add `--explore` to each such
+invocation, including reproductions and retests. This choice applies to that
+invocation only. Never run unattended loops, cron or CI. Run one shared-profile
+session at a time.
 
-Caps are **PROPOSED defaults pending founder confirmation**: **6 runs per rolling 12h
-session, 25 per rolling 7-day week**. The founder tunes them via
-`SAYPI_L4_CAP_SESSION` / `SAYPI_L4_CAP_WEEK` or the `caps` block in the ledger file
-(env wins). `SAYPI_L4_CAP_OVERRIDE=1` bypasses a refusal — **founder-authorized use
-only**; the run is still ledgered, marked `[OVERRIDE]`. A missing or corrupt ledger
-never blocks a run (first run bootstraps it; a corrupt file warns, is preserved at
-`.l4-ledger.json.corrupt-<timestamp>` — recover founder-tuned caps from it manually —
-and a fresh ledger starts). Note the ledger is advisory by design: `SAYPI_L4_LEDGER_PATH`
-and the cap env vars are unaudited seams, unlike the `[OVERRIDE]`-marked bypass.
-`SAYPI_L4_LEDGER_PATH` points at an alternate ledger (tests/dry-runs). Set
-`SAYPI_L4_PURPOSE="why"` so the ledger entry says what the run was for; runs driven
-outside the harnesses (e.g. the MCP dev rig) can be ledgered manually with
-`node scripts/l4-ledger.mjs record --harness dev-rig --purpose "..."`. `seed`,
-`diagnose`, and `self-test` don't send a message and aren't counted.
+```sh
+SAYPI_L4_PURPOSE="Check a long pause" npm run layer4cdp:verify -- https://chatgpt.com/ --explore
+SAYPI_L4_PURPOSE="Check reply playback" npm run e2e-host-sweep -- chatgpt --explore
+SAYPI_L4_PURPOSE="Replace selected text" npm run e2e-dictation-sweep -- mistral --explore
+```
+
+All three commands record the time, harness, target and purpose before launching
+Chrome. The report marks explorations `[EXPLORATORY]`. If logging fails, an
+exploratory launch stops. For manual turns outside the harnesses record an entry
+for each turn, for example
+`node scripts/l4-ledger.mjs record --explore --harness dev-rig --target chatgpt --purpose "Check keyboard stop"`.
+Use a brief description without private chat content. The ledger lives in
+`.l4-ledger.json` at the repo root and stays out of Git. `seed`, `diagnose`
+and `self-test` send no messages and do not count.
+
+Ordinary checks still stop at 6 runs per rolling 12 hours or 25 per rolling
+7 days by default. Every run counts toward these totals, so a report can show
+7/6 after an exploration. The founder can adjust the limits via
+`SAYPI_L4_CAP_SESSION` and `SAYPI_L4_CAP_WEEK` or the ledger’s `caps` block.
+Environment variables take precedence. The separate `SAYPI_L4_CAP_OVERRIDE=1`
+requires specific founder approval and marks an over-limit run `[OVERRIDE]`.
+
+A missing ledger starts fresh. A corrupt file is moved to
+`.l4-ledger.json.corrupt-<timestamp>` for manual recovery of usage and any
+custom limits. Reserve `SAYPI_L4_LEDGER_PATH` for isolated test ledgers.

@@ -10,8 +10,9 @@
  * Pure: no fs, no process — all inputs injected (env, now). The fs/CLI shell
  * lives in scripts/l4-ledger.mjs; the harness hook is `enforceSpendCap` there.
  *
- * Cap semantics: a run is blocked when the count of already-ledgered runs in
- * the window has reached the cap (at-cap blocked, under-cap ok). Defaults are
+ * Cap semantics: an ordinary run is blocked when the count of already-ledgered runs in
+ * the window has reached the cap. On-demand explorations count towards those
+ * totals but are never stopped by the thresholds (#768). Defaults are
  * PROPOSED pending founder confirmation; founder-adjustable via the env vars
  * SAYPI_L4_CAP_SESSION / SAYPI_L4_CAP_WEEK or a `caps` block in the ledger file
  * (precedence: env > ledger caps block > defaults).
@@ -26,7 +27,7 @@ export const SESSION_WINDOW_MS = 12 * 60 * 60 * 1000;
 export const WEEK_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * @typedef {{timestamp: string, harness: string, target: string, purpose: string, override?: boolean}} LedgerRun
+ * @typedef {{timestamp: string, harness: string, target: string, purpose: string, override?: boolean, exploratory?: boolean}} LedgerRun
  * @typedef {{caps?: {session?: number, week?: number}, runs: LedgerRun[]}} Ledger
  */
 
@@ -91,8 +92,8 @@ export function countRuns(runs, windowMs, now) {
 }
 
 /**
- * Check the caps BEFORE recording a new run: with a session cap of 6, the 7th
- * run in the window is refused.
+ * Check ordinary limits before appending. The launcher applies the grant for
+ * requested explorations separately so these counts always include every run.
  * @returns {{ok: boolean, sessionCount: number, weekCount: number, caps: {session:number,week:number}, warnings: string[]}}
  */
 export function checkCaps(ledger, caps, now) {
@@ -111,14 +112,15 @@ export function checkCaps(ledger, caps, now) {
 
 /**
  * Append a run entry (immutably — returns a new ledger).
- * @param {{harness: string, target?: string, purpose?: string, now?: number, override?: boolean}} entry
+ * @param {{harness: string, target?: string, purpose?: string, now?: number, override?: boolean, exploratory?: boolean}} entry
  */
-export function recordRun(ledger, { harness, target, purpose, now = Date.now(), override = false }) {
+export function recordRun(ledger, { harness, target, purpose, now = Date.now(), override = false, exploratory = false }) {
   const run = {
     timestamp: new Date(now).toISOString(),
     harness,
     target: target ?? "(unspecified)",
     purpose: purpose ?? "(unspecified)",
+    ...(exploratory ? { exploratory: true } : {}),
     ...(override ? { override: true } : {}),
   };
   return { ...ledger, runs: [...(ledger.runs ?? []), run] };
@@ -129,14 +131,15 @@ export function formatReport(ledger, caps, now, { recent = 10 } = {}) {
   const sessionCount = countRuns(ledger.runs, SESSION_WINDOW_MS, now);
   const weekCount = countRuns(ledger.runs, WEEK_WINDOW_MS, now);
   const lines = [
-    `Layer-4 real-host spend (caps are PROPOSED pending founder confirmation — #533):`,
+    `Layer-4 real-host spend (all runs counted, requested explorations uncapped):`,
     `  session (12h): ${sessionCount}/${caps.session} runs`,
     `  week (7d):     ${weekCount}/${caps.week} runs`,
   ];
   const tail = (ledger.runs ?? []).slice(-recent);
   lines.push(tail.length ? `  recent runs:` : `  recent runs: (none)`);
   for (const r of tail) {
-    lines.push(`    ${r.timestamp}  ${r.harness}  ${r.target}  — ${r.purpose}${r.override ? "  [OVERRIDE]" : ""}`);
+    const marker = r.exploratory ? "  [EXPLORATORY]" : r.override ? "  [OVERRIDE]" : "";
+    lines.push(`    ${r.timestamp}  ${r.harness}  ${r.target}  — ${r.purpose}${marker}`);
   }
   return lines.join("\n");
 }

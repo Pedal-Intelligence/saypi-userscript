@@ -23,7 +23,7 @@
  * time the turn out) — SayPi's code path is model-independent, so this is a latency
  * convenience, not a correctness compromise (use --claude-model=keep to test Max).
  *
- *   node scripts/e2e-host-sweep.mjs [host ...] [--observe=<ms>] [--no-turn] [--headless] [--no-select-voice] [--claude-model=<m>]
+ *   node scripts/e2e-host-sweep.mjs [host ...] [--observe=<ms>] [--no-turn] [--explore] [--headless] [--no-select-voice] [--claude-model=<m>]
  *   npm run e2e-host-sweep            # all three hosts, headed (the working mode)
  *
  * Real Chrome over CDP on the SEEDED profile (extension profile-installed). HEADED
@@ -408,9 +408,9 @@ async function main() {
   const profileDir = resolveCdpProfileDir(process.env, homedir());
   if (!existsSync(profileDir)) { log(`no seeded profile at ${profileDir} — run: npm run layer4cdp:seed first`); process.exit(1); }
 
-  // Spend cap + ledger (#533): one sweep = one ledgered run (it drives a real turn on
-  // every selected host). Refuses (exit 2) when over cap unless SAYPI_L4_CAP_OVERRIDE=1.
+  // One entry per invocation, including on-demand explorations (#768).
   enforceSpendCap({
+    exploratory: opts.exploratory,
     harness: "e2e-host-sweep",
     target: opts.hosts.join(","),
     purpose: process.env.SAYPI_L4_PURPOSE ?? (opts.noTurn ? "host sweep --no-turn" : "host sweep (defect hunt)"),
