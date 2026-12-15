@@ -64,11 +64,11 @@ describe("ChatGPT read-aloud call-start gating", () => {
     // Call starts on a brand-new chat (no thread id) → empty snapshot.
     captureMessagesPresentAtCallStart(document, "/");
     // The reply is decorated AFTER the SPA assigns the thread id; it must stay new.
-    trackChatGPTSubmit("/")?.();
+    trackChatGPTSubmit(document.createElement("textarea"), "/")?.();
     expect(isMessageNewSinceCallStart("turn-first-reply", "/c/brand-new")).toBe(true);
     // Same for the project → thread route change in #200.
     captureMessagesPresentAtCallStart(document, "/g/g-p-abc/project");
-    trackChatGPTSubmit("/g/g-p-abc/project")?.();
+    trackChatGPTSubmit(document.createElement("textarea"), "/g/g-p-abc/project")?.();
     expect(isMessageNewSinceCallStart("turn-first-reply", "/g/g-p-abc/c/xyz")).toBe(true);
   });
 
@@ -85,7 +85,7 @@ describe("ChatGPT read-aloud call-start gating", () => {
     ["/g/project", "/g/project/c/one", "/c/two"],
   ])("keeps the first chat URL from %s but detects leaving %s (#799)", (start, first, next) => {
     captureMessagesPresentAtCallStart(document, start);
-    trackChatGPTSubmit(start)?.();
+    trackChatGPTSubmit(document.createElement("textarea"), start)?.();
     expect(callLeftChatGPTThread(first)).toBe(false);
     expect(callLeftChatGPTThread(first + "/")).toBe(false);
     expect(callLeftChatGPTThread(next)).toBe(true);
@@ -111,7 +111,7 @@ describe("ChatGPT read-aloud call-start gating", () => {
 
   it("does not give a new call the previous call’s send (#801)", () => {
     captureMessagesPresentAtCallStart(document, "/");
-    const previous = trackChatGPTSubmit("/");
+    const previous = trackChatGPTSubmit(document.createElement("textarea"), "/");
     captureMessagesPresentAtCallStart(document, "/");
     previous?.();
     expect(callLeftChatGPTThread("/c/old")).toBe(true);
@@ -121,7 +121,7 @@ describe("ChatGPT read-aloud call-start gating", () => {
     const now = vi.spyOn(performance, "now").mockReturnValue(0);
     try {
       captureMessagesPresentAtCallStart(document, "/");
-      trackChatGPTSubmit("/")?.();
+      trackChatGPTSubmit(document.createElement("textarea"), "/")?.();
       now.mockReturnValue(31_000);
       expect(callLeftChatGPTThread("/c/old")).toBe(true);
     } finally {

@@ -34,6 +34,7 @@ test("the signed-out ChatGPT composer preserves native controls and sends the vo
         form.onsubmit = event => {
           event.preventDefault();
           document.querySelector("output").append(new FormData(form).get("prompt"));
+          form.reset();
           history.replaceState(null, "", "/uc/assigned");
         };
       </script>`,
@@ -206,3 +207,45 @@ for (const gesture of ["Enter", "click"]) {
     await expect(call).toHaveAttribute("data-call-state", "inactive");
   });
 }
+
+for (const gesture of ["Enter", "click"]) {
+  test(`cancelled ${gesture} followed by opening history stays silent (#801)`, async ({ context }) => {
+    const { page, field, call } = await manualGuest(context);
+    await field.fill("Not sent");
+    await page.evaluate(() => {
+      const suppress = (event: Event) => event.preventDefault();
+      document.querySelector("textarea")!.addEventListener("keydown", suppress);
+      document.querySelector("[data-composer-submit]")!.addEventListener("click", suppress);
+      const older = document.createElement("button");
+      older.textContent = "Earlier conversation";
+      older.onclick = () => history.pushState(null, "", "/uc/earlier");
+      document.body.append(older);
+    });
+    if (gesture === "Enter") await field.press("Enter");
+    else await page.locator("[data-composer-submit]").click();
+    await expect(field).toHaveValue("Not sent");
+    await page.getByText("Earlier conversation").click();
+    await expect(call).toHaveAttribute("data-call-state", "inactive", { timeout: 3000 });
+  });
+}
+
+test("starting the next draft keeps the first confirmed Send (#801)", async ({ context }) => {
+  const { page, field, call } = await manualGuest(context);
+  await page.evaluate(() => {
+    const form = document.querySelector("form")!;
+    form.onsubmit = event => { event.preventDefault(); form.reset(); };
+  });
+  await field.fill("Send this");
+  await field.press("Enter");
+  await expect(field).toHaveValue("");
+  await field.pressSequentially("Next");
+  await field.press("Shift+Enter");
+  await page.evaluate(() => {
+    history.replaceState(null, "", "/uc/assigned");
+    document.querySelector("main")!.append(document.createElement("div"));
+  });
+  await expect(call).toHaveAttribute("data-call-state", "active", { timeout: 1000 });
+  await expect(field).toHaveValue("Next\n");
+  await call.click();
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+});

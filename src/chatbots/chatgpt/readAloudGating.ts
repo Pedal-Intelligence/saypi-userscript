@@ -102,32 +102,40 @@ function threadIdFromPath(pathname: string): string | null {
 // A call on a landing page has no thread yet. Opening a previous conversation
 // must not make its history the first "reply". Keep no prompt text.
 let landingPath = "";
-let sentAt: number | undefined;
+let pendingSend: { at: number; editor?: WeakRef<HTMLElement> } | undefined;
 const FIRST_URL_WINDOW_MS = 30_000;
+
+function isCleared(editor: HTMLElement | undefined): boolean {
+  return !!editor && !(editor instanceof HTMLTextAreaElement ? editor.value : editor.textContent)?.trim();
+}
 
 // Capture before dispatch. A synchronous handler may change the URL or
 // restart the call, and a guest form may fall through to a raw POST.
-export function trackChatGPTSubmit(pathname = window.location.pathname) {
+export function trackChatGPTSubmit(prompt: HTMLElement, pathname = window.location.pathname) {
   if (!currentCall || callStartThreadId || pathname !== landingPath) return;
   const call = currentCall;
   return () => {
-    if (call === currentCall) sentAt = performance.now();
+    if (call === currentCall) {
+      pendingSend = { at: performance.now(), editor: isCleared(prompt) ? undefined : new WeakRef(prompt) };
+    }
   };
 }
 
 function observeManualSend(event: MouseEvent | KeyboardEvent): void {
   if (!event.isTrusted || callStartThreadId || !(event.target instanceof Element)) return;
-  if (event.type === "click" && event.target.closest("a[href]")) {
-    sentAt = undefined;
+  if (event instanceof MouseEvent && event.target.closest("a[href]")) {
+    if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.target.closest('a[target="_blank"]')) {
+      pendingSend = undefined;
+    }
     return;
   }
   if (event instanceof KeyboardEvent && (event.key !== "Enter" || event.isComposing ||
       event.keyCode === 229 || event.repeat || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey)) return;
   const prompt = getDecoratedPrompt();
-  if (!prompt) return;
+  if (!prompt || isCleared(prompt)) return;
   const clicked = event.target.closest("button");
   if (event instanceof KeyboardEvent ? !prompt.contains(event.target) : !clicked) return;
-  const sent = trackChatGPTSubmit();
+  const sent = trackChatGPTSubmit(prompt);
   if (!sent) return;
   const send = findSendButton(prompt);
   if (send) {
@@ -142,7 +150,7 @@ function observeManualSend(event: MouseEvent | KeyboardEvent): void {
   if (!form) return;
   const confirm = (event: SubmitEvent) => {
     if (event.isTrusted && (!clicked || clicked === event.submitter) &&
-        event.submitter?.matches('[data-composer-trailing-controls="true"] button[type="submit"]')) {
+        event.submitter?.matches('[data-composer-trailing-controls="true"] button[type="submit"]:not([data-testid])')) {
       sent();
     }
   };
@@ -159,7 +167,11 @@ export function callLeftChatGPTThread(pathname = window.location.pathname): bool
   const thread = threadIdFromPath(pathname);
   if (callStartThreadId) return thread !== callStartThreadId;
   if (pathname === landingPath) return false;
-  if (!thread || sentAt === undefined || performance.now() - sentAt > FIRST_URL_WINDOW_MS) return true;
+  if (!thread || !pendingSend || performance.now() - pendingSend.at > FIRST_URL_WINDOW_MS) return true;
+  // A cancelled button or Enter handled by autocomplete can leave a complete
+  // draft behind. Only accept a URL after the original editor clears.
+  if (pendingSend.editor && !isCleared(pendingSend.editor.deref())) return true;
+  pendingSend = undefined;
   callStartThreadId = thread;
   return false;
 }
@@ -186,20 +198,22 @@ export function captureMessagesPresentAtCallStart(
   presentAtCallStart = ids;
   callStartThreadId = threadIdFromPath(pathname);
   landingPath = pathname;
-  sentAt = undefined;
+  pendingSend = undefined;
   if (!callStartThreadId) {
     const options = { capture: true, signal: currentCall.signal };
     document.addEventListener("click", observeManualSend, options);
     document.addEventListener("keydown", observeManualSend, options);
     // Browser history traversal is never the result of a first Send.
     window.addEventListener("popstate", event => {
-      if (event.isTrusted) sentAt = undefined;
+      if (event.isTrusted) pendingSend = undefined;
     }, options);
-    document.addEventListener("input", event => {
-      if (event instanceof InputEvent && (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph") &&
-          event.target instanceof Node && getDecoratedPrompt()?.contains(event.target)) {
-        sentAt = undefined;
-      }
+    document.addEventListener("beforeinput", event => {
+      // Editing an unsent draft (including autocomplete and line breaks)
+      // cancels the gesture. Starting a new draft after a send does not.
+      const editor = pendingSend?.editor?.deref();
+      if (!event.isTrusted || !pendingSend || !editor || event.target !== editor) return;
+      if (isCleared(editor)) pendingSend.editor = undefined;
+      else pendingSend = undefined;
     }, options);
   }
 }
@@ -213,7 +227,7 @@ export function clearMessagesPresentAtCallStart(): void {
   presentAtCallStart = null;
   pendingAtCallStart = new WeakSet();
   callStartThreadId = null;
-  sentAt = undefined;
+  pendingSend = undefined;
   landingPath = "";
 }
 

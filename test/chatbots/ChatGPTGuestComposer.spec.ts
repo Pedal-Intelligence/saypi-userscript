@@ -177,6 +177,8 @@ describe("ChatGPT signed-out composer (#791)", () => {
       event.preventDefault();
     }, { once: true });
     expect(bot.simulateFormSubmit()).toBe(true);
+    expect(callLeftChatGPTThread("/uc/older")).toBe(true);
+    field.value = "";
     expect(callLeftChatGPTThread("/uc/assigned")).toBe(false);
     clearMessagesPresentAtCallStart();
   });

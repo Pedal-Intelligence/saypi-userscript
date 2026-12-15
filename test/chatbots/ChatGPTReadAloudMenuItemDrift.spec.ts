@@ -534,7 +534,7 @@ describe('ChatGPT auto Read Aloud — direct and overflow controls', () => {
     vi.useFakeTimers();
     const chatbot = new ChatGPTChatbot();
     EventBus.emit('session:started');
-    trackChatGPTSubmit()?.();
+    trackChatGPTSubmit(document.createElement("textarea"))?.();
     window.history.replaceState(null, '', '/c/assigned');
     const first = buildAssistantSection();
     chatbot.getAssistantResponse(first.section, true, false);

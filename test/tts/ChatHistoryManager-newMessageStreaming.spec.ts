@@ -833,7 +833,7 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
       feed.append(row);
       await settle();
       expect(createSpeechStreamOrPlaceholder).not.toHaveBeenCalled();
-      trackChatGPTSubmit()?.();
+      trackChatGPTSubmit(document.createElement("textarea"))?.();
       window.history.replaceState(null, "", "/uc/new");
       row.id = "published";
       row.className = "";
@@ -904,7 +904,7 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
       feed.append(row);
       await settle();
       expect(writingEvents).toBe(1);
-      trackChatGPTSubmit()?.();
+      trackChatGPTSubmit(document.createElement("textarea"))?.();
       window.history.replaceState(null, "", "/uc/first");
       row.querySelector("[data-assistant-markdown-root]")!.textContent = "One more.";
       await settle();

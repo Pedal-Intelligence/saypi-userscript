@@ -245,11 +245,13 @@ class ChatGPTChatbot extends AbstractChatbot {
   }
 
   simulateFormSubmit(): boolean {
-    const button = findSendButton(getDecoratedPrompt());
+    const prompt = getDecoratedPrompt();
+    if (!prompt) return false;
+    const button = findSendButton(prompt);
     // No synthetic Enter. While ChatGPT is busy, leave the text for review.
     if (!button) return false;
     const form = button.form;
-    const sent = trackChatGPTSubmit();
+    const sent = trackChatGPTSubmit(prompt);
     if (!form?.matches(guestForm)) {
       button.click();
       sent?.();

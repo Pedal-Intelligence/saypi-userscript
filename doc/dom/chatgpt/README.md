@@ -146,7 +146,8 @@ unfinished reply while reusing the composer (#799).
 
 Before the first prompt, opening history should never read someone’s old
 conversation aloud (#801). The current call can take its first thread URL
-for 30 seconds after a composer send. Browser history traversal and opening
-a link cancel that association. This is separate from recognizing a Send
+for 30 seconds after sending, once the original draft has cleared. Pressing
+Enter without sending leaves the old replies silent. Back, Forward and
+opening a link in the same tab cancel that association. This is separate from recognizing a Send
 button for automatic clicks. The extension stores no prompt text for this
 check.
