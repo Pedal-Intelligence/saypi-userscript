@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import EventBus from "../../src/events/EventBus";
 import { ClaudeChatbot } from "../../src/chatbots/Claude";
 
@@ -10,6 +10,19 @@ vi.mock("../../src/dom/MessageElements", () => ({
   UserMessage: class {},
 }));
 vi.mock("../../src/tts/VoiceMenu", () => ({ VoiceSelector: class {} }));
+
+
+// Exercise the real submission listener and async preferences lookup. Only
+// unrelated ButtonModule startup dependencies are replaced.
+vi.mock("../../src/ImmersionService.js", () => ({ ImmersionService: class {} }));
+vi.mock("../../src/StateMachineService.js", () => ({ default: {} }));
+vi.mock("../../src/SubmitErrorHandler", () => ({ submitErrorHandler: {} }));
+vi.mock("../../src/buttons/CallButton", () => ({ initializeCallButton: vi.fn() }));
+vi.mock("../../src/chatbots/ChatbotService", () => ({
+  ChatbotService: { getChatbotSync: () => new ClaudeChatbot() },
+}));
+
+beforeAll(async () => { await import("../../src/ButtonModule"); });
 
 describe("Claude's deferred voice submit (#751)", () => {
   let bot: ClaudeChatbot;
@@ -145,5 +158,70 @@ describe("Claude's deferred voice submit (#751)", () => {
     window.dispatchEvent(new Event("pagehide"));
     vi.advanceTimersByTime(31_000);
     expect(sent).toEqual([]);
+  });
+
+  describe("from final speech to the host Enter", () => {
+    beforeEach(() => {
+      prompt.textContent = "";
+      // JSDOM's innerText setter doesn't update textContent like a browser.
+      Object.defineProperty(prompt, "innerText", {
+        get: () => prompt.textContent,
+        set: (value) => { prompt.textContent = value; },
+      });
+    });
+
+    function replaceDraft() {
+      prompt.textContent = "Unsent private replacement";
+      prompt.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    }
+
+    it("allows a complete, unchanged transcript through all stages", async () => {
+      await bot.getPrompt(prompt).setFinal("Please send this.");
+      await vi.advanceTimersByTimeAsync(100);
+      expect(sent).toEqual([]);
+      settle();
+      expect(sent).toEqual(["Please send this. "]);
+    });
+
+    it("does not submit a later edit if the call ended before the final frame", async () => {
+      await bot.getPrompt(prompt).setFinal("Please send this.");
+      vi.advanceTimersToNextFrame();
+      expect(prompt.textContent).toBe("Please send this. ");
+      EventBus.emit("session:ended");
+      replaceDraft();
+      await vi.advanceTimersByTimeAsync(100);
+      settle();
+      expect(sent).toEqual([]);
+      expect(prompt.textContent).toBe("Unsent private replacement");
+    });
+
+    it("does not overwrite user input between sentences", async () => {
+      await bot.getPrompt(prompt).setFinal("Please send this. Tomorrow.");
+      expect(prompt.textContent).toBe("Please send this.");
+      replaceDraft();
+      await vi.advanceTimersByTimeAsync(100);
+      settle();
+      expect(prompt.textContent).toBe("Unsent private replacement");
+      expect(sent).toEqual([]);
+    });
+
+    it("discards a submission if the call restarted during the preference lookup", async () => {
+      let resolve!: (value: boolean) => void;
+      const waiting = new Promise<boolean>((done) => { resolve = done; });
+      const { buttonModule } = await import("../../src/ButtonModule");
+      const preference = vi.spyOn(buttonModule.userPreferences, "getAutoSubmit")
+        .mockReturnValueOnce(waiting);
+      await bot.getPrompt(prompt).setFinal("Please send this.");
+      await vi.advanceTimersByTimeAsync(100);
+      expect(preference).toHaveBeenCalled();
+      EventBus.emit("session:ended");
+      EventBus.emit("session:started");
+      replaceDraft();
+      resolve(true);
+      await vi.advanceTimersByTimeAsync(100);
+      settle();
+      expect(sent).toEqual([]);
+      preference.mockRestore();
+    });
   });
 });

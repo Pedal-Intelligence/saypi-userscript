@@ -36,8 +36,8 @@ class ButtonModule {
 
   registerSubmissionEvent() {
     // handle a request to automatically submit the user's prompt
-    EventBus.on("saypi:autoSubmit", () => {
-      this.handleAutoSubmit();
+    EventBus.on("saypi:autoSubmit", (pending) => {
+      this.handleAutoSubmit(pending);
     });
   }
 
@@ -128,13 +128,18 @@ class ButtonModule {
     console.error("Cannot simulate submit: No submit method available.");
   }
 
-  async handleAutoSubmit() {
-    const autoSubmitEnabled = await this.userPreferences.getAutoSubmit();
-    const isImmersive = ImmersionStateChecker.isViewImmersive();
-    if (autoSubmitEnabled || isImmersive) {
-      this.simulateFormSubmit();
-    } else {
-      console.debug("Autosubmit is off");
+  async handleAutoSubmit(pending) {
+    try {
+      const autoSubmitEnabled = await this.userPreferences.getAutoSubmit();
+      // The call or draft may have changed during the preference lookup.
+      if (pending && !pending.isCurrent()) return;
+      if (autoSubmitEnabled || ImmersionStateChecker.isViewImmersive()) {
+        this.simulateFormSubmit();
+      } else {
+        console.debug("Autosubmit is off");
+      }
+    } finally {
+      pending?.cancel();
     }
   }
 
