@@ -122,3 +122,27 @@ test("Claude keeps its own controls alongside a keyboard-operated Say, Pi call (
   expect(await getTranscribeHits(serviceWorker)).toBe(1);
   expect(errors).toEqual([]);
 });
+
+for (const mobile of [false, true]) {
+  test(`Claude ArrowUp reveals the last voice action in a short ${mobile ? "mobile modal" : "desktop menu"}`, async ({
+    context,
+  }) => {
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 520, height: 320 });
+    await page.route("https://claude.ai/new", route => route.fulfill({
+      contentType: "text/html; charset=utf-8", body: `<!doctype html><style>${layout}</style>${composer}`,
+    }));
+    await page.goto("https://claude.ai/new");
+    const trigger = page.locator("#claude-voice-selector > button");
+    await expect(trigger).toBeVisible();
+    await page.evaluate(mobile => document.documentElement.classList.toggle("mobile-device", mobile), mobile);
+    await trigger.press("ArrowUp");
+    const menu = page.getByRole("menu");
+    const last = menu.getByRole("menuitem").last();
+    await expect(last).toBeFocused();
+    await expect.poll(() => menu.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  });
+}

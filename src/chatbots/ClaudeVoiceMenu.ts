@@ -434,20 +434,13 @@ export class ClaudeVoiceMenu extends VoiceSelector {
     // Make menu visible with correct dimensions
     this.menuContent.style.display = "block";
 
-    // Wait for the browser to calculate dimensions
-    setTimeout(() => {
-      if (this.menuButton.getAttribute("aria-expanded") !== "true") return;
-      // Use CSS class to determine mobile vs desktop
-      const isMobile = document.documentElement.classList.contains('mobile-device');
-
-      if (isMobile) {
-        // Mobile: Use full-screen modal approach
-        this.positionMenuAsMobileModal();
-      } else {
-        // Desktop: Smart positioning with space calculation
-        this.positionMenuForDesktop();
-      }
-    }, 0);
+    // Constrain the portal before moving focus. Otherwise ArrowUp focuses
+    // the last item in the full-height list and leaves it clipped on resize.
+    if (document.documentElement.classList.contains("mobile-device")) {
+      this.positionMenuAsMobileModal();
+    } else {
+      this.positionMenuForDesktop();
+    }
   }
 
   /**
@@ -559,7 +552,6 @@ export class ClaudeVoiceMenu extends VoiceSelector {
     this.menuContent.style.top = `${topPosition}px`;
     this.menuContent.style.transform = "none";
     this.menuContent.style.maxHeight = `${maxHeight}px`;
-    this.menuContent.style.overflowY = "auto";
     this.menuContent.style.zIndex = "1000";
   }
 

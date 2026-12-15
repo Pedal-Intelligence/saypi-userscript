@@ -81,6 +81,7 @@ html body.claude {
     box-sizing: border-box;
     position: fixed;
     width: min(340px, calc(100vw - 16px));
+    overflow-y: auto;
     padding: 4px;
     background: hsl(var(--bg-000, 40 20% 99%));
     color: hsl(var(--text-100, 30 5% 15%));
