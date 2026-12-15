@@ -396,7 +396,7 @@ export function renderPacket({ version, dateISO, baseline, stores, releaseNotes,
     }
     if (typeof s.autoPublishOnApproval === "boolean") {
       out.push(
-        `- **Go-live:** ${s.autoPublishOnApproval ? "**auto-publishes on approval** (submitting is the commit point — no manual go-live gate)." : "manual publish available after approval."}`,
+        `- **Go-live:** ${s.autoPublishOnApproval ? "**auto-publishes on approval**." : "manual publish available after approval."}`,
       );
     }
     if (s.reviewEta) out.push(`- **Review ETA:** ${s.reviewEta}`);

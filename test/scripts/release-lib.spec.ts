@@ -296,7 +296,8 @@ describe("renderPacket", () => {
       releaseNotes: "Dictation waits for a complete click.",
       digest: "# digest",
     });
-    expect(md).not.toContain("submitting to certification is the irreversible commit point");
+    expect(md).not.toContain("commit point");
+    expect(md).toContain("auto-publishes on approval");
     expect(md).toContain("Cancel submission");
     expect(md).toContain("Edge publishes automatically on approval");
   });
