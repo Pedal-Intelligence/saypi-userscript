@@ -4,14 +4,13 @@ import { UserPreferenceModule } from "../../prefs/PreferenceModule";
 import { logger } from "../../LoggingModule";
 import { ElementTextStream, InputStreamOptions, AddedText } from "../../tts/InputStream";
 import { TTSControlsModule } from "../../tts/TTSControlsModule";
-import { currentCallSignal, isMessageNewSinceCallStart, markTurnCaptured, needsTurnCapture, readAloudTurnId } from "./readAloudGating";
+import { isMessageNewSinceCallStart, readAloudTurnId, trackSpeechTurn } from "./readAloudGating";
 import { answerBodySelector, getAssistantContentSelector, turnSelector } from "./MessageSelectors";
 
 export class ChatGPTResponse extends AssistantResponse {
-  override readonly streamingOnArrival = this.element.matches(turnSelector)
-    ? needsTurnCapture(this.element)
-    : undefined;
-  override readonly speechSignal = this.streamingOnArrival ? currentCallSignal() : undefined;
+  private readonly liveTurn = this.element.matches(turnSelector) ? trackSpeechTurn(this.element) : undefined;
+  override readonly streamingOnArrival = this.element.matches(turnSelector) ? !!this.liveTurn : undefined;
+  override readonly speechSignal = this.liveTurn?.signal;
 
   constructor(element: HTMLElement, includeInitialText?: boolean, isStreaming?: boolean) {
     super(element, includeInitialText);
@@ -35,7 +34,7 @@ export class ChatGPTResponse extends AssistantResponse {
   }
 
   createTextStream(content: HTMLElement, options?: InputStreamOptions): ElementTextStream {
-    return new ChatGPTTextBlockCapture(content, options);
+    return new ChatGPTTextBlockCapture(content, options, this.liveTurn);
   }
 
   decorateControls(): MessageControls {
@@ -575,14 +574,18 @@ export class ChatGPTTextBlockCapture extends ElementTextStream {
   }
 
   private signalWriting(): void {
-    if (this.firstTokenEmitted || this.closed()) return;
+    if (this.firstTokenEmitted || this.closed() || this.liveTurn?.isCurrent() === false) return;
     const hasContent = (this.element.textContent || "").trim().length > 0;
     if (!hasContent) return;
     this.firstTokenEmitted = true;
     this.next(new AddedText(""));
   }
 
-  constructor(element: HTMLElement, options?: InputStreamOptions) {
+  constructor(
+    element: HTMLElement,
+    options?: InputStreamOptions,
+    private readonly liveTurn?: ReturnType<typeof trackSpeechTurn>,
+  ) {
     super(element, options);
     this.turnContainer = this.findTurnContainer(element);
 
@@ -631,7 +634,7 @@ export class ChatGPTTextBlockCapture extends ElementTextStream {
   }
 
   private emitFinalAndClose(): void {
-    if (this.closed()) return;
+    if (this.closed() || this.liveTurn?.isCurrent() === false) return;
 
     if (this.turnContainer?.matches(turnSelector)) {
       // React may have replaced the body. Never use textContent of a whole
@@ -640,7 +643,7 @@ export class ChatGPTTextBlockCapture extends ElementTextStream {
       const text = content?.textContent?.trimEnd();
       if (!text || !this.turnContainer.isConnected) return;
       content?.classList.add("content");
-      markTurnCaptured(this.turnContainer);
+      this.liveTurn?.markCaptured();
       this.next(new AddedText(text));
       this.complete({ type: "eod", time: Date.now() });
       this.disconnectBarObserver();
@@ -694,6 +697,7 @@ export class ChatGPTTextBlockCapture extends ElementTextStream {
   }
 
   override disconnect(): void {
+    this.liveTurn?.release();
     this.disconnectBarObserver();
     super.disconnect();
   }

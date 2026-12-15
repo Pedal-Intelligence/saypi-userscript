@@ -791,7 +791,10 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
         <div><div><form data-type="unified-composer"></form></div></div></main>`;
       return document.querySelector<HTMLElement>('[data-thread-find-target="conversation"]')!;
     }
-    afterEach(clearMessagesPresentAtCallStart);
+    afterEach(() => {
+      clearMessagesPresentAtCallStart();
+      window.history.replaceState(null, "", "/");
+    });
 
     it("anchors history to the shared list and separates speaker content and controls", () => {
       const gpt = new ChatGPTChatbot();
@@ -864,6 +867,31 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
       expect(spokenText.join("")).toBe("");
       expect(SpeechSynthesisModule.getInstance().cancelSpeechStream).toHaveBeenCalledOnce();
       feed.append(row("next"));
+      await settle();
+      expect(spokenText.join("")).toBe("Galway.");
+    });
+
+    it.each(["thread", "turn key"])("cancels custom playback if React retains the row but changes the %s", async change => {
+      window.history.replaceState(null, "", "/c/first");
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      const turn = row("one", false);
+      turn.querySelector("[data-turn-transcript] > div")!.insertAdjacentHTML("beforeend", answer);
+      feed.append(turn);
+      await settle();
+      expect(writingEvents).toBe(1);
+
+      if (change === "thread") window.history.replaceState(null, "", "/c/second");
+      else turn.querySelector("[data-turn-key]")!.setAttribute("data-turn-key", "two");
+      turn.querySelector('[data-turn-response="answer"] [data-response-body]')!.outerHTML =
+        '<div data-response-body>Different conversation.</div>';
+      turn.querySelector("[data-talvt-turn-state]")!.insertAdjacentHTML("beforeend", actions);
+      await settle();
+      expect(spokenText.join("")).toBe("");
+      expect(SpeechSynthesisModule.getInstance().cancelSpeechStream).toHaveBeenCalledOnce();
+      window.history.replaceState(null, "", "/c/first");
+      feed.replaceChildren(row("two"));
       await settle();
       expect(spokenText.join("")).toBe("Galway.");
     });

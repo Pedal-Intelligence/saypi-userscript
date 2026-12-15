@@ -30,23 +30,36 @@ let trackingRegistered = false;
 const capturedTurns = new Set<string>();
 let currentCall: AbortController | undefined;
 
-export function currentCallSignal(): AbortSignal | undefined {
-  return currentCall?.signal;
-}
-
 export function readAloudTurnId(element: Element): string | undefined {
   return element.getAttribute("data-turn-id")?.trim() ||
     element.closest("[data-turn-key]")?.getAttribute("data-turn-key")?.trim() || undefined;
 }
 
-export function needsTurnCapture(element: Element): boolean {
+export function trackSpeechTurn(element: Element) {
   const id = readAloudTurnId(element);
-  return !!id && isMessageNewSinceCallStart(id) && !capturedTurns.has(id);
-}
-
-export function markTurnCaptured(element: Element): void {
-  const id = readAloudTurnId(element);
-  if (id && presentAtCallStart) capturedTurns.add(id);
+  if (!currentCall || !id || !isMessageNewSinceCallStart(id) || capturedTurns.has(id)) return;
+  const call = currentCall;
+  const reply = new AbortController();
+  const cancel = () => reply.abort();
+  const release = () => call.signal.removeEventListener("abort", cancel);
+  call.signal.addEventListener("abort", cancel, { once: true });
+  callStartThreadId ??= threadIdFromPath(window.location.pathname);
+  return {
+    signal: reply.signal,
+    release,
+    // React can keep a connected row while changing its owner. Reject the
+    // old stream before it can record the new turn as already captured.
+    isCurrent() {
+      if (call !== currentCall || readAloudTurnId(element) !== id || !isMessageNewSinceCallStart(id)) {
+        cancel();
+      }
+      return !reply.signal.aborted;
+    },
+    markCaptured() {
+      capturedTurns.add(id);
+      release();
+    },
+  };
 }
 
 /** The `/c/<id>` thread id in a ChatGPT path (also matches `/g/.../c/<id>`), or null. */
