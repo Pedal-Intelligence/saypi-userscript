@@ -443,6 +443,62 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
+  it.each(["<p>block</p>", "<textarea>original</textarea>", "<select><option>keep</option></select>", "<details>info</details>"])(
+    "does not delete an intervening block or control (%s)", (markup) => {
+      const field = document.createElement("div");
+      field.contentEditable = "true";
+      field.innerHTML = "A" + markup + "B";
+      document.body.append(field);
+      try {
+        const child = field.firstElementChild;
+        window.getSelection()!.setBaseAndExtent(field.firstChild!, 0, field.lastChild!, 1);
+        startOn(field);
+        transcribe(field, "hello");
+        expect(field.firstElementChild).toBe(child);
+        expect(field.innerHTML).toBe("A" + markup + "B");
+      } finally {
+        field.remove();
+      }
+    },
+  );
+
+  it("dictates after a nested ProseMirror mention without rewriting it", () => {
+    const field = document.createElement("div");
+    field.contentEditable = "true";
+    field.className = "ProseMirror";
+    field.innerHTML = '<p>Meet <span contenteditable="false">@Pat</span></p>';
+    document.body.append(field);
+    try {
+      const mention = field.querySelector("span");
+      window.getSelection()!.collapse(field.firstChild!, 2);
+      startOn(field);
+      transcribe(field, "today");
+      transcribe(field, "at noon", 2);
+      expect(field.querySelector("span")).toBe(mention);
+      expect(field.firstChild!.textContent).toBe("Meet @Pat today at noon");
+    } finally {
+      field.remove();
+    }
+  });
+
+  it("does not rewrite a ProseMirror mention when the caret is gone", () => {
+    const field = document.createElement("div");
+    field.contentEditable = "true";
+    field.className = "ProseMirror";
+    field.innerHTML = '<p>Meet <span contenteditable="false">@Pat</span></p>';
+    document.body.append(field);
+    try {
+      const mention = field.querySelector("span");
+      window.getSelection()!.removeAllRanges();
+      startOn(field);
+      transcribe(field, "today");
+      expect(window.getSelection()!.rangeCount).toBe(0);
+      expect(field.querySelector("span")).toBe(mention);
+    } finally {
+      field.remove();
+    }
+  });
+
   it("does not replace a locked chip between two selected words", () => {
     const field = document.createElement("div");
     field.contentEditable = "true";

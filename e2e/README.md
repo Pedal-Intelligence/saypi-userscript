@@ -374,3 +374,5 @@ Both phrases should stay at the selection and the link should still work.
 In ProseMirror verify the editor's document too. Its selection may start at
 the end of the preceding text node. A selection that spans a locked widget
 or a block boundary must not trigger a rewrite of the editor.
+Check that a caret next to a nested mention accepts speech without replacing
+the mention. If there is no safe caret, leave the protected content alone.

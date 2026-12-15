@@ -1,7 +1,8 @@
 // A failed range check must not fall through to replacing the entire editor.
 const unsafeSelection = { start: 0, end: 0, replaceRun: () => false };
 const locked = '[contenteditable="false" i], [aria-readonly="true" i], [aria-disabled="true" i]';
-const block = "p, div, li, pre, blockquote, td, th, h1, h2, h3, h4, h5, h6";
+const protectedElements = locked + ", input, textarea, select, button, iframe, svg, img, video, audio, object, canvas";
+const inline = "a, abbr, b, bdi, bdo, code, del, em, font, i, ins, kbd, mark, s, small, span, strong, sub, sup, u";
 
 /** Replace inline text without serializing the surrounding editor or moving
  * focus away from a newer selection. Keep the first run's style across phrases. */
@@ -16,7 +17,7 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
 
   // A caret beside a chip can point at the editor itself. Do not insert
   // even an empty text node until a result actually arrives.
-  const boundary = range.collapsed && first === target && !!target.querySelector(locked);
+  const boundary = range.collapsed && first instanceof HTMLElement && !!first.querySelector(locked);
   if (!boundary && (first.nodeType !== Node.TEXT_NODE || last.nodeType !== Node.TEXT_NODE)) return;
   if (target.textContent !== initialText) return range.collapsed ? undefined : unsafeSelection;
 
@@ -51,12 +52,13 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
   let pending = true;
 
   function canReplace(selection: Range) {
-    if (first.parentElement?.closest(locked) || last.parentElement?.closest(locked)) return false;
+    const parent = first instanceof Element ? first : first.parentElement;
+    if (parent?.closest(protectedElements) || last.parentElement?.closest(protectedElements)) return false;
     if (first === last) return true;
-    if (first.parentElement?.closest(block) !== last.parentElement?.closest(block)) return false;
-    // Do not delete an embedded control or non-editable mention lying
-    // between editable endpoints, even if it contributes no text.
-    for (const child of target.querySelectorAll(locked + ", br, img, input, button, iframe, svg, hr")) {
+    // The common ancestor itself survives deleteContents. Everything we
+    // cross below it must be inline formatting, never a block or widget.
+    const container = selection.commonAncestorContainer as Element;
+    for (const child of container.querySelectorAll(`:not(${inline}), ${locked}, [role], [contenteditable]`)) {
       if (selection.intersectsNode(child)) return false;
     }
     return true;
@@ -93,7 +95,7 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
           count = 0;
         }
         pending = false;
-      } else if (!target.contains(textNode) || textNode.parentElement?.closest(locked)) {
+      } else if (!target.contains(textNode) || textNode.parentElement?.closest(protectedElements)) {
         return false;
       }
 

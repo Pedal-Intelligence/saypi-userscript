@@ -773,8 +773,9 @@ function setTextInTarget(text: string, target: HTMLElement, caretOffset?: number
   // Never flatten a protected child through the generic replace-all path.
   // Managed editors such as Slate handle their own non-editable placeholders.
   const protectedChild = !caretRange?.replaceRun && target.querySelector('[contenteditable="false" i]');
-  if (protectedChild && textInsertionManager.getStrategyForTarget(target) instanceof ContentEditableStrategy) {
-    return false;
+  if (protectedChild) {
+    const strategy = textInsertionManager.getStrategyForTarget(target);
+    if (strategy instanceof ContentEditableStrategy || strategy instanceof ProseMirrorEditorStrategy) return false;
   }
 
   // Mark this element as being updated programmatically by dictation.
