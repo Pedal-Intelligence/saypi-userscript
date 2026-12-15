@@ -1,4 +1,5 @@
 import { AssistantResponse, UserMessage } from "../dom/MessageElements";
+import EventBus from "../events/EventBus";
 import { Observation } from "../dom/Observation";
 import { UserPreferenceModule } from "../prefs/PreferenceModule";
 import { VoiceSelector } from "../tts/VoiceMenu";
@@ -9,6 +10,7 @@ import { ClaudeResponse } from "./claude/ClaudeResponse";
 import { dispatchSubmitWhenIdle, isClaudeGenerating } from "./claude/submitGate";
 
 class ClaudeChatbot extends AbstractChatbot {
+  private cancelPendingSubmit?: () => void;
   private promptCache: Map<HTMLElement, ClaudePrompt> = new Map();
 
   getName(): string {
@@ -201,30 +203,80 @@ class ClaudeChatbot extends AbstractChatbot {
   }
 
   simulateFormSubmit(): boolean {
-    // Claude.ai uses the standard SayPi submit button, so fallback to keyboard events
-    const promptComposer = document.getElementById("saypi-prompt");
-    if (!promptComposer) {
-      console.error(
-        "Cannot submit prompt for Claude: No prompt composer found."
-      );
+    this.cancelPendingSubmit?.();
+    const composer = document.getElementById("saypi-prompt");
+    if (!composer) {
+      console.error("Cannot submit prompt for Claude: No prompt composer found.");
       return false;
     }
 
-    // Defer the Enter until Claude finishes any in-flight response. Dispatching
-    // it while the send control is in stop/streaming mode drops it silently and
-    // strands the transcript in the composer (issue #488). When idle — the
-    // common case — this dispatches synchronously with no delay.
+    const submit = () => {
+      const enterEvent = new KeyboardEvent("keydown", {
+        bubbles: true,
+        key: "Enter",
+        keyCode: 13,
+        which: 13,
+      });
+      composer.dispatchEvent(enterEvent);
+      console.debug("Dispatched Enter keydown event to Claude at", Date.now());
+    };
+    if (!isClaudeGenerating()) {
+      submit();
+      return true;
+    }
+
+    // Claude ignores Enter during generation (#488). The wait belongs only
+    // to this call, composer and draft. A later Enter would send whatever the
+    // user has typed since then, even if they already hung up (#751).
+    const path = location.pathname;
+    // ProseMirror may wrap the plain transcript in a paragraph before the
+    // next poll. Match its text and cancel on input even if an edit is undone.
+    const draft = composer.textContent;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: number;
+    const cancel = () => {
+      window.clearTimeout(timer);
+      controller.abort();
+      EventBus.off("session:ended", cancel);
+      EventBus.off("session:started", cancel);
+      EventBus.off("userPreferenceChanged", onPreferenceChange);
+      this.cancelPendingSubmit = undefined;
+    };
+    const onPreferenceChange = (change: { autoSubmit?: boolean }) => {
+      if (change.autoSubmit === false) cancel();
+    };
+    this.cancelPendingSubmit = cancel;
+    EventBus.on("session:ended", cancel);
+    EventBus.on("session:started", cancel);
+    EventBus.on("userPreferenceChanged", onPreferenceChange);
+    window.addEventListener("pagehide", cancel, { signal });
+    window.addEventListener("popstate", cancel, { signal });
+    composer.addEventListener("input", cancel, { signal, capture: true });
+    composer.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") cancel();
+    }, { signal, capture: true });
+
     dispatchSubmitWhenIdle({
-      isGenerating: () => isClaudeGenerating(),
+      isGenerating: isClaudeGenerating,
+      schedule: (poll, ms) => {
+        timer = window.setTimeout(() => {
+          // A route change or programmatic edit need not emit an input event.
+          if (
+            location.pathname !== path ||
+            document.getElementById("saypi-prompt") !== composer ||
+            composer.textContent !== draft ||
+            !this.preferences.getCachedAutoSubmit()
+          ) {
+            cancel();
+            return;
+          }
+          poll();
+        }, ms);
+      },
       submit: () => {
-        const enterEvent = new KeyboardEvent("keydown", {
-          bubbles: true,
-          key: "Enter",
-          keyCode: 13,
-          which: 13,
-        });
-        promptComposer.dispatchEvent(enterEvent);
-        console.debug("Dispatched Enter keydown event to Claude at", Date.now());
+        cancel();
+        submit();
       },
     });
     return true;
