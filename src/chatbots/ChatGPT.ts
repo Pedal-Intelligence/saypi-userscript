@@ -1,3 +1,4 @@
+import { getDecoratedPrompt } from "./PromptElement";
 import { AssistantResponse, UserMessage } from "../dom/MessageElements";
 import { UserPreferenceModule } from "../prefs/PreferenceModule";
 import { TextInsertionManager } from "../text-insertion/TextInsertionManager";
@@ -5,7 +6,14 @@ import { VoiceSelector } from "../tts/VoiceMenu";
 import getMessage from "../i18n";
 import { AbstractChatbot, AbstractUserPrompt } from "./AbstractChatbots";
 import { UserPrompt, SidebarConfig } from "./Chatbot";
-import { findControlsContainerInComposer, findPromptInputInComposer, findSendButton, getScopedSubmitSelector } from "./chatgpt/ComposerSelectors";
+import {
+  findControlsContainerInComposer,
+  findPromptInputInComposer,
+  findSendButton,
+  getScopedSubmitSelector,
+  guestForm,
+  guestPromptSelector,
+} from "./chatgpt/ComposerSelectors";
 import {
   answerBodySelector,
   conversationSelector,
@@ -60,6 +68,7 @@ class ChatGPTChatbot extends AbstractChatbot {
   }
 
   getPromptContainer(prompt: HTMLElement): HTMLElement {
+    if (prompt.matches(guestPromptSelector)) return prompt.closest<HTMLElement>(guestForm)!;
     return (
       (prompt.closest('.composer-parent') as HTMLElement) ||
       (prompt.closest('.relative') as HTMLElement) ||
@@ -72,7 +81,7 @@ class ChatGPTChatbot extends AbstractChatbot {
   }
 
   getPromptTextInputSelector(): string {
-    return '#prompt-textarea.ProseMirror[contenteditable="true"]';
+    return `#prompt-textarea.ProseMirror[contenteditable="true"], ${guestPromptSelector}`;
   }
 
   getPromptSubmitButtonSelector(): string {
@@ -237,11 +246,40 @@ class ChatGPTChatbot extends AbstractChatbot {
   }
 
   simulateFormSubmit(): boolean {
-    const button = findSendButton(document.getElementById("saypi-prompt"));
+    const button = findSendButton(getDecoratedPrompt());
     // No synthetic Enter. While ChatGPT is busy, leave the text for review.
     if (!button) return false;
-    button.click();
-    return true;
+    const form = button.form;
+    if (!form?.matches(guestForm)) {
+      button.click();
+      return true;
+    }
+
+    // ChatGPT handles a normal guest submit in-page. If its handler is
+    // missing, a raw form POST navigates to Bad Request and drops the call.
+    // Let the host act first. Only guard our own synchronous click.
+    let handled = true;
+    const preventNavigation = (event: SubmitEvent) => {
+      if (event.target !== form || event.submitter !== button || event.defaultPrevented) return;
+      // A delegated handler can stop propagation without preventing POST.
+      // Wait for the last bubble target so earlier handlers get first use.
+      if (event.currentTarget !== window && !event.cancelBubble) return;
+      event.preventDefault();
+      handled = false;
+    };
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    try {
+      for (let node: HTMLElement | null = form; node; node = node.parentElement) {
+        node.addEventListener("submit", preventNavigation, options);
+      }
+      document.addEventListener("submit", preventNavigation, options);
+      window.addEventListener("submit", preventNavigation, options);
+      button.click();
+      return handled;
+    } finally {
+      controller.abort();
+    }
   }
 
   getSidebarConfig(sidebar: HTMLElement): SidebarConfig | null {
@@ -375,6 +413,9 @@ class ChatGPTChatbot extends AbstractChatbot {
 class ChatGPTPrompt extends AbstractUserPrompt {
   readonly PROMPT_CHARACTER_LIMIT = 32000;
 
+  // Native value insertion needs no selection. Leave keyboard focus on
+  // Hang Up and let only the host control the textarea's read-only state.
+  protected readonly focusForInsertion = !(this.element instanceof HTMLTextAreaElement);
   private writing = false;
 
   protected beginSubmission() {
@@ -388,6 +429,7 @@ class ChatGPTPrompt extends AbstractUserPrompt {
   }
 
   getText(): string {
+    if (this.element instanceof HTMLTextAreaElement) return this.element.value;
     return this.element.textContent || "";
   }
 
@@ -395,7 +437,7 @@ class ChatGPTPrompt extends AbstractUserPrompt {
     // Focusing the editor can restore a local draft before insertion.
     const before = readChatGPTDraft(this.element);
     const route = chatGPTRoute();
-    this.element.focus();
+    if (this.focusForInsertion) this.element.focus();
     if (before === null || !this.element.isConnected ||
       route !== chatGPTRoute() || readChatGPTDraft(this.element) !== before) return;
 

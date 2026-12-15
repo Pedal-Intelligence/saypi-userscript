@@ -1,3 +1,4 @@
+import { getDecoratedPrompt } from "../chatbots/PromptElement";
 import {
   setup,
   and,
@@ -191,7 +192,7 @@ function speechDestination(host: string) {
 
 function changedSpeechDestination(
   origin: ConversationContext["speechOrigin"],
-  editor = document.getElementById("saypi-prompt"),
+  editor = getDecoratedPrompt(),
 ): boolean {
   return !!origin && (origin.editor !== editor || origin.path !== speechDestination(chatbot.getID()));
 }
@@ -212,7 +213,7 @@ function hasUserDraft(context?: ConversationContext): boolean {
   const previous = context?.voiceDraft;
   const host = chatbot?.getID?.();
   if (!guardsSpeechDestination(host)) return false;
-  const editor = document.getElementById("saypi-prompt");
+  const editor = getDecoratedPrompt();
   if (!editor || changedSpeechDestination(context?.speechOrigin, editor)) return true;
   if (previous && previous.editor !== editor) return true;
   if (host === "chatgpt") {
@@ -249,7 +250,7 @@ function getPromptOrNull(): UserPrompt | null {
   if (!chatbot) {
     console.error("Chatbot not initialized when requested by state machine.");
   }
-  const promptElement = document.getElementById("saypi-prompt");
+  const promptElement = getDecoratedPrompt();
   if (chatbot && promptElement) {
     return chatbot.getPrompt(promptElement);
   }
@@ -260,7 +261,7 @@ function getChatbotDefaultPlaceholder(): string {
   if (!chatbot) {
     console.error("Chatbot not initialized when requested by state machine.");
   }
-  const promptElement = document.getElementById("saypi-prompt");
+  const promptElement = getDecoratedPrompt();
   if (chatbot && promptElement) {
     return chatbot.getPrompt(promptElement).getDefaultPlaceholderText();
   }
@@ -534,7 +535,7 @@ const machine = setup({
       if (!guardsSpeechDestination(host) || context.isTranscribing || Object.keys(context.transcriptions).length) {
         return {};
       }
-      const editor = document.getElementById("saypi-prompt");
+      const editor = getDecoratedPrompt();
       // An empty result can leave an earlier phrase in flight. Preserve
       // its sequence boundary while the destination is unchanged.
       if (context.speechOrigin && !changedSpeechDestination(context.speechOrigin, editor)) return {};
@@ -544,7 +545,7 @@ const machine = setup({
       const text = mergeService.mergeTranscriptsLocal(context.transcriptions).trim();
       if (!text || hasUserDraft(context)) return {};
       const prompt = getPromptOrNull();
-      const editor = document.getElementById("saypi-prompt");
+      const editor = getDecoratedPrompt();
       if (!prompt || !editor) return {};
       const intended = prompt.setDraft(text);
       if (intended === undefined) return {};
@@ -1212,7 +1213,7 @@ const machine = setup({
                       ...endListening,
                       () => {
                         // A destination change can leave us in an empty chat.
-                        if (!hasDraftContent(document.getElementById("saypi-prompt"))) return;
+                        if (!hasDraftContent(getDecoratedPrompt())) return;
                         textualNotifications.showNotification(getMessage("callDraftPreserved"));
                       },
                     ],

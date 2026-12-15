@@ -1,3 +1,5 @@
+import { guestPromptSelector } from "./chatgpt/ComposerSelectors";
+import { getDecoratedPrompt, markPrompt } from "./PromptElement";
 import { Chatbot } from "./Chatbot";
 import { buttonModule } from "../ButtonModule.js";
 import EventBus from "../events/EventBus.js";
@@ -370,7 +372,7 @@ export class DOMObserver {
 
   // Function to decorate the prompt input element, and other elements that depend on it
   decoratePrompt(prompt: HTMLElement): void {
-    prompt.id = "saypi-prompt";
+    markPrompt(prompt);
     this.decoratePromptControls(prompt);
 
     // Trigger agent mode notice if needed (async call, no need to await)
@@ -380,9 +382,9 @@ export class DOMObserver {
   }
 
   /**
-   * Decorates the containers around an (already id'd) prompt and inserts the call
+   * Decorates the containers around a marked prompt and inserts the call
    * button. Split out from decoratePrompt so the call button can be restored
-   * WITHOUT re-stamping the prompt: `id=saypi-prompt` makes every finder report
+   * without marking the prompt again. Every finder would otherwise report
    * "already decorated", so a composer that lost its button had no way back (#593).
    *
    * Idempotent — it re-uses an existing call button and an existing submit-button
@@ -410,18 +412,22 @@ export class DOMObserver {
         const placeholder = prompt.nextElementSibling;
         if (placeholder?.classList.contains("custom-placeholder")) placeholder.id = "claude-placeholder";
       }
-      promptContainer.classList.add("saypi-prompt-container");
+      // Guest ChatGPT binds its controls by their native layout. Keep the
+      // host's identifiers and child positions, adding our button last.
+      const guest = prompt.matches(guestPromptSelector);
+      if (!guest) promptContainer.classList.add("saypi-prompt-container");
       const controlsContainer = this.chatbot.getPromptControlsContainer(promptContainer);
       if (controlsContainer) {
-        controlsContainer.id = "saypi-prompt-controls-container";
-        const ancestor = this.addIdPromptAncestor(controlsContainer);
-        if (ancestor && !this.submitButtonMonitoredAncestors.has(ancestor)) {
-          this.submitButtonMonitoredAncestors.add(ancestor);
-          this.monitorForSubmitButton(ancestor);
+        if (!guest) {
+          controlsContainer.id = "saypi-prompt-controls-container";
+          const ancestor = this.addIdPromptAncestor(controlsContainer);
+          if (ancestor && !this.submitButtonMonitoredAncestors.has(ancestor)) {
+            this.submitButtonMonitoredAncestors.add(ancestor);
+            this.monitorForSubmitButton(ancestor);
+          }
         }
         if (!document.getElementById("saypi-callButton")) {
-          const submitButtonSearch = this.findSubmitButton(controlsContainer);
-          const insertionPosition = submitButtonSearch.found ? -1 : 0;
+          const insertionPosition = !guest && this.findSubmitButton(controlsContainer).found ? -1 : 0;
           // createButton attaches the element synchronously and only then awaits
           // the nickname for its label (#593), so the guard above is truthful and
           // this promise can only fail AFTER the button is in the DOM. Still, a
@@ -439,7 +445,7 @@ export class DOMObserver {
   /**
    * Enforces the invariant that a decorated composer on a chatable page has a call
    * button. A host re-render can discard the injected button while REUSING the
-   * prompt element — which keeps `id=saypi-prompt`, so every finder reports
+   * prompt element. Every finder then reports
    * "already decorated" and nothing else would ever put the button back (#593).
    * Cheap enough to run once per mutation batch: two getElementById lookups and an
    * early return in the overwhelmingly common case.
@@ -448,7 +454,7 @@ export class DOMObserver {
     if (!this.shouldDecorateUI()) {
       return;
     }
-    const prompt = document.getElementById("saypi-prompt");
+    const prompt = getDecoratedPrompt();
     if (document.getElementById("saypi-callButton")) {
       // Healthy: clear the budget so a LATER loss gets a full set of attempts.
       if (prompt) this.callButtonRestoreAttempts.delete(prompt);
@@ -742,7 +748,7 @@ export class DOMObserver {
 
   findPrompt(searchRoot: Element): Observation {
     const id = "saypi-prompt";
-    const existingPrompt = document.getElementById(id);
+    const existingPrompt = getDecoratedPrompt();
     if (existingPrompt) {
       // Prompt already exists, no need to search
       return Observation.foundAlreadyDecorated(id, existingPrompt);

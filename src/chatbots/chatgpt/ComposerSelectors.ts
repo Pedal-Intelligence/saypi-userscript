@@ -5,7 +5,12 @@
 
 const unified = 'form[data-type="unified-composer"]';
 const current = 'form:is([data-chatgpt-composer], [data-thread-find-composer="true"])';
-const composer = `${unified}, ${current}`;
+// ChatGPT uses its mobile composer on signed-out desktop too. Only this
+// layout has a real textarea. Unified forms have a hydration fallback.
+export const guestForm = 'form[data-mobile-composer][data-logged-out]';
+export const guestPromptSelector = `${guestForm} textarea[data-mobile-composer-prompt][name="prompt"]`;
+const guestSubmit = 'button[type="submit"][data-composer-submit]';
+const composer = `${unified}, ${current}, ${guestForm}`;
 const trailing = '[data-composer-trailing-controls="true"]';
 
 export function findComposerForm(searchRoot: Element | Document): HTMLFormElement | null {
@@ -13,9 +18,23 @@ export function findComposerForm(searchRoot: Element | Document): HTMLFormElemen
     || searchRoot.querySelector<HTMLFormElement>(composer);
 }
 
+export function isEditableGuestPrompt(field: HTMLElement): field is HTMLTextAreaElement {
+  return field instanceof HTMLTextAreaElement && field.matches(guestPromptSelector)
+    && field.form === field.closest(guestForm) && field.form?.elements.namedItem("prompt") === field
+    && !field.matches(":disabled, [readonly]") && available(field);
+}
+
 export function findPromptInputInComposer(searchRoot: Element | Document): HTMLElement | null {
   const composerForm = findComposerForm(searchRoot);
   const scopedRoot: Element | Document = (composerForm as Element) || searchRoot || document;
+
+  if (composerForm?.matches(guestForm)) {
+    const scope = searchRoot.contains(composerForm) ? searchRoot : composerForm;
+    // Wait for the controls as well as the prompt. During hydration the
+    // textarea can arrive first and its parent is not an action row.
+    return Array.from(scope.querySelectorAll<HTMLElement>(guestPromptSelector))
+      .find(field => isEditableGuestPrompt(field) && findControlsContainerInComposer(field)) ?? null;
+  }
 
   let prompt = scopedRoot.querySelector?.(
     '#prompt-textarea.ProseMirror[contenteditable="true"]'
@@ -34,6 +53,17 @@ export function findPromptInputInComposer(searchRoot: Element | Document): HTMLE
 export function findControlsContainerInComposer(searchRoot: Element | Document): HTMLElement | null {
   const composerForm = findComposerForm(searchRoot);
   const scopedRoot: Element | Document = (composerForm as Element) || searchRoot || document;
+  if (composerForm?.matches(guestForm)) {
+    // Dictation and Send have separate wrappers on this layout. Position the
+    // call button in their common row, outside either hideable wrapper.
+    const dictate = composerForm.querySelector("button[data-start-dictation]");
+    const submit = composerForm.querySelector(guestSubmit);
+    if (!dictate || !submit) return null;
+    for (let row = dictate.parentElement; row && row !== composerForm; row = row.parentElement) {
+      if (row.contains(submit)) return row;
+    }
+    return null;
+  }
   const controls =
     scopedRoot.querySelector<HTMLElement>(trailing) ||
     (scopedRoot.querySelector?.('[grid-area="trailing"] .ms-auto') as HTMLElement | null) ||
@@ -58,7 +88,7 @@ const names = new Set([...localizedSend, ...sendLabels].map(name => name.toLower
 
 // Bootstrap uses this frequently to position the call button. Keep it
 // small and never decorate the old speech container or Send feedback.
-const sendSelector = [`${unified} button`, `${current} ${trailing} button[type="submit"]`].flatMap(button => [
+const sendSelector = [`${guestForm} ${guestSubmit}`, `${unified} button`, `${current} ${trailing} button[type="submit"]`].flatMap(button => [
   `${button}[data-testid="send-button"]`,
   ...sendLabels.flatMap(label => [
     `${button}:not([data-testid])[aria-label="${label}" i]`,
@@ -82,17 +112,25 @@ function available(element: HTMLElement): boolean {
 
 export function findSendButton(prompt: HTMLElement | null): HTMLButtonElement | null {
   const form = prompt?.closest<HTMLFormElement>(composer);
-  if (!form || !prompt?.matches('.ProseMirror[contenteditable="true"]') || !available(prompt)) return null;
+  if (!form || !prompt) return null;
+  const isGuest = form.matches(guestForm);
+  if (isGuest) {
+    if (!isEditableGuestPrompt(prompt)) return null;
+  } else if (!prompt.matches('.ProseMirror[contenteditable="true"]') || !available(prompt)) return null;
 
   // The newer form can have a separate Send action outside the trailing
   // controls. Older unified forms also used type=button for the real Send.
-  const selector = form.matches(current) ? `${trailing} button[type="submit"]` : "button";
+  const selector = isGuest ? guestSubmit : form.matches(current) ? `${trailing} button[type="submit"]` : "button";
   const candidates = Array.from(form.querySelectorAll<HTMLButtonElement>(selector))
     .filter(button => {
       if (button.form !== form || button.type === "reset" || button.matches(":disabled")) return false;
       if (button.hasAttribute("data-testid") && button.dataset.testid !== "send-button") return false;
       const label = (button.getAttribute("aria-label") || button.title || button.textContent || "").trim();
-      if (label ? !names.has(label.toLowerCase()) : button.dataset.testid !== "send-button") return false;
+      // The guest submit control doubles as Stop. Its data-visually-disabled
+      // binding remains present when Send is live. Check the actual state.
+      if (isGuest) {
+        if (!label || label !== button.dataset.sendLabel || label === button.dataset.stopLabel) return false;
+      } else if (label ? !names.has(label.toLowerCase()) : button.dataset.testid !== "send-button") return false;
       return available(button) && getComputedStyle(button).pointerEvents !== "none";
     });
   return candidates.length === 1 ? candidates[0] : null;

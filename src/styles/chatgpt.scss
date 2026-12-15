@@ -131,6 +131,32 @@ body.chatgpt {
     --call-button-bg-hangup: color-mix(in srgb, var(--theme-secondary-btn-bg, var(--theme-user-msg-bg, #776d6d)) 85%, #000000 15%);
   }
 
+  // The signed-out page has no button reset or rounded-full utility.
+  // Match the native 44px touch targets and their 32px inner icons.
+  form[data-mobile-composer][data-logged-out] #saypi-callButton.chatgpt-call-button {
+    --call-button-bg: var(--saypi-green);
+    --call-button-bg-hangup: #776d6d;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--call-button-icon);
+    cursor: pointer;
+
+    svg { width: 32px; height: 32px; }
+    &:focus-visible { outline: 2px solid var(--saypi-green); outline-offset: -2px; }
+    &[aria-disabled="true"] { cursor: progress; }
+    &[data-call-state="active"] { --call-button-bg: var(--call-button-bg-hangup); }
+  }
+
   /* ChatGPT colour/shape for the portal tooltip (structure is in common.scss).
      Black pill for contrast in both themes. */
   .saypi-tooltip {
