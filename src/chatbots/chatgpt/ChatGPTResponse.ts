@@ -70,7 +70,9 @@ export class ChatGPTMessageControls extends MessageControls {
     if (message.isLastMessage()) ChatGPTMessageControls.releaseMenu?.();
     EventBus.on('saypi:tts:skipCurrent', this.skipCurrent);
     this.observer.observe(message.element, {
-      childList: true, subtree: true, attributeFilter: ['disabled', 'aria-disabled', 'data-disabled'],
+      childList: true,
+      subtree: true,
+      attributeFilter: ['disabled', 'aria-disabled', 'data-disabled', 'aria-label', 'title'],
     });
   }
 
@@ -229,7 +231,9 @@ export class ChatGPTMessageControls extends MessageControls {
       const actor = svc?.conversationActor;
       const state = actor?.getSnapshot?.() || actor?.state;
       if (!state) return false;
-      return state.matches?.('listening') || state.matches?.('responding');
+      // A standalone audio player can also enter responding.piSpeaking.
+      return state.matches?.('listening') ||
+        (state.matches?.('responding') && state.context?.lastState === 'listening');
     } catch (_) {
       return false;
     }
@@ -237,7 +241,7 @@ export class ChatGPTMessageControls extends MessageControls {
 
   private openReadAloudMenu([trigger, ...rest]: HTMLButtonElement[]): void {
     if (!trigger || !this.canReadAloud()) return;
-    if (!this.message.element.contains(trigger) || this.isContextualRetryTrigger(trigger)) {
+    if (!this.getActionScope()?.contains(trigger) || this.isContextualRetryTrigger(trigger)) {
       this.openReadAloudMenu(rest);
       return;
     }
@@ -247,14 +251,15 @@ export class ChatGPTMessageControls extends MessageControls {
     let attempts = 0;
     const tick = () => {
       this.timer = undefined;
-      if (!this.canReadAloud() || !this.message.element.contains(trigger)) return;
+      if (!this.canReadAloud() || !this.getActionScope()?.contains(trigger)) return;
       if (!this.isMenuOpen(trigger)) return;
       const menu = this.findReadAloudMenu(trigger, existing);
       const item = menu?.querySelector<HTMLElement>(READ_ALOUD);
       if (menu && item) {
         item.focus();
         // A focus handler can immediately dismiss or replace a portal.
-        if (this.isMenuOpen(trigger) && menu.contains(item) && this.findReadAloudMenu(trigger, existing) === menu) {
+        if (this.getActionScope()?.contains(trigger) && this.isMenuOpen(trigger) &&
+            menu.contains(item) && this.findReadAloudMenu(trigger, existing) === menu) {
           this.activateReadAloud(item, menu);
         }
       } else if (++attempts < 10) {
@@ -305,9 +310,11 @@ export class ChatGPTMessageControls extends MessageControls {
 
   private synthesizeUserClick(target: HTMLElement): void {
     try {
-      target.focus?.();
+      target.focus();
+      if (!this.canReadAloud() || !this.getActionScope()?.contains(target)) return;
       try { target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } catch {}
       try { target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); } catch {}
+      if (!this.canReadAloud() || !this.getActionScope()?.contains(target)) return;
       try { target.click(); } catch {}
       try { target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); } catch {}
       try { target.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); } catch {}

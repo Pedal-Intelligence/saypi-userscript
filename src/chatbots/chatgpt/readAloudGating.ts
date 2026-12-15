@@ -35,17 +35,14 @@ export function trackReadAloudTurn(element: HTMLElement) {
   const originalId = element.dataset.turnId?.trim();
   return {
     isCurrent() {
-      if (generation !== callGeneration) return false;
+      if (!presentAtCallStart || generation !== callGeneration) return false;
       const id = element.dataset.turnId?.trim();
       if (originalId && id !== originalId) return false;
-      if (id && (presentAtCallStart?.has(id) || readThisCall.has(id))) return false;
+      if (id && (presentAtCallStart.has(id) || readThisCall.has(id))) return false;
       // A new chat gets its first thread id while the reply is arriving.
-      if (presentAtCallStart) {
-        const thread = threadIdFromPath(window.location.pathname);
-        callStartThreadId ??= thread;
-        if (thread !== callStartThreadId) return false;
-      }
-      return true;
+      const thread = threadIdFromPath(window.location.pathname);
+      callStartThreadId ??= thread;
+      return thread === callStartThreadId;
     },
     markRead() {
       const id = element.dataset.turnId?.trim();

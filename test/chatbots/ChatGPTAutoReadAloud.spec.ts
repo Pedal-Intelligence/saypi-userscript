@@ -45,14 +45,13 @@ vi.mock('../../src/chatbots/Pi', () => ({
 import ChatGPTChatbot from '../../src/chatbots/ChatGPT';
 import {
   captureMessagesPresentAtCallStart,
-  clearMessagesPresentAtCallStart,
 } from '../../src/chatbots/chatgpt/readAloudGating';
 
 
 describe('ChatGPT auto Read Aloud', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
-    clearMessagesPresentAtCallStart();
+    captureMessagesPresentAtCallStart();
     setCallActive();
   });
 
