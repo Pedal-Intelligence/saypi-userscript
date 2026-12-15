@@ -36,7 +36,7 @@ describe("CallButton — arc rebuild churn (#203)", () => {
     cb.currentSegment = null;
     cb.callIsActive = false;
     cb.glowColorUpdater = { updateGlowColor: vi.fn() };
-    cb.chatbot = { getNickname: async () => "Pi", getID: () => "pi" };
+    cb.chatbot = { getName: () => "Pi", getNickname: async () => "Pi", getID: () => "pi" };
   });
 
   it("preserves the #progress-ring (and its .active countdown) across a redundant same-state render", () => {

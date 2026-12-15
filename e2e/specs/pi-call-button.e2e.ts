@@ -179,3 +179,54 @@ test("Pi keeps the ribbon countdown after speech and clears it on hangup", async
   await expect(button).not.toHaveClass(/glow/);
   await page.close();
 });
+
+test("Space ends a call started with Enter without refocusing the handset", async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto("https://pi.ai/talk");
+  const button = page.locator("#saypi-callButton");
+  await button.focus();
+  // Locator.press would refocus the button and hide a loss of focus during startup.
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("data-call-state", "active", { timeout: 15_000 });
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(button).toHaveAttribute("data-call-state", "inactive");
+  await expect(button).toBeFocused();
+  await page.close();
+});
+
+test("a held Enter activates the handset only once even as its action changes", async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto("https://pi.ai/talk");
+  const button = page.locator("#saypi-callButton");
+  await button.focus();
+  await button.evaluate(b => b.addEventListener("click", () => {
+    b.dataset.clicks = String(Number(b.dataset.clicks ?? 0) + 1);
+  }));
+  await page.keyboard.down("Enter");
+  await expect(button).toHaveAttribute("data-call-state", "active", { timeout: 15_000 });
+  await page.keyboard.down("Enter"); // auto-repeat while the same key is held
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  expect(await button.getAttribute("data-clicks")).toBe("1");
+  await expect(button).toHaveAttribute("data-call-state", "active");
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("data-call-state", "inactive");
+  await page.close();
+});
+
+test("releasing Space after startup ignores a press begun while connecting", async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto("https://pi.ai/talk");
+  const button = page.locator("#saypi-callButton");
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.down("Space");
+  expect(await button.getAttribute("data-call-state")).toBe("starting");
+  await expect(button).toHaveAttribute("data-call-state", "active", { timeout: 15_000 });
+  await page.keyboard.up("Space");
+  expect(await button.getAttribute("data-call-state")).toBe("active");
+  await page.keyboard.press("Space");
+  await expect(button).toHaveAttribute("data-call-state", "inactive");
+  await page.close();
+});

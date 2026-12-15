@@ -77,9 +77,8 @@ export class CallButton {
           this.enableCallButton(); // Ensure enabled when inactive
         } else if (state.matches('callStarting')) {
           this.callStarting(this.element);
-           this.disableCallButton(); // Disable during starting phase
         } else if (state.matches('listening')) {
-           if (!state.matches('listening.recording.userSpeaking') && !state.matches('listening.converting.transcribing')) {
+           if (!this.callIsActive || (!state.matches('listening.recording.userSpeaking') && !state.matches('listening.converting.transcribing'))) {
               this.callActive(this.element); // Default active state when listening but not speaking/transcribing
            }
            this.enableCallButton(); // Generally enabled when listening
@@ -333,6 +332,14 @@ export class CallButton {
         button.type = "button";
         button.classList.add("call-button", "saypi-button", "tooltip", "rounded-full");
         button.classList.add(...this.chatbot.getExtraCallButtonClasses());
+        // A held Enter repeats clicks as the action changes. Space activates
+        // on release, so a press begun during startup must also stay inert.
+        button.addEventListener("keydown", event => {
+            if ((event.key === "Enter" || event.key === " ") &&
+                (event.repeat || button.dataset.callState === "starting")) {
+                event.preventDefault();
+            }
+        });
         this.element = button; // Store reference
 
         // Attach FIRST, then render from state that is available synchronously.
@@ -346,29 +353,15 @@ export class CallButton {
         // and nobody heard about it (#593).
         addChild(container, button, position);
 
-        // Set initial state based on flag (could be true if module re-initializes during call)
-        if (this.callIsActive) {
+        // A host can replace its composer while the microphone is starting.
+        // The replacement must not offer a second start action.
+        if (this.sayPiActor.getSnapshot().matches("callStarting")) {
+            this.callStarting(button);
+        } else if (this.callIsActive) {
             this.callActive(button);
-        } else {
-            // getName() is the same value getNickname() falls back to when no
-            // nickname is set, so for most users this label is already final.
-            this.renderInactive(button, this.chatbot.getName());
-        }
-
-        // Tooltips (incl. this button's, which carries the `tooltip` class) are
-        // handled globally by the body-level portal in src/ui/Tooltip.ts.
-
-        // Ensure segments drawn *after* initial SVG is added by callActive/renderInactive
-        this.updateButtonSegments();
-
-        if (this.callIsActive) {
             AnimationModule.startAnimation("glow");
         } else {
-            // Refine the label with the stored nickname. The button is already live
-            // and usable; a failure here costs a personalised label, nothing more.
-            await this.callInactive(button).catch((error) => {
-                logger.debug("Could not read the nickname for the call button label", error);
-            });
+            await this.callInactive(button);
         }
         return button;
     }
@@ -472,7 +465,7 @@ export class CallButton {
         //    when the SVG rebuild was skipped.
         const finalLabel = this.overrideLabelForHost(label, isActiveState, callButton);
         callButton.setAttribute("aria-label", finalLabel);
-        callButton.onclick = onClick || null;
+        callButton.onclick = onClick;
         callButton.classList.toggle("active", isActiveState);
 
         // 6. Update internal state.
@@ -489,13 +482,12 @@ export class CallButton {
     }
 
     callStarting(button: HTMLButtonElement | null = this.element) {
-        const label = getMessage("callStarting");
-        this.updateCallButton(button, callStartingIconSVG, label, () =>
-            this.sayPiActor.send({ type: "saypi:hangup" }), // Use object syntax
-            false, // Not fully active yet
-            "starting"
-        );
-        // Glow might start here or wait for listening state?
+        if (!button) return;
+        // A native disabled button drops keyboard focus. Keep it focusable
+        // without an action until the microphone is ready (#756).
+        this.updateCallButton(button, callStartingIconSVG, getMessage("callStarting"), null, false, "starting");
+        button.classList.add("disabled");
+        button.setAttribute("aria-disabled", "true");
     }
 
     callActive(button: HTMLButtonElement | null = this.element) {
@@ -540,37 +532,32 @@ export class CallButton {
         }
     }
 
-    async callInactive(button: HTMLButtonElement | null = this.element) { // Make async
-        const nickname = await this.chatbot.getNickname(); // Await nickname
-        this.renderInactive(button, nickname);
-    }
-
-    /**
-     * The synchronous half of callInactive: everything that does not need the
-     * stored nickname. Split out so createButton can mount a complete, clickable
-     * button without waiting on storage (#593).
-     */
-    private renderInactive(button: HTMLButtonElement | null, nickname: string) {
-        const label = getMessage("callNotStarted", nickname);
+    async callInactive(button: HTMLButtonElement | null = this.element) {
+        if (!button) return;
+        const label = getMessage("callNotStarted", this.chatbot.getName());
         this.updateCallButton(button, callIconSVG, label, () =>
                 this.sayPiActor.send({ type: "saypi:call" }),
                 false,
                 "inactive"
         );
         
-        // Apply ChatGPT theming specifically for the inactive call.svg icon
-        const callButton = button || this.element;
-        if (callButton) {
-            const svgElement = callButton.querySelector('svg');
-            if (svgElement) {
-                this.applyChatGPTTheming(svgElement, callButton);
-                // Ensure background is visible after theming
-                const originalBackground = svgElement.querySelector('path.background');
-                this.ensureBackgroundVisible(originalBackground);
-            }
+        const svgElement = button.querySelector('svg');
+        if (svgElement) {
+            this.applyChatGPTTheming(svgElement, button);
+            this.ensureBackgroundVisible(svgElement.querySelector('path.background'));
         }
-        
-        // Glow animation logic is now primarily handled by the state machine subscription
+
+        // Storage can return after the user has started a call. Only refine
+        // the idle label, never reinstall a stale click handler.
+        try {
+            const nickname = await this.chatbot.getNickname();
+            if (button.dataset.callState === "inactive") {
+                const title = getMessage("callNotStarted", nickname);
+                button.setAttribute("aria-label", this.overrideLabelForHost(title, false, button));
+            }
+        } catch (error) {
+            logger.debug("Could not read the nickname for the call button label", error);
+        }
     }
 
     disableCallButton(button: HTMLButtonElement | null = this.element) {
@@ -591,6 +578,7 @@ export class CallButton {
          const targetButton = button || this.element;
         if (targetButton) {
             targetButton.classList.remove("disabled");
+            targetButton.removeAttribute("aria-disabled");
             targetButton.disabled = false;
         }
     }
