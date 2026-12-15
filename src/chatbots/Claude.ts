@@ -152,6 +152,8 @@ class ClaudeChatbot extends AbstractChatbot {
     return "#saypi-sidebar + div, #saypi-side-panel + div";
   }
 
+  readonly reportsStreamingState = true;
+
   getAssistantResponseSelector(): string {
     return '[data-testid="assistant-message"][data-is-streaming], div[data-is-streaming]:has(> div[class*="font-claude-response"])';
   }

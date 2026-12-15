@@ -420,3 +420,16 @@ test("getNestedText stays stable as the thinking preamble cycles, so streamed te
   expect(second).toBe("The answer is 408.");
   expect(first).toBe(second);
 });
+
+test("skips hidden answer blocks and nested hidden labels in the current feed", async () => {
+  const { extractClaudeReadableText } = await importClaude();
+  const row = document.createElement("div");
+  row.dataset.testid = "assistant-message";
+  row.innerHTML = `
+    <div class="flex flex-col">
+      <h3 class="sr-only"><span data-reply-words="true">Summary.</span></h3>
+      <div hidden><span data-reply-words="true">Earlier draft.</span></div>
+      <div data-reply-words="true"><p>Visible.<span hidden>Label.</span><span aria-hidden="true">Duplicate.</span></p></div>
+    </div>`;
+  expect(extractClaudeReadableText(row.firstElementChild!)).toBe("Visible.");
+});

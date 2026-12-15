@@ -236,28 +236,30 @@ export class ChatHistorySpeechManager implements ResourceReleasable {
     this.releaseObserver(this.newMessageObserver);
     this.newMessageObserver = null;
 
-    // One-shot pass over what is ALREADY on screen: decorate it and replay any
-    // speech from history. These messages become the additions observer's
-    // ignore list, so arriving mid-thread never re-reads what the user has
-    // already seen.
-    const existingMessagesObserver = new ChatHistoryOldMessageObserver(
-      chatHistoryElement,
-      selector,
-      this.speechSynthesis,
-      this.chatbot
-    );
-    const initialMessages =
-      await existingMessagesObserver.runOnce(recentContainer);
-    if (this.disposed || recentContainer !== this.observedPresentContainer) {
-      existingMessagesObserver.disconnect();
-      return null;
-    }
-    if (initialMessages.length > 0) {
-      logger.debug(
-        `Found ${initialMessages.length} recent assistant message(s)`
+    let initialMessages: AssistantResponse[] = [];
+    if (!this.chatbot.reportsStreamingState) {
+      // One-shot pass over what is ALREADY on screen: decorate it and replay any
+      // speech from history. These messages become the additions observer's
+      // ignore list, so arriving mid-thread never re-reads what the user has
+      // already seen.
+      const existingMessagesObserver = new ChatHistoryOldMessageObserver(
+        chatHistoryElement,
+        selector,
+        this.speechSynthesis,
+        this.chatbot
       );
+      initialMessages = await existingMessagesObserver.runOnce(recentContainer);
+      if (this.disposed || recentContainer !== this.observedPresentContainer) {
+        existingMessagesObserver.disconnect();
+        return null;
+      }
+      if (initialMessages.length > 0) {
+        logger.debug(
+          `Found ${initialMessages.length} recent assistant message(s)`
+        );
+      }
+      existingMessagesObserver.disconnect(); // only run once
     }
-    existingMessagesObserver.disconnect(); // only run once
 
     const newMessagesObserver = new ChatHistoryAdditionsObserver(
       chatHistoryElement,
@@ -275,14 +277,23 @@ export class ChatHistorySpeechManager implements ResourceReleasable {
     this.observers.push(newMessagesObserver);
     this.newMessageObserver = newMessagesObserver;
 
-    // A first turn may already be rendering as the feed mounts. Only adopt
-    // a host-marked live answer (Claude), or probe for actual growth on a
-    // host without an explicit signal (Pi). Opening history must stay silent.
+    if (this.chatbot.reportsStreamingState) {
+      // Attach first, then snapshot every row before awaiting a history lookup.
+      // Even a one-word reply may finish while another row loads its controls.
+      const rows = recentContainer.querySelectorAll(this.chatbot.getAssistantResponseSelector());
+      await Promise.all([
+        ...Array.from(rows, row => newMessagesObserver.findAndDecorateAssistantResponses(row)),
+        newMessagesObserver.findAndDecorateUserPrompts(recentContainer),
+      ]);
+      return this.newMessageObserver;
+    }
+
+    // Pi has no per-row streaming flag. Only adopt a growing reply.
     const lastInitialMessage = initialMessages[initialMessages.length - 1];
     if (
       lastInitialMessage &&
       !this.adoptionOffered &&
-      (lastInitialMessage.streamingOnArrival || this.chatbot.mountsChatHistoryMidTurn?.())
+      this.chatbot.mountsChatHistoryMidTurn?.()
     ) {
       this.adoptionOffered = true;
       void newMessagesObserver.adoptIfStillWriting(lastInitialMessage);

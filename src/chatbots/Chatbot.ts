@@ -23,6 +23,8 @@ export interface Chatbot {
    * in {@link ChatHistorySpeechManager.registerPresentChatHistoryListener}.
    */
   mountsChatHistoryMidTurn?(): boolean;
+  /** When true, every response distinguishes live generation from history. */
+  readonly reportsStreamingState?: boolean;
   /**
    * Selector for the host's own in-chat voice menu container, if it has one.
    * Optional: a host with no in-chat voice surface (Pi, since 2026-07-30)

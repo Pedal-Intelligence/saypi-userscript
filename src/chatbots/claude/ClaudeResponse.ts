@@ -29,19 +29,21 @@ const BLOCKED_CLASSES = new Set(["transition-all", "transition-colors", "code-bl
 const BLOCK_TAGS = new Set(["P", "LI", "BR", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE"]);
 
 export function extractClaudeReadableText(node: Node): string {
-  if (node instanceof HTMLElement && node.matches(REPLY_COLUMN)) {
-    return Array.from(node.querySelectorAll('[data-reply-words="true"]'))
-      .map(words => readableText(words, true).trimEnd())
-      .filter(Boolean)
-      .join(" ");
-  }
-  // Preserve old message hashes and their existing speech cache.
-  return readableText(node, false);
+  // The host can replace its layout classes mid-answer. The row identity
+  // survives that change. Walk through ancestors so a hidden copy of the
+  // answer never leaks into either the spoken text or its cache key.
+  const feed = node.parentElement?.dataset.testid === "assistant-message";
+  const text = readableText(node, feed, !feed);
+  return feed ? text.trimEnd() : text;
 }
 
-function readableText(node: Node, separateBlocks: boolean): string {
+function readableText(node: Node, feed: boolean, insideAnswer: boolean): string {
+  let startOfBlock = false;
   if (node.nodeType === Node.ELEMENT_NODE) {
     const el = node as HTMLElement;
+    if (el.hasAttribute("hidden") || el.getAttribute("aria-hidden") === "true") return "";
+    startOfBlock = feed && !insideAnswer && el.dataset?.replyWords === "true";
+    insideAnswer ||= startOfBlock;
     if (el.tagName === "PRE" ||
         (el.classList.contains("ease-out") && el.classList.contains("border-border-300"))) {
       return "";
@@ -54,15 +56,15 @@ function readableText(node: Node, separateBlocks: boolean): string {
   }
 
   if (node.nodeType === Node.TEXT_NODE) {
-    return node.textContent ?? "";
+    return insideAnswer ? node.textContent ?? "" : "";
   }
 
   let text = "";
   node.childNodes.forEach((child) => {
-    text += readableText(child, separateBlocks);
+    text += readableText(child, feed, insideAnswer);
   });
-  if (separateBlocks && BLOCK_TAGS.has(node.nodeName) && (text || node.nodeName === "BR")) {
-    return text + " ";
+  if (feed && insideAnswer && (startOfBlock || BLOCK_TAGS.has(node.nodeName)) && (text || node.nodeName === "BR")) {
+    return text.trimEnd() + " ";
   }
   return text;
 }
@@ -219,9 +221,9 @@ export class ClaudeTextBlockCapture extends ElementTextStream {
         : row.querySelector<HTMLElement>(CLAUDE_RESPONSE_CONTENT);
       if (content && content !== this.element) {
         this.element = content;
-        content.classList.add("content");
         this.refreshToolUseStateFromDom();
       }
+      if (content && !content.classList.contains("content")) content.classList.add("content");
       for (const record of records) {
         if (content?.contains(record.target)) this.handleMutationEvent(record);
       }

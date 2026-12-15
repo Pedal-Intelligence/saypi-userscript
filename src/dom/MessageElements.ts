@@ -111,7 +111,7 @@ abstract class AssistantResponse {
   protected _messageId?: string;
 
   // Positive host evidence distinguishes a live first turn from old history.
-  readonly streamingOnArrival: boolean = false;
+  readonly streamingOnArrival?: boolean;
   abstract get contentSelector(): string;
   abstract createTextStream(
     content: HTMLElement,

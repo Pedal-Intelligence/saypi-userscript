@@ -642,7 +642,7 @@ class ChatHistoryNewMessageObserver
     ignoreMessages: AssistantResponse[] = []
   ) {
     super(chatHistoryElement, selector, speechSynthesis, chatbot);
-    this.haltOnFirst = true; // only expecting to load one new chat message at a time
+    this.haltOnFirst = !chatbot.reportsStreamingState;
     this.ignoreMessages = ignoreMessages;
   }
 
@@ -663,7 +663,8 @@ class ChatHistoryNewMessageObserver
     // check if the message is already in the ignore list
     const snippet = message.text.substring(0, 10);
     logger.debug(`Checking if \"${snippet}...\" is in ignore list`);
-    if (this.ignoreMessages.some((m) => m.hash === message.hash)) {
+    if (message.streamingOnArrival === false ||
+        (message.streamingOnArrival === undefined && this.ignoreMessages.some(m => m.hash === message.hash))) {
       logger.debug(`${snippet}... is in ignore list, stream from history instead`);
       return await this.streamSpeechFromHistory(this.speechHistory, message);
     }
@@ -691,7 +692,10 @@ class ChatHistoryNewMessageObserver
   ): Promise<StreamedSpeech | null> {
     if (this.disconnected) return null;
     const turn = ++this.turn;
-    const stale = () => turn !== this.turn || (this.target && !this.target.contains(message.element));
+    const stale = () => turn !== this.turn ||
+      (this.target && !this.target.contains(message.element)) ||
+      (message.streamingOnArrival && !message.element.isConnected);
+    this.cancelActiveReply();
     const snippet = message.text.substring(0, 10);
     const provider = await this.speechSynthesis.getActiveAudioProvider(
       this.chatbot
@@ -712,18 +716,28 @@ class ChatHistoryNewMessageObserver
       });
     }
 
+    // A row can exist before its content. Don't open a speech stream until
+    // there's a node to watch, or a discarded row could leave it open forever.
+    const messageContent = await message.decoratedContent();
+    if (stale()) return null;
     const utterance = await this.speechSynthesis.createSpeechStreamOrPlaceholder(
       provider,
       this.chatbot,
       message.messageId
     );
-    if (stale()) return null;
+    if (stale()) {
+      if (message.streamingOnArrival && utterance.provider === audioProviders.SayPi) {
+        this.speechSynthesis.cancelSpeechStream(utterance);
+      }
+      return null;
+    }
+    if (message.streamingOnArrival && utterance.provider === audioProviders.SayPi) {
+      this.activeReply = { element: message.element, utterance };
+    }
     message.decorateSpeech(utterance);
 
     const chatbotName = this.chatbot.getName();
 
-    const messageContent = await message.decoratedContent();
-    if (stale()) return null;
     let startTime = 0;
     this.observeChatMessageElement(
       message,
@@ -738,6 +752,7 @@ class ChatHistoryNewMessageObserver
         logger.debug(`${chatbotName} started writing at`, startTime);
       },
       (text) => {
+        this.activeReply = null;
         EventBus.emit("saypi:piStoppedWriting", {
           utterance: utterance,
           text,
@@ -782,13 +797,6 @@ class ChatHistoryNewMessageObserver
    * {@link ChatHistorySpeechManager.registerPresentChatHistoryListener}.
    */
   async adoptIfStillWriting(message: AssistantResponse): Promise<void> {
-    if (message.streamingOnArrival) {
-      // The host explicitly flagged this row as live before voice setup.
-      // A one-word answer can finish before a growth probe even subscribes.
-      message.clearIncompleteSpeech();
-      await this.beginStreamingSpeech(message);
-      return;
-    }
     const content = await message.decoratedContent();
     if (this.disconnected) return;
     // The baseline: everything already written when we joined. Read it BEFORE
@@ -852,6 +860,24 @@ class ChatHistoryNewMessageObserver
     }
   }
 
+  // A removed live row won't send a final token. Close its transport without
+  // a text:completed event: an incomplete answer must not enter speech history.
+  private activeReply: { element: HTMLElement; utterance: SpeechUtterance } | null = null;
+
+  private cancelActiveReply(): void {
+    if (!this.activeReply) return;
+    this.speechSynthesis.cancelSpeechStream(this.activeReply.utterance);
+    this.activeReply = null;
+    this.textStream?.disconnect();
+  }
+
+  protected override async callback(mutations: MutationRecord[]): Promise<void> {
+    if (this.activeReply && !this.target?.contains(this.activeReply.element)) {
+      this.cancelActiveReply();
+    }
+    return super.callback(mutations);
+  }
+
   // Provider lookup and utterance creation may still be pending on navigation.
   private disconnected = false;
   private turn = 0;
@@ -859,6 +885,7 @@ class ChatHistoryNewMessageObserver
   public disconnect(): void {
     this.disconnected = true;
     ++this.turn;
+    this.cancelActiveReply();
     super.disconnect();
     this.textStream?.disconnect();
     this.textStream = null;

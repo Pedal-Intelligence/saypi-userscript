@@ -94,3 +94,9 @@ a one-word reply that finishes during voice setup and a long answer that edits
 a text node, redraws the column, then finishes. Leaving the conversation must
 stop later edits reaching speech. See the Claude stream and chat history manager
 tests for these cases (#750).
+
+Claude marks each row as live or finished. Start watching before loading saved
+audio so a brief answer can finish while older rows are still loading. The
+first words may match a previous answer exactly. On navigation, close the
+abandoned transport with an empty final chunk and discard any pending words.
+A partial reply must never be reported as a completed recording.

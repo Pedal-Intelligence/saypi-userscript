@@ -477,6 +477,7 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
     vi.spyOn(SpeechSynthesisModule, "getInstance").mockReturnValue({
       getActiveAudioProvider: vi.fn(async () => audioProviders.SayPi),
       createSpeechStreamOrPlaceholder,
+      cancelSpeechStream: vi.fn(),
       createSpeech: vi.fn(),
       speak: vi.fn(),
     } as unknown as SpeechSynthesisModule);
@@ -488,6 +489,96 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
     process.off("uncaughtException", captureUncaught);
     manager?.teardown();
     vi.restoreAllMocks();
+  });
+
+  const claudeFeed = () => {
+    document.body.innerHTML = '<div role="feed" data-testid="transcript-list"></div>';
+    return document.body.firstElementChild as HTMLElement;
+  };
+
+  const claudeRow = (text: string, live = true) => {
+    const row = document.createElement("div");
+    row.dataset.testid = "assistant-message";
+    row.dataset.isStreaming = String(live);
+    row.innerHTML = `
+      <div class="flex flex-col">
+        <div>Thinking...</div><div data-reply-words="true"><p></p></div>
+      </div>
+      <div data-testid="message-actions" role="toolbar"></div>`;
+    row.querySelector("p")!.textContent = text;
+    return row;
+  };
+
+  it.each(["after setup", "during setup", "already on screen"])(
+    "speaks a live answer matching an earlier one (%s)", async phase => {
+      const feed = claudeFeed();
+      feed.append(claudeRow("Yes.", false));
+      const row = claudeRow("Yes.");
+      if (phase === "already on screen") feed.append(row);
+      manager = new ChatHistorySpeechManager(new ClaudeChatbot(), feed);
+      if (phase === "after setup") await settle();
+      if (phase !== "already on screen") feed.append(row);
+      if (phase === "after setup") await settle();
+      else await Promise.resolve();
+      row.querySelector("p")!.textContent = "Yes. I would.";
+      row.dataset.isStreaming = "false";
+      await settle();
+      expect(spokenText.join("")).toBe("Yes. I would.");
+      expect(createSpeechStreamOrPlaceholder).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it("adds controls without synthesising settled replies appended on scroll", async () => {
+    const feed = claudeFeed();
+    manager = new ChatHistorySpeechManager(new ClaudeChatbot(), feed);
+    await settle();
+    const row = claudeRow("Old answer.", false);
+    feed.append(row);
+    await settle();
+    expect(row.querySelector(".message-action-bar")).toBeTruthy();
+    expect(createSpeechStreamOrPlaceholder).not.toHaveBeenCalled();
+  });
+
+  it("filters tool status even when Claude replaces its layout classes", async () => {
+    const feed = claudeFeed();
+    manager = new ChatHistorySpeechManager(new ClaudeChatbot(), feed);
+    await settle();
+    const row = claudeRow("Before.");
+    feed.append(row);
+    await settle();
+    row.querySelector(".flex")!.className = "new-layout";
+    row.querySelector("p")!.textContent = "Before. After.";
+    row.dataset.isStreaming = "false";
+    await settle();
+    expect(spokenText.join("")).toBe("Before. After.");
+    expect(row.querySelector(".content")).toBeTruthy();
+  });
+
+  it.each(["row", "feed during setup"])("abandons speech when Claude removes the %s", async phase => {
+    const feed = claudeFeed();
+    manager = new ChatHistorySpeechManager(new ClaudeChatbot(), feed);
+    await settle();
+    let resume!: () => void;
+    const pending = new Promise<void>(resolve => { resume = resolve; });
+    const create = createSpeechStreamOrPlaceholder.getMockImplementation()!;
+    if (phase === "feed during setup") {
+      createSpeechStreamOrPlaceholder.mockImplementationOnce(async () => {
+        await pending;
+        return create();
+      });
+    }
+    const row = claudeRow("");
+    feed.append(row);
+    await settle();
+    expect(createSpeechStreamOrPlaceholder).toHaveBeenCalledTimes(1);
+    if (phase === "row") row.remove();
+    else feed.remove();
+    row.querySelector("p")!.textContent = "From a different chat.";
+    row.dataset.isStreaming = "false";
+    resume();
+    await settle();
+    expect(spokenText).toEqual([]);
+    expect(SpeechSynthesisModule.getInstance().cancelSpeechStream).toHaveBeenCalledTimes(1);
   });
 
   it.each(["active", "starting"])("silences a Claude reply on teardown while %s", async (phase) => {
@@ -520,6 +611,7 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
     expect(spokenText).toEqual([]);
     expect(writingEvents).toBe(0);
     expect(uncaught).toEqual([]);
+    expect(SpeechSynthesisModule.getInstance().cancelSpeechStream).toHaveBeenCalledTimes(1);
   });
 
   // Claude, December 2026. Reply words and actions arrive after the streaming
