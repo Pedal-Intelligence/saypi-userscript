@@ -22,7 +22,7 @@ vi.mock("../src/state-machines/DictationMachine", () => ({
 }));
 
 vi.mock("../src/events/EventBus.js", () => ({
-  default: { emit: vi.fn(), on: vi.fn() },
+  default: { emit: vi.fn(), on: vi.fn(), off: vi.fn() },
 }));
 
 vi.mock("../src/icons/IconModule", () => ({

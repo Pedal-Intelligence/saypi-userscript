@@ -11,6 +11,7 @@ import { TranscriptMergeService } from "../TranscriptMergeService";
 import { convertToWavBlob } from "../audio/AudioEncoder";
 import { persistAudioSegment } from "../audio/AudioSegmentPersistence";
 import { ContentEditableStrategy } from "../text-insertion/TextInsertionStrategy";
+import { canDictateInto } from "../text-insertion/dictationField";
 import { TextInsertionManager } from "../text-insertion/TextInsertionManager";
 import { calculateDelay } from "../TimerModule";
 
@@ -83,6 +84,7 @@ type DictationEvent =
   | { type: "saypi:transcribedEmpty" }
   | DictationStartEvent
   | { type: "saypi:stopDictation" }
+  | { type: "saypi:retireTarget"; targetElement: HTMLElement }
   | { type: "saypi:switchTarget"; targetElement: HTMLElement }
   | { type: "saypi:callReady" }
   | { type: "saypi:callFailed" }
@@ -134,12 +136,12 @@ interface DictationContext {
    * This allows the recorder to later split the continuous audio buffer into
    * multiple segments – one for each target element.
    */
-  targetSwitchesDuringSpeech?: { timestamp: number; target: HTMLElement }[];
+  targetSwitchesDuringSpeech?: { timestamp: number; target: HTMLElement | null }[];
   /**
    * The element that was active when the current speech segment started. Needed so
    * that we always know which target the very first portion of audio belongs to.
    */
-  speechStartTarget?: HTMLElement;
+  speechStartTarget?: HTMLElement | null;
 
   // Phase 2 (Refinement) - See doc/DUAL_PHASE_TRANSCRIPTION.md
   audioSegmentsByTarget: Record<string, AudioSegment[]>;
@@ -437,6 +439,10 @@ function handleRefinementComplete(
   }
 
   const { targetId, targetElement, segmentCount } = meta;
+  if (!canDictateInto(targetElement)) {
+    retireTarget(context, targetElement);
+    return;
+  }
 
   console.debug(
     `[DictationMachine] Received refinement transcription [${requestId}] for target ${targetId}: ${transcription}`
@@ -621,6 +627,32 @@ function storeAudioSegment(
   );
 }
 
+// A delayed result can arrive after the host has unlocked and reused the
+// field. Remove its routing as well as the text and audio collected for it.
+function retireTarget(context: DictationContext, element: HTMLElement) {
+  const id = getTargetElementId(element);
+  for (const [seq, target] of Object.entries(context.transcriptionTargets)) {
+    if (target === element) {
+      delete context.transcriptionTargets[Number(seq)];
+      delete context.transcriptions[Number(seq)];
+    }
+  }
+  delete context.transcriptionsByTarget[id];
+  delete context.initialTextByTarget[id];
+  delete context.caretRangeByTarget[id];
+  delete context.refinedTextByTarget[id];
+  clearAudioForTarget(context, id);
+  if (context.targetElement === element) context.accumulatedText = "";
+  if (context.provisionalTranscriptionTarget?.element === element) {
+    context.provisionalTranscriptionTarget = undefined;
+  }
+  // Keep the timestamps so no part of a discarded segment goes to its neighbour.
+  if (context.speechStartTarget === element) context.speechStartTarget = null;
+  for (const entry of context.targetSwitchesDuringSpeech ?? []) {
+    if (entry.target === element) entry.target = null;
+  }
+}
+
 /**
  * Clear audio buffers for a specific target element.
  * @param context - The dictation context
@@ -711,6 +743,7 @@ function uploadAudioSegment(
     inputType || undefined,
     inputLabel || undefined,
     (sequenceNum) => {
+      if (context.transcriptionTargets[expectedSequenceNumber] !== finalTarget) return;
       // Keep transcription target mapping in sync even if sequence numbers shift
       if (sequenceNum !== expectedSequenceNumber) {
         delete context.transcriptionTargets[expectedSequenceNumber];
@@ -745,9 +778,7 @@ const textInsertionManager = TextInsertionManager.getInstance();
 // Helper function to set text in a specific target element
 function setTextInTarget(text: string, targetElement?: HTMLElement, replaceAll: boolean = false, caretOffset?: number) {
   const target = targetElement || getTargetElement();
-  if (!target) return;
-
-  
+  if (!target || !canDictateInto(target)) return;
 
   // Helper to emit our content-updated event consistently
   const emitContentUpdated = (content: string) => {
@@ -1141,6 +1172,10 @@ export const machine = setup({
             return;
           }
 
+          if (!canDictateInto(originatingTarget)) {
+            retireTarget(context, originatingTarget);
+            return;
+          }
           const targetId = getTargetElementId(originatingTarget);
           
           // CRITICAL FIX: Check if field was externally cleared BEFORE adding new transcription
@@ -1408,7 +1443,7 @@ export const machine = setup({
           const raw = new Float32Array(speechEvent.frames);
 
           let prevOffset = 0; // in samples
-          let prevTarget: HTMLElement | undefined = context.speechStartTarget || context.targetElement;
+          let prevTarget = context.speechStartTarget === undefined ? context.targetElement : context.speechStartTarget;
 
           switches.forEach((sw, idx) => {
             const splitTimeMs = sw.timestamp - audioStartTs;
@@ -1422,7 +1457,7 @@ export const machine = setup({
 
             // Segment before this switch
             const segmentBefore = raw.slice(prevOffset, splitOffset);
-            processSegment(segmentBefore, prevTarget as HTMLElement, (prevOffset / SAMPLE_RATE) * 1000);
+            if (prevTarget) processSegment(segmentBefore, prevTarget, (prevOffset / SAMPLE_RATE) * 1000);
 
             // Update trackers for next loop iteration
             prevOffset = splitOffset;
@@ -1479,38 +1514,7 @@ export const machine = setup({
           oldContent: editEvent.oldContent
         });
 
-        // SIMPLIFIED APPROACH: Terminate dictation on manual edit
-        // This is cleaner and more predictable than trying to reconcile changes
-
-        // Clear transcription state for the edited target
-        const targetId = getTargetElementId(editEvent.targetElement);
-        const targetTranscriptions = context.transcriptionsByTarget[targetId];
-
-        if (targetTranscriptions) {
-          // Clear transcriptions for this target from global context
-          // but preserve transcriptions for other targets
-          Object.keys(targetTranscriptions).forEach(key => {
-            const seq = parseInt(key, 10);
-            // Only delete from global if this sequence belongs to the edited target
-            if (context.transcriptionTargets[seq] === editEvent.targetElement) {
-              delete context.transcriptions[seq];
-            }
-          });
-          delete context.transcriptionsByTarget[targetId];
-        }
-
-        // Clear initial text (and the now-stale caret offset) for this target
-        delete context.initialTextByTarget[targetId];
-        delete context.caretRangeByTarget[targetId];
-
-        // Reset accumulated text if this is the current target
-        if (editEvent.targetElement === context.targetElement) {
-          context.accumulatedText = "";
-        }
-
-        // Clear audio buffers and refinement state for this target
-        // This prevents stale audio (up to 120s) from being refined later
-        clearAudioForTarget(context, targetId);
+        retireTarget(context, editEvent.targetElement);
 
         // Emit event to notify that dictation was terminated due to manual edit
         EventBus.emit("dictation:terminatedByManualEdit", {
@@ -2150,6 +2154,9 @@ export const machine = setup({
       },
       "saypi:switchTarget": {
         actions: "switchTargetElement",
+      },
+      "saypi:retireTarget": {
+        actions: ({ context, event }) => retireTarget(context, event.targetElement),
       },
       "saypi:manualEdit": {
         target: "#dictation.idle",

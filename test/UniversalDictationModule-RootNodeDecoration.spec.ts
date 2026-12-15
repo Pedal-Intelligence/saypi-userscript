@@ -26,7 +26,7 @@ vi.mock("../src/state-machines/DictationMachine", () => ({
 }));
 
 vi.mock("../src/events/EventBus.js", () => ({
-  default: { emit: vi.fn(), on: vi.fn() },
+  default: { emit: vi.fn(), on: vi.fn(), off: vi.fn() },
 }));
 
 vi.mock("../src/icons/IconModule", () => ({
@@ -118,5 +118,76 @@ describe("UniversalDictationModule — root-node decoration (issue #502)", () =>
     await flushMutations();
 
     expect(document.querySelectorAll(".saypi-dictation-button").length).toBe(1);
+  });
+
+  it("only decorates writable text fields, including after a fieldset is unlocked", async () => {
+    document.body.innerHTML = `
+      <fieldset disabled><input><textarea></textarea></fieldset>
+      <input readonly><textarea readonly></textarea><input type="password">
+      <div contenteditable="true" aria-readonly="true"></div>
+      <div contenteditable="true" aria-disabled="true"></div>`;
+    await flushMutations();
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(0);
+    document.querySelector("fieldset")!.disabled = false;
+    await flushMutations();
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(2);
+    document.querySelector("fieldset")!.disabled = true;
+    await flushMutations();
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(0);
+  });
+
+  it("removes a stale button on lock or type change and restores just one on unlock", async () => {
+    const field = document.createElement("input");
+    document.body.appendChild(field);
+    field.focus();
+    await flushMutations();
+    const button = () => document.querySelector<HTMLButtonElement>(".saypi-dictation-button");
+    expect(button()?.style.display).toBe("flex");
+    field.readOnly = true;
+    await flushMutations();
+    expect(button()).toBeNull();
+    field.readOnly = false;
+    await flushMutations();
+    expect(button()?.style.display).toBe("flex");
+    field.type = "password";
+    await flushMutations();
+    expect(button()).toBeNull();
+    field.type = "text";
+    await flushMutations();
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(1);
+  });
+
+  it("retires the microphone when an editable becomes a preview", async () => {
+    const editor = document.createElement("div");
+    editor.setAttribute("contenteditable", "true");
+    document.body.appendChild(editor);
+    await flushMutations();
+    editor.setAttribute("contenteditable", "false");
+    await flushMutations();
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(0);
+  });
+
+  it("keeps the active field while tabbing through same-form controls", async () => {
+    document.body.innerHTML = '<form><input><input type="checkbox"><input type="radio"><input type="button"></form>';
+    await flushMutations();
+    const [field, ...others] = document.querySelectorAll("input");
+    const stop = vi.spyOn(module as any, "stopDictation").mockImplementation(() => {});
+    (module as any).currentActiveTarget = { element: field };
+    for (const control of others) control.focus();
+    expect(stop).not.toHaveBeenCalled();
+    (module as any).currentActiveTarget = null;
+  });
+
+  it("retires the prior field on lock while another field owns the mic", async () => {
+    document.body.innerHTML = "<form><input><input></form>";
+    await flushMutations();
+    const [a, b] = document.querySelectorAll("input");
+    const machine = { send: vi.fn() };
+    (module as any).currentActiveTarget = { element: b, machine };
+    a.readOnly = true;
+    await flushMutations();
+    expect(machine.send).toHaveBeenCalledWith({ type: "saypi:retireTarget", targetElement: a });
+    expect(module.getCurrentTarget()).toBe(b);
+    (module as any).currentActiveTarget = null;
   });
 });

@@ -5,6 +5,7 @@ import {
   DictationAudioConnectedEvent,
   DictationSessionAssignedEvent,
 } from "./state-machines/DictationMachine";
+import { canDictateInto, dictationFieldSelector } from "./text-insertion/dictationField";
 import { createActor } from "xstate";
 import EventBus from "./events/EventBus.js";
 import { IconModule } from "./icons/IconModule";
@@ -79,14 +80,15 @@ export class UniversalDictationModule {
   private startObserving(): void {
     this.observer = new MutationObserver((mutations) => {
       mutations.forEach((mutation) => {
-        // An existing element's contenteditable changed — re-check it for decoration.
-        // Rich-text editors (e.g. Mistral Le Chat's ProseMirror) set
-        // contenteditable="true" on a node that's ALREADY in the DOM rather than
-        // inserting a new one, so the childList paths below never see it. Without
-        // this, decoration hinges on a race with the initial scan (#502).
         if (mutation.type === "attributes") {
-          if (mutation.target instanceof HTMLElement) {
-            this.findAndDecorateInputs(mutation.target);
+          const field = mutation.target;
+          if (!(field instanceof HTMLElement) || !field.isConnected) return;
+          // A disabled fieldset locks its descendants except the first legend.
+          // Let the browser resolve that inheritance via :disabled.
+          if (field.tagName === "FIELDSET" && mutation.attributeName === "disabled") {
+            this.findAndDecorateInputs(field);
+          } else if (!this.isExcludedSite() && (this.decoratedElements.has(field) || field.matches(dictationFieldSelector))) {
+            this.reconcileField(field);
           }
           return;
         }
@@ -112,7 +114,7 @@ export class UniversalDictationModule {
       subtree: true,
       // Also react when a node BECOMES contenteditable in place (#502).
       attributes: true,
-      attributeFilter: ["contenteditable"],
+      attributeFilter: ["contenteditable", "type", "readonly", "disabled", "aria-readonly", "aria-disabled"],
     });
   }
 
@@ -128,34 +130,26 @@ export class UniversalDictationModule {
       return;
     }
 
-    // Find input elements
-    const inputSelectors = [
-      'input[type="text"]',
-      'input[type="email"]',
-      'input[type="search"]',
-      'input[type="url"]',
-      'input[type="tel"]',
-      'textarea',
-      '[contenteditable="true"]',
-      'input:not([type])',
-    ];
-    const selector = inputSelectors.join(", ");
-
-    // querySelectorAll only matches DESCENDANTS of searchRoot — never searchRoot
-    // itself. When the MutationObserver hands us a field that was inserted as a
-    // bare, already-complete root node (e.g. Mistral Le Chat's ProseMirror
-    // composer), the descendant scan alone misses it, so check the root too (#502).
-    const candidates: Element[] = [];
-    if (searchRoot.matches(selector)) {
-      candidates.push(searchRoot);
+    // A bare input added by an editor is the root, not a descendant (#502).
+    if (searchRoot instanceof HTMLElement && searchRoot.matches(dictationFieldSelector)) {
+      this.reconcileField(searchRoot);
     }
-    candidates.push(...searchRoot.querySelectorAll(selector));
-
-    candidates.forEach((input) => {
-      if (input instanceof HTMLElement && !this.decoratedElements.has(input)) {
-        this.decorateInput(input);
-      }
+    searchRoot.querySelectorAll(dictationFieldSelector).forEach((input) => {
+      if (input instanceof HTMLElement) this.reconcileField(input);
     });
+  }
+
+  private reconcileField(element: HTMLElement): void {
+    if (!canDictateInto(element)) {
+      // A pending turn may belong to a previous field in the same session.
+      // Retire its work even if the host unlocks it before the reply arrives.
+      if (this.decoratedElements.has(element)) {
+        this.currentActiveTarget?.machine?.send({ type: "saypi:retireTarget", targetElement: element });
+        this.cleanupElement(element);
+      }
+    } else if (!this.decoratedElements.has(element)) {
+      this.decorateInput(element);
+    }
   }
 
   private isExcludedSite(): boolean {
@@ -340,6 +334,7 @@ export class UniversalDictationModule {
 
     // Show/hide button on focus/blur with dictation switching support
     const showButton = () => {
+      if (!canDictateInto(element)) return;
       if (button) button.style.display = "flex";
       
       // If dictation is active on another field, switch to this field
@@ -422,20 +417,22 @@ export class UniversalDictationModule {
     element.addEventListener("input", handleContentChange);
     
     // Listen for dictation updates to track dictated content
-    EventBus.on("dictation:contentUpdated", (data: { targetElement: HTMLElement }) => {
+    const onContentUpdated = (data: { targetElement: HTMLElement }) => {
       if (data.targetElement === element) {
         markDictationUpdate();
       }
-    });
+    };
+    EventBus.on("dictation:contentUpdated", onContentUpdated);
 
     // Listen for dictation termination due to manual edit
-    EventBus.on("dictation:terminatedByManualEdit", (data: { targetElement: HTMLElement; reason: string }) => {
+    const onManualEdit = (data: { targetElement: HTMLElement; reason: string }) => {
       if (data.targetElement === element && this.currentActiveTarget?.element === element) {
         console.debug("Dictation terminated due to manual edit on element:", element);
         // Clean up the active dictation state
         this.stopDictation();
       }
-    });
+    };
+    EventBus.on("dictation:terminatedByManualEdit", onManualEdit);
 
     // Button click handler - use mousedown for faster response
     const buttonClickHandler = (event: Event) => {
@@ -452,6 +449,8 @@ export class UniversalDictationModule {
       element.removeEventListener("blur", hideButton);
       element.removeEventListener("input", handleContentChange);
       button.removeEventListener("mousedown", buttonClickHandler);
+      EventBus.off("dictation:contentUpdated", onContentUpdated);
+      EventBus.off("dictation:terminatedByManualEdit", onManualEdit);
       
       if ((button as any).__positionCleanup) {
         (button as any).__positionCleanup();
@@ -475,7 +474,7 @@ export class UniversalDictationModule {
   private startDictation(target: DictationTarget): void {
     const { element, button } = target;
 
-    if (!button) return;
+    if (!button || !canDictateInto(element)) return;
 
     console.log("Starting dictation for element:", element);
 
@@ -601,6 +600,7 @@ export class UniversalDictationModule {
     // Cleanup event listeners
     if ((element as any).__dictationCleanup) {
       (element as any).__dictationCleanup();
+      delete (element as any).__dictationCleanup;
     }
 
     // Restore original placeholder text
@@ -879,7 +879,7 @@ export class UniversalDictationModule {
     }
 
     // Check if the active element is a valid input element
-    if (!this.isInputElement(activeElement)) {
+    if (!canDictateInto(activeElement)) {
       console.log("Active element is not a valid input for dictation", activeElement);
       return;
     }
@@ -954,6 +954,11 @@ export class UniversalDictationModule {
     }
 
     // Check if the interaction is with any form element within the same form as the current target
+    if (target.matches('input[type="password"]') ||
+        (target.matches(dictationFieldSelector) && !canDictateInto(target))) {
+      this.stopDictation();
+      return;
+    }
     const isFormElement = this.isFormElement(target);
     const isWithinSameForm = this.isWithinSameForm(target, this.currentActiveTarget.element);
     
@@ -1008,28 +1013,6 @@ export class UniversalDictationModule {
     
     // If only one is within a form, they're not in the same form context
     return false;
-  }
-
-  private isInputElement(element: HTMLElement): boolean {
-    // Check if element matches our input selectors
-    const inputSelectors = [
-      'input[type="text"]',
-      'input[type="email"]',
-      'input[type="search"]',
-      'input[type="url"]',
-      'input[type="tel"]',
-      'textarea',
-      '[contenteditable="true"]',
-      'input:not([type])',
-    ];
-
-    return inputSelectors.some(selector => {
-      try {
-        return element.matches(selector);
-      } catch (e) {
-        return false;
-      }
-    });
   }
 
   private registerDictationEvents(dictationService: any): void {
