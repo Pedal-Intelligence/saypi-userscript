@@ -36,6 +36,27 @@ describe("findNoticeInjectionPoint", () => {
     expect(findNoticeInjectionPoint("claude")).toBe(fieldset);
   });
 
+  it("prefers Claude’s current editor to an unrelated wide fieldset", () => {
+    document.body.innerHTML = `
+      <fieldset class="w-full"></fieldset>
+      <form><fieldset><div data-testid="chat-input"></div></fieldset></form>`;
+    expect(findNoticeInjectionPoint("claude")).toBe(document.querySelector("form fieldset"));
+  });
+
+  it.each(["current", "legacy"])("skips a hidden duplicate of Claude’s %s editor", layout => {
+    const classes = layout === "legacy" ? "w-full" : "";
+    const input = layout === "legacy" ? "enterkeyhint=enter" : 'data-testid="chat-input"';
+    document.body.innerHTML = `
+      <fieldset class="${classes} opacity-0"><div id="saypi-prompt" ${input}></div></fieldset>
+      <fieldset class="${classes}"><div ${input}></div></fieldset>`;
+    expect(findNoticeInjectionPoint("claude")).toBe(document.querySelector("fieldset:last-child"));
+  });
+
+  it("never anchors a notice in Claude’s hidden pre-rendered fieldset", () => {
+    document.body.innerHTML = '<fieldset class="w-full opacity-0"><div data-testid="chat-input"></div></fieldset>';
+    expect(findNoticeInjectionPoint("claude")).toBeNull();
+  });
+
   it("falls back to Pi's prompt controls container parent", () => {
     const parent = document.createElement("div");
     const controls = document.createElement("div");
