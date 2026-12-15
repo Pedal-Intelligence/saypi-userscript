@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // Mirror the mocks used by ChatGPTAutoReadAloud.spec.ts so the chatbot/message
 // controls can be constructed in isolation.
 vi.mock('../../src/tts/TTSControlsModule', () => ({
@@ -12,6 +12,7 @@ vi.mock('../../src/tts/TTSControlsModule', () => ({
   },
 }));
 
+let readAloudEnabled = true;
 const setCallActive = () => {
   (globalThis as any).StateMachineService = {
     conversationActor: {
@@ -27,13 +28,15 @@ vi.mock('../../src/prefs/PreferenceModule', async (orig) => {
   return {
     ...actual,
     UserPreferenceModule: {
-      getInstance: () => ({ getCachedAutoReadAloudChatGPT: () => true }),
+      getInstance: () => ({ getCachedAutoReadAloudChatGPT: () => readAloudEnabled }),
     },
   };
 });
 
 vi.mock('../../src/chatbots/Pi', () => ({ PiAIChatbot: class {} }));
 
+import { captureMessagesPresentAtCallStart } from '../../src/chatbots/chatgpt/readAloudGating';
+import EventBus from '../../src/events/EventBus';
 import ChatGPTChatbot from '../../src/chatbots/ChatGPT';
 
 /**
@@ -46,10 +49,18 @@ import ChatGPTChatbot from '../../src/chatbots/ChatGPT';
  *    aria-label). It is portaled to <body> inside a Radix menu and only exists in the
  *    DOM while the menu is open.
  */
-describe('ChatGPT auto Read Aloud — live overflow-menu DOM (div role=menuitem)', () => {
+describe('ChatGPT auto Read Aloud — direct and overflow controls', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
+    captureMessagesPresentAtCallStart();
     setCallActive();
+    readAloudEnabled = true;
+  });
+
+  afterEach(() => {
+    EventBus.emit('session:ended');
+    window.history.replaceState(null, '', '/');
+    vi.useRealTimers();
   });
 
   function buildAssistantSection() {
@@ -137,15 +148,315 @@ describe('ChatGPT auto Read Aloud — live overflow-menu DOM (div role=menuitem)
     const { readAloud, readAloudClickSpy, switchModel } = buildActionBar(section);
     const switchClickSpy = vi.spyOn(switchModel, 'click');
 
-    await new Promise((r) => setTimeout(r, 700));
-
-    expect(readAloudClickSpy.mock.calls.length).toBeGreaterThanOrEqual(1);
+    await vi.waitFor(() => expect(readAloudClickSpy).toHaveBeenCalledTimes(1));
     // The div menu item is focused before activation (mirrors the live focusable item).
     expect(document.activeElement === readAloud).toBe(true);
     // The activated turn is recorded so it is not clicked again.
     expect(section.getAttribute('data-saypi-read-aloud-clicked')).toBe('true');
     // Must not have activated the contextual "Switch model" menu.
     expect(switchClickSpy).not.toHaveBeenCalled();
+  });
+
+  it.each(['hangup', 'restart', 'disabled', 'navigation', 'skip', 'detach', 'teardown'])(
+    'does not activate a pending menu after %s',
+    async action => {
+      vi.useFakeTimers();
+      window.history.replaceState(null, '', '/c/first');
+      const chatbot = new ChatGPTChatbot();
+      EventBus.emit('session:started');
+      const { section } = buildAssistantSection();
+      const reply = chatbot.getAssistantResponse(section, true, true);
+      const { readAloudClickSpy, more, readAloud } = buildActionBar(section);
+      await vi.advanceTimersByTimeAsync(15);
+      expect(more.getAttribute('aria-expanded')).toBe('true');
+      expect(readAloudClickSpy).not.toHaveBeenCalled();
+      switch (action) {
+        case 'hangup':
+          EventBus.emit('session:ended');
+          delete (globalThis as any).StateMachineService;
+          break;
+        case 'restart':
+          EventBus.emit('session:ended');
+          EventBus.emit('session:started');
+          break;
+        case 'disabled': readAloudEnabled = false; break;
+        case 'navigation': window.history.pushState(null, '', '/c/second'); break;
+        case 'skip': EventBus.emit('saypi:tts:skipCurrent'); break;
+        case 'detach': section.remove(); break;
+        case 'teardown': reply.teardown(); break;
+      }
+      await vi.advanceTimersByTimeAsync(550);
+      expect(readAloudClickSpy).not.toHaveBeenCalled();
+      expect(document.activeElement).not.toBe(readAloud);
+      expect(document.querySelector('[data-saypi-shielded]')).toBeNull();
+    }
+  );
+
+  it('only uses the current turn action row when the transcript also has Replay and menu buttons', async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { section } = buildAssistantSection();
+    section.dataset.talvtTurnState = 'complete';
+    const transcript = section.firstElementChild!;
+    transcript.setAttribute('data-turn-transcript', 'live');
+    transcript.innerHTML = '<button aria-label="Replay animation"></button><button aria-haspopup="menu">More</button>';
+    const otherClick = vi.fn();
+    transcript.addEventListener('click', otherClick);
+    chatbot.getAssistantResponse(section, true, true);
+    await vi.advanceTimersByTimeAsync(500);
+
+    const row = document.createElement('div');
+    row.className = 'turn-action-controls';
+    row.innerHTML = '<div><button aria-label="Read aloud"></button></div>';
+    const read = vi.fn();
+    row.addEventListener('click', read);
+    section.append(row);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(otherClick).not.toHaveBeenCalled();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(row.classList.contains('message-action-bar')).toBe(true);
+  });
+
+  it('waits for a direct Read aloud button to become available, then clicks once', async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { section } = buildAssistantSection();
+    chatbot.getAssistantResponse(section, true, true);
+    const row = document.createElement('div');
+    row.className = 'turn-action-controls';
+    row.innerHTML = '<div><button aria-label="Read aloud" disabled></button></div>';
+    const button = row.querySelector('button')!;
+    const read = vi.spyOn(button, 'click');
+    section.append(row);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(read).not.toHaveBeenCalled();
+    button.disabled = false;
+    await vi.advanceTimersByTimeAsync(500);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not click a popup dismissed synchronously on focus', async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { section } = buildAssistantSection();
+    chatbot.getAssistantResponse(section, true, true);
+    const { more, readAloud, readAloudClickSpy } = buildActionBar(section);
+    readAloud.addEventListener('focus', () => {
+      more.setAttribute('aria-expanded', 'false');
+      more.dataset.state = 'closed';
+      readAloud.parentElement!.dataset.state = 'closed';
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(readAloudClickSpy).not.toHaveBeenCalled();
+    expect(readAloud.parentElement!.dataset.saypiShielded).toBeUndefined();
+  });
+
+  it.each(['direct', 'overflow'])('never starts %s playback from a standalone player outside a call', async control => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:ended');
+    (globalThis as any).StateMachineService = {
+      conversationActor: {
+        getSnapshot: () => ({
+          context: { lastState: 'inactive' },
+          matches: (state: string) => state === 'responding',
+        }),
+      },
+    };
+    const { section } = buildAssistantSection();
+    chatbot.getAssistantResponse(section, true, true);
+    const { more, readAloudClickSpy } = buildActionBar(section);
+    const play = document.createElement('button');
+    play.setAttribute('aria-label', 'Read aloud');
+    const direct = vi.spyOn(play, 'click');
+    if (control === 'direct') section.append(play);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(more.click).not.toHaveBeenCalled();
+    expect(readAloudClickSpy).not.toHaveBeenCalled();
+    expect(direct).not.toHaveBeenCalled();
+  });
+
+  it.each(['aria-label', 'title'])('activates a direct control once when only its %s becomes ready', async label => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { section } = buildAssistantSection();
+    chatbot.getAssistantResponse(section, true, true);
+    const row = document.createElement('div');
+    row.className = 'turn-action-controls';
+    const button = document.createElement('button');
+    button.setAttribute(label, 'Loading');
+    const read = vi.spyOn(button, 'click');
+    row.append(button);
+    section.append(row);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(read).not.toHaveBeenCalled();
+    button.setAttribute(label, 'Read aloud');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['trigger', 'item'])('rejects a menu whose trigger disappeared on %s focus', async target => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { section } = buildAssistantSection();
+    chatbot.getAssistantResponse(section, true, true);
+    const { more, readAloud, readAloudClickSpy } = buildActionBar(section);
+    (target === 'trigger' ? more : readAloud).addEventListener('focus', () => more.remove());
+    await vi.advanceTimersByTimeAsync(500);
+    expect(more.isConnected).toBe(false);
+    if (target === 'trigger') expect(more.click).not.toHaveBeenCalled();
+    expect(readAloudClickSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { previous: 'inactive', started: true, clicks: 0 },
+    { previous: 'listening', started: false, clicks: 0 },
+    { previous: 'listening', started: true, clicks: 1 },
+  ])('requires an active call during a response ($previous, snapshot=$started)', async ({ previous, started, clicks }) => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    if (!started) EventBus.emit('session:ended');
+    (globalThis as any).StateMachineService = {
+      conversationActor: {
+        getSnapshot: () => ({
+          context: { lastState: previous },
+          matches: (state: string) => state === 'responding',
+        }),
+      },
+    };
+    const { section } = buildAssistantSection();
+    chatbot.getAssistantResponse(section, true, true);
+    const { readAloudClickSpy } = buildActionBar(section);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(readAloudClickSpy).toHaveBeenCalledTimes(clicks);
+  });
+
+  it('cancels the direct read-aloud click if the call ends before the next task', async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { section } = buildAssistantSection();
+    chatbot.getAssistantResponse(section, true, true);
+    const button = document.createElement('button');
+    button.dataset.testid = 'voice-play-turn-action-button';
+    const onClick = vi.fn();
+    button.addEventListener('click', onClick);
+    section.append(button);
+    await Promise.resolve(); // The action observer has seen the button.
+    EventBus.emit('session:ended');
+    delete (globalThis as any).StateMachineService;
+    await vi.advanceTimersByTimeAsync(500);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('does not use a different turn’s menu while waiting for the current one', async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { section } = buildAssistantSection();
+    chatbot.getAssistantResponse(section, true, true);
+    const { more, readAloudClickSpy, readAloud } = buildActionBar(section);
+    more.id = 'current';
+    const menu = readAloud.parentElement!;
+    menu.id = 'current-actions';
+    more.setAttribute('aria-controls', menu.id);
+    menu.setAttribute('aria-labelledby', more.id);
+    const other = menu.cloneNode(true) as HTMLElement;
+    other.id = 'other-actions';
+    other.setAttribute('aria-labelledby', 'not-current');
+    const wrongClick = vi.fn();
+    other.addEventListener('click', wrongClick);
+    // Even when the other popup mounts after the requested action, it has
+    // its own explicit owner. Distance or DOM order can't identify the reply.
+    document.body.append(other);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(wrongClick).not.toHaveBeenCalled();
+    expect(readAloudClickSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a dismissed menu alone and never switches to a different open menu', async () => {
+    vi.useFakeTimers();
+    const { section } = buildAssistantSection();
+    const chatbot = new ChatGPTChatbot();
+    chatbot.getAssistantResponse(section, true, true);
+    const { more, readAloudClickSpy, readAloud } = buildActionBar(section);
+    await vi.advanceTimersByTimeAsync(15);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    more.setAttribute('aria-expanded', 'false');
+    more.dataset.state = 'closed';
+    readAloud.parentElement!.dataset.state = 'closed';
+    const other = readAloud.parentElement!.cloneNode(true) as HTMLElement;
+    other.dataset.state = 'open';
+    const wrongClick = vi.fn();
+    other.addEventListener('click', wrongClick);
+    document.body.append(other);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(readAloudClickSpy).not.toHaveBeenCalled();
+    expect(wrongClick).not.toHaveBeenCalled();
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('releases the playback menu and its original position when the call ends', async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { section } = buildAssistantSection();
+    chatbot.getAssistantResponse(section, true, true);
+    const { readAloud, readAloudClickSpy } = buildActionBar(section);
+    const menu = readAloud.parentElement!;
+    menu.style.transform = 'translate(8px, 20px)';
+    await vi.advanceTimersByTimeAsync(500);
+    expect(readAloudClickSpy).toHaveBeenCalledTimes(1);
+    expect(menu.dataset.saypiShielded).toBe('true');
+    EventBus.emit('session:ended');
+    expect(menu.dataset.saypiShielded).toBeUndefined();
+    expect(menu.style.transform).toBe('translate(8px, 20px)');
+  });
+
+  it('does not re-read the same turn after the host remounts it', async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const original = buildAssistantSection();
+    chatbot.getAssistantResponse(original.section, true, true);
+    const first = buildActionBar(original.section);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(first.readAloudClickSpy).toHaveBeenCalledTimes(1);
+    original.section.remove();
+    first.readAloud.parentElement!.remove();
+
+    const remount = buildAssistantSection(); // Same data-turn-id on a fresh node.
+    chatbot.getAssistantResponse(remount.section, true, true);
+    const second = buildActionBar(remount.section);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(second.readAloudClickSpy).not.toHaveBeenCalled();
+    expect(second.more.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('reads the first completed turn on a new chat, then stays silent on another thread', async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    window.history.replaceState(null, '', '/c/assigned');
+    const first = buildAssistantSection();
+    chatbot.getAssistantResponse(first.section, true, false);
+    const original = buildActionBar(first.section);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(original.readAloudClickSpy).toHaveBeenCalledTimes(1);
+    document.body.replaceChildren();
+
+    window.history.replaceState(null, '', '/c/different');
+    const { section } = buildAssistantSection();
+    section.dataset.turnId = 'different-reply';
+    chatbot.getAssistantResponse(section, true, false);
+    const next = buildActionBar(section);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(next.readAloudClickSpy).not.toHaveBeenCalled();
   });
 
   it('does not expose a direct read-aloud button on the turn (control lives only in the overflow menu)', () => {
