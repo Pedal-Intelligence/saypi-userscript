@@ -238,37 +238,54 @@ export class UniversalDictationModule {
     if (!button || target.stopPositioning) return;
     button.style.display = "flex";
 
-    // A field can move without resizing or scrolling the window. Measure
-    // just the shown field while it intersects the viewport. Stationary
-    // frames do no hit-testing or DOM writes.
-    let last: DOMRect | undefined;
+    // Only the shown field needs tracking. A layout shift can move it
+    // without resizing it, scrolling, or changing the visible fraction.
+    let last: DOMRectReadOnly | undefined;
     let frame: number | undefined;
-    const update = () => {
+    const follow = () => {
       const rect = element.getBoundingClientRect();
       if (!last || rect.right !== last.right || rect.top !== last.top ||
           rect.width !== last.width || rect.height !== last.height) {
-        this.positionButton(element, button, rect);
-        last = rect;
+        refresh();
+      } else {
+        frame = requestAnimationFrame(follow);
       }
     };
-    const follow = () => {
-      update();
-      frame = requestAnimationFrame(follow);
-    };
-    const observer = new IntersectionObserver(([entry]) => {
+    // Ask the browser for the new intersection, including all clipping
+    // ancestors. Resize and scroll can change that box even if the field
+    // itself stays still. No hit tests or style writes on stationary frames.
+    const refresh = () => {
       if (target.stopPositioning !== stop) return;
+      observer.unobserve(element);
+      observer.observe(element);
+    };
+    const observer = new IntersectionObserver(entries => {
+      if (target.stopPositioning !== stop) return;
+      const entry = entries[entries.length - 1];
+      last = entry.boundingClientRect;
       if (frame !== undefined) cancelAnimationFrame(frame);
-      frame = undefined;
-      last = undefined;
-      if (entry.isIntersecting) follow();
-      else button.style.visibility = "hidden";
+      frame = entry.isIntersecting ? requestAnimationFrame(follow) : undefined;
+      const shown = entry.isIntersecting && this.positionButton(element, button, entry.intersectionRect);
+      button.style.visibility = shown ? "visible" : "hidden";
+      // Never leave a running microphone without an accessible Stop button.
+      if (!shown && this.currentActiveTarget === target) this.stopDictation();
     });
+    const resize = new ResizeObserver(refresh);
     const stop = () => {
       observer.disconnect();
+      resize.disconnect();
+      window.removeEventListener("scroll", refresh, true);
+      window.removeEventListener("resize", refresh);
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
     target.stopPositioning = stop;
-    update();
+    for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+      resize.observe(parent);
+    }
+    window.addEventListener("scroll", refresh, { capture: true, passive: true });
+    window.addEventListener("resize", refresh);
+    // Keep the new control immediately reachable with Tab and F2.
+    this.positionButton(element, button, element.getBoundingClientRect());
     observer.observe(element);
   }
 
@@ -278,52 +295,25 @@ export class UniversalDictationModule {
     if (target.button) target.button.style.display = "none";
   }
 
-  private positionButton(element: HTMLElement, button: HTMLElement, rect: DOMRect): void {
+  private positionButton(element: HTMLElement, button: HTMLElement, rect: DOMRectReadOnly): boolean {
     const gap = 4;
-    const size = Math.min(rect.height * 0.8, 28);
-    let left = rect.right - size - gap;
+    const size = Math.min(element.getBoundingClientRect().height * 0.8, 28);
+    if (!size || rect.height < size) return false;
     const centerY = rect.top + rect.height / 2;
-    const atPosition = () => document.elementsFromPoint(left + size / 2, centerY);
-    let stack = atPosition();
-    if (this.isPositionOccupied(button, stack)) {
-      left -= size + gap;
-      stack = atPosition();
+    // Leave room for password managers and search controls. Never cover a
+    // sticky heading, even when the field is still behind it in the hit list.
+    for (let slot = 1; slot <= 3; slot++) {
+      const left = rect.right - slot * (size + gap);
+      if (left < rect.left) return false;
+      const hit = document.elementsFromPoint(left + size / 2, centerY)
+        .find(node => !button.contains(node));
+      if (!hit || !element.contains(hit) || hit.closest("button, a, [role=button]")) continue;
+      button.style.width = button.style.height = `${size}px`;
+      button.style.left = `${left}px`;
+      button.style.top = `${centerY}px`;
+      return true;
     }
-    // A scroll container may clip the button's centre while a sliver of
-    // the field is still visible. Never float the mic over its neighbour.
-    button.style.visibility = stack.some(el => element.contains(el)) ? "visible" : "hidden";
-    button.style.width = button.style.height = `${size}px`;
-    button.style.left = `${left}px`;
-    button.style.top = `${centerY}px`;
-  }
-
-  private isPositionOccupied(button: HTMLElement, elementsAtPosition: Element[]): boolean {
-    return elementsAtPosition.some(el => {
-      if (button.contains(el)) return false;
-      const tagName = el.tagName.toLowerCase();
-      const element = el as HTMLElement;
-      
-      // Check for other buttons, icons, or small interactive elements
-      if (['svg', 'button', 'img'].indexOf(tagName) !== -1) {
-        // Consider it occupied if it's a small element (likely an icon/button)
-        const rect = el.getBoundingClientRect();
-        return rect.width <= 40 && rect.height <= 40;
-      }
-      
-      // Check for known extension button classes
-      const classList = element.classList;
-      if (classList) {
-        const knownExtensionClasses = [
-          'onepassword-button',
-          'voicy-speech-input-button',
-          '_1PasswordExtensionButton',
-          'bitwarden-browser-extension-button'
-        ];
-        return knownExtensionClasses.some(className => classList.contains(className));
-      }
-      
-      return false;
-    });
+    return false;
   }
 
   private setupInputEventListeners(target: DictationTarget): void {
@@ -610,6 +600,9 @@ export class UniversalDictationModule {
     // Explicitly update button to idle state to ensure it's updated properly
     // even when machine transitions don't trigger the normal state update
     this.updateButtonForIdleState(currentTarget);
+    if (document.activeElement !== currentTarget.element && document.activeElement !== currentTarget.button) {
+      this.hideMicrophone(currentTarget);
+    }
 
     // Notify background script that dictation stopped
     this.notifyDictationStateChanged(false);

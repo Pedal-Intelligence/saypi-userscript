@@ -11,7 +11,7 @@ import { TranscriptMergeService } from "../TranscriptMergeService";
 import { convertToWavBlob } from "../audio/AudioEncoder";
 import { persistAudioSegment } from "../audio/AudioSegmentPersistence";
 import { canDictateInto, isEditingHost, readDictationField, readInitialDraft } from "../text-insertion/dictationField";
-import { captureTextRun } from "../text-insertion/captureTextRun";
+import { captureTextRun, lockedWidgetSelector } from "../text-insertion/captureTextRun";
 import { ContentEditableStrategy, ProseMirrorEditorStrategy } from "../text-insertion/TextInsertionStrategy";
 import { TextInsertionManager } from "../text-insertion/TextInsertionManager";
 import { calculateDelay } from "../TimerModule";
@@ -772,9 +772,10 @@ function setTextInTarget(text: string, target: HTMLElement, caretOffset?: number
   if (!canDictateInto(target)) return false;
   // Never flatten a protected child through the generic replace-all path.
   // Managed editors such as Slate handle their own non-editable placeholders.
-  const protectedChild = !caretRange?.replaceRun && target.querySelector('[contenteditable="false" i]');
-  if (protectedChild && textInsertionManager.getStrategyForTarget(target) instanceof ContentEditableStrategy) {
-    return false;
+  const protectedChild = !caretRange?.replaceRun && target.querySelector(lockedWidgetSelector);
+  if (protectedChild) {
+    const strategy = textInsertionManager.getStrategyForTarget(target);
+    if (strategy instanceof ContentEditableStrategy || strategy instanceof ProseMirrorEditorStrategy) return false;
   }
 
   // Mark this element as being updated programmatically by dictation.
