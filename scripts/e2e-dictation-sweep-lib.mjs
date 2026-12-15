@@ -112,6 +112,7 @@ export function flattenFields(targets = TARGETS) {
 /**
  * Parse argv (without node/script) into a sweep descriptor.
  *   [target ...]   one or more target keys (default: all)
+ *   --explore           requested on-demand exploration (logged and uncapped)
  *   --headless     opt-in headless (for re-testing only; real-host targets may wall this)
  */
 export function parseSweepArgs(argv = []) {
@@ -120,9 +121,16 @@ export function parseSweepArgs(argv = []) {
   const known = TARGETS.map((t) => t.key);
   const requested = positional.filter((p) => known.includes(p));
   const unknown = positional.filter((p) => !known.includes(p));
+  const exploratory = flags.includes("--explore");
+  if (exploratory) {
+    if (unknown.length) throw new Error(`Exploration requires target keys from: ${known.join(", ")}`);
+    if (flags.some((flag) => flag !== "--explore" && flag !== "--headless"))
+      throw new Error("Unsupported option for dictation exploration.");
+  }
   return {
     targets: requested.length ? requested : known,
     unknownTargets: unknown,
+    exploratory,
     headed: !flags.includes("--headless"),
   };
 }

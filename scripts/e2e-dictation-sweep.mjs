@@ -11,7 +11,7 @@
  * Activation is the floating `.saypi-dictation-button` injected per focused field,
  * NOT #saypi-callButton (that's the chat-host mechanism e2e-host-sweep.mjs drives).
  *
- *   node scripts/e2e-dictation-sweep.mjs [target ...] [--headless]
+ *   node scripts/e2e-dictation-sweep.mjs [target ...] [--explore] [--headless]
  *   npm run e2e-dictation-sweep            # all v1 targets, headed
  *
  * Real Chrome over CDP on the SEEDED profile (extension profile-installed) — same
@@ -315,9 +315,9 @@ async function main() {
   const profileDir = resolveCdpProfileDir(process.env, homedir());
   if (!existsSync(profileDir)) { log(`no seeded profile at ${profileDir} — run: npm run layer4cdp:seed first`); process.exit(1); }
 
-  // Spend cap + ledger (#533): one sweep = one ledgered run (real STT spend on each
-  // field's turn). Refuses (exit 2) when over cap unless SAYPI_L4_CAP_OVERRIDE=1.
+  // One entry per invocation, including on-demand explorations (#768).
   enforceSpendCap({
+    exploratory: opts.exploratory,
     harness: "e2e-dictation-sweep",
     target: opts.targets.join(","),
     purpose: process.env.SAYPI_L4_PURPOSE ?? "dictation sweep (defect hunt)",

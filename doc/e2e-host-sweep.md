@@ -65,6 +65,10 @@ input-path-only check; the warning just flags the gap.)
 
 ## Run it
 
+For [requested exploratory testing](layer4-cdp-real-host-loop.md#costs--caps-533),
+add `--explore` and set `SAYPI_L4_PURPOSE` to describe the check. These runs
+are logged and uncapped. Ordinary checks retain both limits.
+
 ```bash
 npm run e2e:build                 # 1. build current HEAD into .output/chrome-mv3-dev
 npm run layer4cdp:diagnose        # 2. confirm VERDICT: usable (re-seed if blocked)

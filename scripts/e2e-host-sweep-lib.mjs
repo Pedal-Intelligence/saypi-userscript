@@ -17,6 +17,7 @@ export const DEFAULT_OBSERVE_MS = 28_000;
  *   [host ...]            one or more host keys (default: all three)
  *   --observe=<ms>        how long to watch the conversation after the transcript lands
  *   --no-turn             decoration-only (don't drive a voice turn)
+ *   --explore             requested on-demand exploration (logged and uncapped)
  *   --headless            opt-in headless (Cloudflare-walled on real hosts; for re-testing only)
  *   --no-select-voice     skip auto-selecting a SayPi voice (test the voice-off path instead)
  *   --claude-model=<m>    claude.ai model to select before the turn: haiku (default, fastest —
@@ -37,11 +38,23 @@ export function parseSweepArgs(argv = []) {
   const modelFlag = flags.find((f) => f.startsWith("--claude-model="));
   const requestedModel = modelFlag ? modelFlag.split("=")[1]?.trim().toLowerCase() : DEFAULT_CLAUDE_MODEL;
   const claudeModel = CLAUDE_MODELS.includes(requestedModel) ? requestedModel : DEFAULT_CLAUDE_MODEL;
+  const exploratory = flags.includes("--explore");
+  if (exploratory) {
+    // A typo must never expand a requested investigation to every host or
+    // silently change a decoration-only check into a real message.
+    if (unknown.length) throw new Error(`Exploration requires host keys from: ${known.join(", ")}`);
+    const supported = new Set(["--explore", "--no-turn", "--headless", "--no-select-voice"]);
+    if (observeFlag && /^--observe=\d+$/.test(observeFlag) && Number.isSafeInteger(observeMs)) supported.add(observeFlag);
+    if (modelFlag && CLAUDE_MODELS.some((model) => modelFlag.toLowerCase() === "--claude-model=" + model))
+      supported.add(modelFlag);
+    if (flags.some((flag) => !supported.has(flag))) throw new Error("Unsupported option for host exploration.");
+  }
   return {
     hosts: requested.length ? requested : known,
     unknownHosts: unknown,
     observeMs,
     noTurn: flags.includes("--no-turn"),
+    exploratory,
     headed: !flags.includes("--headless"),
     // Default ON: auto-select a SayPi voice (on hosts that support one) before the
     // turn so the sweep actually exercises SayPi's TTS engine. --no-select-voice

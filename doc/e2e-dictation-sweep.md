@@ -74,6 +74,10 @@ login-free path).
 
 ## Run it
 
+For [requested exploratory testing](layer4-cdp-real-host-loop.md#costs--caps-533),
+add `--explore` and set `SAYPI_L4_PURPOSE` to describe the check. These runs
+are logged and uncapped. Ordinary checks retain both limits.
+
 ```bash
 npm run e2e:build              # 1. build current HEAD into .output/chrome-mv3-dev
 npm run e2e-dictation-sweep    # 2. sweep all v1 targets (headed)

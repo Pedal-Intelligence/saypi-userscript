@@ -236,9 +236,9 @@ async function verify(opts) {
     log(`no seeded profile at ${profileDir} — run: npm run layer4cdp:seed first`);
     process.exit(1);
   }
-  // Spend cap + ledger (#533): a verify run spends real founder resources. Refuses
-  // (exit 2) when over cap unless SAYPI_L4_CAP_OVERRIDE=1 (founder-authorized only).
+  // One entry per invocation, including on-demand explorations (#768).
   enforceSpendCap({
+    exploratory: opts.exploratory,
     harness: "layer4cdp:verify",
     target: opts.url,
     purpose: process.env.SAYPI_L4_PURPOSE ?? (opts.noTurn ? "verify --no-turn" : "verify (synthetic turn)"),
@@ -340,7 +340,7 @@ async function main() {
     case "verify": return verify(opts);
     case "self-test": return selfTest();
     default:
-      log("usage: node scripts/layer4cdp.mjs <seed|diagnose|verify [url] [--headed] [--no-turn]|self-test>");
+      log("usage: node scripts/layer4cdp.mjs <seed|diagnose|verify [url] [--headed] [--no-turn] [--explore]|self-test>");
       process.exit(1);
   }
 }
