@@ -220,16 +220,24 @@ function fitWordReplacement(before: string, selected: string, after: string, spo
   if (
     !spoken.endsWith(".") || !after ||
     (before && !/\s$/u.test(before)) ||
-    !/^\p{L}[\p{L}\p{M}]*$/u.test(selected) ||
-    !/^\p{L}[\p{L}\p{M}]*\.$/u.test(spoken)
+    !/^\p{L}[\p{L}\p{M}]*$/u.test(selected)
   ) return spoken;
 
-  const duplicateStop = /^\.(?![\p{L}\p{N}])/u.test(after);
-  const continuesSentence = /^(?:[,;:!?…]|[ \t]+\p{Ll})/u.test(after);
-  if (duplicateStop || (continuesSentence && /^\p{L}[\p{Ll}\p{M}]{3,}\.$/u.test(spoken))) {
-    return spoken.slice(0, -1);
+  // A single existing stop also completes an abbreviation like "U.S.".
+  if (/^\.(?![\p{L}\p{N}])/u.test(after)) {
+    return /^(?:\p{L}[\p{L}\p{M}]*\.|(?:\p{L}\.){2,})$/u.test(spoken)
+      ? spoken.slice(0, -1)
+      : spoken;
   }
-  return spoken;
+
+  // Without an existing stop we need stronger evidence. Leave short words,
+  // dotted initials, acronyms and common longer abbreviations intact.
+  if (!/^(?:[,;:!?…]|[ \t]+\p{Ll})/u.test(after)) return spoken;
+  if (!/^\p{L}[\p{Ll}\p{M}]{3,}\.$/u.test(spoken)) return spoken;
+  if (/^(?:approx|appt|asst|blvd|capt|corp|dept|excl|incl|misc|prof|sept|thurs|univ)\.$/iu.test(spoken)) {
+    return spoken;
+  }
+  return spoken.slice(0, -1);
 }
 
 /**
