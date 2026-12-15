@@ -124,6 +124,11 @@ The first answer appeared while the URL moved from the home page to `/uc/…`.
 The completed text was visible but the extension still showed “ChatGPT is
 thinking…” until its recovery timer fired.
 
+The initial guest answer had a temporary `pending-` ID. The site reused
+the list item, switched its ID and replaced its markdown. Wait for the
+real answer before attaching. Remember placeholders already on screen at
+call start so a previous answer stays silent when the caller restarts.
+
 Only the assistant row’s markdown contains the answer. Its heading, sources
 menu and sponsored area are siblings and should stay silent. A row’s
 `data-message-complete` flag ends the turn once it contains text. The tested

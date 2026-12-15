@@ -21,6 +21,8 @@ import EventBus from "../../events/EventBus";
  * snapshot would treat a re-rendered existing message as new and re-read it).
  */
 let presentAtCallStart: Set<string> | null = null;
+// A pending guest row can outlive a call and get its final ID after restart.
+let pendingAtCallStart = new WeakSet<Element>();
 // The thread the call was placed in, or null if it began on a new chat / project
 // page (where the conversation only gets its `/c/<id>` once the first reply arrives).
 let callStartThreadId: string | null = null;
@@ -32,7 +34,11 @@ const capturedTurns = new Set<string>();
 let currentCall: AbortController | undefined;
 
 export function readAloudTurnId(element: Element): string | undefined {
-  if (element.matches(guestAnswer)) return element.id.trim() || undefined;
+  if (element.matches(guestAnswer)) {
+    const id = element.id.trim();
+    if (pendingAtCallStart.has(element)) presentAtCallStart?.add(id);
+    return id || undefined;
+  }
   return element.getAttribute("data-turn-id")?.trim() ||
     element.closest("[data-turn-key]")?.getAttribute("data-turn-key")?.trim() || undefined;
 }
@@ -52,6 +58,8 @@ export function trackSpeechTurn(element: Element) {
     // React can keep a connected row while changing its owner. Reject the
     // old stream before it can record the new turn as already captured.
     isCurrent() {
+      // A new conversation can acquire its URL after the first token.
+      if (call === currentCall) callStartThreadId ??= threadIdFromPath(window.location.pathname);
       if (call !== currentCall || readAloudTurnId(element) !== id || !isMessageNewSinceCallStart(id)) {
         cancel();
       }
@@ -104,9 +112,11 @@ export function captureMessagesPresentAtCallStart(
   pathname: string = window.location.pathname
 ): void {
   const ids = new Set<string>();
+  pendingAtCallStart = new WeakSet();
   root.querySelectorAll(`[data-turn-id], [data-turn-key], ${guestAnswer}`).forEach((el) => {
     const id = readAloudTurnId(el);
     if (id) ids.add(id);
+    if (id?.startsWith("pending-") && el.matches(guestAnswer)) pendingAtCallStart.add(el);
   });
   currentCall?.abort();
   currentCall = new AbortController();
@@ -123,6 +133,7 @@ export function clearMessagesPresentAtCallStart(): void {
   capturedTurns.clear();
   readThisCall.clear();
   presentAtCallStart = null;
+  pendingAtCallStart = new WeakSet();
   callStartThreadId = null;
 }
 

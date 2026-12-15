@@ -11,7 +11,7 @@ import { answerBody, guestAnswer, getAssistantContentSelector, turnSelector } fr
 // ChatGPT is writing, or the action slot can exist before a single word.
 function hasCompletedAnswer(row: Element): boolean {
   const complete = row.matches(guestAnswer)
-    ? row.hasAttribute("data-message-complete")
+    ? row.getAttribute("data-message-complete") === ""
     : row.getAttribute("data-talvt-turn-state") === "complete";
   return complete && !!row.querySelector(answerBody(row))?.textContent?.trim();
 }

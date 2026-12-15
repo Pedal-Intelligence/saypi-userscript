@@ -14,8 +14,10 @@ const sharedBody = '[data-turn-response="answer"] [data-chatgpt-assistant-respon
 
 export const conversationSelector = `[data-thread-find-target="conversation"], ${guestTranscript}`;
 export const turnSelector = `:is([data-talvt-turn-state], ${guestAnswer})`;
+// ChatGPT reuses its pending list item, but swaps both its ID and markdown.
+// Opening the stream against the placeholder would lose the actual reply.
 export const answerSelector =
-  `[data-talvt-turn-state]:has(${sharedBody}), ${guestAnswer}:has(${guestBody})`;
+  `[data-talvt-turn-state]:has(${sharedBody}), ${guestAnswer}[data-assistant-content-started]:not([id^="pending-"]):has(${guestBody})`;
 
 // Both layouts put controls and other non-answer text inside the row.
 export function answerBody(row: Element): string {

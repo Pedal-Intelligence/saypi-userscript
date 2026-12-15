@@ -765,6 +765,7 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
       const row = document.createElement("li");
       row.id = id;
       row.setAttribute("data-message-role", "assistant");
+      row.setAttribute("data-assistant-content-started", "");
       row.innerHTML = `<h4>ChatGPT said</h4><div><div data-assistant-markdown-root data-assistant-markdown>${text}</div></div>
         <div data-assistant-message-actions><button aria-haspopup="menu" aria-label="More actions">Sources</button></div>
         <section data-conversation-ads-supplement>Nearby events.</section>`;
@@ -819,6 +820,78 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
       await settle();
       expect(spokenText.join("")).toBe("Take a jacket.");
       expect(uncaught).toEqual([]);
+    });
+
+    it("waits for the host to replace its pending guest identity and markdown", async () => {
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      const row = answer("pending-abc", "");
+      row.removeAttribute("data-assistant-content-started");
+      feed.append(row);
+      await settle();
+      expect(createSpeechStreamOrPlaceholder).not.toHaveBeenCalled();
+      window.history.replaceState(null, "", "/uc/new");
+      row.id = "published";
+      row.className = "";
+      row.setAttribute("data-assistant-content-started", "");
+      row.querySelector("[data-assistant-markdown-root]")!.outerHTML =
+        "<div data-assistant-markdown-root data-assistant-markdown>First answer.</div>";
+      await settle();
+      expect(writingEvents).toBe(1);
+      row.setAttribute("data-message-complete", "");
+      await settle();
+      expect(spokenText.join("")).toBe("First answer.");
+      expect(createSpeechStreamOrPlaceholder).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps a guest thread eligible for decoration as its URL changes", () => {
+      const gpt = new ChatGPTChatbot();
+      expect(gpt.isChatablePath("/uc/new-id", "chatgpt.com")).toBe(true);
+      expect(gpt.isChatablePath("/account/uc/new-id", "chatgpt.com")).toBe(false);
+    });
+
+    it("does not speak a pending answer that belongs to a previous call, even on remount", async () => {
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      const pending = answer("pending-abc", "");
+      pending.removeAttribute("data-assistant-content-started");
+      feed.append(pending);
+      clearMessagesPresentAtCallStart();
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      pending.id = "published";
+      pending.setAttribute("data-assistant-content-started", "");
+      pending.querySelector("[data-assistant-markdown-root]")!.textContent = "Earlier answer.";
+      pending.setAttribute("data-message-complete", "");
+      await settle();
+      const replacement = answer("published", "Earlier answer.");
+      replacement.setAttribute("data-message-complete", "");
+      pending.replaceWith(replacement);
+      await settle();
+      expect(createSpeechStreamOrPlaceholder).not.toHaveBeenCalled();
+      expect(spokenText).toEqual([]);
+      expect(writingEvents).toBe(0);
+    });
+
+    it.each(["/uc/first", "/uc/second"])("binds a new guest conversation during streaming before completion on %s", async route => {
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      const row = answer("live", "One");
+      feed.append(row);
+      await settle();
+      expect(writingEvents).toBe(1);
+      window.history.replaceState(null, "", "/uc/first");
+      row.querySelector("[data-assistant-markdown-root]")!.textContent = "One more.";
+      await settle();
+      window.history.replaceState(null, "", route);
+      row.setAttribute("data-message-complete", "");
+      await settle();
+      expect(spokenText.join("")).toBe(route === "/uc/first" ? "One more." : "");
     });
 
     it("drops a pending guest answer when the user changes chats", async () => {

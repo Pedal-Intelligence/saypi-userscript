@@ -70,3 +70,54 @@ test("the signed-out ChatGPT composer preserves native controls and sends the vo
   await expect(call).toHaveAttribute("data-call-state", "inactive");
   await expect(page.locator("output")).toHaveText(DEFAULT_TRANSCRIPT);
 });
+
+test("a guest reply returns the call to listening without a timeout (#793)", async ({
+  context, serviceWorker,
+}) => {
+  await serviceWorker.evaluate(() => chrome.storage.local.set({ autoSubmit: true }));
+  const page = await context.newPage();
+  await page.route("https://chatgpt.com/uc/first", route => route.fulfill({
+    contentType: "text/html; charset=utf-8",
+    body: `<!doctype html>
+      <main>
+        <section data-web-mobile-conversation><ol data-conversation-transcript></ol></section>
+        ${composer}
+      </main>
+      <script>
+        const form = document.querySelector("form");
+        const submit = document.querySelector("[data-composer-submit]");
+        form.oninput = () => {
+          submit.hidden = false;
+          submit.removeAttribute("aria-disabled");
+        };
+        form.onsubmit = event => {
+          event.preventDefault();
+          form.reset();
+          const reply = document.createElement("li");
+          reply.id = "pending-a";
+          reply.setAttribute("data-message-role", "assistant");
+          reply.innerHTML = "<div data-assistant-markdown data-assistant-markdown-root></div>";
+          document.querySelector("ol").append(reply);
+        };
+      </script>`,
+  }));
+  await page.goto("https://chatgpt.com/uc/first");
+  const field = page.locator("#mobile-composer-prompt");
+  const call = page.locator("#saypi-callButton");
+  await expect(call).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("saypi:dev-feed-speech")));
+  await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
+  await call.click();
+  const reply = page.locator("#pending-a");
+  await expect(reply).toBeAttached({ timeout: 30_000 });
+  await expect(field).toHaveAttribute("placeholder", /thinking/i);
+  await reply.evaluate(el => {
+    el.id = "answer";
+    el.setAttribute("data-assistant-content-started", "");
+    el.innerHTML = "<div data-assistant-markdown data-assistant-markdown-root>Howth.</div>";
+    el.setAttribute("data-message-complete", "");
+  });
+  await expect(field).toHaveAttribute("placeholder", /listening/i, { timeout: 4000 });
+  await call.click();
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+});
