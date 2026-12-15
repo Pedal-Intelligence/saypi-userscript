@@ -55,3 +55,18 @@ When ChatGPT's UI changes significantly:
 3. Update the validity date in this README
 4. Test and update related selector logic in the codebase
 5. Consider archiving old versions with date suffixes if breaking changes occur
+
+## Sending a voice turn
+
+In Temporary Chat on 15 December 2026 the editor lived in a form marked
+`data-chatgpt-composer` and `data-thread-find-composer`. Its trailing controls
+showed Start Voice on the empty home screen, Send after typing, Stop during
+generation and a disabled Send when the first reply finished. The buttons had
+accessible names and no test IDs. The older unified composer fixtures above
+remain useful for the previous layout.
+
+Check the action again when the transcript is ready. A previously marked
+button may now do something else. If there is no single available Send
+action in that editor, leave the words in the field for manual review.
+`test/chatbots/ChatGPTSubmit.spec.ts` covers both layouts, including a
+second form with its own Send feedback button.
