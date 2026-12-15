@@ -832,11 +832,15 @@ function setTextInTarget(
   // the last text we wrote, or the original draft before our first write.
   const id = context.targetKey(target);
   const plain = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ||
-    (caretRange && !caretRange.replaceRun);
+    (!caretRange?.replaceRun && textInsertionManager.getStrategyForTarget(target) instanceof ContentEditableStrategy);
   if (plain) {
     const expected = context.lastWrittenByTarget[id] ?? context.initialTextByTarget[id];
     if (expected !== undefined && readInitialDraft(target) !== expected) return false;
   }
+  // Single-line inputs strip newlines and plain editors can normalize
+  // adjacent breaks. Read back the write before host input listeners run.
+  const rememberWrite = () => { context.lastWrittenByTarget[id] = readInitialDraft(target); };
+
   // Never flatten a protected child through the generic replace-all path.
   // Managed editors such as Slate handle their own non-editable placeholders.
   const protectedChild = !caretRange?.replaceRun && target.querySelector(lockedWidgetSelector);
@@ -856,7 +860,7 @@ function setTextInTarget(
   try {
     if (caretRange?.replaceRun) {
       if (!caretRange.replaceRun(text)) return false;
-    } else if (!textInsertionManager.insertText(target, text, true, caretOffset)) {
+    } else if (!textInsertionManager.insertText(target, text, true, caretOffset, rememberWrite)) {
       if (protectedChild) return false;
       // Last resort for editors with no strategy.
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
@@ -867,8 +871,8 @@ function setTextInTarget(
       } else {
         target.textContent = text;
       }
+      if (plain) rememberWrite();
     }
-    if (plain) context.lastWrittenByTarget[id] = text;
     EventBus.emit("dictation:contentUpdated", { targetElement: target, content: text, source: "dictation" });
     return true;
   } finally {

@@ -254,14 +254,15 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
-  it('keeps new content in a plain editor after switching back (#795)', () => {
+  it.each([true, false])('keeps new content in a plain editor after switching back (selection=%s, #795)', (selected) => {
     const field = document.createElement('div');
     field.setAttribute('contenteditable', 'true');
     field.textContent = 'Visit Paris on Friday.';
     document.body.append(field);
     try {
       const node = field.firstChild!;
-      window.getSelection()!.setBaseAndExtent(node, 6, node, 11);
+      window.getSelection()!.removeAllRanges();
+      if (selected) window.getSelection()!.setBaseAndExtent(node, 6, node, 11);
       startOn(field);
       service.state.context.transcriptionTargets[1] = field;
       service.send('saypi:switchTarget', { targetElement: document.createElement('input') });
@@ -272,6 +273,31 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     } finally {
       field.remove();
     }
+  });
+
+  it.each(['input', 'div'] as const)('accepts a second phrase when a %s normalizes line breaks (#795)', (tag) => {
+    const field = document.createElement(tag);
+    if (tag === 'div') field.setAttribute('contenteditable', 'true');
+    document.body.append(field);
+    try {
+      if (tag === 'div') window.getSelection()!.collapse(field, 0);
+      startOn(field);
+      transcribe(field, 'Heading\n\nBody', 1);
+      transcribe(field, 'Next', 2);
+      if (field instanceof HTMLInputElement) expect(field.value).toBe('HeadingBody Next');
+      else expect(field.innerHTML).toBe('Heading<br><br>Body Next');
+    } finally {
+      field.remove();
+    }
+  });
+
+  it('does not adopt a site edit inside its input event as a dictated value (#795)', () => {
+    const field = document.createElement('input');
+    field.addEventListener('input', () => { field.value = 'Updated by the site'; }, { once: true });
+    startOn(field);
+    transcribe(field, 'Heading', 1);
+    transcribe(field, 'Next', 2);
+    expect(field.value).toBe('Updated by the site');
   });
 
   it('leaves the first selection anchored on a round trip while its transcription is pending (#795)', () => {
