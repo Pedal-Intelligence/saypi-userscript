@@ -123,7 +123,7 @@ interface PendingTurnOutcome {
 }
 
 interface ConversationContext {
-  chatGPTOrigin?: { editor: HTMLElement | null; path: string; firstSequence: number };
+  speechOrigin?: { editor: HTMLElement | null; path: string; firstSequence: number };
   voiceDraft?: { editor: HTMLElement; text: string };
   transcriptions: Record<number, string>;
   isTranscribing: boolean; // duplicate of state.matches("listening.converting.transcribing")
@@ -180,28 +180,49 @@ function shouldAlwaysRespond(): boolean {
 }
 
 let chatbot: Chatbot;
+
+function guardsSpeechDestination(host: string | undefined) {
+  return host === "pi" || host === "claude" || host === "chatgpt";
+}
+
+function speechDestination(host: string) {
+  return host === "chatgpt" ? chatGPTRoute() : window.location.pathname;
+}
+
+function changedSpeechDestination(
+  origin: ConversationContext["speechOrigin"],
+  editor = document.getElementById("saypi-prompt"),
+): boolean {
+  return !!origin && (origin.editor !== editor || origin.path !== speechDestination(chatbot.getID()));
+}
+
+function hasDraftContent(editor: HTMLElement | null): boolean {
+  if (!editor) return false;
+  if (editor instanceof HTMLTextAreaElement || editor instanceof HTMLInputElement) {
+    return editor.value.trim().length > 0;
+  }
+  // An empty ProseMirror paragraph contains a layout <br>. A mention or
+  // image can have no text at all and still be part of the user's draft.
+  return !!editor.textContent?.trim() || !!editor.querySelector('img, [contenteditable="false"]');
+}
+
 // Before the first write a typed draft belongs to the user. With manual
 // sending, successive phrases can replace only our own unchanged text (#760).
 function hasUserDraft(context?: ConversationContext): boolean {
   const previous = context?.voiceDraft;
   const host = chatbot?.getID?.();
-  if (host !== "pi" && host !== "claude" && host !== "chatgpt") return false;
+  if (!guardsSpeechDestination(host)) return false;
   const editor = document.getElementById("saypi-prompt");
+  if (!editor || changedSpeechDestination(context?.speechOrigin, editor)) return true;
   if (previous && previous.editor !== editor) return true;
   if (host === "chatgpt") {
-    const origin = context?.chatGPTOrigin;
-    if (!editor || (origin && (origin.editor !== editor || origin.path !== chatGPTRoute()))) return true;
     const text = readChatGPTDraft(editor);
     return text === null || (previous ? previous.text !== text : text.trim().length > 0);
   }
-  if (!editor) return false;
+  if (editor.matches(':disabled, [readonly], [contenteditable="false"]')) return true;
+  if (!previous) return hasDraftContent(editor);
   if (editor instanceof HTMLTextAreaElement || editor instanceof HTMLInputElement) {
-    return previous ? editor.value !== previous.text : editor.value.trim().length > 0;
-  }
-  if (!previous) {
-    // An empty ProseMirror paragraph contains a layout <br>. A mention or
-    // image can have no text at all and still be part of the user's draft.
-    return !!editor.textContent?.trim() || !!editor.querySelector('img, [contenteditable="false"]');
+    return editor.value !== previous.text;
   }
 
   // ProseMirror wraps a plain voice draft in one paragraph. Preserve any
@@ -506,19 +527,18 @@ const machine = setup({
         prompt.setMessage(context.defaultPlaceholderText);
       }
     },
-    // ChatGPT can reuse an empty composer across conversations. Capture
+    // A host can reuse an empty composer across conversations. Capture
     // both identities when speech begins, before the first STT response.
     rememberSpeechOrigin: assign(({ context }) => {
-      if (chatbot?.getID?.() !== "chatgpt" || context.isTranscribing || Object.keys(context.transcriptions).length) {
+      const host = chatbot?.getID?.();
+      if (!guardsSpeechDestination(host) || context.isTranscribing || Object.keys(context.transcriptions).length) {
         return {};
       }
       const editor = document.getElementById("saypi-prompt");
-      const path = chatGPTRoute();
       // An empty result can leave an earlier phrase in flight. Preserve
       // its sequence boundary while the destination is unchanged.
-      const prior = context.chatGPTOrigin;
-      if (prior && prior.editor === editor && prior.path === path) return {};
-      return { chatGPTOrigin: { editor, path, firstSequence: getCurrentSequenceNumber() + 1 } };
+      if (context.speechOrigin && !changedSpeechDestination(context.speechOrigin, editor)) return {};
+      return { speechOrigin: { editor, path: speechDestination(host), firstSequence: getCurrentSequenceNumber() + 1 } };
     }),
     draftPrompt: assign(({ context }) => {
       const text = mergeService.mergeTranscriptsLocal(context.transcriptions).trim();
@@ -690,7 +710,7 @@ const machine = setup({
       clearPendingTranscriptions();
     },
     clearTranscriptsAction: assign({
-      chatGPTOrigin: () => undefined,
+      speechOrigin: () => undefined,
       voiceDraft: () => undefined,
       transcriptions: () => ({}),
       // Clear the old deadline on exit. A real interruption records its
@@ -787,11 +807,11 @@ const machine = setup({
     // Match the locally allocated sequence, which survives retries, before
     // either parallel region can act on a previous call's result.
     belongsToTurn: ({ context, event }) => {
-      if (chatbot?.getID?.() !== "chatgpt") return true;
-      if (!context.chatGPTOrigin) return false;
+      if (!guardsSpeechDestination(chatbot?.getID?.())) return true;
+      if (!context.speechOrigin) return false;
       const sequence = "requestSequence" in event ? event.requestSequence
         : event.type === "saypi:transcribed" ? event.sequenceNumber : undefined;
-      return sequence !== undefined && sequence >= context.chatGPTOrigin.firstSequence;
+      return sequence !== undefined && sequence >= context.speechOrigin.firstSequence;
     },
     hasAudio: ({ event }) => {
       if (event.type === "saypi:userStoppedSpeaking") {
@@ -1097,9 +1117,16 @@ const machine = setup({
                   "saypi:userFinishedSpeaking": {
                     target: "#conversation.inactive",
                   },
-                  "saypi:userSpeaking": {
-                    target: "userSpeaking",
-                  },
+                  "saypi:userSpeaking": [
+                    // While an upload is in flight, a second phrase must never
+                    // join it from another chat, even if we return before STT.
+                    {
+                      guard: ({ context }) => context.isTranscribing && changedSpeechDestination(context.speechOrigin),
+                      target: "#conversation.inactive",
+                      actions: endListening,
+                    },
+                    { target: "userSpeaking" },
+                  ],
                 },
               },
               userSpeaking: {
@@ -1185,8 +1212,7 @@ const machine = setup({
                       ...endListening,
                       () => {
                         // A destination change can leave us in an empty chat.
-                        if (chatbot?.getID?.() === "chatgpt" &&
-                          !document.getElementById("saypi-prompt")?.textContent?.trim()) return;
+                        if (!hasDraftContent(document.getElementById("saypi-prompt"))) return;
                         textualNotifications.showNotification(getMessage("callDraftPreserved"));
                       },
                     ],
@@ -1834,7 +1860,7 @@ const machine = setup({
 );
 
 function hasPendingVoiceUpload(context: ConversationContext): boolean {
-  return isTranscriptionPending(context.chatGPTOrigin?.firstSequence);
+  return isTranscriptionPending(context.speechOrigin?.firstSequence);
 }
 
 function provisionallyReadyToSubmit(context: ConversationContext): boolean {
