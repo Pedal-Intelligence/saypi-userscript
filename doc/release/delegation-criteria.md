@@ -30,7 +30,9 @@ For an approved release they may prepare the version PR, build and verify the
 production packages, and submit to the authorized stores. A build-only request
 stops after verification. Tagging and finalization require separate close-out
 approval. The same upload authority applies to explicitly approved incident
-releases. The founder handles unpublishing and the current finalize command.
+releases. The 2026-12-15 grant also covers [replacing an older pending submission](README.md#replacing-a-pending-submission)
+on any store with a verified, approved release that supersedes it on the same listing.
+The founder handles unpublishing and the current finalize command.
 The local grant leaves the evidence required for unattended releases and new CI
 infrastructure unchanged.
 

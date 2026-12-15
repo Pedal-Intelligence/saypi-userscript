@@ -6,8 +6,9 @@
  * release-lib.mjs (unit-tested without secrets); this file does the fetch/spawn + polling.
  *
  * Credentials come from env vars the FOUNDER provides (see doc/release/publishing-credentials.md);
- * this code never reads .env.production or hardcodes secrets. Real submission is irreversible and
- * founder-gated — `release.mjs submit` requires --yes; `--dry-run` only auth-checks (no publish).
+ * this code never reads .env.production or hardcodes secrets. Real submissions require
+ * founder approval and --yes. A pending review may be cancellable before automatic publication.
+ * See the replacement procedure in doc/release/README.md. --dry-run never publishes.
  *
  * API specs verified 2026-06: CWS V2, Edge v1.1, AMO via `web-ext sign` (v8).
  */

@@ -1,3 +1,4 @@
+import releaseStores from "../../doc/release/stores.json";
 import { describe, it, expect } from "vitest";
 import {
   parseCommitLine,
@@ -286,6 +287,21 @@ describe("renderPacket", () => {
     },
   };
 
+  it("distinguishes a cancellable Edge review from automatic publication in the real store checklist", () => {
+    const md = renderPacket({
+      version: "1.17.2",
+      dateISO: "2026-12-15",
+      baseline: "1.17.1",
+      stores: releaseStores,
+      releaseNotes: "Dictation waits for a complete click.",
+      digest: "# digest",
+    });
+    expect(md).not.toContain("commit point");
+    expect(md).toContain("auto-publishes on approval");
+    expect(md).toContain("Cancel submission");
+    expect(md).toContain("Edge publishes automatically on approval");
+  });
+
   it("renders a per-store section with upload file, release-notes handling, and a checklist", () => {
     const md = renderPacket({
       version: "1.11.0",
@@ -300,6 +316,10 @@ describe("renderPacket", () => {
     expect(md).toContain("explicit founder approval for this version and the intended stores");
     expect(md).toContain("A build request alone stops at verification");
     expect(md).toContain("Agents can upload routine and incident releases");
+    expect(md).toContain("withdraw an older pending submission for the same listing");
+    expect(md).toContain("verified, approved replacement supersedes it");
+    expect(md).toContain("Confirm withdrawal before submitting");
+    expect(md).toContain("Never unpublish the live version");
     expect(md).toContain("Unpublishing stays with the founder");
     expect(md).toContain("Tagging and finalization require separate approval");
     expect(md).not.toContain("Incident submissions and unpublishing remain with the founder");
