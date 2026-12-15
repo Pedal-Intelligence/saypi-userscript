@@ -1002,6 +1002,35 @@ describe('ConversationMachine characterization', () => {
       expect(spyPrompt.setDraft.mock.calls).toEqual([['hi'], ['wait']]);
     });
 
+    it.each(['route', 'editor'])('stops if more speech starts in a different %s during an upload', (change) => {
+      driveToTranscribing(service);
+      const originalEditor = document.getElementById('saypi-prompt')!;
+      if (change === 'route') window.history.replaceState(null, '', '/other');
+      else document.body.innerHTML = emptyEditor;
+      phrase();
+
+      // Both callbacks could arrive after the original chat is visible again.
+      window.history.replaceState(null, '', '/');
+      document.body.replaceChildren(originalEditor);
+      service.send({ type: 'saypi:transcribed', text: 'first', sequenceNumber: 1, requestSequence: 1 });
+      service.send({ type: 'saypi:transcribed', text: 'private second', sequenceNumber: 2, requestSequence: 2 });
+      vi.advanceTimersByTime(11000);
+      expect(spyPrompt.setDraft).not.toHaveBeenCalled();
+      expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+      expect(uploadAudioWithRetry).toHaveBeenCalledOnce();
+      expect(service.state.matches('inactive')).toBe(true);
+      expect(releaseWakeLock).toHaveBeenCalled();
+    });
+
+    it('still combines two phrases from the same chat when the second arrives first', () => {
+      driveToTranscribing(service);
+      phrase();
+      service.send({ type: 'saypi:transcribed', text: 'second', sequenceNumber: 2, requestSequence: 2 });
+      service.send({ type: 'saypi:transcribed', text: 'first', sequenceNumber: 1, requestSequence: 1 });
+      vi.advanceTimersByTime(11000);
+      expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(['first second']);
+    });
+
     it('sends on time when an old retry is still in flight', () => {
       driveToTranscribing(service);
       service.send('saypi:hangup');

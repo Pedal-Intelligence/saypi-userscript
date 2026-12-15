@@ -189,6 +189,13 @@ function speechDestination(host: string) {
   return host === "chatgpt" ? chatGPTRoute() : window.location.pathname;
 }
 
+function changedSpeechDestination(
+  origin: ConversationContext["speechOrigin"],
+  editor = document.getElementById("saypi-prompt"),
+): boolean {
+  return !!origin && (origin.editor !== editor || origin.path !== speechDestination(chatbot.getID()));
+}
+
 function hasDraftContent(editor: HTMLElement | null): boolean {
   if (!editor) return false;
   if (editor instanceof HTMLTextAreaElement || editor instanceof HTMLInputElement) {
@@ -206,8 +213,7 @@ function hasUserDraft(context?: ConversationContext): boolean {
   const host = chatbot?.getID?.();
   if (!guardsSpeechDestination(host)) return false;
   const editor = document.getElementById("saypi-prompt");
-  const origin = context?.speechOrigin;
-  if (!editor || (origin && (origin.editor !== editor || origin.path !== speechDestination(host)))) return true;
+  if (!editor || changedSpeechDestination(context?.speechOrigin, editor)) return true;
   if (previous && previous.editor !== editor) return true;
   if (host === "chatgpt") {
     const text = readChatGPTDraft(editor);
@@ -529,12 +535,10 @@ const machine = setup({
         return {};
       }
       const editor = document.getElementById("saypi-prompt");
-      const path = speechDestination(host);
       // An empty result can leave an earlier phrase in flight. Preserve
       // its sequence boundary while the destination is unchanged.
-      const prior = context.speechOrigin;
-      if (prior && prior.editor === editor && prior.path === path) return {};
-      return { speechOrigin: { editor, path, firstSequence: getCurrentSequenceNumber() + 1 } };
+      if (context.speechOrigin && !changedSpeechDestination(context.speechOrigin, editor)) return {};
+      return { speechOrigin: { editor, path: speechDestination(host), firstSequence: getCurrentSequenceNumber() + 1 } };
     }),
     draftPrompt: assign(({ context }) => {
       const text = mergeService.mergeTranscriptsLocal(context.transcriptions).trim();
@@ -1113,9 +1117,16 @@ const machine = setup({
                   "saypi:userFinishedSpeaking": {
                     target: "#conversation.inactive",
                   },
-                  "saypi:userSpeaking": {
-                    target: "userSpeaking",
-                  },
+                  "saypi:userSpeaking": [
+                    // While an upload is in flight, a second phrase must never
+                    // join it from another chat, even if we return before STT.
+                    {
+                      guard: ({ context }) => context.isTranscribing && changedSpeechDestination(context.speechOrigin),
+                      target: "#conversation.inactive",
+                      actions: endListening,
+                    },
+                    { target: "userSpeaking" },
+                  ],
                 },
               },
               userSpeaking: {

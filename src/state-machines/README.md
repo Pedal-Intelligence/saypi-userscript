@@ -208,4 +208,6 @@ still arrive after another call starts. On Pi, Claude and ChatGPT, check
 the local request sequence before handling a result, including errors and
 empty replies. An earlier retry cannot delay sending in the new call.
 Keep the same lower bound across pauses in the same editor so a slow
-earlier phrase still contributes to the turn.
+earlier phrase still contributes to the turn. If more speech starts in a
+different chat while an upload is active, end the call immediately.
+Otherwise both phrases could reach the first chat if the user switches back.
