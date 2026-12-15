@@ -309,11 +309,10 @@ export async function uploadAudioWithRetry(
         retryCount++;
       } else {
         console.error("Unexpected error: ", error);
-        // Notify both conversation and dictation flows of the failure
-        // (the error is already logged above; the machine's transcribeFailed
-        // event carries no payload)
+        // The conversation actor can reject a delayed failure from an older turn.
         StateMachineService.conversationActor.send({
           type: "saypi:transcribeFailed",
+          requestSequence: usedSequenceNumber,
         });
         // Emit a specific failure event that UniversalDictationModule forwards to DictationMachine
         EventBus.emit("saypi:transcribeFailed");
@@ -328,6 +327,7 @@ export async function uploadAudioWithRetry(
   logger.error("Max retries reached. Giving up.");
   StateMachineService.conversationActor.send({
     type: "saypi:transcribeFailed",
+    requestSequence: usedSequenceNumber,
   });
   // Ensure DictationMachine leaves transcribing state on terminal failure
   EventBus.emit("saypi:transcribeFailed");
@@ -689,13 +689,20 @@ async function uploadAudio(
     }
 
     if (responseJson.text.length === 0) {
-      StateMachineService.conversationActor.send({ type: "saypi:transcribedEmpty" });
+      StateMachineService.conversationActor.send({
+        type: "saypi:transcribedEmpty",
+        requestSequence: resolvedSequenceNumber,
+      });
       EventBus.emit("saypi:transcribedEmpty");
       EventBus.emit("saypi:transcription:empty", {
         sequenceNumber: seq,
       });
     } else {
-      StateMachineService.conversationActor.send({ type: "saypi:transcribed", ...payload });
+      StateMachineService.conversationActor.send({
+        type: "saypi:transcribed",
+        ...payload,
+        requestSequence: resolvedSequenceNumber,
+      });
       EventBus.emit("saypi:transcription:completed", payload);
       // no need to emit transcription:received event here, it's handled by transcriptionReceived function
     }

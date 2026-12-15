@@ -12,6 +12,7 @@ import {
 import {
   uploadAudioWithRetry,
   isTranscriptionPending,
+  getCurrentSequenceNumber,
   clearPendingTranscriptions,
 } from "../TranscriptionModule";
 import { TranscriptMergeService } from "../TranscriptMergeService";
@@ -34,6 +35,7 @@ type ConversationTranscribedEvent = {
   type: "saypi:transcribed";
   text: string;
   sequenceNumber: number;
+  requestSequence?: number;
   pFinishedSpeaking?: number;
   tempo?: number;
   merged?: number[];
@@ -79,8 +81,8 @@ type ConversationEvent =
   | ConversationSpeechStoppedEvent
   | { type: "saypi:userFinishedSpeaking" }
   | ConversationTranscribedEvent
-  | { type: "saypi:transcribeFailed" }
-  | { type: "saypi:transcribedEmpty" }
+  | { type: "saypi:transcribeFailed"; requestSequence?: number }
+  | { type: "saypi:transcribedEmpty"; requestSequence?: number }
   | { type: "saypi:piThinking" }
   | { type: "saypi:piSpeaking" }
   | { type: "saypi:tts:tool-use:start" }
@@ -120,7 +122,7 @@ interface PendingTurnOutcome {
 }
 
 interface ConversationContext {
-  chatGPTOrigin?: { editor: HTMLElement | null; path: string };
+  chatGPTOrigin?: { editor: HTMLElement | null; path: string; firstSequence: number };
   voiceDraft?: { editor: HTMLElement; text: string };
   transcriptions: Record<number, string>;
   isTranscribing: boolean; // duplicate of state.matches("listening.converting.transcribing")
@@ -501,9 +503,13 @@ const machine = setup({
       if (chatbot?.getID?.() !== "chatgpt" || context.isTranscribing || Object.keys(context.transcriptions).length) {
         return {};
       }
-      return {
-        chatGPTOrigin: { editor: document.getElementById("saypi-prompt"), path: chatGPTRoute() },
-      };
+      const editor = document.getElementById("saypi-prompt");
+      const path = chatGPTRoute();
+      // An empty result can leave an earlier phrase in flight. Preserve
+      // its sequence boundary while the destination is unchanged.
+      const prior = context.chatGPTOrigin;
+      if (prior && prior.editor === editor && prior.path === path) return {};
+      return { chatGPTOrigin: { editor, path, firstSequence: getCurrentSequenceNumber() + 1 } };
     }),
     draftPrompt: assign(({ context }) => {
       const text = mergeService.mergeTranscriptsLocal(context.transcriptions).trim();
@@ -765,6 +771,16 @@ const machine = setup({
     },
   },
   guards: {
+    // Clearing pending uploads on hangup does not stop HTTP callbacks.
+    // Match the locally allocated sequence, which survives retries, before
+    // either parallel region can act on a previous call's result.
+    belongsToTurn: ({ context, event }) => {
+      if (chatbot?.getID?.() !== "chatgpt") return true;
+      if (!context.chatGPTOrigin) return false;
+      const sequence = "requestSequence" in event ? event.requestSequence
+        : event.type === "saypi:transcribed" ? event.sequenceNumber : undefined;
+      return sequence !== undefined && sequence >= context.chatGPTOrigin.firstSequence;
+    },
     hasAudio: ({ event }) => {
       if (event.type === "saypi:userStoppedSpeaking") {
         const e = event as ConversationSpeechStoppedEvent;
@@ -1180,6 +1196,7 @@ const machine = setup({
                 ],
                 on: {
                   "saypi:transcribed": {
+                    guard: "belongsToTurn",
                     target: "accumulating",
                     // v5: same-target transitions are internal by default. v4
                     // treated this as an external self-transition, re-running the
@@ -1242,14 +1259,15 @@ const machine = setup({
                 ],
                 on: {
                   "saypi:transcribed": {
+                    guard: "belongsToTurn",
                     target: "accumulating",
                     actions: {
                       type: "handleTranscriptionResponse",
                     },
                     description: "Successfully transcribed user audio to text.",
                   },
-                  "saypi:transcribeFailed": "accumulating",
-                  "saypi:transcribedEmpty": "accumulating",
+                  "saypi:transcribeFailed": { target: "accumulating", guard: "belongsToTurn" },
+                  "saypi:transcribedEmpty": { target: "accumulating", guard: "belongsToTurn" },
                 },
               },
             },
@@ -1262,10 +1280,12 @@ const machine = setup({
             // again. Cross-region targets would exit the recording region too.
             on: {
               "saypi:transcribeFailed": {
+                guard: "belongsToTurn",
                 target: ".errors.transcribeFailed",
                 actions: "recordTranscriptionFailure",
               },
               "saypi:transcribedEmpty": {
+                guard: "belongsToTurn",
                 target: ".errors.micError",
                 actions: "recordTranscriptionFailure",
               },

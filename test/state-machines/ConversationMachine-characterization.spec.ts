@@ -85,7 +85,7 @@ vi.mock('../../src/TranscriptionModule', () => ({
   uploadAudioWithRetry: (...args: unknown[]) => hoisted.uploadAudioWithRetry(...(args as [])),
   isTranscriptionPending: vi.fn(() => false),
   clearPendingTranscriptions: () => hoisted.clearPendingTranscriptions(),
-  getCurrentSequenceNumber: vi.fn(() => 1),
+  getCurrentSequenceNumber: () => hoisted.uploadAudioWithRetry.mock.calls.length,
 }));
 
 vi.mock('../../src/TranscriptMergeService', () => ({
@@ -785,6 +785,60 @@ describe('ConversationMachine characterization', () => {
         expect(hoisted.showNotification).not.toHaveBeenCalledWith('callDraftPreserved');
       }
     );
+
+    const phrase = () => {
+      service.send('saypi:userSpeaking');
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: audioBlob() });
+    };
+
+    it.each(['silent', 'speaking', 'drafted'])('drops results after hanging up and starting a %s call', (next) => {
+      driveToTranscribing(service);
+      service.send('saypi:hangup');
+      window.history.replaceState(null, '', '/c/other');
+      driveToRecording(service);
+      if (next !== 'silent') phrase();
+      if (next === 'drafted') service.send({ type: 'saypi:transcribed', text: 'second', sequenceNumber: 2 });
+
+      service.send({ type: 'saypi:transcribed', text: 'from old call', sequenceNumber: 1, requestSequence: 1 });
+      expect(service.state.context.transcriptions[1]).toBeUndefined();
+      if (next === 'speaking') service.send({ type: 'saypi:transcribed', text: 'second', sequenceNumber: 2 });
+      vi.advanceTimersByTime(11000);
+      expect(spyPrompt.setDraft.mock.calls).toEqual(next === 'silent' ? [] : [['second']]);
+      expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(next === 'silent' ? [] : ['second']);
+    });
+
+    it.each(['saypi:transcribedEmpty', 'saypi:transcribeFailed'])('ignores a prior call’s %s', (type) => {
+      driveToTranscribing(service);
+      service.send('saypi:hangup');
+      driveToTranscribing(service);
+      service.send({ type, requestSequence: 1 });
+      expect(service.state.matches({ listening: { converting: 'transcribing', errorStatus: 'normal' } })).toBe(true);
+    });
+
+    it('drops a delayed first phrase after an empty second result and a chat switch', () => {
+      driveToTranscribing(service);
+      phrase();
+      service.send({ type: 'saypi:transcribedEmpty', requestSequence: 2 });
+      window.history.replaceState(null, '', '/c/other');
+      phrase();
+      service.send({ type: 'saypi:transcribed', text: 'from old chat', sequenceNumber: 1 });
+      expect(service.state.context.transcriptions[1]).toBeUndefined();
+      service.send({ type: 'saypi:transcribed', text: 'new phrase', sequenceNumber: 3 });
+      vi.advanceTimersByTime(11000);
+      expect(spyPrompt.setDraft.mock.calls).toEqual([['new phrase']]);
+      expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(['new phrase']);
+    });
+
+    it('keeps an earlier phrase in the same chat after an empty second result', () => {
+      driveToTranscribing(service);
+      phrase();
+      service.send({ type: 'saypi:transcribedEmpty', requestSequence: 2 });
+      phrase();
+      service.send({ type: 'saypi:transcribed', text: 'earlier phrase', sequenceNumber: 1 });
+      service.send({ type: 'saypi:transcribed', text: 'new phrase', sequenceNumber: 3 });
+      vi.advanceTimersByTime(11000);
+      expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(['earlier phrase new phrase']);
+    });
 
     it('checks the route again after drafting and before sending', () => {
       driveToTranscribing(service);

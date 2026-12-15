@@ -194,3 +194,9 @@ sending, including after a pause or delayed preference lookup. A new
 turn can start on the conversation URL assigned after the first send.
 The ChatGPT prompt writes provisional text even with automatic sending
 enabled. Only the exact plain draft may be replaced as more words arrive.
+
+Hanging up clears the pending uploads list, but an HTTP response may
+still arrive after another call starts. ChatGPT checks the local request
+sequence before handling a result, including errors and empty replies.
+Keep the same lower bound across pauses in the same editor so a slow
+earlier phrase still contributes to the turn.

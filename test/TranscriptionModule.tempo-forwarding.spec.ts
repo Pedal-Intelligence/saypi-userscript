@@ -98,6 +98,17 @@ describe('TranscriptionModule retry ordering (#715)', () => {
     vi.useRealTimers();
   });
 
+  it('identifies empty and failed phrases for the conversation actor (#770)', async () => {
+    const { uploadAudioWithRetry, getCurrentSequenceNumber } = await import('../src/TranscriptionModule');
+    const next = getCurrentSequenceNumber() + 1;
+    api.mockResolvedValueOnce(new Response(JSON.stringify({ text: '', sequenceNumber: next })));
+    await uploadAudioWithRetry(blob, 1200);
+    api.mockRejectedValueOnce(new Error('refused'));
+    await expect(uploadAudioWithRetry(blob, 1200)).rejects.toThrow('refused');
+    expect(sendMock).toHaveBeenCalledWith({ type: 'saypi:transcribedEmpty', requestSequence: next });
+    expect(sendMock).toHaveBeenCalledWith({ type: 'saypi:transcribeFailed', requestSequence: next + 1 });
+  });
+
   it('unblocks the draft as soon as the retry succeeds and binds its dictation target once', async () => {
     const { uploadAudioWithRetry, isTranscriptionPending } = await import('../src/TranscriptionModule');
     api.mockRejectedValueOnce(new TypeError('Failed to fetch'));
