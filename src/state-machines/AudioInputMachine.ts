@@ -262,34 +262,29 @@ async function monitorAudioInputDevices() {
 // Call the function every 5 seconds
 setInterval(monitorAudioInputDevices, 5000);
 
-// Helper function to communicate with the background script for permission
-async function checkAndRequestMicrophonePermissionViaBackground(): Promise<boolean> {
+// The permission page can outlive the session that requested it. Cancelling
+// this actor removes the listener before a late grant can open the device.
+function requestPermission(signal: AbortSignal): Promise<boolean> {
   return new Promise((resolve) => {
     const requestId = `mic-perm-check-${Date.now()}-${Math.random().toString(36).substring(7)}`;
-
+    const finish = (granted: boolean) => {
+      chrome.runtime.onMessage.removeListener(listener);
+      signal.removeEventListener("abort", cancel);
+      resolve(granted);
+    };
+    const cancel = () => finish(false);
     const listener = (message: any) => {
-      if (message.type === 'MICROPHONE_PERMISSION_RESPONSE' && message.requestId === requestId) {
-        chrome.runtime.onMessage.removeListener(listener);
-        logger.debug(`[AudioInputMachine] Received MICROPHONE_PERMISSION_RESPONSE: granted=${message.granted}`);
-        resolve(message.granted);
+      if (message.type === "MICROPHONE_PERMISSION_RESPONSE" && message.requestId === requestId) {
+        finish(message.granted === true);
       }
     };
     chrome.runtime.onMessage.addListener(listener);
-
-    logger.debug("[AudioInputMachine] Sending CHECK_AND_REQUEST_MICROPHONE_PERMISSION to background.");
+    signal.addEventListener("abort", cancel, { once: true });
     chrome.runtime.sendMessage({
-      type: 'CHECK_AND_REQUEST_MICROPHONE_PERMISSION',
-      requestId: requestId,
+      type: "CHECK_AND_REQUEST_MICROPHONE_PERMISSION",
+      requestId,
     }, response => {
-      if (chrome.runtime.lastError) {
-        console.error("[AudioInputMachine] Error sending CHECK_AND_REQUEST_MICROPHONE_PERMISSION:", chrome.runtime.lastError.message);
-        chrome.runtime.onMessage.removeListener(listener);
-        resolve(false);
-      } else if (response && response.status === 'error_before_prompt') {
-        console.error("[AudioInputMachine] Background script reported error before prompting:", response.error);
-        chrome.runtime.onMessage.removeListener(listener);
-        resolve(false);
-      }
+      if (chrome.runtime.lastError || response?.status === "error_before_prompt") finish(false);
     });
   });
 }
@@ -307,31 +302,6 @@ async function setupRecording(completion_callback?: (success: boolean, error?: s
       });
       completion_callback?.(false, errorMsg);
       return;
-    }
-
-    // Check if we're using offscreen VAD - only request extension permissions in that case
-    const isOffscreenVAD = vadClient instanceof OffscreenVADClient;
-    
-    if (isOffscreenVAD) {
-      logger.debug("[AudioInputMachine] Using OffscreenVADClient - requesting extension microphone permission check and prompt (if needed) from background...");
-      const permissionGranted = await checkAndRequestMicrophonePermissionViaBackground();
-
-      if (!permissionGranted) {
-        const errorMsg = getMessage("microphonePermissionDeniedError");
-        console.error("[AudioInputMachine] Microphone permission not granted after prompt flow.");
-        EventBus.emit("saypi:ui:show-notification", {
-          message: errorMsg,
-          type: "text",
-          seconds: 10,
-          icon: "microphone-muted",
-        });
-        completion_callback?.(false, errorMsg);
-        return;
-      }
-
-      logger.debug("[AudioInputMachine] Extension microphone permission granted. Proceeding with VAD setup...");
-    } else {
-      logger.debug("[AudioInputMachine] Using OnscreenVADClient - skipping extension permission check (host site permissions will be requested during VAD initialization)...");
     }
 
     // Initialize the VAD client (works for both offscreen and onscreen). Choose the
@@ -408,6 +378,7 @@ export const audioInputMachine = setup({
     events: {} as AudioInputEvent,
   },
   actors: {
+    checkPermission: fromPromise<boolean>(({ signal }) => requestPermission(signal)),
     acquireMicrophone: fromPromise<void>(() => {
       return new Promise<void>((resolve, reject) => {
         setupRecording((success, error) => {
@@ -547,6 +518,15 @@ export const audioInputMachine = setup({
       EventBus.emit("saypi:callReady");
     },
 
+    notifyPermissionDenied: () => {
+      EventBus.emit("saypi:ui:show-notification", {
+        message: getMessage("microphonePermissionDeniedError"),
+        type: "text",
+        seconds: 10,
+        icon: "microphone-muted",
+      });
+    },
+
     releaseMicrophone: () => {
       tearDownRecording();
     },
@@ -555,7 +535,7 @@ export const audioInputMachine = setup({
       // onError surfaces the rejection reason as `event.error` in v5.
       const error = (event as { type: string; error?: unknown }).error;
       // setupRecording already shows a specific, user-facing notification for
-      // every failure path (permission denied, VAD init failed, etc.) BEFORE
+      // every initialization failure BEFORE
       // rejecting, and it flattens the cause to a string — so the original
       // DOMException never reaches this action (the NotAllowed/NotFound/InUse/
       // OverconstrainedError branches were dead) and a second notification here
@@ -585,18 +565,33 @@ export const audioInputMachine = setup({
   states: {
     released: {
       on: {
-        acquire: {
-          target: "acquiring",
-        },
+        acquire: [
+          { guard: () => vadClient instanceof OffscreenVADClient, target: "checkingPermission" },
+          { target: "acquiring" },
+        ],
+      },
+      exit: assign({ releaseOnReady: false, waitingToStart: false, waitingToStop: false }),
+    },
+    checkingPermission: {
+      invoke: {
+        src: "checkPermission",
+        onDone: [
+          { guard: ({ event }) => event.output, target: "acquiring" },
+          { target: "released", actions: "notifyPermissionDenied" },
+        ],
+        onError: { target: "released", actions: "notifyPermissionDenied" },
+      },
+      on: {
+        start: { actions: "setWaitingToStart" },
+        release: { target: "released" },
       },
     },
     acquiring: {
-      entry: assign({ releaseOnReady: false, waitingToStart: false, waitingToStop: false }),
       description:
         "Acquiring the microphone. Waits until asynchronous call has completed.",
       invoke: {
         src: "acquireMicrophone",
-        // The permission prompt or VAD setup can finish after cancellation.
+        // The VAD setup can finish after cancellation.
         // Keep ownership of the promise until we can release the actual device.
         onDone: [
           {
@@ -726,5 +721,3 @@ export const audioInputMachine = setup({
     },
   },
 });
-
-export { setupRecording };

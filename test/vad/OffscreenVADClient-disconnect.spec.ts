@@ -62,6 +62,21 @@ describe("OffscreenVADClient port disconnect", () => {
     listener();
   };
 
+  it("settles interrupted initialization so a new activation can retry", async () => {
+    const client = new OffscreenVADClient();
+    const settled = vi.fn();
+    void client.initialize().then(settled);
+    triggerDisconnect();
+    await Promise.resolve();
+    expect(settled).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
+    const retry = client.initialize();
+    ports[1].onMessage.addListener.mock.calls[0][0]({
+      origin: "offscreen-document", type: "OFFSCREEN_VAD_INITIALIZE_REQUEST_RESPONSE",
+      payload: { success: true, mode: "offscreen" },
+    });
+    await expect(retry).resolves.toMatchObject({ success: true });
+  });
+
   it("requests Focus levels only for the active session and keeps legacy frames separate", async () => {
     const level = vi.fn();
     const unsubscribe = subscribeFocusLevel(level);
