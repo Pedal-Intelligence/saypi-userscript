@@ -163,3 +163,19 @@ test("Pi listening ribbon follows speech without resizing the handset or duplica
   expect((await ribbon())[0]).toBe("none");
   await page.close();
 });
+
+test("Pi keeps the ribbon countdown after speech and clears it on hangup", async ({ context, serviceWorker }) => {
+  await serviceWorker.evaluate(() => chrome.storage.local.set({ autoSubmit: true, conversationPause: "long" }));
+  const page = await context.newPage();
+  await page.goto("https://pi.ai/talk");
+  const button = page.locator("#saypi-callButton");
+  await button.click();
+  await expect.poll(() => button.evaluate(b => Number(b.style.getPropertyValue("--saypi-speech"))),
+    { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect(button).toHaveClass(/glow-fade-out/, { timeout: 12_000 });
+  await expect.poll(() => button.evaluate(b => getComputedStyle(b, "::before").animationName))
+    .toBe("saypi-ribbon-fade");
+  await button.click();
+  await expect(button).not.toHaveClass(/glow/);
+  await page.close();
+});
