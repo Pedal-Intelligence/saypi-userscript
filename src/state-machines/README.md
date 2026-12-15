@@ -139,6 +139,11 @@ real continuation waits for its own transcription and a fresh deadline.
 A raw buffer can arrive before its encoded audio, so only an empty stop
 counts as a misfire. A late transcription error must leave recording alone.
 
+When someone interrupts a reply, the end of their speech brings the
+conversation back to listening. Clear the previous turn's end time on exit
+so the correction keeps its own pause before sending (#774). Standalone
+playback returns to idle and cannot start a turn.
+
 Each recorded phrase keeps its sequence number across network retries (#715).
 The retry keeps the original preceding text. If a later phrase arrives first,
 its score and tempo still determine how long the composer waits. A successful retry clears that phrase's pending entry so

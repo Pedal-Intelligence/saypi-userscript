@@ -213,7 +213,14 @@ function hasUserDraft(context?: ConversationContext): boolean {
   return previous.text !== text;
 }
 
-const endListening = ["stopRecording", "callHasEnded", "releaseWakeLock", "resetStopTime"] as const;
+const endListening = ["stopRecording", "callHasEnded", "releaseWakeLock"] as const;
+
+// Playback can also start outside a call. Only return to listening if we
+// were listening before the audio began, whether it stopped or finished.
+const afterPlayback = [
+  { target: "#conversation.listening", guard: "wasListening" },
+  { target: "#conversation.inactive", guard: "wasInactive" },
+] as const;
 
 function getPromptOrNull(): UserPrompt | null {
   if (!chatbot) {
@@ -496,7 +503,6 @@ const machine = setup({
         prompt.setMessage(context.defaultPlaceholderText);
       }
     },
-    resetStopTime: assign({ timeUserStoppedSpeaking: 0 }),
     // ChatGPT can reuse an empty composer across conversations. Capture
     // both identities when speech begins, before the first STT response.
     rememberSpeechOrigin: assign(({ context }) => {
@@ -684,6 +690,9 @@ const machine = setup({
       chatGPTOrigin: () => undefined,
       voiceDraft: () => undefined,
       transcriptions: () => ({}),
+      // Clear the old deadline on exit. A real interruption records its
+      // own stop *before* entering listening to await transcription (#774).
+      timeUserStoppedSpeaking: 0,
       shouldRespond: () => shouldAlwaysRespond(), // reset response trigger for next message
       lastSequenceNumber: () => undefined, // reset endpointing decision point for next turn (#505)
       lastPFinishedSpeaking: () => undefined,
@@ -837,14 +846,8 @@ const machine = setup({
     wasInactive: ({ context }) => {
       return context.lastState === "inactive";
     },
-    interruptionsAllowed: () => {
-      const allowInterrupt = userPreferences.getCachedAllowInterruptions();
-      return allowInterrupt;
-    },
-    interruptionsNotAllowed: () => {
-      const allowInterrupt = userPreferences.getCachedAllowInterruptions();
-      return !allowInterrupt;
-    },
+    interruptionsAllowed: ({ context }) =>
+      context.lastState === "listening" && userPreferences.getCachedAllowInterruptions(),
   },
   delays: {
     submissionDelay: ({ context, event }) => {
@@ -1043,9 +1046,6 @@ const machine = setup({
           {
             type: "acquireMicrophone",
           },
-          assign({ 
-            timeUserStoppedSpeaking: 0  // Reset when starting fresh listening session
-          }),
         ],
         exit: [
           {
@@ -1569,23 +1569,8 @@ const machine = setup({
               },
             },
             on: {
-              "saypi:piStoppedSpeaking": [
-                {
-                  target: "#conversation.listening",
-                  guard: {
-                    type: "wasListening",
-                  },
-                },
-                {
-                  target: "#conversation.inactive",
-                  guard: {
-                    type: "wasInactive",
-                  },
-                },
-              ],
-              "saypi:piFinishedSpeaking": {
-                target: "#conversation.listening",
-              },
+              "saypi:piStoppedSpeaking": afterPlayback,
+              "saypi:piFinishedSpeaking": afterPlayback,
               "saypi:userSpeaking": {
                 target: "userInterrupting",
                 guard: {
