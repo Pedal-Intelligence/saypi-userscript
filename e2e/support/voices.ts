@@ -1,5 +1,5 @@
 import { openSurface } from "./settings";
-import type { Page, Worker } from "@playwright/test";
+import { expect, type Page, type Worker } from "@playwright/test";
 import { MOCK_VOICE_CATALOG, AUDITIONABLE_VOICE_IDS } from "./voice-catalog.ts";
 
 /**
@@ -13,6 +13,13 @@ import { MOCK_VOICE_CATALOG, AUDITIONABLE_VOICE_IDS } from "./voice-catalog.ts";
  * exactly like a clip that never started), so proving something DIDN'T sound
  * needs a recording made while it wasn't happening.
  */
+
+/** Finish the real install before a test seeds older preferences. */
+export async function waitForVoiceDefaults(worker: Worker): Promise<void> {
+  await expect.poll(() => worker.evaluate(async () =>
+    (await chrome.storage.local.get("saypi_voice_default_pending_hosts")).saypi_voice_default_pending_hosts,
+  )).toEqual(["claude"]);
+}
 
 /** Rows in the rail, including the clipless one below the rule. */
 export const RAIL_ROW_COUNT = MOCK_VOICE_CATALOG.length;

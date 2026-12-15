@@ -433,7 +433,7 @@ browser.runtime.onInstalled.addListener((details) => {
     },
   });
 
-  // On a fresh install (never an update), mark the chat hosts as pending a
+  // On a fresh install (never an update), mark eligible hosts as pending a
   // default voice; the content script then adopts the server-recommended voice
   // on first use. Existing users are never touched (grandfathering).
   void seedVoiceDefaultsOnFreshInstall(details.reason, {

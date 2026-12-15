@@ -1,15 +1,13 @@
 import { test, expect } from "../fixtures/extension";
 import { MOCK_VOICE_IDS } from "../support/voice-catalog";
-import { openVoicesRail } from "../support/voices";
+import { openVoicesRail, waitForVoiceDefaults } from "../support/voices";
 import { resolve } from "node:path";
 
 for (const autoRead of [true, false]) {
   test(`native return resumes muted, paused Pi without refreshing (auto-read=${autoRead})`, async ({
     context, serviceWorker, extensionId,
   }) => {
-    await expect.poll(() => serviceWorker.evaluate(async () =>
-      (await chrome.storage.local.get("saypi_voice_default_pending_hosts")).saypi_voice_default_pending_hosts,
-    )).toEqual(["claude", "pi"]);
+    await waitForVoiceDefaults(serviceWorker);
     await serviceWorker.evaluate(async () => {
       const expiresAt = Date.now() + 3_600_000;
       const claims = btoa(JSON.stringify({ sub: "native-return-test", exp: expiresAt / 1000 }));

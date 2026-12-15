@@ -231,8 +231,6 @@ export class PiVoiceSettings extends VoiceSelector {
       // changes the audio provider back to Pi and releases the host mute.
       // Clear stored native ids too, so the converter cannot restore an older
       // Pi voice over the card the user just selected.
-      // Even with no stored override, this explicit native choice seals Pi's
-      // pending first-install default so signing in cannot replace it with Marin.
       await this.userPreferences.unsetVoice(this.chatbot);
       if (revision === this.selectionRevision) {
         await this.applySelectedVoice(null);

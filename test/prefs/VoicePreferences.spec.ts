@@ -250,6 +250,19 @@ describe('UserPreferenceModule new-install default voice (Marin, 2026-07-05)', (
     expect(store[VOICE_DEFAULT_PENDING_KEY]).toEqual(['pi']);
   });
 
+  it('leaves Pi native after sign-in even if an older install marked it pending', async () => {
+    store[VOICE_DEFAULT_PENDING_KEY] = ['claude', 'pi'];
+    speechSynthesisMock.getVoices.mockResolvedValue([marin]);
+    const prefs = prefsModule.UserPreferenceModule.getInstance();
+    expect(await prefs.getVoice('pi')).toBeNull();
+    fakeAuth.authenticated = true;
+    expect(await prefs.getVoice('pi')).toBeNull();
+    expect(speechSynthesisMock.getVoices).not.toHaveBeenCalled();
+    expect(await prefs.hasVoice('pi')).toBe(false);
+    expect((await prefs.getVoice('claude'))?.id).toBe(marin.id);
+    expect(store.voicePreferences).toEqual({ claude: marin.id });
+  });
+
   it('does not adopt while signed out (catalog empty / default unknowable)', async () => {
     store[VOICE_DEFAULT_PENDING_KEY] = ['claude', 'pi'];
     fakeAuth.authenticated = false;
