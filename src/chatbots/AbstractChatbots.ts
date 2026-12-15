@@ -126,7 +126,16 @@ export abstract class AbstractChatbot implements Chatbot {
     }
   }
   
+  interface PendingSubmission {
+    isCurrent(): boolean;
+    recordDraft(): void;
+    cancel(): void;
+  }
+
   export abstract class AbstractUserPrompt implements UserPrompt {
+    // Opt in before any async work, including nickname lookup and typing.
+    protected beginSubmission?(): PendingSubmission;
+
     protected readonly element: HTMLElement;
     protected readonly preferences = UserPreferenceModule.getInstance();
 
@@ -194,7 +203,8 @@ export abstract class AbstractChatbot implements Chatbot {
         "saypi-prompt"
       ) as HTMLTextAreaElement;
 
-      let isFocused = document.activeElement === textarea;
+      const pending = this.beginSubmission?.();
+      const isFocused = document.activeElement === textarea;
       if (!isFocused) {
         textarea.readOnly = true;
       }
@@ -223,19 +233,8 @@ ${internalMonologueInstruction}
           // 10 char buffer
           transcript = `${instruction}\n\n${transcript}`;
         }
-
-        this.submitFinalTranscript(transcript, isFocused, textarea);
-      } else {
-        // If no nickname is set, just submit the transcript as is
-        this.submitFinalTranscript(transcript, isFocused, textarea);
       }
-    }
 
-    private submitFinalTranscript(
-      transcript: string,
-      isFocused: boolean,
-      textarea: HTMLTextAreaElement
-    ): void {
       if (this.preferences.getCachedAutoSubmit()) {
         // overflowing the prompt textarea will cause the auto submit to fail
         const PROMPT_LIMIT_BUFFER = 10; // margin of error
@@ -244,24 +243,33 @@ ${internalMonologueInstruction}
           this.PROMPT_CHARACTER_LIMIT - PROMPT_LIMIT_BUFFER
         );
       }
-      if (ImmersionStateChecker.isViewImmersive()) {
-        this.enterTextAndSubmit(transcript, true);
-      } else {
-        this.typeText(`${transcript} `, true); // types and submits the prompt
-      }
+      const immersive = ImmersionStateChecker.isViewImmersive();
+      this.typeText(immersive ? transcript : `${transcript} `, true, pending, !immersive);
       if (!isFocused) {
         textarea.blur();
         textarea.readOnly = false;
       }
     }
 
-    private enterTextAndSubmit(text: string, submit: boolean): void {
-      this.setText(text);
-      if (submit) EventBus.emit("saypi:autoSubmit");
-    }
+    private typeText(text: string, submit = false, pending?: PendingSubmission, animate = true) {
+      if (pending && !pending.isCurrent()) return;
+      if (animate) this.element.focus();
 
-    private typeText(text: string, submit = false) {
-      this.element.focus();
+      const finish = () => {
+        if (!submit) return;
+        if (pending) EventBus.emit("saypi:autoSubmit", pending);
+        else EventBus.emit("saypi:autoSubmit");
+      };
+      const write = (value: string) => {
+        this.setText(value);
+        pending?.recordDraft();
+      };
+      if (!animate || !text || isDocumentHidden()) {
+        write(text);
+        finish();
+        return;
+      }
+
       const sentenceRegex = /([.!?。？！]+)/g;
       const tokens = text.split(sentenceRegex).filter(Boolean);
       const sentences: string[] = [];
@@ -269,33 +277,23 @@ ${internalMonologueInstruction}
         const sentence = tokens[i] + (tokens[i + 1] || "");
         sentences.push(sentence);
       }
-      // Avoid reading from the live DOM each frame; build locally to prevent duplication
       let typedSoFar = "";
-      // The tab went into the background mid-animation: type the remainder in
-      // one step so the turn still completes (issue #101).
+      // If the tab is hidden mid-animation, finish in one step (#101).
       const finishWithoutAnimation = () => {
-        if (sentences.length > 0) {
-          sentences.length = 0;
-          this.setText(text);
-        }
-        if (submit) EventBus.emit("saypi:autoSubmit");
+        if (pending && !pending.isCurrent()) return;
+        if (sentences.length > 0) write(text);
+        finish();
       };
       const typeNextSentenceOrSubmit = () => {
+        if (pending && !pending.isCurrent()) return;
         if (sentences.length === 0) {
-          if (submit) EventBus.emit("saypi:autoSubmit");
+          finish();
           return;
         }
-        const nextSentence = sentences.shift() || "";
-        typedSoFar += nextSentence;
-        // Replace all content with the accumulated text to avoid racing with external edits
-        this.setText(typedSoFar);
+        typedSoFar += sentences.shift();
+        write(typedSoFar);
         scheduleTypingStep(typeNextSentenceOrSubmit, finishWithoutAnimation);
       };
-      if (sentences.length === 0 || isDocumentHidden()) {
-        // Nothing to animate, or no one to see it: type and submit in one step.
-        this.enterTextAndSubmit(text, submit);
-      } else {
-        typeNextSentenceOrSubmit();
-      }
+      typeNextSentenceOrSubmit();
     }
   }
