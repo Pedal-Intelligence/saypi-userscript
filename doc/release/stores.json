@@ -78,7 +78,7 @@
       "gotchas": [
         "Name / Short description / Description are READ-ONLY on Edge — pulled from the manifest. To change them you re-upload a package.",
         "The listing must not say \"Chrome\" (certification requirement). Our name/description come from _locales/en/messages.json (appName/appDescription) — grep them if unsure.",
-        "No deferred publish: submitting to certification is the irreversible commit point; it auto-publishes on approval (no separate go-live gate).",
+        "Partner Center may offer Cancel submission during review. Use it only to replace a superseded pending version. Edge publishes automatically on approval.",
         "update_url must be absent from the manifest (it is in our build)."
       ],
       "api": {

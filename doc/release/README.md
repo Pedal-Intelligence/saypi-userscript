@@ -160,8 +160,8 @@ Work the packet top to bottom — **Chrome → Edge → Firefox**, one versioned
 Detail + gotchas in `chrome-web-store.md`, `edge-addons.md`, `firefox-amo.md`. Key reminders:
 - **Chrome/Edge have no "what's new" field**; **AMO does** (paste the release notes there).
 - **Edge** name/description are read-only (from the manifest), must not say "Chrome", and it
-  **auto-publishes on approval** (no go-live gate). Capture the **Edge Product ID** into
-  `stores.json` on first run.
+  **auto-publishes on approval**. Use the dashboard link in `stores.json` to check
+  which release is in review.
 - **AMO** requires uploading **`source-code.zip`** (+ build steps in Notes for Reviewers);
   the onnxruntime `eval` warning is non-blocking (and should no longer appear since the
   onnxruntime-web 1.30 upgrade, #655).

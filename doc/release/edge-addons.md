@@ -47,7 +47,9 @@ cancellation to finish before publishing the replacement. Leave the live listing
 
 ## Review & go-live
 - Certification: **up to 7 business days**.
-- **Auto-publishes on approval — there is no manual go-live gate.** Submitting to certification is the irreversible commit point. (Visibility Public/Hidden in Availability is the only release control.)
+- While an update is in review, Partner Center may offer **Cancel submission**.
+  Check the review status before replacing a pending version.
+- **Edge publishes automatically on approval.** There is no separate go-live step.
 
 ## Publishing API (future automation phase)
 - **Edge Add-ons Update REST API** (CI/CD-oriented; updates only — cannot create products or edit listing metadata). Base `https://api.addons.microsoftedge.microsoft.com`. Enable under Partner Center → Edge → **Publish API**.

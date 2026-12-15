@@ -1,3 +1,4 @@
+import releaseStores from "../../doc/release/stores.json";
 import { describe, it, expect } from "vitest";
 import {
   parseCommitLine,
@@ -285,6 +286,20 @@ describe("renderPacket", () => {
       },
     },
   };
+
+  it("distinguishes a cancellable Edge review from automatic publication in the real store checklist", () => {
+    const md = renderPacket({
+      version: "1.17.2",
+      dateISO: "2026-12-15",
+      baseline: "1.17.1",
+      stores: releaseStores,
+      releaseNotes: "Dictation waits for a complete click.",
+      digest: "# digest",
+    });
+    expect(md).not.toContain("submitting to certification is the irreversible commit point");
+    expect(md).toContain("Cancel submission");
+    expect(md).toContain("Edge publishes automatically on approval");
+  });
 
   it("renders a per-store section with upload file, release-notes handling, and a checklist", () => {
     const md = renderPacket({
