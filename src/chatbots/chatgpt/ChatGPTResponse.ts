@@ -4,9 +4,21 @@ import { UserPreferenceModule } from "../../prefs/PreferenceModule";
 import { logger } from "../../LoggingModule";
 import { ElementTextStream, InputStreamOptions, AddedText } from "../../tts/InputStream";
 import { TTSControlsModule } from "../../tts/TTSControlsModule";
-import { isMessageNewSinceCallStart, trackReadAloudTurn } from "./readAloudGating";
+import { isMessageNewSinceCallStart, readAloudTurnId, trackReadAloudTurn, trackSpeechTurn } from "./readAloudGating";
+import { answerBodySelector, getAssistantContentSelector, turnSelector } from "./MessageSelectors";
+
+// These signals arrive independently. A row can already say complete while
+// ChatGPT is writing, or the action slot can exist before a single word.
+function hasCompletedAnswer(row: Element): boolean {
+  return row.getAttribute("data-talvt-turn-state") === "complete" &&
+    !!row.querySelector(answerBodySelector)?.textContent?.trim();
+}
 
 export class ChatGPTResponse extends AssistantResponse {
+  private readonly liveTurn = this.element.matches(turnSelector) ? trackSpeechTurn(this.element) : undefined;
+  override readonly streamingOnArrival = this.element.matches(turnSelector) ? !!this.liveTurn : undefined;
+  override readonly speechSignal = this.liveTurn?.signal;
+
   constructor(element: HTMLElement, includeInitialText?: boolean, isStreaming?: boolean) {
     super(element, includeInitialText);
     // Mark new replies unread so auto-read-aloud picks them up. A reply is "new"
@@ -16,7 +28,8 @@ export class ChatGPTResponse extends AssistantResponse {
     // is found late, so the reply is decorated via the old-message path and never
     // gets the streaming flag — yet it is the awaited reply and must be read aloud.
     // Messages already present when the call started stay silent (#245).
-    if (isStreaming || isMessageNewSinceCallStart(element.getAttribute('data-turn-id'))) {
+    const isNew = isMessageNewSinceCallStart(readAloudTurnId(element));
+    if (isNew || (isStreaming && this.streamingOnArrival === undefined)) {
       element.setAttribute('data-saypi-unread', 'true');
     }
   }
@@ -24,11 +37,11 @@ export class ChatGPTResponse extends AssistantResponse {
   protected useMaintenancePill(): boolean { return false; }
 
   get contentSelector(): string {
-    return ".markdown, .prose, [data-message-id]";
+    return this.element.matches(turnSelector) ? answerBodySelector : getAssistantContentSelector();
   }
 
   createTextStream(content: HTMLElement, options?: InputStreamOptions): ElementTextStream {
-    return new ChatGPTTextBlockCapture(content, options);
+    return new ChatGPTTextBlockCapture(content, options, this.liveTurn);
   }
 
   decorateControls(): MessageControls {
@@ -40,7 +53,7 @@ export class ChatGPTResponse extends AssistantResponse {
       return this._messageId;
     }
 
-    const turnId = this.element.getAttribute("data-turn-id")?.trim();
+    const turnId = readAloudTurnId(this.element);
     if (turnId) {
       this._messageId = turnId;
       if (this.element.dataset.saypiMessageId !== turnId) {
@@ -49,7 +62,7 @@ export class ChatGPTResponse extends AssistantResponse {
       return this._messageId;
     }
 
-    logger.warn("[ChatGPTResponse] Missing data-turn-id on assistant message", this.element);
+    logger.warn("[ChatGPTResponse] Missing turn identity on assistant message", this.element);
     return super.messageId;
   }
 }
@@ -72,7 +85,8 @@ export class ChatGPTMessageControls extends MessageControls {
     this.observer.observe(message.element, {
       childList: true,
       subtree: true,
-      attributeFilter: ['disabled', 'aria-disabled', 'data-disabled', 'aria-label', 'title'],
+      characterData: message.element.matches(turnSelector),
+      attributeFilter: ['disabled', 'aria-disabled', 'data-disabled', 'aria-label', 'title', 'data-talvt-turn-state'],
     });
   }
 
@@ -87,6 +101,7 @@ export class ChatGPTMessageControls extends MessageControls {
       element.dataset.skipTts !== 'true' &&
       element.dataset.saypiReadAloudClicked !== 'true' &&
       !element.classList.contains('maintenance-message') &&
+      (!element.matches(turnSelector) || hasCompletedAnswer(element)) &&
       this.turn.isCurrent() && this.message.isLastMessage() &&
       UserPreferenceModule.getInstance().getCachedAutoReadAloudChatGPT() &&
       this.isCallActive();
@@ -368,34 +383,46 @@ export class ChatGPTTextBlockCapture extends ElementTextStream {
   // empty chunk never reaches the TTS input stream: SpeechSynthesisModule drops
   // an empty saypi:tts:text:added so it can't be mistaken for end-of-speech (#399).
   handleMutationEvent(_mutation: MutationRecord): void {
-    if (this.firstTokenEmitted || this.closed()) return;
+    this.signalWriting();
+  }
+
+  private signalWriting(): void {
+    if (this.firstTokenEmitted || this.closed() || this.liveTurn?.isCurrent() === false) return;
     const hasContent = (this.element.textContent || "").trim().length > 0;
     if (!hasContent) return;
     this.firstTokenEmitted = true;
     this.next(new AddedText(""));
   }
 
-  constructor(element: HTMLElement, options?: InputStreamOptions) {
+  constructor(
+    element: HTMLElement,
+    options?: InputStreamOptions,
+    private readonly liveTurn?: ReturnType<typeof trackSpeechTurn>,
+  ) {
     super(element, options);
     this.turnContainer = this.findTurnContainer(element);
 
-    if (this.turnContainer?.getAttribute('data-saypi-text-captured') === 'true') {
+    if (!this.turnContainer?.matches(turnSelector) &&
+      this.turnContainer?.getAttribute('data-saypi-text-captured') === 'true') {
       const text = (this.turnContainer.textContent || "").trimEnd();
       if (text) { this.next(new AddedText(text)); }
       this.complete({ type: "eod", time: Date.now() });
       return;
     }
 
-    if (this.actionBarPresent()) {
-      this.emitFinalAndClose();
-    } else {
-      this.registerActionBarObserver();
-    }
+    // The first token can predate our observer, even on a row marked
+    // "complete". Wait for the assistant's controls to capture the block.
+    if (this.turnContainer?.matches(turnSelector)) this.signalWriting();
+    this.registerActionBarObserver();
   }
 
   private actionBarPresent(): boolean {
     const scope = this.turnContainer || this.element.parentElement || this.element;
     if (!scope) return false;
+    if (scope.matches(turnSelector)) {
+      // Ignore Copy or menu controls in the user prompt and in code blocks.
+      return !!scope.querySelector(":scope > .turn-action-controls button") && hasCompletedAnswer(scope);
+    }
     const sel = [
       '.message-action-bar',
       'button[data-testid="copy-turn-action-button"]',
@@ -410,6 +437,7 @@ export class ChatGPTTextBlockCapture extends ElementTextStream {
 
   private findTurnContainer(start: HTMLElement): HTMLElement | null {
     return (
+      start.closest<HTMLElement>(turnSelector) ||
       start.closest('[data-turn="assistant"]') as HTMLElement | null ||
       start.closest('[data-message-author-role="assistant"]') as HTMLElement | null ||
       start.closest('.assistant-message') as HTMLElement | null ||
@@ -418,7 +446,21 @@ export class ChatGPTTextBlockCapture extends ElementTextStream {
   }
 
   private emitFinalAndClose(): void {
-    if (this.closed()) return;
+    if (this.closed() || this.liveTurn?.isCurrent() === false) return;
+
+    if (this.turnContainer?.matches(turnSelector)) {
+      // React may have replaced the body. Never use textContent of a whole
+      // shared row: that would also speak the prompt and tool output.
+      const content = this.turnContainer.querySelector(answerBodySelector);
+      const text = content?.textContent?.trimEnd();
+      if (!text || !this.turnContainer.isConnected) return;
+      content?.classList.add("content");
+      this.liveTurn?.markCaptured();
+      this.next(new AddedText(text));
+      this.complete({ type: "eod", time: Date.now() });
+      this.disconnectBarObserver();
+      return;
+    }
 
     let text = "";
     if (this.element.isConnected && document.contains(this.element)) {
@@ -454,13 +496,27 @@ export class ChatGPTTextBlockCapture extends ElementTextStream {
   }
 
   private registerActionBarObserver(): void {
-    if (!this.turnContainer) return;
+    if (!this.turnContainer || this.liveTurn?.isCurrent() === false) return;
     if (this.actionBarPresent()) { this.emitFinalAndClose(); return; }
     this.barObserver = new MutationObserver(() => {
-      if (this.closed()) { this.disconnectBarObserver(); return; }
+      if (this.closed() || this.liveTurn?.isCurrent() === false) {
+        this.disconnectBarObserver();
+        return;
+      }
       if (this.actionBarPresent()) { this.emitFinalAndClose(); }
     });
-    this.barObserver.observe(this.turnContainer, { childList: true, subtree: true, attributes: true });
+    const owner = this.turnContainer.closest("[data-turn-key]");
+    if (owner && this.liveTurn) this.barObserver.observe(owner, { attributeFilter: ["data-turn-key"] });
+    this.barObserver.observe(this.turnContainer, {
+      childList: true, subtree: true, attributes: true,
+      characterData: this.turnContainer.matches(turnSelector),
+    });
+  }
+
+  override disconnect(): void {
+    this.liveTurn?.release();
+    this.disconnectBarObserver();
+    super.disconnect();
   }
 
   private disconnectBarObserver(): void {

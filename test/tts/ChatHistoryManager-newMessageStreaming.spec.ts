@@ -9,6 +9,10 @@ import { PiAIChatbot } from "../../src/chatbots/Pi";
 import { ClaudeChatbot } from "../../src/chatbots/Claude";
 import ChatGPTChatbot from "../../src/chatbots/ChatGPT";
 import {
+  captureMessagesPresentAtCallStart,
+  clearMessagesPresentAtCallStart,
+} from "../../src/chatbots/chatgpt/readAloudGating";
+import {
   audioProviders,
   SayPiSpeech,
   SpeechSynthesisVoiceRemote,
@@ -746,6 +750,198 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
     expect(createSpeechStreamOrPlaceholder).not.toHaveBeenCalled();
     expect(spokenText).toEqual([]);
     expect(uncaught).toEqual([]);
+  });
+
+  // Sanitised Temporary Chat markup, 2026-12-15 (#773). Unlike the legacy
+  // article/section layout a single key now contains both speakers.
+  describe("ChatGPT virtualised turns", () => {
+    const prompt = `
+      <div data-open><div data-transcript-key="user-message-0"><div>
+        <h4 data-conversation-role="user">You said</h4>
+        <div data-accepted-prompt-id="question"><div data-user-message-bubble data-user-message-has-prompt>
+          <div class="whitespace-pre-wrap">Where next?</div>
+          <button aria-label="Copy">Copy prompt</button>
+        </div></div>
+      </div></div></div>`;
+    const answer = `
+      <div data-turn-response="answer" data-local-conversation-final-assistant="true"><div>
+        <div data-chatgpt-assistant-response data-final-response>
+          <h4 data-conversation-role="assistant">ChatGPT said</h4>
+          <div data-response-body><div data-markdown-text-style>Galway.</div></div>
+        </div>
+      </div></div>`;
+    const actions = `<div class="turn-action-controls" data-markdown-copy="exclude">
+      <div><button aria-label="Read aloud">Read aloud</button></div></div>`;
+    function row(key: string, finished = true) {
+      const row = document.createElement("div");
+      row.setAttribute("data-virtualized-turn", "");
+      row.innerHTML = `<div data-turn-key="${key}"><div data-content-search-turn-key><div>
+        <div data-talvt-turn-state="${finished ? "complete" : "streaming"}">
+          <div data-turn-transcript="live"><div>${prompt}
+            <div data-turn-response="tool"><div data-response-body>Tool status</div></div>
+            ${finished ? answer : ""}
+          </div></div>
+          ${finished ? actions : ""}
+        </div>
+      </div></div></div>`;
+      return row;
+    }
+    function conversation() {
+      document.body.innerHTML = `<main><div data-thread-find-target="conversation"><div></div></div>
+        <div><div><form data-type="unified-composer"></form></div></div></main>`;
+      return document.querySelector<HTMLElement>('[data-thread-find-target="conversation"]')!;
+    }
+    afterEach(() => {
+      clearMessagesPresentAtCallStart();
+      window.history.replaceState(null, "", "/");
+    });
+
+    it("anchors history to the shared list and separates speaker content and controls", () => {
+      const gpt = new ChatGPTChatbot();
+      const feed = conversation();
+      expect(gpt.getChatHistory(document.body)).toBe(feed);
+      expect(document.querySelector(gpt.getChatHistorySelector())).toBe(feed);
+      feed.firstElementChild!.append(row("first"), row("second"));
+      expect(gpt.getChatHistory(feed)).toBe(feed);
+      const prompts = feed.querySelectorAll<HTMLElement>(gpt.getUserPromptSelector());
+      expect(prompts).toHaveLength(2);
+      expect(gpt.getUserMessage(prompts[1]).text).toBe("Where next?");
+      const replies = feed.querySelectorAll<HTMLElement>(gpt.getAssistantResponseSelector());
+      expect(replies).toHaveLength(2);
+      expect(replies[1].querySelector(gpt.getAssistantResponseContentSelector())?.textContent).toBe("Galway.");
+      const message = gpt.getAssistantResponse(replies[1]);
+      expect(message.messageId).toBe("second");
+      expect(message.text).toBe("Galway.");
+      expect(message.element.querySelector(".turn-action-controls")).toBeTruthy();
+      message.teardown();
+    });
+
+    it("captures only the first new answer on late attachment and never replays remounted rows", async () => {
+      const feed = conversation();
+      feed.append(row("existing"));
+      captureMessagesPresentAtCallStart(document, "/");
+      const fresh = row("new");
+      feed.append(fresh);
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      expect(createSpeechStreamOrPlaceholder).toHaveBeenCalledTimes(1);
+      expect(spokenText.join("")).toBe("Galway.");
+      expect(writingEvents).toBe(1);
+      expect(fresh.querySelector(".assistant-message")?.getAttribute("data-saypi-unread")).toBe("true");
+      feed.replaceChildren(row("existing"), row("new"));
+      await settle();
+      expect(createSpeechStreamOrPlaceholder).toHaveBeenCalledTimes(1);
+      expect(uncaught).toEqual([]);
+    });
+
+    it("waits for actual words when controls arrive before the first token", async () => {
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      const turn = row("late");
+      const content = turn.querySelector('[data-turn-response="answer"] [data-response-body]')!;
+      content.textContent = "";
+      feed.append(turn);
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      expect(spokenText).toEqual([]);
+      content.textContent = "Cork.";
+      await settle();
+      expect(spokenText.join("")).toBe("Cork.");
+      expect(writingEvents).toBe(1);
+    });
+
+    it("cancels the pending answer on hangup before another call starts", async () => {
+      const feed = conversation();
+      const gpt = new ChatGPTChatbot();
+      EventBus.emit("session:started");
+      manager = new ChatHistorySpeechManager(gpt, feed);
+      const turn = row("cancel", false);
+      turn.querySelector("[data-turn-transcript] > div")!.insertAdjacentHTML("beforeend", answer);
+      feed.append(turn);
+      await settle();
+      expect(writingEvents).toBe(1);
+      EventBus.emit("session:ended");
+      EventBus.emit("session:started");
+      turn.querySelector("[data-talvt-turn-state]")!.insertAdjacentHTML("beforeend", actions);
+      await settle();
+      expect(spokenText.join("")).toBe("");
+      expect(SpeechSynthesisModule.getInstance().cancelSpeechStream).toHaveBeenCalledOnce();
+      feed.append(row("next"));
+      await settle();
+      expect(spokenText.join("")).toBe("Galway.");
+    });
+
+    it.each(["thread", "turn key"])("cancels custom playback if React retains the row but changes the %s", async change => {
+      window.history.replaceState(null, "", "/c/first");
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      const turn = row("one", false);
+      turn.querySelector("[data-turn-transcript] > div")!.insertAdjacentHTML("beforeend", answer);
+      feed.append(turn);
+      await settle();
+      expect(writingEvents).toBe(1);
+
+      if (change === "thread") window.history.replaceState(null, "", "/c/second");
+      else turn.querySelector("[data-turn-key]")!.setAttribute("data-turn-key", "two");
+      turn.querySelector('[data-turn-response="answer"] [data-response-body]')!.outerHTML =
+        '<div data-response-body>Different conversation.</div>';
+      turn.querySelector("[data-talvt-turn-state]")!.insertAdjacentHTML("beforeend", actions);
+      await settle();
+      expect(spokenText.join("")).toBe("");
+      expect(SpeechSynthesisModule.getInstance().cancelSpeechStream).toHaveBeenCalledOnce();
+      window.history.replaceState(null, "", "/c/first");
+      feed.replaceChildren(row("two"));
+      await settle();
+      expect(spokenText.join("")).toBe("Galway.");
+    });
+
+    it("does not truncate a streaming answer when the toolbar appears early", async () => {
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      const turn = row("early");
+      const state = turn.querySelector("[data-talvt-turn-state]")!;
+      state.setAttribute("data-talvt-turn-state", "streaming");
+      feed.append(turn);
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      expect(spokenText.join("")).toBe("");
+      turn.querySelector('[data-turn-response="answer"] [data-response-body]')!.textContent = "Galway, then Dublin.";
+      state.setAttribute("data-talvt-turn-state", "complete");
+      await settle();
+      expect(spokenText.join("")).toBe("Galway, then Dublin.");
+    });
+
+    it("notices the answer added inside an existing prompt and finishes on its own completion signal", async () => {
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      const turn = row("one", false);
+      feed.append(turn);
+      await settle();
+      expect(turn.querySelector(".assistant-message")).toBeNull();
+      expect(createSpeechStreamOrPlaceholder).not.toHaveBeenCalled();
+      turn.querySelector("[data-turn-transcript] > div")!.insertAdjacentHTML("beforeend", answer);
+      await settle();
+      expect(writingEvents).toBe(1);
+      expect(spokenText.join("")).toBe("");
+      // Even "complete" may appear before ChatGPT has finished streaming.
+      const state = turn.querySelector("[data-talvt-turn-state]")!;
+      state.setAttribute("data-talvt-turn-state", "complete");
+      await settle();
+      expect(spokenText.join("")).toBe("");
+      turn.querySelector('[data-turn-response="answer"] [data-response-body]')!.outerHTML =
+        '<div data-response-body>Galway, then Dublin.</div>';
+      state.insertAdjacentHTML("beforeend", actions);
+      await settle();
+      expect(spokenText.join("")).toBe("Galway, then Dublin.");
+      feed.append(row("two"));
+      await settle();
+      expect(spokenText.join("")).toBe("Galway, then Dublin.Galway.");
+      expect(writingEvents).toBe(2);
+      expect(uncaught).toEqual([]);
+    });
   });
 
   it("does not re-read the last message when a ChatGPT thread is opened", async () => {

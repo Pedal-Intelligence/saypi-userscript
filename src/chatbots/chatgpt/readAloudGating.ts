@@ -15,7 +15,7 @@ import EventBus from "../../events/EventBus";
  * as "already read". The decoration path can't distinguish new from old in that
  * race; "was this turn present when the call started" can.
  *
- * Identity is the turn's `data-turn-id` — the same id `ChatGPTResponse.messageId`
+ * Identity is the turn's `data-turn-id` or `data-turn-key` — the same id `ChatGPTResponse.messageId`
  * uses — because it survives ChatGPT's React node replacements (an element-identity
  * snapshot would treat a re-rendered existing message as new and re-read it).
  */
@@ -25,18 +25,54 @@ let presentAtCallStart: Set<string> | null = null;
 let callStartThreadId: string | null = null;
 let trackingRegistered = false;
 
+// Re-rendering a completed row must not create another speech stream. Native
+// playback is gated independently, since it can start after capture completes.
+const capturedTurns = new Set<string>();
+let currentCall: AbortController | undefined;
+
+export function readAloudTurnId(element: Element): string | undefined {
+  return element.getAttribute("data-turn-id")?.trim() ||
+    element.closest("[data-turn-key]")?.getAttribute("data-turn-key")?.trim() || undefined;
+}
+
+export function trackSpeechTurn(element: Element) {
+  const id = readAloudTurnId(element);
+  if (!currentCall || !id || !isMessageNewSinceCallStart(id) || capturedTurns.has(id)) return;
+  const call = currentCall;
+  const reply = new AbortController();
+  const cancel = () => reply.abort();
+  const release = () => call.signal.removeEventListener("abort", cancel);
+  call.signal.addEventListener("abort", cancel, { once: true });
+  callStartThreadId ??= threadIdFromPath(window.location.pathname);
+  return {
+    signal: reply.signal,
+    release,
+    // React can keep a connected row while changing its owner. Reject the
+    // old stream before it can record the new turn as already captured.
+    isCurrent() {
+      if (call !== currentCall || readAloudTurnId(element) !== id || !isMessageNewSinceCallStart(id)) {
+        cancel();
+      }
+      return !reply.signal.aborted;
+    },
+    markCaptured() {
+      capturedTurns.add(id);
+      release();
+    },
+  };
+}
+
 // Portal callbacks can outlive a call. Keep the identity of the call and its
 // already handled turn ids independent of React's individual DOM nodes.
-let callGeneration = 0;
 const readThisCall = new Set<string>();
 
 export function trackReadAloudTurn(element: HTMLElement) {
-  const generation = callGeneration;
-  const originalId = element.dataset.turnId?.trim();
+  const call = currentCall;
+  const originalId = readAloudTurnId(element);
   return {
     isCurrent() {
-      if (!presentAtCallStart || generation !== callGeneration) return false;
-      const id = element.dataset.turnId?.trim();
+      if (!presentAtCallStart || call !== currentCall) return false;
+      const id = readAloudTurnId(element);
       if (originalId && id !== originalId) return false;
       if (id && (presentAtCallStart.has(id) || readThisCall.has(id))) return false;
       // A new chat gets its first thread id while the reply is arriving.
@@ -45,7 +81,7 @@ export function trackReadAloudTurn(element: HTMLElement) {
       return thread === callStartThreadId;
     },
     markRead() {
-      const id = element.dataset.turnId?.trim();
+      const id = readAloudTurnId(element);
       if (id && presentAtCallStart) readThisCall.add(id);
     },
   };
@@ -66,11 +102,13 @@ export function captureMessagesPresentAtCallStart(
   pathname: string = window.location.pathname
 ): void {
   const ids = new Set<string>();
-  root.querySelectorAll("[data-turn-id]").forEach((el) => {
-    const id = el.getAttribute("data-turn-id")?.trim();
+  root.querySelectorAll("[data-turn-id], [data-turn-key]").forEach((el) => {
+    const id = readAloudTurnId(el);
     if (id) ids.add(id);
   });
-  callGeneration++;
+  currentCall?.abort();
+  currentCall = new AbortController();
+  capturedTurns.clear();
   readThisCall.clear();
   presentAtCallStart = ids;
   callStartThreadId = threadIdFromPath(pathname);
@@ -78,7 +116,9 @@ export function captureMessagesPresentAtCallStart(
 
 /** Drop the snapshot. Called when a call ends so stale state can't read messages. */
 export function clearMessagesPresentAtCallStart(): void {
-  callGeneration++;
+  currentCall?.abort();
+  currentCall = undefined;
+  capturedTurns.clear();
   readThisCall.clear();
   presentAtCallStart = null;
   callStartThreadId = null;

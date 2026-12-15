@@ -200,7 +200,10 @@ describe('ChatGPT auto Read Aloud — direct and overflow controls', () => {
     section.dataset.talvtTurnState = 'complete';
     const transcript = section.firstElementChild!;
     transcript.setAttribute('data-turn-transcript', 'live');
-    transcript.innerHTML = '<button aria-label="Replay animation"></button><button aria-haspopup="menu">More</button>';
+    transcript.innerHTML = `<button aria-label="Replay animation"></button><button aria-haspopup="menu">More</button>
+      <div data-turn-response="answer"><div data-chatgpt-assistant-response>
+        <div data-response-body>Galway.</div>
+      </div></div>`;
     const otherClick = vi.fn();
     transcript.addEventListener('click', otherClick);
     chatbot.getAssistantResponse(section, true, true);
@@ -416,6 +419,55 @@ describe('ChatGPT auto Read Aloud — direct and overflow controls', () => {
     EventBus.emit('session:ended');
     expect(menu.dataset.saypiShielded).toBeUndefined();
     expect(menu.style.transform).toBe('translate(8px, 20px)');
+  });
+
+  function mountSharedTurn(chatbot: ChatGPTChatbot, key: string, text: string) {
+    document.body.innerHTML = `<div class="present-messages" data-thread-find-target="conversation">
+      <div data-turn-key="${key}">
+        <div data-talvt-turn-state="complete">
+          <div data-turn-response="answer"><div data-chatgpt-assistant-response>
+            <div data-response-body></div>
+          </div></div>
+          <div class="turn-action-controls"><button aria-label="Read aloud"></button></div>
+        </div>
+      </div>
+    </div>`;
+    const token = document.createTextNode(text);
+    document.querySelector("[data-response-body]")!.append(token);
+    const read = vi.spyOn(document.querySelector("button")!, "click");
+    const element = document.querySelector<HTMLElement>(chatbot.getAssistantResponseSelector())!;
+    return { token, read, message: chatbot.getAssistantResponse(element) };
+  }
+
+  it('waits for words even when a native Read aloud control appears first', async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { token, read, message } = mountSharedTurn(chatbot, "shared", "");
+    await vi.advanceTimersByTimeAsync(20);
+    expect(read).not.toHaveBeenCalled();
+    token.data = "Galway.";
+    await vi.advanceTimersByTimeAsync(20);
+    expect(read).toHaveBeenCalledTimes(1);
+    message.teardown();
+  });
+
+  it('uses the enclosing shared turn key to deduplicate native playback after remount', async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const first = mountSharedTurn(chatbot, "first", "Galway.");
+    await vi.advanceTimersByTimeAsync(20);
+    expect(first.read).toHaveBeenCalledTimes(1);
+    first.message.teardown();
+    const again = mountSharedTurn(chatbot, "first", "Galway.");
+    await vi.advanceTimersByTimeAsync(20);
+    expect(again.read).not.toHaveBeenCalled();
+    again.message.teardown();
+    const next = mountSharedTurn(chatbot, "second", "Galway.");
+    await vi.advanceTimersByTimeAsync(20);
+    expect(next.read).toHaveBeenCalledTimes(1);
+    next.message.teardown();
   });
 
   it('does not re-read the same turn after the host remounts it', async () => {

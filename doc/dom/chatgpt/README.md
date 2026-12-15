@@ -25,6 +25,23 @@ These HTML files serve as:
 - `read-aloud-button.html` - Native read-aloud button element
 - `user-message-bubble.html` - User message container structure
 
+## Detecting replies in Temporary Chat
+
+On 15 December 2026 a single virtualised row held both speakers. The row
+can appear with only a question, and ChatGPT may mark it complete while it
+is still writing. Watch the conversation list from the first empty state.
+Wait for all three signals before reading an answer. Its body must contain
+text, its row must say complete, and the assistant controls below the
+transcript must be present. A Copy button inside the prompt
+or a code sample does not mean the answer is finished.
+
+The local fixture in `test/tts/ChatHistoryManager-newMessageStreaming.spec.ts`
+uses invented text and turn keys. It exercises delayed attachment, two
+successive replies, row replacement, late text and hanging up early.
+A connected row can change conversations or turn keys. Cancel the previous
+stream in either case. Keep
+the older section and article fixtures to check both layouts.
+
 ## Usage
 
 When developing ChatGPT integration features:

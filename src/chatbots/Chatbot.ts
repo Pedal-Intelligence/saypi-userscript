@@ -44,6 +44,8 @@ export interface Chatbot {
   getPromptTextInputSelector(): string;
   getPromptSubmitButtonSelector(): string;
   getAssistantResponseSelector(): string;
+  /** A nested insertion can make a previously empty response row match. */
+  getAssistantResponseSearchRoot?(node: Element): Element;
   getAssistantResponseContentSelector(): string;
   getUserPromptSelector(): string; // Selector to find user's chat messages
   getUserMessageContentSelector(): string; // Selector to find content within user messages

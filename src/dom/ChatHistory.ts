@@ -453,7 +453,8 @@ abstract class ChatHistoryMessageObserver extends BaseObserver {
   findAssistantResponses(searchRoot: Element | null | undefined): Observation[] {
     if (!searchRoot) return [];
     const query = this.chatbot.getAssistantResponseSelector();
-    return ChatHistoryMessageObserver.findAssistantResponses(searchRoot, query);
+    const root = this.chatbot.getAssistantResponseSearchRoot?.(searchRoot) ?? searchRoot;
+    return ChatHistoryMessageObserver.findAssistantResponses(root, query);
   }
 
   findUserPrompts(searchRoot: Element | null | undefined): Observation[] {
@@ -690,9 +691,10 @@ class ChatHistoryNewMessageObserver
     message: AssistantResponse,
     streamOptions?: InputStreamOptions
   ): Promise<StreamedSpeech | null> {
-    if (this.disconnected) return null;
+    const signal = message.speechSignal;
+    if (this.disconnected || signal?.aborted) return null;
     const turn = ++this.turn;
-    const stale = () => turn !== this.turn ||
+    const stale = () => turn !== this.turn || signal?.aborted ||
       (this.target && !this.target.contains(message.element)) ||
       (message.streamingOnArrival && !message.element.isConnected);
     this.cancelActiveReply();
@@ -741,7 +743,9 @@ class ChatHistoryNewMessageObserver
       if (ownsStream) this.speechSynthesis.cancelSpeechStream(utterance);
       return null;
     }
-    if (ownsStream) this.watchActiveReply(message.element, utterance);
+    if (ownsStream || signal) {
+      this.watchActiveReply(message.element, ownsStream ? utterance : undefined, signal);
+    }
     message.decorateSpeech(utterance);
 
     const chatbotName = this.chatbot.getName();
@@ -870,9 +874,9 @@ class ChatHistoryNewMessageObserver
 
   // A removed live row won't send a final token. Close its transport without
   // a text:completed event: an incomplete answer must not enter speech history.
-  private activeReply: { removal: MutationObserver; utterance: SpeechUtterance } | null = null;
+  private activeReply: { release: () => void; utterance?: SpeechUtterance } | null = null;
 
-  private watchActiveReply(row: HTMLElement, utterance: SpeechUtterance): void {
+  private watchActiveReply(row: HTMLElement, utterance?: SpeechUtterance, signal?: AbortSignal): void {
     // Removing a whole thread produces no mutation inside the feed. Observe
     // only direct child changes along the ancestry, never the document subtree.
     const removal = new MutationObserver(() => {
@@ -881,17 +885,25 @@ class ChatHistoryNewMessageObserver
     for (let parent = row.parentNode; parent; parent = parent.parentNode) {
       removal.observe(parent, { childList: true });
     }
-    this.activeReply = { removal, utterance };
+    const cancel = () => this.cancelActiveReply();
+    signal?.addEventListener("abort", cancel);
+    this.activeReply = {
+      utterance,
+      release() {
+        signal?.removeEventListener("abort", cancel);
+        removal.disconnect();
+      },
+    };
   }
 
   private releaseActiveReply(): void {
-    this.activeReply?.removal.disconnect();
+    this.activeReply?.release();
     this.activeReply = null;
   }
 
   private cancelActiveReply(): void {
     if (!this.activeReply) return;
-    this.speechSynthesis.cancelSpeechStream(this.activeReply.utterance);
+    if (this.activeReply.utterance) this.speechSynthesis.cancelSpeechStream(this.activeReply.utterance);
     this.releaseActiveReply();
     this.textStream?.disconnect();
   }
