@@ -50,6 +50,14 @@ A connected row can change conversations or turn keys. Cancel the previous
 stream in either case. Keep
 the older section and article fixtures to check both layouts.
 
+## Delayed Read aloud controls (#809)
+
+The answer toolbar can show More actions before Read aloud. While waiting
+for the menu, check the current answer for a direct button even if the
+original trigger disappeared. Play that answer once and leave open menus
+alone. The timing tests in `test/chatbots/ChatGPTReadAloudMenuItemDrift.spec.ts`
+cover both button orders and hanging up during the wait.
+
 ## Usage
 
 When developing ChatGPT integration features:

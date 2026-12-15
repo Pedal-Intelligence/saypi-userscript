@@ -272,8 +272,12 @@ export class ChatGPTMessageControls extends MessageControls {
     let attempts = 0;
     const tick = () => {
       this.timer = undefined;
-      if (!this.canReadAloud() || !this.getActionScope()?.contains(trigger)) return;
-      if (!this.isMenuOpen(trigger)) return;
+      if (!this.canReadAloud()) return;
+      // The pending menu timer coalesces toolbar mutations. ChatGPT may
+      // have added Read aloud alongside More actions or replaced it entirely.
+      const direct = this.getReadAloudButton();
+      if (direct) return this.activateReadAloud(direct);
+      if (!this.getActionScope()?.contains(trigger) || !this.isMenuOpen(trigger)) return;
       const menu = this.findReadAloudMenu(trigger, existing);
       const item = menu?.querySelector<HTMLElement>(READ_ALOUD);
       if (menu && item) {
