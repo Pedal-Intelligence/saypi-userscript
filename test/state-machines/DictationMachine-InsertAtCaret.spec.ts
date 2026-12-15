@@ -306,7 +306,7 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
-  it.each(['', 'ProseMirror'])('replaces a formatted selection in place across updates (%s)', (className) => {
+  it.each(['', 'ProseMirror', 'ql-editor'])('replaces a formatted selection in place across updates (%s)', (className) => {
     const field = document.createElement('div');
     field.contentEditable = 'true';
     field.className = className;
@@ -330,6 +330,79 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
       field.remove();
     }
   });
+
+  it.each(["blurred", "changed", "no selection", "locked"])(
+    "protects Quill drafts and focus on a late reply (%s)", (state) => {
+      const field = document.createElement("div");
+      field.contentEditable = "true";
+      field.className = "ql-editor";
+      field.tabIndex = 0;
+      field.innerHTML = '<p>Leave <strong>Friday</strong> at <a href="#">six</a>.</p>';
+      const other = document.createElement("input");
+      document.body.append(field, other);
+      try {
+        const word = field.querySelector("strong")!.firstChild!;
+        const link = field.querySelector("a");
+        field.focus();
+        const selection = window.getSelection()!;
+        selection.setBaseAndExtent(word, 0, word, 6);
+        if (state === "no selection") selection.removeAllRanges();
+        if (state === "locked") word.parentElement!.setAttribute("contenteditable", "false");
+        startOn(field);
+        if (state === "blurred") other.focus();
+        if (state === "changed") word.textContent = "Sunday";
+        const original = field.innerHTML;
+        transcribe(field, "Saturday.");
+        if (state === "blurred") {
+          expect(document.activeElement).toBe(other);
+          expect(field.textContent).toBe("Leave Saturday at six.");
+        } else {
+          expect(field.innerHTML).toBe(original);
+        }
+        expect(field.querySelector("a")).toBe(link);
+      } finally {
+        field.remove();
+        other.remove();
+      }
+    },
+  );
+
+  it.each(["focused", "blurred", "changed", "keyboard"])(
+    "dictates into a blank Quill paragraph without replacing a newer draft (%s)", (state) => {
+      const field = document.createElement("div");
+      field.contentEditable = "true";
+      field.className = "ql-editor ql-blank";
+      field.tabIndex = 0;
+      field.setAttribute("data-placeholder", "Message");
+      field.innerHTML = "<p><br></p>";
+      const other = document.createElement("input");
+      document.body.append(field, other);
+      try {
+        field.focus();
+        const paragraph = field.firstChild!;
+        window.getSelection()!.collapse(paragraph, 0);
+        if (state === "keyboard") {
+          other.focus();
+          window.getSelection()!.removeAllRanges();
+        }
+        startOn(field);
+        if (state === "blurred") other.focus();
+        if (state === "changed") field.innerHTML = "<p>New draft</p>";
+        transcribe(field, "Saturday");
+        transcribe(field, "morning", 2);
+        expect(field.innerHTML).toBe(state === "changed" ? "<p>New draft</p>" : "<p>Saturday morning</p>");
+        if (state === "blurred" || state === "keyboard") expect(document.activeElement).toBe(other);
+        if (state === "focused") {
+          expect(window.getSelection()!.anchorNode).toBe(paragraph.firstChild);
+          expect(window.getSelection()!.anchorOffset).toBe("Saturday morning".length);
+        }
+        expect(field.getAttribute("data-placeholder")).toBe("Message");
+      } finally {
+        field.remove();
+        other.remove();
+      }
+    },
+  );
 
   it('inserts literal text at a caret inside a paragraph and keeps the suffix', () => {
     const field = document.createElement('div');
@@ -369,7 +442,7 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
-  it.each(["", "ProseMirror"])("replaces a word across inline styles without flattening its neighbours (%s)", (className) => {
+  it.each(["", "ProseMirror", "ql-editor"])("replaces a word across inline styles without flattening its neighbours (%s)", (className) => {
     const field = document.createElement("div");
     field.contentEditable = "true";
     field.tabIndex = 0;
@@ -517,7 +590,7 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
-  it.each(["", "ProseMirror"])("leaves a replaced word inside a sentence after speech adds a full stop (%s)", (className) => {
+  it.each(["", "ProseMirror", "ql-editor"])("leaves a replaced word inside a sentence after speech adds a full stop (%s)", (className) => {
     const field = document.createElement("div");
     field.contentEditable = "true";
     field.tabIndex = 0;

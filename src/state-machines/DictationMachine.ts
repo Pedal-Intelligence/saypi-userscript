@@ -11,8 +11,8 @@ import { TranscriptMergeService } from "../TranscriptMergeService";
 import { convertToWavBlob } from "../audio/AudioEncoder";
 import { persistAudioSegment } from "../audio/AudioSegmentPersistence";
 import { canDictateInto, isEditingHost, readDictationField, readInitialDraft } from "../text-insertion/dictationField";
-import { captureTextRun, lockedWidgetSelector } from "../text-insertion/captureTextRun";
-import { ContentEditableStrategy, ProseMirrorEditorStrategy } from "../text-insertion/TextInsertionStrategy";
+import { captureTextRun, lockedWidgetSelector, unsafeSelection } from "../text-insertion/captureTextRun";
+import { ContentEditableStrategy, ProseMirrorEditorStrategy, QuillEditorStrategy } from "../text-insertion/TextInsertionStrategy";
 import { TextInsertionManager } from "../text-insertion/TextInsertionManager";
 import { calculateDelay } from "../TimerModule";
 
@@ -201,6 +201,12 @@ function captureCaretRange(element?: HTMLElement): CaretRange | undefined {
     if (strategy instanceof ContentEditableStrategy) {
       const initialText = readDictationField(element);
       return strategy.captureSelection(element, initialText) ?? captureTextRun(element, initialText);
+    }
+    // Quill observes edits to the live text node. Its replace-all strategy
+    // would select the entire document, even after focus moved elsewhere.
+    // Scope this to the real editing surface, not the strategy's heuristics.
+    if (strategy instanceof QuillEditorStrategy && element.classList.contains("ql-editor")) {
+      return captureTextRun(element, readDictationField(element)) ?? unsafeSelection;
     }
     if (strategy instanceof ProseMirrorEditorStrategy) {
       return captureTextRun(element, readDictationField(element));

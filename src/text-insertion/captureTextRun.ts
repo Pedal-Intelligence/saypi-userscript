@@ -1,5 +1,7 @@
+import { quillPlaceholder } from "./dictationField";
+
 // A failed range check must not fall through to replacing the entire editor.
-const unsafeSelection = { start: 0, end: 0, replaceRun: () => false };
+export const unsafeSelection = { start: 0, end: 0, replaceRun: () => false };
 export const lockedWidgetSelector = '[contenteditable="false" i], [aria-readonly="true" i], [aria-disabled="true" i]';
 const protectedElements = lockedWidgetSelector + ", input, textarea, select, button, iframe, svg, img, video, audio, object, canvas";
 const inline = "a, abbr, b, bdi, bdo, code, del, em, font, i, ins, kbd, mark, s, small, span, strong, sub, sup, u";
@@ -9,15 +11,26 @@ const inline = "a, abbr, b, bdi, bdo, code, del, em, font, i, ins, kbd, mark, s,
 export function captureTextRun(target: HTMLElement, initialText: string) {
   const doc = target.ownerDocument;
   const selection = doc.getSelection();
-  if (!selection?.rangeCount) return;
-  const range = selection.getRangeAt(0).cloneRange();
+  // Focusing the microphone can clear the browser selection. Only a
+  // structurally blank editor has an unambiguous insertion point then.
+  const placeholder = !initialText ? quillPlaceholder(target) : null;
+  let range: Range;
+  if (placeholder) {
+    range = doc.createRange();
+    range.setStartBefore(placeholder);
+    range.collapse(true);
+  } else {
+    if (!selection?.rangeCount) return;
+    range = selection.getRangeAt(0).cloneRange();
+  }
   const first = range.startContainer;
   const last = range.endContainer;
   if (!target.contains(first) || !target.contains(last)) return;
 
   // A caret beside a chip can point at the editor itself. Do not insert
   // even an empty text node until a result actually arrives.
-  const boundary = range.collapsed && first instanceof HTMLElement && !!first.querySelector(lockedWidgetSelector);
+  const boundary = range.collapsed && first instanceof HTMLElement &&
+    (!!placeholder || !!first.querySelector(lockedWidgetSelector));
   if (!boundary && (first.nodeType !== Node.TEXT_NODE || last.nodeType !== Node.TEXT_NODE)) return;
   if (target.textContent !== initialText) return range.collapsed ? undefined : unsafeSelection;
 
@@ -85,7 +98,12 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
             !canReplace(range)) return false;
         if (boundary) {
           if ((first.childNodes[startOffset] ?? null) !== sibling) return false;
-          first.insertBefore(textNode, sibling);
+          if (placeholder) {
+            if (quillPlaceholder(target) !== placeholder) return false;
+            first.replaceChild(textNode, placeholder);
+          } else {
+            first.insertBefore(textNode, sibling);
+          }
         } else if (first !== last) {
           if (textNode !== first) {
             if (!target.contains(textNode) || !range.intersectsNode(textNode)) return false;

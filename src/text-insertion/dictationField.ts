@@ -29,6 +29,15 @@ export function canDictateInto(element: HTMLElement): boolean {
   return element instanceof HTMLTextAreaElement || isEditingHost(element);
 }
 
+/** The break in Quill's only blank paragraph is a placeholder, not a newline. */
+export function quillPlaceholder(element: HTMLElement): Element | null {
+  if (!element.classList.contains("ql-editor") || element.childNodes.length !== 1) return null;
+  const paragraph = element.firstElementChild;
+  if (paragraph?.tagName !== "P" || paragraph.childNodes.length !== 1) return null;
+  const child = paragraph.firstElementChild;
+  return child?.tagName === "BR" ? child : null;
+}
+
 /** The edit listener and speech composer need the same view of the draft. */
 export function readDictationField(element?: HTMLElement): string {
   if (!element) return "";
@@ -37,6 +46,8 @@ export function readDictationField(element?: HTMLElement): string {
   }
   if (!isEditingHost(element)) return "";
   if (isPlainTextHost(element) && !element.childElementCount) return element.textContent ?? "";
+
+  if (quillPlaceholder(element)) return "";
 
   // A pair of breaks after Enter includes one temporary placeholder.
   // Decode ampersands last so literal encoded text survives a round trip.
