@@ -25,6 +25,35 @@ let presentAtCallStart: Set<string> | null = null;
 let callStartThreadId: string | null = null;
 let trackingRegistered = false;
 
+// Portal callbacks can outlive a call. Keep the identity of the call and its
+// already handled turn ids independent of React's individual DOM nodes.
+let callGeneration = 0;
+const readThisCall = new Set<string>();
+
+export function trackReadAloudTurn(element: HTMLElement) {
+  const generation = callGeneration;
+  const originalId = element.dataset.turnId?.trim();
+  return {
+    isCurrent() {
+      if (generation !== callGeneration) return false;
+      const id = element.dataset.turnId?.trim();
+      if (originalId && id !== originalId) return false;
+      if (id && (presentAtCallStart?.has(id) || readThisCall.has(id))) return false;
+      // A new chat gets its first thread id while the reply is arriving.
+      if (presentAtCallStart) {
+        const thread = threadIdFromPath(window.location.pathname);
+        callStartThreadId ??= thread;
+        if (thread !== callStartThreadId) return false;
+      }
+      return true;
+    },
+    markRead() {
+      const id = element.dataset.turnId?.trim();
+      if (id && presentAtCallStart) readThisCall.add(id);
+    },
+  };
+}
+
 /** The `/c/<id>` thread id in a ChatGPT path (also matches `/g/.../c/<id>`), or null. */
 function threadIdFromPath(pathname: string): string | null {
   const match = pathname.match(/\/c\/([^/?#]+)/);
@@ -44,12 +73,16 @@ export function captureMessagesPresentAtCallStart(
     const id = el.getAttribute("data-turn-id")?.trim();
     if (id) ids.add(id);
   });
+  callGeneration++;
+  readThisCall.clear();
   presentAtCallStart = ids;
   callStartThreadId = threadIdFromPath(pathname);
 }
 
 /** Drop the snapshot. Called when a call ends so stale state can't read messages. */
 export function clearMessagesPresentAtCallStart(): void {
+  callGeneration++;
+  readThisCall.clear();
   presentAtCallStart = null;
   callStartThreadId = null;
 }

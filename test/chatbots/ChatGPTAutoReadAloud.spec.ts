@@ -381,7 +381,7 @@ describe('ChatGPT auto Read Aloud', () => {
     expect(clickSpy).toHaveBeenCalledTimes(0);
   });
 
-  it.skip('cleans up/shuts down prior shielded menu when a newer message starts playback', async () => {
+  it('cleans up/shuts down prior shielded menu when a newer message starts playback', async () => {
     const list = document.createElement('div');
     list.className = 'present-messages';
     document.body.appendChild(list);
@@ -416,8 +416,8 @@ describe('ChatGPT auto Read Aloud', () => {
       if (!oldMenu.parentElement) document.body.appendChild(oldMenu);
     });
 
-    // Give the observer time to open/click and apply shielding
-    await new Promise((r) => setTimeout(r, 600));
+    const oldClick = vi.spyOn(oldItem, 'click');
+    await vi.waitFor(() => expect(oldClick).toHaveBeenCalledTimes(1));
     expect(document.body.contains(oldMenu)).toBe(true);
     // Should be shielded while playback is active
     expect(oldMenu.getAttribute('data-saypi-shielded')).toBe('true');
@@ -450,8 +450,9 @@ describe('ChatGPT auto Read Aloud', () => {
       if (!newMenu.parentElement) document.body.appendChild(newMenu);
     });
 
-    // Allow second auto-activation to run and replace shield
-    await new Promise((r) => setTimeout(r, 650));
+    const newClick = vi.spyOn(newItem, 'click');
+    await vi.waitFor(() => expect(newClick).toHaveBeenCalledTimes(1));
+    expect(oldClick).toHaveBeenCalledTimes(1);
 
     // Robust: exactly one shielded menu (or wrapper) remains, belonging to the new turn
     const shielded = Array.from(document.querySelectorAll('[data-saypi-shielded="true"]')) as HTMLElement[];
