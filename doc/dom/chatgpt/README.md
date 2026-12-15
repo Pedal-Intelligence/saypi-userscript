@@ -131,7 +131,8 @@ call start so a previous answer stays silent when the caller restarts.
 
 Only the assistant row’s markdown contains the answer. Its heading, sources
 menu and sponsored area are siblings and should stay silent. A row’s
-`data-message-complete` flag ends the turn once it contains text. The tested
+`data-message-complete` flag ends the turn once it contains text. A short reply can arrive
+without a streaming marker, and this flag can precede the text. The tested
 guest UI had no native Read aloud control. More actions offered View sources.
 The extension should leave that menu alone, honour the current voice choice
 and resume listening when there is no speech to play.

@@ -846,6 +846,23 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
       expect(createSpeechStreamOrPlaceholder).toHaveBeenCalledTimes(1);
     });
 
+    it("notices a short follow-up marked complete before text, with no content-started flag", async () => {
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      const row = answer("second", "");
+      row.removeAttribute("data-assistant-content-started");
+      row.setAttribute("data-message-complete", "");
+      feed.append(row);
+      await settle();
+      expect(writingEvents).toBe(0);
+      row.querySelector("[data-assistant-markdown-root]")!.textContent = "The cat swallowed the teaspoon.";
+      await settle();
+      expect(spokenText.join("")).toBe("The cat swallowed the teaspoon.");
+      expect(writingEvents).toBe(1);
+    });
+
     it("keeps a guest thread eligible for decoration as its URL changes", () => {
       const gpt = new ChatGPTChatbot();
       expect(gpt.isChatablePath("/uc/new-id", "chatgpt.com")).toBe(true);
