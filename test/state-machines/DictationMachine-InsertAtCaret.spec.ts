@@ -481,23 +481,25 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
-  it("does not rewrite a ProseMirror mention when the caret is gone", () => {
-    const field = document.createElement("div");
-    field.contentEditable = "true";
-    field.className = "ProseMirror";
-    field.innerHTML = '<p>Meet <span contenteditable="false">@Pat</span></p>';
-    document.body.append(field);
-    try {
-      const mention = field.querySelector("span");
-      window.getSelection()!.removeAllRanges();
-      startOn(field);
-      transcribe(field, "today");
-      expect(window.getSelection()!.rangeCount).toBe(0);
-      expect(field.querySelector("span")).toBe(mention);
-    } finally {
-      field.remove();
-    }
-  });
+  it.each(['contenteditable="false"', 'aria-readonly="true"', 'aria-disabled="true"'])(
+    "does not rewrite a ProseMirror mention when the caret is gone (%s)", (attribute) => {
+      const field = document.createElement("div");
+      field.contentEditable = "true";
+      field.className = "ProseMirror";
+      field.innerHTML = `<p>Meet <span ${attribute}>@Pat</span></p>`;
+      document.body.append(field);
+      try {
+        const mention = field.querySelector("span");
+        window.getSelection()!.removeAllRanges();
+        startOn(field);
+        transcribe(field, "today");
+        expect(window.getSelection()!.rangeCount).toBe(0);
+        expect(field.querySelector("span")).toBe(mention);
+      } finally {
+        field.remove();
+      }
+    },
+  );
 
   it("does not replace a locked chip between two selected words", () => {
     const field = document.createElement("div");

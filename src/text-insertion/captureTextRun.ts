@@ -1,7 +1,7 @@
 // A failed range check must not fall through to replacing the entire editor.
 const unsafeSelection = { start: 0, end: 0, replaceRun: () => false };
-const locked = '[contenteditable="false" i], [aria-readonly="true" i], [aria-disabled="true" i]';
-const protectedElements = locked + ", input, textarea, select, button, iframe, svg, img, video, audio, object, canvas";
+export const lockedWidgetSelector = '[contenteditable="false" i], [aria-readonly="true" i], [aria-disabled="true" i]';
+const protectedElements = lockedWidgetSelector + ", input, textarea, select, button, iframe, svg, img, video, audio, object, canvas";
 const inline = "a, abbr, b, bdi, bdo, code, del, em, font, i, ins, kbd, mark, s, small, span, strong, sub, sup, u";
 
 /** Replace inline text without serializing the surrounding editor or moving
@@ -17,7 +17,7 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
 
   // A caret beside a chip can point at the editor itself. Do not insert
   // even an empty text node until a result actually arrives.
-  const boundary = range.collapsed && first instanceof HTMLElement && !!first.querySelector(locked);
+  const boundary = range.collapsed && first instanceof HTMLElement && !!first.querySelector(lockedWidgetSelector);
   if (!boundary && (first.nodeType !== Node.TEXT_NODE || last.nodeType !== Node.TEXT_NODE)) return;
   if (target.textContent !== initialText) return range.collapsed ? undefined : unsafeSelection;
 
@@ -58,7 +58,7 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
     // The common ancestor itself survives deleteContents. Everything we
     // cross below it must be inline formatting, never a block or widget.
     const container = selection.commonAncestorContainer as Element;
-    for (const child of container.querySelectorAll(`:not(${inline}), ${locked}, [role], [contenteditable]`)) {
+    for (const child of container.querySelectorAll(`:not(${inline}), ${lockedWidgetSelector}, [role], [contenteditable]`)) {
       if (selection.intersectsNode(child)) return false;
     }
     return true;
