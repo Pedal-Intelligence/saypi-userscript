@@ -12,8 +12,12 @@ export interface TextInsertionStrategy {
    * @param caretOffset Optional character offset at which to leave the caret after
    *   insertion. Supported by input, textarea and plain editable fields (#178). Other
    *   strategies may ignore it and fall back to positioning the caret at the end.
+   * @param beforeInput Observe the native or plain editor’s normalized value
+   *   before the host's input handlers can change it.
    */
-  insertText(target: HTMLElement, text: string, replaceAll: boolean, caretOffset?: number): void;
+  insertText(
+    target: HTMLElement, text: string, replaceAll: boolean, caretOffset?: number, beforeInput?: () => void
+  ): void;
 }
 
 /**
@@ -65,7 +69,9 @@ export class InputTextareaStrategy implements TextInsertionStrategy {
     return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
   }
 
-  insertText(target: HTMLElement, text: string, replaceAll: boolean, caretOffset?: number): void {
+  insertText(
+    target: HTMLElement, text: string, replaceAll: boolean, caretOffset?: number, beforeInput?: () => void
+  ): void {
     const inputTarget = target as HTMLInputElement | HTMLTextAreaElement;
     const newValue = replaceAll ? text : inputTarget.value + text;
 
@@ -88,6 +94,7 @@ export class InputTextareaStrategy implements TextInsertionStrategy {
       inputTarget.value = newValue;
     }
 
+    beforeInput?.();
     // Dispatch an InputEvent (not a bare Event) for framework compatibility —
     // listeners inspect inputType/data, and real typing produces InputEvents.
     try {
@@ -649,7 +656,9 @@ export class ContentEditableStrategy implements TextInsertionStrategy {
     else positionCursorAtEnd(target);
   }
 
-  insertText(target: HTMLElement, text: string, replaceAll: boolean, caretOffset?: number): void {
+  insertText(
+    target: HTMLElement, text: string, replaceAll: boolean, caretOffset?: number, beforeInput?: () => void
+  ): void {
     if (replaceAll) {
       this.replaceText(target, text, caretOffset);
     } else {
@@ -672,6 +681,7 @@ export class ContentEditableStrategy implements TextInsertionStrategy {
       }
       positionCursorAtEnd(target);
     }
+    beforeInput?.();
     target.dispatchEvent(new Event("input", { bubbles: true }));
   }
 }

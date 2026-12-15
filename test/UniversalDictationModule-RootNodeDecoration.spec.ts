@@ -189,6 +189,30 @@ describe("UniversalDictationModule — root-node decoration (issue #502)", () =>
     expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(0);
   });
 
+  it("allows drag selection inside formatting in the same form, but not links, locked widgets or other forms (#795)", () => {
+    document.body.innerHTML = `
+      <form><textarea></textarea><div contenteditable="true">
+        <p><strong><em>Friday</em></strong></p><a href="#"><b>link</b></a>
+        <span contenteditable="false"><i>locked</i></span>
+      </div></form>
+      <form><div contenteditable="true"><u>other</u></div></form>`;
+    const stop = vi.spyOn(module as any, "stopDictation").mockImplementation(() => {});
+    (module as any).currentActiveTarget = { element: document.querySelector("textarea") };
+    const press = (selector: string, button = 0) =>
+      document.querySelector(selector)!.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button }));
+    press("em", 2);
+    expect(stop).toHaveBeenCalledOnce();
+    stop.mockClear();
+    press("em");
+    expect(stop).not.toHaveBeenCalled();
+    for (const selector of ["b", "i", "u"]) {
+      stop.mockClear();
+      press(selector);
+      expect(stop).toHaveBeenCalledOnce();
+    }
+    (module as any).currentActiveTarget = null;
+  });
+
   it("keeps the active field while tabbing through same-form controls", async () => {
     document.body.innerHTML = '<form><input><input type="checkbox"><input type="radio"><input type="button"></form>';
     await flushMutations();

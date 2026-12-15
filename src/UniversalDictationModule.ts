@@ -6,6 +6,7 @@ import {
   DictationSessionAssignedEvent,
 } from "./state-machines/DictationMachine";
 import { canDictateInto, dictationFieldSelector, isEditingHost, readDictationField } from "./text-insertion/dictationField";
+import { formattingParent } from "./text-insertion/captureTextRun";
 import { createActor } from "xstate";
 import EventBus from "./events/EventBus.js";
 import { IconModule } from "./icons/IconModule";
@@ -1060,13 +1061,18 @@ export class UniversalDictationModule {
     // Only check if dictation is currently active
     if (!this.currentActiveTarget) return;
 
-    const target = event.composedPath()[0] ?? event.target;
+    let target = event.composedPath()[0] ?? event.target;
     if (!(target instanceof Element)) return;
 
     // Check if the interaction is with our dictation button
     const isDictationButton = target.closest('.saypi-dictation-button');
     if (isDictationButton) {
       return;
+    }
+
+    if (event instanceof window.MouseEvent && event.button === 0 && !event.ctrlKey && target instanceof HTMLElement) {
+      const parent = formattingParent(target);
+      if (isEditingHost(parent)) target = parent;
     }
 
     // Check if the interaction is with any form element within the same form as the current target

@@ -6,6 +6,17 @@ export const lockedWidgetSelector = '[contenteditable="false" i], [aria-readonly
 const protectedElements = lockedWidgetSelector + ", input, textarea, select, button, iframe, svg, img, video, audio, object, canvas";
 const inline = "a, abbr, b, bdi, bdo, code, del, em, font, i, ins, kbd, mark, s, small, span, strong, sub, sup, u";
 
+// Only plain formatting participates in a drag into the next editor.
+// A link or interactive widget must still trigger the outside-click guard.
+export function formattingParent(target: HTMLElement): HTMLElement {
+  let parent = target;
+  while (parent.parentElement && parent.matches(`p, ${inline}`) &&
+      !parent.matches(`a, [role], [tabindex], [contenteditable], ${lockedWidgetSelector}`)) {
+    parent = parent.parentElement;
+  }
+  return parent;
+}
+
 function blankParagraphBreak(paragraph: Node | null): Element | null {
   if (paragraph?.nodeName !== "P" || paragraph.childNodes.length !== 1) return null;
   const child = paragraph.firstChild;
@@ -36,6 +47,17 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
   } else {
     if (!selection?.rangeCount) return;
     range = selection.getRangeAt(0).cloneRange();
+  }
+  // selectNodeContents(<strong>) and keyboard selection of its text
+  // describe the same run with different DOM endpoints.
+  const original = {
+    start: range.startContainer, end: range.endContainer,
+    from: range.startOffset, to: range.endOffset,
+  };
+  if (!range.collapsed && original.start === original.end && original.start instanceof Element &&
+      original.start.matches(inline) && original.start.childNodes.length === 1 &&
+      original.start.firstChild?.nodeType === Node.TEXT_NODE) {
+    range.selectNodeContents(original.start.firstChild);
   }
   const first = range.startContainer;
   const last = range.endContainer;
@@ -106,10 +128,10 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
       const active = doc.getSelection();
       const current = active?.rangeCount ? active.getRangeAt(0) : undefined;
       const restore = target.contains(doc.activeElement) &&
-        current?.startContainer === (pending ? first : textNode) &&
-        current.endContainer === (pending ? last : textNode) &&
-        current.startOffset === (pending ? startOffset : offset + count) &&
-        current.endOffset === (pending ? endOffset : offset + count);
+        current?.startContainer === (pending ? original.start : textNode) &&
+        current.endContainer === (pending ? original.end : textNode) &&
+        current.startOffset === (pending ? original.from : offset + count) &&
+        current.endOffset === (pending ? original.to : offset + count);
 
       if (pending) {
         if (!target.contains(first) || !target.contains(last) ||

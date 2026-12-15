@@ -39,11 +39,13 @@ export class TextInsertionManager {
    *   ignored by strategies that don't support it.
    * @returns true if insertion was successful, false otherwise
    */
-  insertText(target: HTMLElement, text: string, replaceAll: boolean = false, caretOffset?: number): boolean {
+  insertText(
+    target: HTMLElement, text: string, replaceAll = false, caretOffset?: number, beforeInput?: () => void
+  ): boolean {
     try {
       const strategy = this.getStrategyForTarget(target);
       if (strategy) {
-        strategy.insertText(target, text, replaceAll, caretOffset);
+        strategy.insertText(target, text, replaceAll, caretOffset, beforeInput);
         return true;
       } else {
         console.warn('No text insertion strategy found for target:', target);
