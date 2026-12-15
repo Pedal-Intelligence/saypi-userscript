@@ -3,7 +3,9 @@
  * These avoid importing heavy chatbot classes to keep tests simple and prevent cycles.
  */
 
-const composer = 'form:is([data-type="unified-composer"], [data-chatgpt-composer], [data-thread-find-composer="true"])';
+const unified = 'form[data-type="unified-composer"]';
+const current = 'form:is([data-chatgpt-composer], [data-thread-find-composer="true"])';
+const composer = `${unified}, ${current}`;
 const trailing = '[data-composer-trailing-controls="true"]';
 
 export function findComposerForm(searchRoot: Element | Document): HTMLFormElement | null {
@@ -52,15 +54,17 @@ const localizedSend = [
   "送信", "发送", "傳送", "보내기", "إرسال", "שליחה", "Gửi", "Kirim", "ส่ง", "भेजें",
 ];
 const sendLabels = ["Send", "Send message", "Send prompt"];
+const names = new Set([...localizedSend, ...sendLabels].map(name => name.toLowerCase()));
+
 // Bootstrap uses this frequently to position the call button. Keep it
 // small and never decorate the old speech container or Send feedback.
-const sendSelector = [
-  `${composer} button[data-testid="send-button"]`,
+const sendSelector = [`${unified} button`, `${current} ${trailing} button[type="submit"]`].flatMap(button => [
+  `${button}[data-testid="send-button"]`,
   ...sendLabels.flatMap(label => [
-    `${composer} button:not([data-testid])[aria-label="${label}" i]`,
-    `${composer} button:not([data-testid]):not([aria-label])[title="${label}" i]`,
+    `${button}:not([data-testid])[aria-label="${label}" i]`,
+    `${button}:not([data-testid]):not([aria-label])[title="${label}" i]`,
   ]),
-].join(", ");
+]).join(", ");
 
 export function getScopedSubmitSelector(): string {
   return sendSelector;
@@ -80,16 +84,16 @@ export function findSendButton(prompt: HTMLElement | null): HTMLButtonElement | 
   const form = prompt?.closest<HTMLFormElement>(composer);
   if (!form || !prompt?.matches('.ProseMirror[contenteditable="true"]') || !available(prompt)) return null;
 
-  const localized = `${trailing} button[type="submit"]:not([data-testid])`;
-  const candidates = Array.from(form.querySelectorAll<HTMLButtonElement>(`${sendSelector}, ${localized}`))
+  // The newer form can have a separate Send action outside the trailing
+  // controls. Older unified forms also used type=button for the real Send.
+  const selector = form.matches(current) ? `${trailing} button[type="submit"]` : "button";
+  const candidates = Array.from(form.querySelectorAll<HTMLButtonElement>(selector))
     .filter(button => {
       if (button.form !== form || button.type === "reset" || button.matches(":disabled")) return false;
-      if (!available(button) || getComputedStyle(button).pointerEvents === "none") return false;
-      const label = button.getAttribute("aria-label") || button.title || button.textContent || "";
-      if (button.dataset.testid === "send-button") {
-        return !/^(?:stop|start voice|dictate|send feedback)\b/i.test(label.trim());
-      }
-      return [...sendLabels, ...localizedSend].some(name => name.toLowerCase() === label.trim().toLowerCase());
+      if (button.hasAttribute("data-testid") && button.dataset.testid !== "send-button") return false;
+      const label = (button.getAttribute("aria-label") || button.title || button.textContent || "").trim();
+      if (label ? !names.has(label.toLowerCase()) : button.dataset.testid !== "send-button") return false;
+      return available(button) && getComputedStyle(button).pointerEvents !== "none";
     });
   return candidates.length === 1 ? candidates[0] : null;
 }

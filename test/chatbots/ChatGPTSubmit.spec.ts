@@ -87,6 +87,23 @@ describe("ChatGPT voice submission (#771)", () => {
     expect(document.getElementById("saypi-prompt")?.textContent).toBe("Try again");
   });
 
+  it.each(['type="button" aria-label="Send"', 'type="submit" title="Send"', 'type="submit" data-testid="send-button"'])(
+    "ignores a second %s outside the modern trailing controls during generation", attrs => {
+      const actions = setup('<button type="button" aria-label="Stop"></button>');
+      document.querySelector("[data-composer-body]")!.insertAdjacentHTML("afterbegin", `<button ${attrs}></button>`);
+      buttons.simulateFormSubmit();
+      expect(actions).toEqual([]);
+    },
+  );
+
+  it.each([modern, unified])("checks reused Send identifiers for a conflicting accessible name in %s", attrs => {
+    for (const label of ["Open voice mode", "Arrêter"]) {
+      const actions = setup(`<button type="submit" data-testid="send-button" aria-label="${label}"></button>`, attrs);
+      buttons.simulateFormSubmit();
+      expect(actions).toEqual([]);
+    }
+  });
+
   it("does not submit a hidden editor or act on missing editor markup", () => {
     const actions = setup(send);
     const prompt = document.getElementById("saypi-prompt")!;
