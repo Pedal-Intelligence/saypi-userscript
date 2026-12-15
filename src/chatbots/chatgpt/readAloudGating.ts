@@ -1,3 +1,5 @@
+import { getDecoratedPrompt } from "../PromptElement";
+import { findSendButton } from "./ComposerSelectors";
 import { guestAnswer } from "./MessageSelectors";
 import EventBus from "../../events/EventBus";
 
@@ -51,15 +53,12 @@ export function trackSpeechTurn(element: Element) {
   const cancel = () => reply.abort();
   const release = () => call.signal.removeEventListener("abort", cancel);
   call.signal.addEventListener("abort", cancel, { once: true });
-  callStartThreadId ??= threadIdFromPath(window.location.pathname);
   return {
     signal: reply.signal,
     release,
     // React can keep a connected row while changing its owner. Reject the
     // old stream before it can record the new turn as already captured.
     isCurrent() {
-      // A new conversation can acquire its URL after the first token.
-      if (call === currentCall) callStartThreadId ??= threadIdFromPath(window.location.pathname);
       if (call !== currentCall || readAloudTurnId(element) !== id || !isMessageNewSinceCallStart(id)) {
         cancel();
       }
@@ -100,6 +99,57 @@ function threadIdFromPath(pathname: string): string | null {
   return match ? match[1] : null;
 }
 
+// A call on a landing page has no thread yet. Opening a previous conversation
+// must not make its history the first "reply". Keep no prompt text.
+let landingPath = "";
+let sentAt: number | undefined;
+const FIRST_URL_WINDOW_MS = 30_000;
+
+// Capture before dispatch. A synchronous handler may change the URL or
+// restart the call, and a guest form may fall through to a raw POST.
+export function trackChatGPTSubmit(pathname = window.location.pathname) {
+  if (!currentCall || callStartThreadId || pathname !== landingPath) return;
+  const call = currentCall;
+  return () => {
+    if (call === currentCall) sentAt = performance.now();
+  };
+}
+
+function observeManualSend(event: MouseEvent | KeyboardEvent): void {
+  if (!event.isTrusted || callStartThreadId || !(event.target instanceof Element)) return;
+  if (event.type === "click" && event.target.closest("a[href]")) {
+    sentAt = undefined;
+    return;
+  }
+  if (event instanceof KeyboardEvent && (event.key !== "Enter" || event.isComposing ||
+      event.keyCode === 229 || event.repeat || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey)) return;
+  const prompt = getDecoratedPrompt();
+  if (!prompt) return;
+  const clicked = event.target.closest("button");
+  if (event instanceof KeyboardEvent ? !prompt.contains(event.target) : !clicked) return;
+  const sent = trackChatGPTSubmit();
+  if (!sent) return;
+  const send = findSendButton(prompt);
+  if (send) {
+    if (!clicked || clicked === send) sent();
+    return;
+  }
+
+  // A translated button can be safe to use manually but unknown to automation.
+  // A form can emit a trusted submit from script, so only consider it during
+  // this specific gesture and only for the composer's own submit slot.
+  const form = prompt.closest("form");
+  if (!form) return;
+  const confirm = (event: SubmitEvent) => {
+    if (event.isTrusted && (!clicked || clicked === event.submitter) &&
+        event.submitter?.matches('[data-composer-trailing-controls="true"] button[type="submit"]')) {
+      sent();
+    }
+  };
+  form.addEventListener("submit", confirm, { once: true, capture: true });
+  setTimeout(() => form.removeEventListener("submit", confirm, true), 0);
+}
+
 /**
  * Bind the first URL a new chat receives. Compare against the live session,
  * since a new call can start in the destination before the route poll runs.
@@ -107,8 +157,11 @@ function threadIdFromPath(pathname: string): string | null {
 export function callLeftChatGPTThread(pathname = window.location.pathname): boolean {
   if (!currentCall) return false;
   const thread = threadIdFromPath(pathname);
-  callStartThreadId ??= thread;
-  return thread !== callStartThreadId;
+  if (callStartThreadId) return thread !== callStartThreadId;
+  if (pathname === landingPath) return false;
+  if (!thread || sentAt === undefined || performance.now() - sentAt > FIRST_URL_WINDOW_MS) return true;
+  callStartThreadId = thread;
+  return false;
 }
 
 /**
@@ -127,11 +180,28 @@ export function captureMessagesPresentAtCallStart(
     if (id?.startsWith("pending-") && el.matches(guestAnswer)) pendingAtCallStart.add(el);
   });
   currentCall?.abort();
-  currentCall = new AbortController();
+  currentCall = new window.AbortController();
   capturedTurns.clear();
   readThisCall.clear();
   presentAtCallStart = ids;
   callStartThreadId = threadIdFromPath(pathname);
+  landingPath = pathname;
+  sentAt = undefined;
+  if (!callStartThreadId) {
+    const options = { capture: true, signal: currentCall.signal };
+    document.addEventListener("click", observeManualSend, options);
+    document.addEventListener("keydown", observeManualSend, options);
+    // Browser history traversal is never the result of a first Send.
+    window.addEventListener("popstate", event => {
+      if (event.isTrusted) sentAt = undefined;
+    }, options);
+    document.addEventListener("input", event => {
+      if (event instanceof InputEvent && (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph") &&
+          event.target instanceof Node && getDecoratedPrompt()?.contains(event.target)) {
+        sentAt = undefined;
+      }
+    }, options);
+  }
 }
 
 /** Drop the snapshot. Called when a call ends so stale state can't read messages. */
@@ -143,6 +213,8 @@ export function clearMessagesPresentAtCallStart(): void {
   presentAtCallStart = null;
   pendingAtCallStart = new WeakSet();
   callStartThreadId = null;
+  sentAt = undefined;
+  landingPath = "";
 }
 
 /**
@@ -153,16 +225,14 @@ export function clearMessagesPresentAtCallStart(): void {
  * Also returns false once the user has navigated to a DIFFERENT existing thread than
  * the one the call began in: that thread's messages predate the call and would
  * otherwise be re-read (a #245-style regression). The new-chat → `/c/<id>` and
- * project → thread transitions are exempt because the call began with no thread id.
+ * project → thread transitions only belong to the call after Send.
  */
 export function isMessageNewSinceCallStart(
   turnId: string | null | undefined,
   pathname: string = window.location.pathname
 ): boolean {
   if (!presentAtCallStart) return false;
-  if (callStartThreadId !== null && threadIdFromPath(pathname) !== callStartThreadId) {
-    return false;
-  }
+  if (callLeftChatGPTThread(pathname)) return false;
   const id = turnId?.trim();
   if (!id) return false;
   return !presentAtCallStart.has(id);

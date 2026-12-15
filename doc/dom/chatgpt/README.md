@@ -139,7 +139,14 @@ and resume listening when there is no speech to play.
 
 When someone opens a different chat mid-reply, the old answer can disappear
 without a final token. End the call so the new composer does not stay on
-“Writing” and speech cannot carry into that chat. A new conversation getting
-its first `/uc/` or `/c/` URL keeps the call, as does a redraw of the same
-conversation. The browser test in `chatgpt-guest-composer.e2e.ts` removes the
+“Writing” and speech cannot carry into that chat. After Send, the first
+`/uc/` or `/c/` URL belongs to the call. A redraw of the same conversation
+also keeps the call. The browser test in `chatgpt-guest-composer.e2e.ts` removes the
 unfinished reply while reusing the composer (#799).
+
+Before the first prompt, opening history should never read someone’s old
+conversation aloud (#801). The current call can take its first thread URL
+for 30 seconds after a composer send. Browser history traversal and opening
+a link cancel that association. This is separate from recognizing a Send
+button for automatic clicks. The extension stores no prompt text for this
+check.

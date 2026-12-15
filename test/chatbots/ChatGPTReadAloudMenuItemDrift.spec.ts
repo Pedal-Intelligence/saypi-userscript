@@ -35,7 +35,7 @@ vi.mock('../../src/prefs/PreferenceModule', async (orig) => {
 
 vi.mock('../../src/chatbots/Pi', () => ({ PiAIChatbot: class {} }));
 
-import { captureMessagesPresentAtCallStart } from '../../src/chatbots/chatgpt/readAloudGating';
+import { captureMessagesPresentAtCallStart, trackChatGPTSubmit } from '../../src/chatbots/chatgpt/readAloudGating';
 import EventBus from '../../src/events/EventBus';
 import ChatGPTChatbot from '../../src/chatbots/ChatGPT';
 
@@ -516,10 +516,25 @@ describe('ChatGPT auto Read Aloud — direct and overflow controls', () => {
     expect(second.more.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('does not read history opened before the first prompt (#801)', async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    window.history.replaceState(null, '', '/');
+    EventBus.emit('session:started');
+    window.history.pushState(null, '', '/c/returning');
+    const { section } = buildAssistantSection();
+    chatbot.getAssistantResponse(section, true, true);
+    const previous = buildActionBar(section);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(previous.readAloudClickSpy).not.toHaveBeenCalled();
+    expect(previous.more.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('reads the first completed turn on a new chat, then stays silent on another thread', async () => {
     vi.useFakeTimers();
     const chatbot = new ChatGPTChatbot();
     EventBus.emit('session:started');
+    trackChatGPTSubmit()?.();
     window.history.replaceState(null, '', '/c/assigned');
     const first = buildAssistantSection();
     chatbot.getAssistantResponse(first.section, true, false);

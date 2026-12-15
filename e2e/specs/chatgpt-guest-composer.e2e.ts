@@ -34,6 +34,7 @@ test("the signed-out ChatGPT composer preserves native controls and sends the vo
         form.onsubmit = event => {
           event.preventDefault();
           document.querySelector("output").append(new FormData(form).get("prompt"));
+          history.replaceState(null, "", "/uc/assigned");
         };
       </script>`,
   }));
@@ -65,6 +66,8 @@ test("the signed-out ChatGPT composer preserves native controls and sends the vo
   await page.keyboard.press("Enter");
   await expect(call).toHaveAttribute("data-call-state", "active");
   await expect(page.locator("output")).toHaveText(DEFAULT_TRANSCRIPT, { timeout: 30_000 });
+  await expect(page).toHaveURL("https://chatgpt.com/uc/assigned");
+  await expect(call).toHaveAttribute("data-call-state", "active");
   await expect(call).toBeFocused();
   await call.click({ trial: true, timeout: 3_000 });
   await page.keyboard.press("Space");
@@ -146,3 +149,60 @@ test("switching chats while ChatGPT writes ends the previous call (#799)", async
   await expect(field).not.toHaveAttribute("placeholder", /writing/i);
   await expect(field).toHaveValue("");
 });
+
+async function manualGuest(context: BrowserContext) {
+  const page = await context.newPage();
+  await page.route("https://chatgpt.com/", route => route.fulfill({
+    contentType: "text/html; charset=utf-8",
+    body: `<!doctype html><main>${composer}</main>
+      <script>
+        history.replaceState(null, "", "/uc/older");
+        history.pushState(null, "", "/");
+        const form = document.querySelector("form");
+        const send = document.querySelector("[data-composer-submit]");
+        const field = document.querySelector("textarea");
+        form.oninput = () => { send.hidden = false; send.removeAttribute("aria-disabled"); };
+        form.onsubmit = e => { e.preventDefault(); form.reset(); history.pushState(null, "", "/uc/new"); };
+        field.onkeydown = e => {
+          if (e.key === "Enter" && !e.shiftKey && field.value === "Send this") {
+            e.preventDefault();
+            form.requestSubmit(send);
+          }
+        };
+      </script>`,
+  }));
+  await page.goto("https://chatgpt.com/");
+  const call = page.locator("#saypi-callButton");
+  await call.click();
+  await expect(call).toHaveAttribute("data-call-state", "active");
+  return { page, call, field: page.locator("#mobile-composer-prompt") };
+}
+
+test("opening history before the first voice prompt ends the call (#801)", async ({ context }) => {
+  const { page, call } = await manualGuest(context);
+  await page.evaluate(() => history.pushState(null, "", "/uc/older"));
+  await expect(call).toHaveAttribute("data-call-state", "inactive", { timeout: 3000 });
+});
+
+test("Back after an Enter that inserted a line break is not a new conversation (#801)", async ({ context }) => {
+  const { page, field, call } = await manualGuest(context);
+  await field.fill("Still drafting");
+  await field.press("Enter");
+  await expect(field).toHaveValue("Still drafting\n");
+  await page.goBack();
+  await expect(call).toHaveAttribute("data-call-state", "inactive", { timeout: 3000 });
+});
+
+for (const gesture of ["Enter", "click"]) {
+  test(`manual ${gesture} keeps the call when ChatGPT assigns the first URL (#801)`, async ({ context }) => {
+    const { page, field, call } = await manualGuest(context);
+    await field.fill("Send this");
+    if (gesture === "Enter") await field.press("Enter");
+    else await page.locator("[data-composer-submit]").click();
+    await expect(page).toHaveURL("https://chatgpt.com/uc/new");
+    await page.evaluate(() => document.querySelector("main")!.append(document.createElement("div")));
+    await expect(call).toHaveAttribute("data-call-state", "active");
+    await call.click();
+    await expect(call).toHaveAttribute("data-call-state", "inactive");
+  });
+}

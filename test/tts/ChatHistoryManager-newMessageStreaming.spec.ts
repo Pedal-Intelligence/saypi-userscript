@@ -11,6 +11,7 @@ import ChatGPTChatbot from "../../src/chatbots/ChatGPT";
 import {
   captureMessagesPresentAtCallStart,
   clearMessagesPresentAtCallStart,
+  trackChatGPTSubmit,
 } from "../../src/chatbots/chatgpt/readAloudGating";
 import {
   audioProviders,
@@ -832,6 +833,7 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
       feed.append(row);
       await settle();
       expect(createSpeechStreamOrPlaceholder).not.toHaveBeenCalled();
+      trackChatGPTSubmit()?.();
       window.history.replaceState(null, "", "/uc/new");
       row.id = "published";
       row.className = "";
@@ -902,6 +904,7 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
       feed.append(row);
       await settle();
       expect(writingEvents).toBe(1);
+      trackChatGPTSubmit()?.();
       window.history.replaceState(null, "", "/uc/first");
       row.querySelector("[data-assistant-markdown-root]")!.textContent = "One more.";
       await settle();
