@@ -331,3 +331,12 @@ When this suite is red, first reproduce locally with `npm run e2e:build &&
 npm run test:e2e`; if it's green locally but red on CI, suspect timing/flake and
 inspect the uploaded Playwright trace before changing any test.
 
+
+### Universal dictation on changing forms
+
+A field can lock while a transcript is on its way. For the regression in #726,
+focus a writable input, select a word, start dictation, then make the field
+read-only before the local server answers. The button should disappear and the
+original value should survive. Unlocking restores one button. Also try locking
+a fieldset or changing an input from text to password. Use synthetic values for
+these checks. No account or real form submission is needed.

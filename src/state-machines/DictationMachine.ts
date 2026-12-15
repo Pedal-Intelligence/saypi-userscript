@@ -11,6 +11,7 @@ import { TranscriptMergeService } from "../TranscriptMergeService";
 import { convertToWavBlob } from "../audio/AudioEncoder";
 import { persistAudioSegment } from "../audio/AudioSegmentPersistence";
 import { ContentEditableStrategy } from "../text-insertion/TextInsertionStrategy";
+import { canDictateInto } from "../text-insertion/dictationField";
 import { TextInsertionManager } from "../text-insertion/TextInsertionManager";
 import { calculateDelay } from "../TimerModule";
 
@@ -745,9 +746,7 @@ const textInsertionManager = TextInsertionManager.getInstance();
 // Helper function to set text in a specific target element
 function setTextInTarget(text: string, targetElement?: HTMLElement, replaceAll: boolean = false, caretOffset?: number) {
   const target = targetElement || getTargetElement();
-  if (!target) return;
-
-  
+  if (!target || !canDictateInto(target)) return;
 
   // Helper to emit our content-updated event consistently
   const emitContentUpdated = (content: string) => {

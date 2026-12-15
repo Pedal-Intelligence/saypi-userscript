@@ -105,6 +105,22 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     if (service) service.stop();
   });
 
+  it.each(['readonly', 'disabled', 'password', 'aria-readonly'])(
+    'drops delayed results when the field becomes %s', (lock) => {
+      const field = document.createElement('input');
+      field.value = 'Leave Friday at six.';
+      field.setSelectionRange(6, 12);
+      startOn(field);
+      if (lock === 'password') field.type = 'password';
+      else field.setAttribute(lock, 'true');
+      const onInput = vi.fn();
+      field.addEventListener('input', onInput);
+      transcribe(field, 'Saturday');
+      expect(field.value).toBe('Leave Friday at six.');
+      expect(onInput).not.toHaveBeenCalled();
+    }
+  );
+
   it('replaces a backward selection across a line break and preserves the suffix on updates', () => {
     const field = document.createElement('div');
     field.contentEditable = 'true';

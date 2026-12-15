@@ -5,6 +5,7 @@ vi.mock('../src/events/EventBus.js', () => ({
   default: {
     emit: vi.fn(),
     on: vi.fn(),
+    off: vi.fn(),
   },
 }));
 

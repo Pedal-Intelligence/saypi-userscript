@@ -26,7 +26,7 @@ vi.mock("../src/state-machines/DictationMachine", () => ({
 }));
 
 vi.mock("../src/events/EventBus.js", () => ({
-  default: { emit: vi.fn(), on: vi.fn() },
+  default: { emit: vi.fn(), on: vi.fn(), off: vi.fn() },
 }));
 
 vi.mock("../src/icons/IconModule", () => ({
@@ -118,5 +118,52 @@ describe("UniversalDictationModule — root-node decoration (issue #502)", () =>
     await flushMutations();
 
     expect(document.querySelectorAll(".saypi-dictation-button").length).toBe(1);
+  });
+
+  it("only decorates writable text fields, including after a fieldset is unlocked", async () => {
+    document.body.innerHTML = `
+      <fieldset disabled><input><textarea></textarea></fieldset>
+      <input readonly><textarea readonly></textarea><input type="password">
+      <div contenteditable="true" aria-readonly="true"></div>
+      <div contenteditable="true" aria-disabled="true"></div>`;
+    await flushMutations();
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(0);
+    document.querySelector("fieldset")!.disabled = false;
+    await flushMutations();
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(2);
+    document.querySelector("fieldset")!.disabled = true;
+    await flushMutations();
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(0);
+  });
+
+  it("removes a stale button on lock or type change and restores just one on unlock", async () => {
+    const field = document.createElement("input");
+    document.body.appendChild(field);
+    field.focus();
+    await flushMutations();
+    const button = () => document.querySelector<HTMLButtonElement>(".saypi-dictation-button");
+    expect(button()?.style.display).toBe("flex");
+    field.readOnly = true;
+    await flushMutations();
+    expect(button()).toBeNull();
+    field.readOnly = false;
+    await flushMutations();
+    expect(button()?.style.display).toBe("flex");
+    field.type = "password";
+    await flushMutations();
+    expect(button()).toBeNull();
+    field.type = "text";
+    await flushMutations();
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(1);
+  });
+
+  it("retires the microphone when an editable becomes a preview", async () => {
+    const editor = document.createElement("div");
+    editor.setAttribute("contenteditable", "true");
+    document.body.appendChild(editor);
+    await flushMutations();
+    editor.setAttribute("contenteditable", "false");
+    await flushMutations();
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(0);
   });
 });
