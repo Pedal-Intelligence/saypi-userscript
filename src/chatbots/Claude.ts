@@ -47,24 +47,34 @@ class ClaudeChatbot extends AbstractChatbot {
     return document.querySelector(selector) as HTMLElement;
   }
 
-   getPromptContainer(prompt: HTMLElement): HTMLElement {
-    // Exclude hidden fieldsets (Claude.ai has a hidden fieldset with opacity-0)
-    return prompt.ownerDocument.querySelector("fieldset.w-full:not(.opacity-0)") as HTMLElement;
+  getPromptContainer(prompt: HTMLElement): HTMLElement {
+    return prompt.closest("fieldset:not(.opacity-0)") as HTMLElement;
   }
 
-  static getPromptContainer(prompt: HTMLElement): HTMLElement {
-    // Exclude hidden fieldsets (Claude.ai has a hidden fieldset with opacity-0)
-    return prompt.ownerDocument.querySelector("fieldset.w-full:not(.opacity-0)") as HTMLElement;
-  }
-
-  // Claude.ai uses gap-2 for the prompt controls container (Dec 2025)
-  PROMPT_CONTROLS_CONTAINER_SELECTOR = "div.flex.gap-2.w-full.items-center";
   getPromptControlsContainer(promptContainer: HTMLElement): HTMLElement {
-    return promptContainer.querySelector(this.PROMPT_CONTROLS_CONTAINER_SELECTOR) as HTMLElement;
+    const editor = promptContainer.querySelector('[data-testid="chat-input"]');
+    if (!editor) {
+      // The earlier composer has a dedicated controls row.
+      return promptContainer.querySelector("div.flex.gap-2.w-full.items-center") as HTMLElement;
+    }
+
+    // In a thread Claude floats Attach, Dictate and Send over the textbox,
+    // reserving just their own widths. Add our pair to the separate model row
+    // instead. A composer with no model row gets a group below the editor.
+    const existing = promptContainer.querySelector<HTMLElement>(".saypi-claude-controls");
+    if (existing) return existing;
+    const footer = promptContainer.querySelector('[data-testid="model-selector-dropdown"]')
+      ?.closest("fieldset > div");
+    const controls = document.createElement("div");
+    controls.className = "saypi-claude-controls";
+    const host = footer && !footer.contains(editor) ? footer : promptContainer;
+    host.append(controls);
+    return controls;
   }
 
   getPromptTextInputSelector(): string {
-    return "div[enterkeyhint]";
+    // Claude sometimes pre-renders a second, hidden fieldset.
+    return "div[enterkeyhint]:not(fieldset.opacity-0 *)";
   }
 
   getPromptSubmitButtonSelector(): string {
@@ -72,23 +82,12 @@ class ClaudeChatbot extends AbstractChatbot {
   }
 
   getAudioControls(searchRoot: Element): HTMLElement {
-    const document = searchRoot.ownerDocument;
-    const existingAudioControls = document.querySelector('.saypi-audio-controls') as HTMLElement;
-    if (existingAudioControls) {
-      return existingAudioControls;
-    }
-
-    const selector = this.getAudioControlsSelector();
-    const localAudioControls = searchRoot.querySelector(selector) as HTMLElement;
-    if (localAudioControls) {
-      return localAudioControls;
-    }
-
-    return document.querySelector(selector) as HTMLElement;
+    return searchRoot.ownerDocument!.querySelector(this.getAudioControlsSelector()) as HTMLElement;
   }
 
   getAudioControlsSelector(): string {
-    return "#saypi-prompt-ancestor " + this.PROMPT_CONTROLS_CONTAINER_SELECTOR; // for Claude, the audio controls are the same as the prompt editor controls
+    // Bootstrap marks the call button's container in both Claude layouts.
+    return "#saypi-prompt-controls-container";
   }
 
   getAudioOutputButtonSelector(): string {

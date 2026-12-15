@@ -1,0 +1,124 @@
+import { readFileSync } from "node:fs";
+import { test, expect } from "../fixtures/extension";
+import { getTranscribeHits } from "../support/dictation";
+import { hasOffscreenDocument } from "../support/lifecycle";
+import { DEFAULT_TRANSCRIPT } from "../support/transcribe-response";
+
+const composer = readFileSync(new URL("../../test/fixtures/claude-composer.html", import.meta.url), "utf8");
+
+// The empty composer has a toolbar. Once a conversation starts, its left and
+// right groups float over the editor and Claude reserves only their own widths.
+const layout = `
+  * { box-sizing: border-box }
+  body { margin: 0; padding: 20vh 12px; font: 14px sans-serif }
+  fieldset { margin: auto; min-width: 0; max-width: 656px; padding: 8px; border-radius: 12px }
+  .mock-box { position: relative; line-height: 28px }
+  .font-normal { padding: 0 0 30px 8px; min-height: 87px }
+  p { margin: 0; min-height: 24px }
+  .mock-row, .mock-left, .mock-right, .mock-footer { display: flex }
+  .mock-row { margin-top: -28px; flex-wrap: wrap; align-items: end }
+  .mock-left { padding-right: 8px }
+  .mock-right { flex: 1 1 min-content; justify-content: end; gap: 8px }
+  .mock-row button { width: 28px; height: 28px; padding: 0 }
+  .mock-right > button + button { width: 14px }
+  .mock-grid { display: grid }
+  .mock-grid > div { grid-area: 1 / 1 }
+  .mock-grid:has([disabled]) > div:first-child { visibility: hidden }
+  .mock-footer { margin-top: 8px; align-items: center; gap: 4px }
+  .mock-footer > span { flex: 1 }
+  .mock-options { display: flex }
+  .mock-options button { width: 68px; height: 28px }
+  .mock-options button:first-child { width: 153px }
+  .mock-project button { width: 85px; height: 28px }
+  .in-chat .font-normal { min-height: 28px; padding: 0 88px 0 36px }
+  .in-chat .mock-row { display: contents }
+  .in-chat .mock-left, .in-chat .mock-right { position: absolute; inset-block: 0 }
+  .in-chat .mock-left { left: 0 }
+  .in-chat .mock-right { right: 0 }
+`;
+
+test("Claude keeps its own controls alongside a keyboard-operated Say, Pi call (#752)", async ({
+  context, serviceWorker,
+}) => {
+  await serviceWorker.evaluate(() => chrome.storage.local.set({ autoSubmit: true }));
+  const page = await context.newPage();
+  await page.route("https://claude.ai/new", route => route.fulfill({
+    contentType: "text/html; charset=utf-8", body: `<!doctype html><style>${layout}</style>${composer}`,
+  }));
+  await page.goto("https://claude.ai/new");
+  const call = page.locator("#saypi-callButton");
+  const voice = page.locator("#claude-voice-selector > button");
+  const editor = page.getByTestId("chat-input");
+  await expect(editor).toHaveId("saypi-prompt");
+  await expect(call).toBeVisible();
+  await expect(voice).toBeVisible();
+
+  await page.evaluate(() => {
+    document.querySelector("form")!.addEventListener("submit", e => {
+      e.preventDefault();
+      throw new Error("Say, Pi triggered the native form");
+    });
+    document.querySelector('[data-testid="chat-input"]')!.addEventListener("keydown", event => {
+      if ((event as KeyboardEvent).key !== "Enter") return;
+      const sent = document.createElement("output");
+      sent.textContent = (event.target as HTMLElement).textContent;
+      document.body.append(sent);
+    });
+  });
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+
+  for (const width of [1024, 360, 320]) {
+    await page.setViewportSize({ width, height: 768 });
+    if (width === 360) {
+      await page.evaluate(() => {
+        history.pushState({}, "", "/chat/example");
+        document.body.classList.add("in-chat");
+        // React replaces the actions but keeps the same textbox.
+        const actions = document.querySelector(".mock-footer")!;
+        actions.replaceWith(actions.cloneNode(false));
+        document.querySelector(".mock-footer")!.append(...Array.from(actions.children).slice(0, 3));
+      });
+    }
+    if (width === 320) {
+      await page.locator(".mock-project").evaluate(div => {
+        div.textContent = "No history, memory, or Claude training.";
+      });
+    } else {
+      await page.getByRole("button", { name: "Project" }).click({ trial: true });
+    }
+    await expect(call).toHaveAccessibleName(/hands-free conversation/i);
+    await editor.click({ trial: true, timeout: 3_000 });
+    await expect(voice).toHaveAccessibleName(/.+/);
+    for (const button of [call, voice, page.getByTestId("voice-mode-button"),
+      page.getByTestId("model-selector-dropdown"), page.getByTestId("chat-input-attach"),
+      page.getByRole("button", { name: "Permission mode: Auto" }),
+      page.getByRole("button", { name: "Microphone settings" }),
+      page.getByRole("button", { name: "Dictate" })]) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+      await button.click({ trial: true });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect(page.locator("fieldset")).toHaveCSS("padding-right", "8px", { timeout: 1_000 });
+    if (width <= 360) expect((await voice.boundingBox())!.width).toBe(28);
+    await voice.press("Enter");
+    await expect(page.getByRole("menu")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menuitem").nth(1)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(voice).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(call).toBeFocused();
+  }
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("saypi:dev-feed-speech")));
+  await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
+  await page.keyboard.press("Space");
+  await expect(page.locator("output")).toHaveText([DEFAULT_TRANSCRIPT], { timeout: 30_000 });
+  await expect(call).toHaveAccessibleName(/end hands-free conversation/i);
+  await call.press("Enter");
+  await expect(call).toHaveAccessibleName(/start a hands-free conversation/i);
+  expect(await getTranscribeHits(serviceWorker)).toBe(1);
+  expect(errors).toEqual([]);
+});
