@@ -1,5 +1,5 @@
-If you switch chats while Say, Pi is still transcribing, it now stops the call when it detects the switch. This keeps words from the previous chat out of the new one.
+You can start a hands-free call on ChatGPT again when you’re signed out. Once ChatGPT finishes a text reply, Say, Pi is ready for your next question sooner.
 
-On ChatGPT, Say, Pi leaves your typed drafts alone. If Send is unavailable, you can review the words in the message box and send them yourself.
+If you switch chats during a reply, the call ends. Opening an older chat before you send your first message keeps past replies quiet.
 
-When you interrupt an answer, Say, Pi keeps listening for your correction. On ChatGPT, automatic read-aloud follows the latest reply and cancels any waiting playback when you hang up.
+When you move to another field and select a phrase, your next dictation replaces that phrase. If a comma follows the selection, Say, Pi leaves it in place without adding an extra full stop.
