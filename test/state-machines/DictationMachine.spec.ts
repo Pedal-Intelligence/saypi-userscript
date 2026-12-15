@@ -484,6 +484,35 @@ describe('DictationMachine', () => {
       expect(service.state.context.sessionId).toBe('test-session-123');
     });
 
+    it.each(["label", "aria-labelledby"])("uses a component's own %s when ids collide", source => {
+      const host = document.createElement("section");
+      host.innerHTML = '<label for="entry" id="caption">Outside caption</label>';
+      document.body.append(host);
+      try {
+        const root = host.attachShadow({ mode: "open" });
+        root.innerHTML = source === "label"
+          ? '<label for="entry">Inside caption</label><textarea id="entry"></textarea>'
+          : '<span id="caption">Inside caption</span><textarea id="entry" aria-labelledby="caption"></textarea>';
+        const field = root.querySelector("textarea")!;
+        service.send('saypi:startDictation', { targetElement: field });
+        service.send('saypi:callReady');
+        service.send('saypi:session:assigned', { session_id: 'test-component' });
+        service.send('saypi:userSpeaking');
+        service.send('saypi:userStoppedSpeaking', {
+          duration: 1000,
+          blob: new Blob(['audio data'], { type: 'audio/wav' }),
+          captureTimestamp: Date.now(),
+          clientReceiveTimestamp: Date.now(),
+        });
+        expect(TranscriptionModule.uploadAudioWithRetry).toHaveBeenCalledWith(
+          expect.any(Blob), 1000, {}, expect.anything(), 3, expect.any(Number), expect.any(Number),
+          "textarea", "Inside caption", expect.any(Function)
+        );
+      } finally {
+        host.remove();
+      }
+    });
+
     it('should pass session ID to transcription upload', () => {
       service.send('saypi:startDictation', { targetElement: inputElement1 });
       service.send('saypi:callReady');

@@ -76,6 +76,7 @@ specs are matched only by their own config and never run in CI.
 | --- | --- | --- |
 | `chat-adjacent-dictation.e2e.ts` | `hey.pi.ai` — where pi.ai bounces logged-out visitors — gets *universal dictation*, not the chat call button: the real manifest decides which script injects, and the dictation button lands on a real field (#559) | Required |
 | `decoration.e2e.ts` | The bundled content script detects Pi on the mock page and injects `#saypi-callButton`. Doubles as the GA-less bootstrap guard (telemetry must fail soft, #292) and proves the `__SAYPI_BUILD_STAMP__` Vite define really replaced the token in a real build (#312) | Required |
+| `dictation-component.e2e.ts` | Dictate into a native text box in an open web component. Check keyboard switching, form boundaries, locks, removal and closed components (#735). | Required |
 | `dictation-activation.e2e.ts` | Ignore secondary, cancelled and page-generated presses. Keep the mic reachable with Tab and operable with Enter and Space (#730). | Required |
 | `editable-caret.e2e.ts` | Dictate over a backward selection in a plain editable field, preserving both sides and checking where typing resumes (#178) | Required |
 | `dictation-stt.e2e.ts` | The full voice-input path against the local mocks: fake mic → `getUserMedia` → offscreen Silero-v6 VAD → `onSpeechEnd` → SW POSTs `/transcribe` → transcript drafted into `#saypi-prompt` | Required |

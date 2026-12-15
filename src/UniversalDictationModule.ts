@@ -13,10 +13,21 @@ import { logger, logStateTransitions } from "./LoggingModule.js";
 import getMessage from "./i18n";
 import { ChatbotIdentifier } from "./chatbots/ChatbotIdentifier";
 
+function focusedField(): Element | null {
+  let focused = document.activeElement;
+  while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+  return focused;
+}
+
+function unsupportedComponentEditor(element: HTMLElement): boolean {
+  return element.getRootNode() instanceof window.ShadowRoot && isEditingHost(element);
+}
+
 interface DictationTarget {
   element: HTMLElement;
   button: HTMLElement | null;
   decorated: boolean;
+  component?: ShadowRoot;
   stopPositioning?: () => void;
   machine?: any;
   originalPlaceholder?: string; // Store original placeholder text
@@ -24,6 +35,7 @@ interface DictationTarget {
 
 export class UniversalDictationModule {
   private static instance: UniversalDictationModule;
+  private components = new Map<ShadowRoot, MutationObserver>();
   private observer: MutationObserver | null = null;
   private decoratedElements = new Map<HTMLElement, DictationTarget>();
   private currentActiveTarget: DictationTarget | null = null;
@@ -46,6 +58,7 @@ export class UniversalDictationModule {
     console.log("Initializing Universal Dictation Module");
     this.startObserving();
     this.decorateExistingElements();
+    this.trackComponentField();
     
     // Emit event to signal that dictation capabilities are needed
     // This will trigger audio module startup for non-chatbot pages
@@ -58,6 +71,7 @@ export class UniversalDictationModule {
       this.observer = null;
     }
     
+    this.releaseDetachedComponents(true);
     // Remove global event listeners
     if (this.mousedownHandler) {
       document.removeEventListener("mousedown", this.mousedownHandler, true);
@@ -119,6 +133,61 @@ export class UniversalDictationModule {
     });
   }
 
+  // Document focus stops at the host. Discover only open components a
+  // user actually enters, without scanning or patching any custom elements.
+  private trackComponentField(): void {
+    let field = document.activeElement;
+    if (!field?.shadowRoot || this.isExcludedSite()) return;
+    while (field?.shadowRoot) {
+      const root: ShadowRoot = field.shadowRoot;
+      if (!this.components.has(root)) {
+        const observer = new MutationObserver(() => this.reconcileComponent(root));
+        observer.observe(root, {
+          subtree: true, childList: true, attributes: true,
+          attributeFilter: ["type", "readonly", "disabled", "aria-readonly", "aria-disabled"],
+        });
+        this.components.set(root, observer);
+        if (this.focusinHandler) root.addEventListener("focusin", this.focusinHandler, true);
+      }
+      field = root.activeElement;
+    }
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+    if (!canDictateInto(field)) return;
+    this.reconcileField(field);
+    const target = this.decoratedElements.get(field);
+    if (target && this.currentActiveTarget && this.currentActiveTarget !== target) {
+      this.switchDictationTarget(target);
+    }
+  }
+
+  private reconcileComponent(root: ShadowRoot): void {
+    this.releaseDetachedComponents();
+    if (!this.components.has(root)) return;
+    for (const [field, target] of this.decoratedElements) {
+      if (target.component !== root) continue;
+      if (field.getRootNode() !== root) {
+        this.cleanupElement(field);
+      } else if (!canDictateInto(field)) {
+        this.reconcileField(field);
+      }
+    }
+    const field = root.activeElement;
+    if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) &&
+        canDictateInto(field) && !this.decoratedElements.has(field)) this.reconcileField(field);
+  }
+
+  private releaseDetachedComponents(all = false): void {
+    for (const [root, observer] of this.components) {
+      if (!all && root.host.isConnected) continue;
+      observer.disconnect();
+      if (this.focusinHandler) root.removeEventListener("focusin", this.focusinHandler, true);
+      this.components.delete(root);
+      for (const [element, target] of this.decoratedElements) {
+        if (target.component === root) this.cleanupElement(element);
+      }
+    }
+  }
+
   private decorateExistingElements(): void {
     // A field that is already focused gets its button shown by decorateInput(),
     // whichever path decorates it — the initial scan or the observer (#558).
@@ -142,12 +211,7 @@ export class UniversalDictationModule {
 
   private reconcileField(element: HTMLElement): void {
     if (!canDictateInto(element)) {
-      // A pending turn may belong to a previous field in the same session.
-      // Retire its work even if the host unlocks it before the reply arrives.
-      if (this.decoratedElements.has(element)) {
-        this.currentActiveTarget?.machine?.send({ type: "saypi:retireTarget", targetElement: element });
-        this.cleanupElement(element);
-      }
+      this.cleanupElement(element);
     } else if (!this.decoratedElements.has(element)) {
       this.decorateInput(element);
     }
@@ -160,7 +224,9 @@ export class UniversalDictationModule {
   private decorateInput(inputElement: HTMLElement): void {
     try {
       const dictationButton = this.createDictationButton(inputElement);
+      const root = inputElement.getRootNode();
       const target: DictationTarget = {
+        component: root instanceof window.ShadowRoot ? root : undefined,
         element: inputElement,
         button: dictationButton,
         decorated: true,
@@ -174,7 +240,7 @@ export class UniversalDictationModule {
       // check at decoration time instead (#558). Deliberately not routed through
       // the listener's showButton(), which would also switch an active dictation
       // target; decoration is not a user focus gesture.
-      if (document.activeElement === inputElement) {
+      if (focusedField() === inputElement) {
         this.showMicrophone(target);
       }
 
@@ -305,8 +371,13 @@ export class UniversalDictationModule {
     for (let slot = 1; slot <= 3; slot++) {
       const left = rect.right - slot * (size + gap);
       if (left < rect.left) return false;
-      const hit = document.elementsFromPoint(left + size / 2, centerY)
-        .find(node => !button.contains(node));
+      const x = left + size / 2;
+      let hit = document.elementsFromPoint(x, centerY).find(node => !button.contains(node));
+      while (hit?.shadowRoot) {
+        const child = hit.shadowRoot.elementsFromPoint(x, centerY).find(node => !button.contains(node));
+        if (!child || child === hit || child.getRootNode() !== hit.shadowRoot) break;
+        hit = child;
+      }
       if (!hit || !element.contains(hit) || hit.closest("button, a, [role=button]")) continue;
       button.style.width = button.style.height = `${size}px`;
       button.style.left = `${left}px`;
@@ -346,7 +417,7 @@ export class UniversalDictationModule {
       // Moving between the field and its button is still inside this control.
       setTimeout(() => {
         if (this.currentActiveTarget !== target &&
-            document.activeElement !== element && document.activeElement !== button) {
+            focusedField() !== element && focusedField() !== button) {
           this.hideMicrophone(target);
         }
       }, 150);
@@ -445,7 +516,7 @@ export class UniversalDictationModule {
       if (!event.isTrusted || event.button !== 0 || event.ctrlKey) return;
       // The old field's button can linger briefly during a focus change.
       if (this.currentActiveTarget !== target &&
-          document.activeElement !== element && document.activeElement !== button) return;
+          focusedField() !== element && focusedField() !== button) return;
       this.toggleDictation(target);
     };
 
@@ -457,7 +528,7 @@ export class UniversalDictationModule {
       const fromButton = event.currentTarget === button;
       const toggle = event.key === "F2" && !event.shiftKey;
       const back = fromButton && event.shiftKey && event.key === "Tab";
-      if ((!toggle && !back) || document.activeElement !== event.currentTarget) return;
+      if ((!toggle && !back) || focusedField() !== event.currentTarget) return;
       event.preventDefault();
       (fromButton ? element : button).focus({ preventScroll: true });
     };
@@ -541,6 +612,13 @@ export class UniversalDictationModule {
   private switchDictationTarget(newTarget: DictationTarget): void {
     if (!this.currentActiveTarget) return;
 
+    // The target's focus listener fires before the document focusin
+    // listener. Check ownership while we still know the original form.
+    if (!this.isWithinSameForm(newTarget.element, this.currentActiveTarget.element)) {
+      this.stopDictation();
+      return;
+    }
+
     const previousTarget = this.currentActiveTarget;
     const { machine } = previousTarget;
 
@@ -603,7 +681,7 @@ export class UniversalDictationModule {
     // Explicitly update button to idle state to ensure it's updated properly
     // even when machine transitions don't trigger the normal state update
     this.updateButtonForIdleState(currentTarget);
-    if (document.activeElement !== currentTarget.element && document.activeElement !== currentTarget.button) {
+    if (focusedField() !== currentTarget.element && focusedField() !== currentTarget.button) {
       this.hideMicrophone(currentTarget);
     }
 
@@ -614,9 +692,10 @@ export class UniversalDictationModule {
   }
 
   private cleanupRemovedElements(removedElement: HTMLElement): void {
+    this.releaseDetachedComponents();
     // Check if any of our decorated elements were removed
     this.decoratedElements.forEach((_, element) => {
-      if (!document.contains(element) || removedElement.contains(element)) {
+      if (!element.isConnected || removedElement.contains(element)) {
         this.cleanupElement(element);
       }
     });
@@ -626,7 +705,9 @@ export class UniversalDictationModule {
     const target = this.decoratedElements.get(element);
     if (!target) return;
 
-    // Stop dictation if this is the current active target
+    // A prior field may still have speech in flight. Drop its routing
+    // before a host can reuse the locked or detached node for a new draft.
+    this.currentActiveTarget?.machine?.send({ type: "saypi:retireTarget", targetElement: element });
     if (this.currentActiveTarget === target) {
       this.stopDictation();
     }
@@ -882,7 +963,12 @@ export class UniversalDictationModule {
 
     // Stop dictation when user focuses elements outside of form inputs
     this.focusinHandler = (event: Event) => {
+      // Focus transitions inside a component do not reach the document.
+      // On entry, only the outermost listener needs to handle the event.
+      const path = event.composedPath();
+      if (event.currentTarget !== document && path.includes(document)) return;
       this.handleInteractionOutsideInputs(event);
+      this.trackComponentField();
     };
     document.addEventListener("focusin", this.focusinHandler, true);
 
@@ -901,9 +987,9 @@ export class UniversalDictationModule {
 
   private handleContextMenuDictation(): void {
     // Find the currently focused element
-    const activeElement = document.activeElement as HTMLElement;
+    const activeElement = focusedField();
     
-    if (!activeElement) {
+    if (!(activeElement instanceof HTMLElement) || unsupportedComponentEditor(activeElement)) {
       console.log("No active element found for context menu dictation");
       return;
     }
@@ -974,8 +1060,8 @@ export class UniversalDictationModule {
     // Only check if dictation is currently active
     if (!this.currentActiveTarget) return;
 
-    const target = event.target as HTMLElement;
-    if (!target) return;
+    const target = event.composedPath()[0] ?? event.target;
+    if (!(target instanceof Element)) return;
 
     // Check if the interaction is with our dictation button
     const isDictationButton = target.closest('.saypi-dictation-button');
@@ -984,7 +1070,8 @@ export class UniversalDictationModule {
     }
 
     // Check if the interaction is with any form element within the same form as the current target
-    if (target.matches('input[type="password"]') ||
+    if (!(target instanceof HTMLElement) || unsupportedComponentEditor(target) ||
+        target.matches('input[type="password"]') ||
         (target.matches(dictationFieldSelector) && !canDictateInto(target))) {
       this.stopDictation();
       return;
@@ -1008,23 +1095,18 @@ export class UniversalDictationModule {
   }
 
   private isWithinSameForm(targetElement: HTMLElement, currentElement: HTMLElement): boolean {
-    // Find the closest form for both elements
-    const targetForm = targetElement.closest('form');
-    const currentForm = currentElement.closest('form');
-    
-    // If both elements are within forms, check if they're the same form
-    if (targetForm && currentForm) {
-      return targetForm === currentForm;
-    }
-    
-    // If neither element is within a form, consider them to be in the same "virtual form"
-    // This handles cases where form elements exist outside of <form> tags
-    if (!targetForm && !currentForm) {
-      return true;
-    }
-    
-    // If only one is within a form, they're not in the same form context
-    return false;
+    const owner = (element: HTMLElement): HTMLFormElement | null => {
+      // The form attribute can associate a field with a non-ancestor form.
+      if ("form" in element && (element.form instanceof window.HTMLFormElement || element.hasAttribute("form"))) {
+        return element.form as HTMLFormElement | null;
+      }
+      const form = element.closest("form");
+      const root = element.getRootNode();
+      return !form && root instanceof window.ShadowRoot && root.host instanceof HTMLElement
+        ? owner(root.host) : form;
+    };
+    // Two unowned fields share a virtual form, as before.
+    return owner(targetElement) === owner(currentElement);
   }
 
   private registerDictationEvents(dictationService: any): void {
