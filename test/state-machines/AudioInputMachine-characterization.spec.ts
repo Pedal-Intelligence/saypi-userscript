@@ -236,6 +236,34 @@ describe("audioInputMachine characterization", () => {
     expect(service.state.context.waitingToStart).toBe(true);
   });
 
+  it("releases the mic if cancelled mid-acquisition without announcing readiness", async () => {
+    service.send("acquire");
+    service.send("start");
+    service.send("release");
+    await vi.runAllTimersAsync();
+    expect(service.state.value).toBe("released");
+    expect(destroyMock).toHaveBeenCalledTimes(1);
+    expect(emitMock).not.toHaveBeenCalledWith("saypi:callReady");
+    expect(startMock).not.toHaveBeenCalled();
+    await acquire(service);
+    expect(service.state.matches({ acquired: "idle" })).toBe(true);
+  });
+
+  it("a deliberate restart can reuse setup but not the cancelled start", async () => {
+    service.send("acquire");
+    service.send("start");
+    service.send("release");
+    service.send("acquire");
+    await vi.runAllTimersAsync();
+    expect(service.state.matches({ acquired: "idle" })).toBe(true);
+    expect(emitMock).toHaveBeenCalledWith("saypi:callReady");
+    expect(startMock).not.toHaveBeenCalled();
+    expect(destroyMock).not.toHaveBeenCalled();
+    service.send("start");
+    await vi.runAllTimersAsync();
+    expect(startMock).toHaveBeenCalledTimes(1);
+  });
+
   it("pendingStart: a start sent during acquiring auto-transitions to recording once acquired", async () => {
     service.send("acquire");
     service.send("start"); // sets waitingToStart = true

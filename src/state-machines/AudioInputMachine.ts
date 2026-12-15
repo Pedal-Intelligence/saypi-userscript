@@ -388,6 +388,7 @@ function tearDownRecording(): void {
 }
 
 interface AudioInputContext {
+  releaseOnReady?: boolean;
   waitingToStop: boolean;
   waitingToStart: boolean;
   recordingStartTime: number;
@@ -590,13 +591,21 @@ export const audioInputMachine = setup({
       },
     },
     acquiring: {
+      entry: assign({ releaseOnReady: false, waitingToStart: false, waitingToStop: false }),
       description:
         "Acquiring the microphone. Waits until asynchronous call has completed.",
       invoke: {
         src: "acquireMicrophone",
-        onDone: {
-          target: "acquired",
-        },
+        // The permission prompt or VAD setup can finish after cancellation.
+        // Keep ownership of the promise until we can release the actual device.
+        onDone: [
+          {
+            guard: ({ context }) => context.releaseOnReady === true,
+            target: "released",
+            actions: "releaseMicrophone",
+          },
+          { target: "acquired" },
+        ],
         onError: {
           target: "released",
           actions: {
@@ -605,7 +614,15 @@ export const audioInputMachine = setup({
         },
       },
       on: {
+        release: {
+          actions: assign({ releaseOnReady: true, waitingToStart: false }),
+        },
+        acquire: {
+          // A new session may explicitly reuse the pending acquisition.
+          actions: assign({ releaseOnReady: false }),
+        },
         start: {
+          guard: ({ context }) => !context.releaseOnReady,
           actions: "setWaitingToStart",
         },
       },

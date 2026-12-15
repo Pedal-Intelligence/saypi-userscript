@@ -527,20 +527,25 @@ export class UniversalDictationModule {
     const machine = createDictationMachine(element);
     const service = createActor(machine);
     logStateTransitions(service, `Dictation Machine [${element.tagName}]`);
-    service.subscribe((snapshot) => {
-      // Update button appearance and placeholder text based on state machine state
-      this.updateButtonForState(target, snapshot);
-      this.updatePlaceholderForState(target, snapshot);
-    });
-
     target.machine = service;
     this.currentActiveTarget = target;
 
     // Register dictation events with the machine
     this.registerDictationEvents(service);
 
-    // Start the machine
+    // Skip the initial idle snapshot. A later return to idle can also be
+    // caused by a timeout or manual edit, without a click on the microphone.
     service.start();
+    service.subscribe((snapshot) => {
+      const active = this.currentActiveTarget;
+      if (active?.machine !== service) return;
+      if (snapshot.matches("idle")) {
+        this.stopDictation();
+        return;
+      }
+      this.updateButtonForState(active, snapshot);
+      this.updatePlaceholderForState(active, snapshot);
+    });
     service.send({ type: "saypi:startDictation", targetElement: element });
 
     // Notify background script that dictation started
@@ -600,9 +605,10 @@ export class UniversalDictationModule {
     const currentTarget = this.currentActiveTarget;
     const { machine } = currentTarget;
 
-    if (machine) {
+    // Detach first. Sending stop synchronously delivers the idle snapshot.
+    this.currentActiveTarget = null;
+    if (machine && !machine.getSnapshot().matches("idle")) {
       machine.send({ type: "saypi:stopDictation" });
-      // machine.stop(); // virtual stop only
     }
 
     // Restore original placeholder text
@@ -612,9 +618,6 @@ export class UniversalDictationModule {
     // even when machine transitions don't trigger the normal state update
     this.updateButtonForIdleState(currentTarget);
 
-    // Clear the active target immediately to prevent double-calling
-    this.currentActiveTarget = null;
-    
     // Notify background script that dictation stopped
     this.notifyDictationStateChanged(false);
     

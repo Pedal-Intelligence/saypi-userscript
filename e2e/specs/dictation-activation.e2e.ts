@@ -73,3 +73,26 @@ test("reach the first microphone without tabbing through the rest of the form", 
   await expect(fields.last()).toBeFocused();
   await expect(fields.last()).toHaveValue("");
 });
+
+test("switching fields moves speech feedback with the microphone", async ({ page }) => {
+  await page.evaluate(() => {
+    const first = document.querySelector("input")!;
+    first.placeholder = "From";
+    const second = document.createElement("input");
+    second.placeholder = "To";
+    first.after(second);
+  });
+  const fields = page.getByRole("textbox");
+  const mics = page.locator(".saypi-dictation-button");
+  await expect(mics).toHaveCount(2);
+  await mics.first().click();
+  await expect(mics.first()).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+  await fields.last().focus();
+  await expect(mics.last()).toHaveAttribute("aria-label", /Stop dictation/);
+  // A full speech cycle triggers several updates after the switch.
+  await expect(fields.last()).toHaveValue(/.+/, { timeout: 20000 });
+  await expect(fields.first()).toHaveAttribute("placeholder", "From");
+  await mics.last().click();
+  await expect(fields.last()).toHaveAttribute("placeholder", "To");
+  await expect(fields.first()).toHaveAttribute("placeholder", "From");
+});

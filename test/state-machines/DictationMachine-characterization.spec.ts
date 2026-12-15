@@ -145,6 +145,7 @@ describe('DictationMachine - characterization (uncovered transitions)', () => {
       service.send({ type: 'saypi:startDictation', targetElement: inputElement });
       service.send('saypi:stopDictation');
       expect(service.state.value).toBe('idle');
+      expect(emitted('audio:tearDownRecording')).toHaveLength(1);
       // Returning to idle resets the target element via resetDictationState.
       expect(service.state.context.targetElement).toBeUndefined();
     });
@@ -156,7 +157,26 @@ describe('DictationMachine - characterization (uncovered transitions)', () => {
 
       vi.advanceTimersByTime(10000);
 
+      expect(emitted('audio:tearDownRecording')).toHaveLength(1);
       expect(service.state.value).toEqual({ errors: 'micError' });
+      vi.mocked(EventBus.emit).mockClear();
+      vi.advanceTimersByTime(3100);
+      expect(emitted('audio:setupRecording')).toHaveLength(0);
+      expect(service.state.value).toBe('idle');
+    });
+
+    it('honors stop during error recovery without silently starting again', () => {
+      vi.useFakeTimers();
+      service.send({ type: 'saypi:startDictation', targetElement: inputElement });
+      service.send('saypi:callReady');
+      service.send('saypi:transcribedEmpty');
+      expect(service.state.value).toEqual({ errors: 'micError' });
+      vi.mocked(EventBus.emit).mockClear();
+      service.send('saypi:stopDictation');
+      vi.advanceTimersByTime(3100);
+      expect(service.state.value).toBe('idle');
+      expect(emitted('audio:tearDownRecording')).toHaveLength(1);
+      expect(emitted('audio:setupRecording')).toHaveLength(0);
     });
 
     it('emits audio:startRecording when callReady fires from starting', () => {
@@ -254,6 +274,7 @@ describe('DictationMachine - characterization (uncovered transitions)', () => {
         listening: { recording: 'notSpeaking', converting: 'ready' },
       });
       service.send('saypi:userFinishedSpeaking');
+      expect(emitted('audio:tearDownRecording')).toHaveLength(1);
       expect(service.state.value).toBe('idle');
       expect(service.state.context.targetElement).toBeUndefined();
     });
