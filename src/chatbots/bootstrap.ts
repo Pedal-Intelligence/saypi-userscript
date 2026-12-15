@@ -471,7 +471,16 @@ export class DOMObserver {
       return;
     }
     const prompt = getDecoratedPrompt();
-    if (document.getElementById("saypi-callButton")) {
+    const call = document.getElementById("saypi-callButton");
+    if (call) {
+      // ChatGPT can append or replace its native row without removing
+      // our button. Move only the unfocused sibling to preserve focus.
+      const row = call.nextElementSibling;
+      if (row && !call.previousElementSibling && this.chatbot.getID?.() === "chatgpt" &&
+          call.parentElement?.matches(trailingControlsSelector) && row.matches("div:has(button)")) {
+        if (document.activeElement === call) call.before(row);
+        else row.after(call);
+      }
       // Healthy: clear the budget so a LATER loss gets a full set of attempts.
       if (prompt) this.callButtonRestoreAttempts.delete(prompt);
       return;

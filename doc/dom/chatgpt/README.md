@@ -109,7 +109,9 @@ picker, Dictate and Start Voice or Send. The cell itself is a block. An extra
 button before or after the row adds 36px to the composer’s height.
 
 Keep Say, Pi after the native actions so Tab reaches it in the same order
-whether the user opens a new chat or returns to a draft. The expanded
+whether the user opens a new chat or returns to a draft. ChatGPT can
+replace its row while the call button has focus. Restore the same order
+without losing focus or recreating the call button. The expanded
 composer gives the native row full width. Leave room for the call button
 and let the model label shrink on narrow screens.
 The Chromium fixture in `e2e/specs/chatgpt-signed-in-composer.e2e.ts` checks

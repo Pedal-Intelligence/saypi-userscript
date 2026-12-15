@@ -3,9 +3,11 @@ import { test, expect } from "../fixtures/extension";
 // Signed-in ChatGPT, 15 Dec 2026. A block in the composer's grid contains
 // one flex row for all the native controls. Drafts can start with Send
 // already present, and expanded editors give the native row full width.
-for (const draft of [false, true]) {
+for (const layout of ["home", "draft", "late controls"]) {
+  const draft = layout === "draft";
+  const late = layout === "late controls";
   const action = draft ? "Send" : "Start Voice";
-  test(`ChatGPT keeps the call button beside ${action} in a signed-in composer (#805)`, async ({ context }) => {
+  test(`ChatGPT keeps the call button beside ${action} on signed-in ${layout} (#805)`, async ({ context }) => {
     const page = await context.newPage();
     await page.route("https://chatgpt.com/", route => route.fulfill({
       contentType: "text/html; charset=utf-8",
@@ -41,6 +43,7 @@ for (const draft of [false, true]) {
               <button type="button" aria-label="Add files">＋</button>
               <div id="prompt-textarea" contenteditable="true" class="ProseMirror">${draft ? "Make a plan for tomorrow" : ""}</div>
               <div data-composer-trailing-controls="true">
+                ${late ? "<template>" : ""}
                 <div class="flex ${draft ? "w-full" : "shrink-0"}">
                   <div class="flex"><button type="button" class="model" aria-label="Select ChatGPT model">6.2 Sol Medium</button></div>
                   <div class="flex actions shrink-0">
@@ -54,6 +57,7 @@ for (const draft of [false, true]) {
                       </svg></button></div>
                   </div>
                 </div>
+                ${late ? "</template>" : ""}
               </div>
             </div>
           </form>
@@ -65,6 +69,13 @@ for (const draft of [false, true]) {
     const row = page.locator("[data-composer-trailing-controls]");
     const grid = page.locator(".grid");
     await expect(call).toBeVisible();
+    if (late) {
+      await row.evaluate(cell => {
+        const template = cell.querySelector("template")!;
+        template.remove();
+        cell.append(template.content);
+      });
+    }
     for (const width of [1050, 360, 320]) {
       await page.setViewportSize({ width, height: 740 });
       await test.info().attach(`Signed-in ${action} at ${width}px`, {
@@ -87,5 +98,19 @@ for (const draft of [false, true]) {
       await page.keyboard.press("Tab");
       await expect(call).toBeFocused();
     }
+
+    // ChatGPT can replace just its controls, leaving the focused call
+    // button in place. The same button must stay focused throughout.
+    const original = await call.elementHandle();
+    await call.evaluate(el => el.addEventListener("blur", () => el.dataset.blurred = "true"));
+    await row.evaluate(cell => {
+      const actions = cell.querySelector(":scope > .flex")!;
+      actions.remove();
+      cell.append(actions.cloneNode(true));
+    });
+    await expect(page.locator("[data-composer-trailing-controls] > #saypi-callButton:last-child")).toBeFocused();
+    expect(await original.evaluate(el => el.isConnected && !el.dataset.blurred)).toBe(true);
+    await page.keyboard.press("Shift+Tab");
+    await expect(native).toBeFocused();
   });
 }
