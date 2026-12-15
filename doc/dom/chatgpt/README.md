@@ -25,6 +25,14 @@ These HTML files serve as:
 - `read-aloud-button.html` - Native read-aloud button element
 - `user-message-bubble.html` - User message container structure
 
+## Checking the call button with speech status enabled
+
+The composer puts Hang Up near the bottom right. The optional speech status
+panel sits below the header so its close button cannot intercept a hangup
+click. With the panel visible, click the centre of Hang Up at 360, 768 and
+1050 pixels wide. Verify that the call ends, the next call can start before
+the panel fades and the panel can still be dismissed separately (#784).
+
 ## Detecting replies in Temporary Chat
 
 On 15 December 2026 a single virtualised row held both speakers. The row
