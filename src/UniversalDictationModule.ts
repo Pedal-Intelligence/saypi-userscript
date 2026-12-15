@@ -343,7 +343,18 @@ export class UniversalDictationModule {
       }
     };
 
-    const hideButton = () => {
+    const hideWhenUnfocused = () => {
+      // Moving between the field and its button is still inside this control.
+      setTimeout(() => {
+        if (this.currentActiveTarget !== target &&
+            document.activeElement !== element && document.activeElement !== button) {
+          button.style.display = "none";
+        }
+      }, 150);
+    };
+
+    const hideButton = (event: FocusEvent) => {
+      if (event.relatedTarget === button) return;
       // Trigger refinement if dictation is active for this element
       if (target.machine) {
         const state = target.machine.getSnapshot();
@@ -357,13 +368,7 @@ export class UniversalDictationModule {
         }
       }
 
-      // Use setTimeout to delay hiding so click event can fire first
-      setTimeout(() => {
-        // A quick refocus can happen before this click grace period ends.
-        if (button && !this.currentActiveTarget && document.activeElement !== element) {
-          button.style.display = "none";
-        }
-      }, 150);
+      hideWhenUnfocused();
     };
 
     // Track last known dictated content to detect manual edits
@@ -434,21 +439,34 @@ export class UniversalDictationModule {
     };
     EventBus.on("dictation:terminatedByManualEdit", onManualEdit);
 
-    // Button click handler - use mousedown for faster response
-    const buttonClickHandler = (event: Event) => {
+    // Keep the selection on press, but wait for a completed activation.
+    // Native clicks cover taps, keyboard and accessibility actions too.
+    const retainSelection = (event: MouseEvent) => {
+      if (event.button === 0) event.preventDefault();
+      event.stopPropagation();
+    };
+    const activate = (event: MouseEvent) => {
       event.preventDefault();
       event.stopPropagation();
+      if (!event.isTrusted || event.button !== 0 || event.ctrlKey) return;
+      // The old field's button can linger briefly during a focus change.
+      if (this.currentActiveTarget !== target &&
+          document.activeElement !== element && document.activeElement !== button) return;
       this.toggleDictation(target);
     };
 
-    button.addEventListener("mousedown", buttonClickHandler);
+    button.addEventListener("mousedown", retainSelection);
+    button.addEventListener("click", activate);
+    button.addEventListener("blur", hideWhenUnfocused);
 
     // Store cleanup function
     (element as any).__dictationCleanup = () => {
       element.removeEventListener("focus", showButton);
       element.removeEventListener("blur", hideButton);
       element.removeEventListener("input", handleContentChange);
-      button.removeEventListener("mousedown", buttonClickHandler);
+      button.removeEventListener("mousedown", retainSelection);
+      button.removeEventListener("click", activate);
+      button.removeEventListener("blur", hideWhenUnfocused);
       EventBus.off("dictation:contentUpdated", onContentUpdated);
       EventBus.off("dictation:terminatedByManualEdit", onManualEdit);
       
