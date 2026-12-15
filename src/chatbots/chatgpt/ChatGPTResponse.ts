@@ -5,13 +5,15 @@ import { logger } from "../../LoggingModule";
 import { ElementTextStream, InputStreamOptions, AddedText } from "../../tts/InputStream";
 import { TTSControlsModule } from "../../tts/TTSControlsModule";
 import { isMessageNewSinceCallStart, readAloudTurnId, trackReadAloudTurn, trackSpeechTurn } from "./readAloudGating";
-import { answerBodySelector, getAssistantContentSelector, turnSelector } from "./MessageSelectors";
+import { answerBody, guestAnswer, getAssistantContentSelector, turnSelector } from "./MessageSelectors";
 
 // These signals arrive independently. A row can already say complete while
 // ChatGPT is writing, or the action slot can exist before a single word.
 function hasCompletedAnswer(row: Element): boolean {
-  return row.getAttribute("data-talvt-turn-state") === "complete" &&
-    !!row.querySelector(answerBodySelector)?.textContent?.trim();
+  const complete = row.matches(guestAnswer)
+    ? row.getAttribute("data-message-complete") === ""
+    : row.getAttribute("data-talvt-turn-state") === "complete";
+  return complete && !!row.querySelector(answerBody(row))?.textContent?.trim();
 }
 
 export class ChatGPTResponse extends AssistantResponse {
@@ -37,7 +39,7 @@ export class ChatGPTResponse extends AssistantResponse {
   protected useMaintenancePill(): boolean { return false; }
 
   get contentSelector(): string {
-    return this.element.matches(turnSelector) ? answerBodySelector : getAssistantContentSelector();
+    return this.element.matches(turnSelector) ? answerBody(this.element) : getAssistantContentSelector();
   }
 
   createTextStream(content: HTMLElement, options?: InputStreamOptions): ElementTextStream {
@@ -86,7 +88,7 @@ export class ChatGPTMessageControls extends MessageControls {
       childList: true,
       subtree: true,
       characterData: message.element.matches(turnSelector),
-      attributeFilter: ['disabled', 'aria-disabled', 'data-disabled', 'aria-label', 'title', 'data-talvt-turn-state'],
+      attributeFilter: ['disabled', 'aria-disabled', 'data-disabled', 'aria-label', 'title', 'data-talvt-turn-state', 'data-message-complete'],
     });
   }
 
@@ -112,6 +114,7 @@ export class ChatGPTMessageControls extends MessageControls {
   getActionBarSelector(): string {
     // On the virtualized layout, the transcript can contain unrelated actions
     // (e.g. Replay). Wait for the response's own row below the transcript.
+    if (this.message.element.matches(guestAnswer)) return '[data-assistant-message-actions]';
     if (this.message.element.hasAttribute('data-talvt-turn-state')) return '.turn-action-controls';
     return [
       '.turn-action-controls',
@@ -125,6 +128,7 @@ export class ChatGPTMessageControls extends MessageControls {
 
   private getActionScope(): HTMLElement | null {
     const element = this.message.element;
+    if (element.matches(guestAnswer)) return element.querySelector('[data-assistant-message-actions]');
     return element.querySelector<HTMLElement>('.turn-action-controls') ??
       (element.hasAttribute('data-talvt-turn-state') ? null : element);
   }
@@ -144,6 +148,8 @@ export class ChatGPTMessageControls extends MessageControls {
   }
 
   private getActionMenuTriggers(): HTMLButtonElement[] {
+    // A guest answer with citations has a sources menu, never Read aloud.
+    if (this.message.element.matches(guestAnswer)) return [];
     const scope = this.findActionBar() ?? this.getActionScope();
     if (!scope) return [];
     const all = Array.from(scope.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]'));
@@ -419,6 +425,7 @@ export class ChatGPTTextBlockCapture extends ElementTextStream {
   private actionBarPresent(): boolean {
     const scope = this.turnContainer || this.element.parentElement || this.element;
     if (!scope) return false;
+    if (scope.matches(guestAnswer)) return hasCompletedAnswer(scope);
     if (scope.matches(turnSelector)) {
       // Ignore Copy or menu controls in the user prompt and in code blocks.
       return !!scope.querySelector(":scope > .turn-action-controls button") && hasCompletedAnswer(scope);
@@ -451,7 +458,7 @@ export class ChatGPTTextBlockCapture extends ElementTextStream {
     if (this.turnContainer?.matches(turnSelector)) {
       // React may have replaced the body. Never use textContent of a whole
       // shared row: that would also speak the prompt and tool output.
-      const content = this.turnContainer.querySelector(answerBodySelector);
+      const content = this.turnContainer.querySelector(answerBody(this.turnContainer));
       const text = content?.textContent?.trimEnd();
       if (!text || !this.turnContainer.isConnected) return;
       content?.classList.add("content");

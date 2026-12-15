@@ -15,7 +15,7 @@ import {
   guestPromptSelector,
 } from "./chatgpt/ComposerSelectors";
 import {
-  answerBodySelector,
+  answerSelector,
   conversationSelector,
   getAssistantContentSelector,
   turnSelector,
@@ -117,12 +117,11 @@ class ChatGPTChatbot extends AbstractChatbot {
     return "/";
   }
 
-  isChatablePath(path: string): boolean {
-    const host = window.location.hostname;
+  isChatablePath(path: string, host = window.location.hostname): boolean {
     const supportedHosts = ['chatgpt.com', 'chat.com', 'chat.openai.com'];
     if (!supportedHosts.some(h => host.includes(h))) return false;
     if (path.startsWith("/codex") || path.startsWith("/atlas")) return false; // chat not supported for coding agent or agentic browser
-    return path === "/" || path.startsWith("/c/") || path.startsWith("/g/") || path.startsWith("/share/");
+    return path === "/" || path.startsWith("/c/") || path.startsWith("/uc/") || path.startsWith("/g/") || path.startsWith("/share/");
   }
 
   getVoiceMenuSelector(): string {
@@ -217,7 +216,7 @@ class ChatGPTChatbot extends AbstractChatbot {
   }
 
   getAssistantResponseSelector(): string {
-    return `[data-turn="assistant"], ${turnSelector}:has(${answerBodySelector})`;
+    return `[data-turn="assistant"], ${answerSelector}`;
   }
 
   getAssistantResponseSearchRoot(node: Element): Element {

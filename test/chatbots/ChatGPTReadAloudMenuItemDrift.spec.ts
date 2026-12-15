@@ -421,6 +421,32 @@ describe('ChatGPT auto Read Aloud — direct and overflow controls', () => {
     expect(menu.style.transform).toBe('translate(8px, 20px)');
   });
 
+  it("leaves the guest sources menu closed even during an active call", async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit("session:started");
+    document.body.innerHTML = `<section data-web-mobile-conversation>
+      <ol data-conversation-transcript class="present-messages">
+        <li id="reply" data-message-role="assistant" data-assistant-content-started data-message-complete>
+          <div data-assistant-markdown data-assistant-markdown-root>Howth.</div>
+          <div data-assistant-message-actions><button aria-haspopup="menu" aria-label="More actions"></button></div>
+        </li>
+      </ol>
+    </section>`;
+    const sources = vi.spyOn(document.querySelector("button")!, "click");
+    const row = document.querySelector<HTMLElement>(chatbot.getAssistantResponseSelector())!;
+    const message = chatbot.getAssistantResponse(row);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sources).not.toHaveBeenCalled();
+    const read = document.createElement("button");
+    read.setAttribute("aria-label", "Read aloud");
+    const play = vi.spyOn(read, "click");
+    row.querySelector("[data-assistant-message-actions]")!.append(read);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(play).toHaveBeenCalledTimes(1);
+    message.teardown();
+  });
+
   function mountSharedTurn(chatbot: ChatGPTChatbot, key: string, text: string) {
     document.body.innerHTML = `<div class="present-messages" data-thread-find-target="conversation">
       <div data-turn-key="${key}">

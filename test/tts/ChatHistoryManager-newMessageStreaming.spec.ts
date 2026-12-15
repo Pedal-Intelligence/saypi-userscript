@@ -752,6 +752,182 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
     expect(uncaught).toEqual([]);
   });
 
+  // The signed-out guest layout groups answers and prompts as separate rows.
+  describe("ChatGPT guest replies", () => {
+    function conversation() {
+      document.body.innerHTML = `<main><section data-web-mobile-conversation>
+        <ol data-conversation-transcript><li data-message-role="user">
+        <p data-user-message-copy>What should I pack?</p></li></ol></section></main>`;
+      return document.querySelector<HTMLElement>("[data-conversation-transcript]")!;
+    }
+
+    function answer(id: string, text: string) {
+      const row = document.createElement("li");
+      row.id = id;
+      row.setAttribute("data-message-role", "assistant");
+      row.setAttribute("data-assistant-content-started", "");
+      row.innerHTML = `<h4>ChatGPT said</h4><div><div data-assistant-markdown-root data-assistant-markdown>${text}</div></div>
+        <div data-assistant-message-actions><button aria-haspopup="menu" aria-label="More actions">Sources</button></div>
+        <section data-conversation-ads-supplement>Nearby events.</section>`;
+      return row;
+    }
+
+    afterEach(() => {
+      clearMessagesPresentAtCallStart();
+      window.history.replaceState(null, "", "/");
+    });
+
+    it("recognises only new guest answers, even on first attachment and remount", async () => {
+      const gpt = new ChatGPTChatbot();
+      const feed = conversation();
+      expect(gpt.getChatHistory(document.body)).toBe(feed);
+      expect(document.querySelector(gpt.getChatHistorySelector())).toBe(feed);
+      const old = answer("old", "Yesterday.");
+      old.setAttribute("data-message-complete", "");
+      feed.append(old);
+      captureMessagesPresentAtCallStart();
+      const fresh = answer("fresh", "A raincoat.");
+      fresh.setAttribute("data-message-complete", "");
+      feed.append(fresh);
+      const sources = vi.spyOn(fresh.querySelector("button")!, "click");
+      manager = new ChatHistorySpeechManager(gpt, feed);
+      await settle();
+      expect(spokenText.join("")).toBe("A raincoat.");
+      expect(writingEvents).toBe(1);
+      expect(sources).not.toHaveBeenCalled();
+      const replacement = answer("fresh", "A raincoat.");
+      replacement.setAttribute("data-message-complete", "");
+      fresh.replaceWith(replacement);
+      await settle();
+      expect(createSpeechStreamOrPlaceholder).toHaveBeenCalledTimes(1);
+    });
+
+    it("follows a guest answer through streaming and completes once without waiting for a safety timer", async () => {
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      const row = answer("live", "");
+      feed.append(row);
+      await settle();
+      expect(writingEvents).toBe(0);
+      row.querySelector("[data-assistant-markdown-root]")!.textContent = "Take";
+      await settle();
+      expect(writingEvents).toBe(1);
+      expect(spokenText.join("")).toBe("");
+      row.querySelector("[data-assistant-markdown-root]")!.textContent = "Take a jacket.";
+      row.setAttribute("data-message-complete", "");
+      await settle();
+      expect(spokenText.join("")).toBe("Take a jacket.");
+      expect(uncaught).toEqual([]);
+    });
+
+    it("waits for the host to replace its pending guest identity and markdown", async () => {
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      const row = answer("pending-abc", "");
+      row.removeAttribute("data-assistant-content-started");
+      feed.append(row);
+      await settle();
+      expect(createSpeechStreamOrPlaceholder).not.toHaveBeenCalled();
+      window.history.replaceState(null, "", "/uc/new");
+      row.id = "published";
+      row.className = "";
+      row.setAttribute("data-assistant-content-started", "");
+      row.querySelector("[data-assistant-markdown-root]")!.outerHTML =
+        "<div data-assistant-markdown-root data-assistant-markdown>First answer.</div>";
+      await settle();
+      expect(writingEvents).toBe(1);
+      row.setAttribute("data-message-complete", "");
+      await settle();
+      expect(spokenText.join("")).toBe("First answer.");
+      expect(createSpeechStreamOrPlaceholder).toHaveBeenCalledTimes(1);
+    });
+
+    it("notices a short follow-up marked complete before text, with no content-started flag", async () => {
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      const row = answer("second", "");
+      row.removeAttribute("data-assistant-content-started");
+      row.setAttribute("data-message-complete", "");
+      feed.append(row);
+      await settle();
+      expect(writingEvents).toBe(0);
+      row.querySelector("[data-assistant-markdown-root]")!.textContent = "The cat swallowed the teaspoon.";
+      await settle();
+      expect(spokenText.join("")).toBe("The cat swallowed the teaspoon.");
+      expect(writingEvents).toBe(1);
+    });
+
+    it("keeps a guest thread eligible for decoration as its URL changes", () => {
+      const gpt = new ChatGPTChatbot();
+      expect(gpt.isChatablePath("/uc/new-id", "chatgpt.com")).toBe(true);
+      expect(gpt.isChatablePath("/account/uc/new-id", "chatgpt.com")).toBe(false);
+    });
+
+    it("does not speak a pending answer that belongs to a previous call, even on remount", async () => {
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      const pending = answer("pending-abc", "");
+      pending.removeAttribute("data-assistant-content-started");
+      feed.append(pending);
+      clearMessagesPresentAtCallStart();
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      pending.id = "published";
+      pending.setAttribute("data-assistant-content-started", "");
+      pending.querySelector("[data-assistant-markdown-root]")!.textContent = "Earlier answer.";
+      pending.setAttribute("data-message-complete", "");
+      await settle();
+      const replacement = answer("published", "Earlier answer.");
+      replacement.setAttribute("data-message-complete", "");
+      pending.replaceWith(replacement);
+      await settle();
+      expect(createSpeechStreamOrPlaceholder).not.toHaveBeenCalled();
+      expect(spokenText).toEqual([]);
+      expect(writingEvents).toBe(0);
+    });
+
+    it.each(["/uc/first", "/uc/second"])("binds a new guest conversation during streaming before completion on %s", async route => {
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      const row = answer("live", "One");
+      feed.append(row);
+      await settle();
+      expect(writingEvents).toBe(1);
+      window.history.replaceState(null, "", "/uc/first");
+      row.querySelector("[data-assistant-markdown-root]")!.textContent = "One more.";
+      await settle();
+      window.history.replaceState(null, "", route);
+      row.setAttribute("data-message-complete", "");
+      await settle();
+      expect(spokenText.join("")).toBe(route === "/uc/first" ? "One more." : "");
+    });
+
+    it("drops a pending guest answer when the user changes chats", async () => {
+      const feed = conversation();
+      window.history.replaceState(null, "", "/uc/one");
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      const row = answer("live", "One");
+      feed.append(row);
+      await settle();
+      expect(writingEvents).toBe(1);
+      window.history.replaceState(null, "", "/uc/two");
+      row.setAttribute("data-message-complete", "");
+      await settle();
+      expect(spokenText.join("")).toBe("");
+    });
+  });
+
   // Sanitised Temporary Chat markup, 2026-12-15 (#773). Unlike the legacy
   // article/section layout a single key now contains both speakers.
   describe("ChatGPT virtualised turns", () => {

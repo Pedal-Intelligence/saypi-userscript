@@ -1,3 +1,4 @@
+import { guestAnswer } from "./MessageSelectors";
 import EventBus from "../../events/EventBus";
 
 /**
@@ -15,11 +16,13 @@ import EventBus from "../../events/EventBus";
  * as "already read". The decoration path can't distinguish new from old in that
  * race; "was this turn present when the call started" can.
  *
- * Identity is the turn's `data-turn-id` or `data-turn-key` — the same id `ChatGPTResponse.messageId`
+ * Identity is the turn's `data-turn-id`, `data-turn-key` or guest row id — the same id `ChatGPTResponse.messageId`
  * uses — because it survives ChatGPT's React node replacements (an element-identity
  * snapshot would treat a re-rendered existing message as new and re-read it).
  */
 let presentAtCallStart: Set<string> | null = null;
+// A pending guest row can outlive a call and get its final ID after restart.
+let pendingAtCallStart = new WeakSet<Element>();
 // The thread the call was placed in, or null if it began on a new chat / project
 // page (where the conversation only gets its `/c/<id>` once the first reply arrives).
 let callStartThreadId: string | null = null;
@@ -31,6 +34,11 @@ const capturedTurns = new Set<string>();
 let currentCall: AbortController | undefined;
 
 export function readAloudTurnId(element: Element): string | undefined {
+  if (element.matches(guestAnswer)) {
+    const id = element.id.trim();
+    if (pendingAtCallStart.has(element)) presentAtCallStart?.add(id);
+    return id || undefined;
+  }
   return element.getAttribute("data-turn-id")?.trim() ||
     element.closest("[data-turn-key]")?.getAttribute("data-turn-key")?.trim() || undefined;
 }
@@ -50,6 +58,8 @@ export function trackSpeechTurn(element: Element) {
     // React can keep a connected row while changing its owner. Reject the
     // old stream before it can record the new turn as already captured.
     isCurrent() {
+      // A new conversation can acquire its URL after the first token.
+      if (call === currentCall) callStartThreadId ??= threadIdFromPath(window.location.pathname);
       if (call !== currentCall || readAloudTurnId(element) !== id || !isMessageNewSinceCallStart(id)) {
         cancel();
       }
@@ -87,9 +97,9 @@ export function trackReadAloudTurn(element: HTMLElement) {
   };
 }
 
-/** The `/c/<id>` thread id in a ChatGPT path (also matches `/g/.../c/<id>`), or null. */
+/** The `/c/<id>` or guest `/uc/<id>` thread in a ChatGPT path (also matches `/g/.../c/<id>`), or null. */
 function threadIdFromPath(pathname: string): string | null {
-  const match = pathname.match(/\/c\/([^/?#]+)/);
+  const match = pathname.match(/\/(u?c\/[^/?#]+)/);
   return match ? match[1] : null;
 }
 
@@ -102,9 +112,11 @@ export function captureMessagesPresentAtCallStart(
   pathname: string = window.location.pathname
 ): void {
   const ids = new Set<string>();
-  root.querySelectorAll("[data-turn-id], [data-turn-key]").forEach((el) => {
+  pendingAtCallStart = new WeakSet();
+  root.querySelectorAll(`[data-turn-id], [data-turn-key], ${guestAnswer}`).forEach((el) => {
     const id = readAloudTurnId(el);
     if (id) ids.add(id);
+    if (id?.startsWith("pending-") && el.matches(guestAnswer)) pendingAtCallStart.add(el);
   });
   currentCall?.abort();
   currentCall = new AbortController();
@@ -121,6 +133,7 @@ export function clearMessagesPresentAtCallStart(): void {
   capturedTurns.clear();
   readThisCall.clear();
   presentAtCallStart = null;
+  pendingAtCallStart = new WeakSet();
   callStartThreadId = null;
 }
 
