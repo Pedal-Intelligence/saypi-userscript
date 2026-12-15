@@ -24,22 +24,31 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
   let previousRun = textNode.data;
   let count = end - start;
   const offset = range.startOffset;
+  let expectedStart = offset;
+  let expectedEnd = range.endOffset;
+  const connected = target.isConnected;
 
   return {
     start, end,
     replaceRun(text: string): boolean {
       // The host may have moved on to another draft while STT was pending.
       // Never fall back to replacing the entire editor for a stale selection.
-      if (!target.contains(textNode) || textNode.data !== previousRun || target.textContent !== previous ||
+      if ((connected && !target.isConnected) || !target.contains(textNode) || textNode.data !== previousRun || target.textContent !== previous ||
           textNode.parentElement?.closest('[contenteditable="false"]') ||
           !text.startsWith(before) || !text.endsWith(after)) return false;
       const replacement = text.slice(start, text.length - after.length);
+      // Respect any newer keyboard selection, even in this same editor.
+      const active = doc.getSelection();
+      const current = active?.rangeCount ? active.getRangeAt(0) : undefined;
+      const restore = target.contains(doc.activeElement) &&
+        current?.startContainer === textNode && current.endContainer === textNode &&
+        current.startOffset === expectedStart && current.endOffset === expectedEnd;
       textNode.replaceData(offset, count, replacement);
       count = replacement.length;
       previous = text;
       previousRun = textNode.data;
-      const active = doc.getSelection();
-      if (active && target.contains(active.anchorNode)) active.collapse(textNode, offset + count);
+      expectedStart = expectedEnd = offset + count;
+      if (restore) active?.collapse(textNode, expectedEnd);
       target.dispatchEvent(new Event("input", { bubbles: true }));
       return true;
     },

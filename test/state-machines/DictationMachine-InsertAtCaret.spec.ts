@@ -206,10 +206,12 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     const field = document.createElement('div');
     field.contentEditable = 'true';
     field.className = className;
+    field.tabIndex = 0;
     field.innerHTML = '<p>Leave <strong>Friday</strong> at <em>six.</em></p>';
     document.body.append(field);
     try {
       const word = field.querySelector('strong')!.firstChild!;
+      field.focus();
       const suffix = field.querySelector('em');
       window.getSelection()!.setBaseAndExtent(word, 6, word, 0);
       startOn(field);
@@ -241,6 +243,74 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
+  it('leaves a newer keyboard selection alone while replacing the original word', () => {
+    const field = document.createElement('div');
+    field.contentEditable = 'true';
+    field.tabIndex = 0;
+    field.innerHTML = '<strong>Friday</strong> at <em>six</em>';
+    document.body.append(field);
+    try {
+      field.focus();
+      const selection = window.getSelection()!;
+      const word = field.firstChild!.firstChild!;
+      selection.setBaseAndExtent(word, 0, word, 6);
+      startOn(field);
+      const next = field.lastChild!.firstChild!;
+      selection.setBaseAndExtent(next, 3, next, 0);
+      transcribe(field, 'Saturday');
+      expect(field.innerHTML).toBe('<strong>Saturday</strong> at <em>six</em>');
+      expect(selection.toString()).toBe('six');
+    } finally {
+      field.remove();
+    }
+  });
+
+  it('keeps punctuation adjoining a replaced formatted word', () => {
+    const field = document.createElement('div');
+    field.contentEditable = 'true';
+    field.innerHTML = 'Meet <strong>Friday</strong>.';
+    document.body.append(field);
+    try {
+      const word = field.querySelector('strong')!.firstChild!;
+      window.getSelection()!.setBaseAndExtent(word, 0, word, 6);
+      startOn(field);
+      transcribe(field, 'Saturday');
+      expect(field.innerHTML).toBe('Meet <strong>Saturday</strong>.');
+    } finally {
+      field.remove();
+    }
+  });
+
+  it('isolates pending replies from replacement editors sharing the same id', () => {
+    const old = document.createElement('div');
+    const fresh = document.createElement('div');
+    old.id = fresh.id = 'draft';
+    old.contentEditable = fresh.contentEditable = 'true';
+    old.innerHTML = fresh.innerHTML = '<strong>Friday</strong>';
+    document.body.append(old);
+    try {
+      const select = (field: HTMLElement) => {
+        const word = field.firstChild!.firstChild!;
+        window.getSelection()!.setBaseAndExtent(word, 0, word, 6);
+      };
+      select(old);
+      startOn(old);
+      service.state.context.transcriptionTargets[1] = old;
+      service.send('saypi:switchTarget', { targetElement: document.createElement('input') });
+      old.replaceWith(fresh);
+      select(fresh);
+      service.send('saypi:switchTarget', { targetElement: fresh });
+      service.send('saypi:transcribed', { text: 'late', sequenceNumber: 1 });
+      expect(fresh.innerHTML).toBe('<strong>Friday</strong>');
+      service.send('saypi:retireTarget', { targetElement: old });
+      transcribe(fresh, 'Saturday', 2);
+      expect(fresh.innerHTML).toBe('<strong>Saturday</strong>');
+    } finally {
+      old.remove();
+      fresh.remove();
+    }
+  });
+
   it('does not replace a rich draft the editor changed while waiting for speech', () => {
     const field = document.createElement('div');
     field.contentEditable = 'true';
@@ -251,6 +321,8 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
       startOn(field);
       field.innerHTML = '<em>another draft</em>';
       transcribe(field, 'late');
+      expect(field.innerHTML).toBe('<em>another draft</em>');
+      transcribe(field, 'next phrase', 2);
       expect(field.innerHTML).toBe('<em>another draft</em>');
     } finally {
       field.remove();
