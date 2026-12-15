@@ -62,6 +62,31 @@ export function trackSpeechTurn(element: Element) {
   };
 }
 
+// Portal callbacks can outlive a call. Keep the identity of the call and its
+// already handled turn ids independent of React's individual DOM nodes.
+const readThisCall = new Set<string>();
+
+export function trackReadAloudTurn(element: HTMLElement) {
+  const call = currentCall;
+  const originalId = readAloudTurnId(element);
+  return {
+    isCurrent() {
+      if (!presentAtCallStart || call !== currentCall) return false;
+      const id = readAloudTurnId(element);
+      if (originalId && id !== originalId) return false;
+      if (id && (presentAtCallStart.has(id) || readThisCall.has(id))) return false;
+      // A new chat gets its first thread id while the reply is arriving.
+      const thread = threadIdFromPath(window.location.pathname);
+      callStartThreadId ??= thread;
+      return thread === callStartThreadId;
+    },
+    markRead() {
+      const id = readAloudTurnId(element);
+      if (id && presentAtCallStart) readThisCall.add(id);
+    },
+  };
+}
+
 /** The `/c/<id>` thread id in a ChatGPT path (also matches `/g/.../c/<id>`), or null. */
 function threadIdFromPath(pathname: string): string | null {
   const match = pathname.match(/\/c\/([^/?#]+)/);
@@ -84,6 +109,7 @@ export function captureMessagesPresentAtCallStart(
   currentCall?.abort();
   currentCall = new AbortController();
   capturedTurns.clear();
+  readThisCall.clear();
   presentAtCallStart = ids;
   callStartThreadId = threadIdFromPath(pathname);
 }
@@ -93,6 +119,7 @@ export function clearMessagesPresentAtCallStart(): void {
   currentCall?.abort();
   currentCall = undefined;
   capturedTurns.clear();
+  readThisCall.clear();
   presentAtCallStart = null;
   callStartThreadId = null;
 }

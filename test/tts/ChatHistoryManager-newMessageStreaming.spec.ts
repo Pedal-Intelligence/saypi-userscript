@@ -896,6 +896,22 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
       expect(spokenText.join("")).toBe("Galway.");
     });
 
+    it("does not truncate a streaming answer when the toolbar appears early", async () => {
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      const turn = row("early");
+      const state = turn.querySelector("[data-talvt-turn-state]")!;
+      state.setAttribute("data-talvt-turn-state", "streaming");
+      feed.append(turn);
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      expect(spokenText.join("")).toBe("");
+      turn.querySelector('[data-turn-response="answer"] [data-response-body]')!.textContent = "Galway, then Dublin.";
+      state.setAttribute("data-talvt-turn-state", "complete");
+      await settle();
+      expect(spokenText.join("")).toBe("Galway, then Dublin.");
+    });
+
     it("notices the answer added inside an existing prompt and finishes on its own completion signal", async () => {
       const feed = conversation();
       captureMessagesPresentAtCallStart();

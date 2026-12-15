@@ -5,7 +5,7 @@ import { VoiceSelector } from "../tts/VoiceMenu";
 import getMessage from "../i18n";
 import { AbstractChatbot, AbstractUserPrompt } from "./AbstractChatbots";
 import { UserPrompt, SidebarConfig } from "./Chatbot";
-import { findControlsContainerInComposer, findPromptInputInComposer, getScopedSubmitSelector } from "./chatgpt/ComposerSelectors";
+import { findControlsContainerInComposer, findPromptInputInComposer, findSendButton, getScopedSubmitSelector } from "./chatgpt/ComposerSelectors";
 import {
   answerBodySelector,
   conversationSelector,
@@ -235,26 +235,11 @@ class ChatGPTChatbot extends AbstractChatbot {
   }
 
   simulateFormSubmit(): boolean {
-    const chatgptSubmitButton = this.findChatGPTSubmitButton();
-    if (chatgptSubmitButton) {
-      chatgptSubmitButton.click();
-      console.debug("Sending message to ChatGPT at", Date.now());
-      return true;
-    }
-    const textarea = document.getElementById("saypi-prompt");
-    if (textarea) {
-      const enterEvent = new KeyboardEvent("keydown", {
-        bubbles: true,
-        key: "Enter",
-        keyCode: 13,
-        which: 13,
-      });
-      textarea.dispatchEvent(enterEvent);
-      console.debug("Dispatched Enter keydown event to ChatGPT at", Date.now());
-      return true;
-    }
-    console.error("Cannot simulate submit for ChatGPT: No submit button or textarea found.");
-    return false;
+    const button = findSendButton(document.getElementById("saypi-prompt"));
+    // No synthetic Enter. While ChatGPT is busy, leave the text for review.
+    if (!button) return false;
+    button.click();
+    return true;
   }
 
   getSidebarConfig(sidebar: HTMLElement): SidebarConfig | null {
@@ -367,29 +352,6 @@ class ChatGPTChatbot extends AbstractChatbot {
     listItem.appendChild(button);
 
     return listItem;
-  }
-
-  private findChatGPTSubmitButton(): HTMLElement | null {
-    const selectors = [
-      'form[data-type="unified-composer"] button[type="submit"]',
-      'form[data-type="unified-composer"] [data-testid="send-button"]',
-      'form[data-type="unified-composer"] button[aria-label*="Send" i]',
-      'form[data-type="unified-composer"] button[title*="Send" i]',
-      'button[data-testid="send-button"]',
-      'button[aria-label*="Send" i]:not([aria-label*="Stop" i])',
-      'button[title*="Send" i]:not([title*="Stop" i])'
-    ];
-    for (const selector of selectors) {
-      try {
-        const button = document.querySelector(selector) as HTMLElement;
-        if (button && !(button as HTMLButtonElement).disabled) {
-          return button;
-        }
-      } catch (e) {
-        console.debug("Failed to query selector:", selector, e);
-      }
-    }
-    return null;
   }
 
   protected createAssistantResponse(element: HTMLElement, includeInitialText?: boolean, isStreaming?: boolean): AssistantResponse {

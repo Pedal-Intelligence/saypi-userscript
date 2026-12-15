@@ -4,8 +4,15 @@ import { UserPreferenceModule } from "../../prefs/PreferenceModule";
 import { logger } from "../../LoggingModule";
 import { ElementTextStream, InputStreamOptions, AddedText } from "../../tts/InputStream";
 import { TTSControlsModule } from "../../tts/TTSControlsModule";
-import { isMessageNewSinceCallStart, readAloudTurnId, trackSpeechTurn } from "./readAloudGating";
+import { isMessageNewSinceCallStart, readAloudTurnId, trackReadAloudTurn, trackSpeechTurn } from "./readAloudGating";
 import { answerBodySelector, getAssistantContentSelector, turnSelector } from "./MessageSelectors";
+
+// These signals arrive independently. A row can already say complete while
+// ChatGPT is writing, or the action slot can exist before a single word.
+function hasCompletedAnswer(row: Element): boolean {
+  return row.getAttribute("data-talvt-turn-state") === "complete" &&
+    !!row.querySelector(answerBodySelector)?.textContent?.trim();
+}
 
 export class ChatGPTResponse extends AssistantResponse {
   private readonly liveTurn = this.element.matches(turnSelector) ? trackSpeechTurn(this.element) : undefined;
@@ -60,47 +67,54 @@ export class ChatGPTResponse extends AssistantResponse {
   }
 }
 
+const MENU = '[role="menu"],[data-radix-menu-content],[data-radix-dropdown-menu-content]';
+const READ_ALOUD = '[data-testid="voice-play-turn-action-button"]';
+
 export class ChatGPTMessageControls extends MessageControls {
-  private readAloudObserver: MutationObserver | null = null;
+  private readonly turn = trackReadAloudTurn(this.message.element);
+  private readonly observer = new MutationObserver(() => this.scheduleReadAloud());
+  private timer?: ReturnType<typeof setTimeout>;
+  private disposed = false;
+  private static releaseMenu?: () => void;
+  private releaseOwnMenu?: () => void;
+
   constructor(message: AssistantResponse, ttsControls: TTSControlsModule) {
     super(message, ttsControls);
-    // Proactively clear previous shields only when a newer turn exists
-    try {
-      const count = document.querySelectorAll('.assistant-message').length;
-      if (count > 1) {
-        this.sweepShieldAttributes(null);
-      }
-    } catch {}
-
-    EventBus.on('saypi:tts:skipCurrent', () => {
-      const messageId = message.element.getAttribute('data-testid');
-      logger.debug('[ChatGPTMessageControls] saypi:tts:skipCurrent event received on message', messageId);
-      if (message.isLastMessage()) {
-        logger.debug('[ChatGPTMessageControls] Setting [data-skip-tts="true"] on message', messageId);
-        message.element.setAttribute('data-skip-tts', 'true');
-      }
+    if (message.isLastMessage()) ChatGPTMessageControls.releaseMenu?.();
+    EventBus.on('saypi:tts:skipCurrent', this.skipCurrent);
+    this.observer.observe(message.element, {
+      childList: true,
+      subtree: true,
+      characterData: message.element.matches(turnSelector),
+      attributeFilter: ['disabled', 'aria-disabled', 'data-disabled', 'aria-label', 'title', 'data-talvt-turn-state'],
     });
-
-    this.autoClickNativeReadAloudWhenAvailable();
-    this.scheduleLazyAttach();
   }
 
-  private skipReadAloud(): boolean {
-    const messageId = this.message.element.getAttribute('data-testid');
-    const skipTTS = this.message.element.getAttribute('data-skip-tts');
-    const alreadyReadAloud = this.message.element.getAttribute('data-saypi-read-aloud-clicked');
-    const result = skipTTS === 'true' || alreadyReadAloud === 'true';
-    logger.debug('[ChatGPTMessageControls] skipReadAloud: ', messageId, result);
-    return result;
+  private readonly skipCurrent = () => {
+    if (this.message.isLastMessage()) this.message.element.dataset.skipTts = 'true';
+  };
+
+  private canReadAloud(): boolean {
+    const element = this.message.element;
+    return !this.disposed && element.isConnected &&
+      element.dataset.saypiUnread === 'true' &&
+      element.dataset.skipTts !== 'true' &&
+      element.dataset.saypiReadAloudClicked !== 'true' &&
+      !element.classList.contains('maintenance-message') &&
+      (!element.matches(turnSelector) || hasCompletedAnswer(element)) &&
+      this.turn.isCurrent() && this.message.isLastMessage() &&
+      UserPreferenceModule.getInstance().getCachedAutoReadAloudChatGPT() &&
+      this.isCallActive();
   }
 
   protected getExtraControlClasses(): string[] { return ["chatgpt-controls"]; }
 
   getActionBarSelector(): string {
-    // Tag-agnostic on the read-aloud testid: chatgpt.com (verified live 2026-06-21)
-    // renders the read-aloud control as a <div role="menuitem"> rather than a <button>.
-    // Anchor on the stable data-testid regardless of tag, matching findReadAloudMenuItemNear.
+    // On the virtualized layout, the transcript can contain unrelated actions
+    // (e.g. Replay). Wait for the response's own row below the transcript.
+    if (this.message.element.hasAttribute('data-talvt-turn-state')) return '.turn-action-controls';
     return [
+      '.turn-action-controls',
       'div:has(> [data-testid="voice-play-turn-action-button"])',
       'div:has(> button[data-testid="copy-turn-action-button"])',
       'div:has(> button[aria-label*="Copy" i])',
@@ -109,21 +123,20 @@ export class ChatGPTMessageControls extends MessageControls {
     ].join(', ');
   }
 
-  // Locate any direct (non-overflow-menu) read-aloud control inside the turn.
-  // Tag-agnostic: chatgpt.com no longer renders this as a <button> — the live
-  // control is a <div role="menuitem" data-testid="voice-play-turn-action-button">
-  // (verified 2026-06-21). On the current DOM the control lives only in the portaled
-  // overflow menu, so this returns null and the menu path takes over; the tag-agnostic
-  // match keeps us robust if ChatGPT ever surfaces it inline again.
+  private getActionScope(): HTMLElement | null {
+    const element = this.message.element;
+    return element.querySelector<HTMLElement>('.turn-action-controls') ??
+      (element.hasAttribute('data-talvt-turn-state') ? null : element);
+  }
+
   getReadAloudButton(): HTMLElement | null {
-    const byTestId = this.message.element.querySelector(
-      '[data-testid="voice-play-turn-action-button"]'
-    ) as HTMLElement | null;
-    if (byTestId) return byTestId;
-    // Legacy "Read aloud"/"Replay" controls were (and remain) <button> elements.
-    return this.message.element.querySelector(
-      'button[aria-label*="Read aloud" i], button[title*="Read aloud" i], button[aria-label*="Replay" i], button[title*="Replay" i]'
-    ) as HTMLElement | null;
+    const scope = this.getActionScope();
+    if (!scope) return null;
+    // The December layout has no test id. Match the label exactly so e.g.
+    // "Replay animation" and "Stop reading aloud" cannot start playback.
+    return scope.querySelector<HTMLElement>(READ_ALOUD) ?? scope.querySelector(
+      'button[aria-label="Read aloud" i], button[title="Read aloud" i], button[aria-label="Replay" i], button[title="Replay" i]'
+    );
   }
 
   getCopyButton(): HTMLButtonElement | null {
@@ -131,9 +144,9 @@ export class ChatGPTMessageControls extends MessageControls {
   }
 
   private getActionMenuTriggers(): HTMLButtonElement[] {
-    const scope = (this.findActionBar() || this.message.element) as Element;
+    const scope = this.findActionBar() ?? this.getActionScope();
     if (!scope) return [];
-    const all = Array.from(scope.querySelectorAll('button[aria-haspopup="menu"]')) as HTMLButtonElement[];
+    const all = Array.from(scope.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]'));
     if (!all.length) return [];
 
     const ordered = all.filter(btn => this.isOverflowMenuTrigger(btn));
@@ -197,43 +210,33 @@ export class ChatGPTMessageControls extends MessageControls {
 
   protected override async decorateControls(message: AssistantResponse): Promise<void> {
     await super.decorateControls(message);
-    try { this.addHoverReopenListener(); } catch {}
-    // Try a one-shot direct click on a microtask; idempotent guard prevents duplicates
-    setTimeout(() => { try { this.tryClickNativeReadAloud(); } catch {} }, 0);
+    if (this.disposed) return;
+    this.findActionBar()?.addEventListener('mouseenter', this.scheduleReadAloud);
+    this.scheduleReadAloud();
   }
 
-  private addHoverReopenListener(): void {
-    const bar = this.findActionBar();
-    if (!bar) return;
-    if ((bar as any)._saypiReopenHoverBound) return;
-    (bar as any)._saypiReopenHoverBound = true;
-    bar.addEventListener('mouseenter', () => this.tryClickNativeReadAloud());
-  }
+  // A mutation, initial decoration and hover can all see the same action.
+  // Coalesce those paths and check the call again at the actual click.
+  private readonly scheduleReadAloud = () => {
+    if (this.timer !== undefined || !this.canReadAloud()) return;
+    if (!this.getReadAloudButton() && !this.getActionMenuTriggers().length) return;
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      if (!this.canReadAloud()) return;
+      const direct = this.getReadAloudButton();
+      if (direct) this.activateReadAloud(direct);
+      else this.openReadAloudMenu(this.getActionMenuTriggers());
+    }, 0);
+  };
 
-  private tryClickNativeReadAloud(): void {
-    if (!this.message.isLastMessage()) return;
-    const prefs = UserPreferenceModule.getInstance();
-    if (!prefs.getCachedAutoReadAloudChatGPT()) return;
-    if (!this.isCallActive()) return;
-    if (this.skipReadAloud()) { logger.debug('[ChatGPT] Skipping read aloud for maintenance message'); return; }
-    // Only auto-click for new/streaming messages marked with data-saypi-unread
-    if (this.message.element.getAttribute('data-saypi-unread') !== 'true') {
-      const messageId = this.message.element.getAttribute('data-testid');
-      logger.debug('[ChatGPT] Skipping auto-click for already-read message', messageId);
-      return;
-    }
-
-    const direct = this.getReadAloudButton();
-    if (direct && !(direct as Partial<HTMLButtonElement>).disabled) {
-      if ((direct as any)._saypiClicked) return;
-      (direct as any)._saypiClicked = true;
-      // Clear the unread flag since we're now reading it
-      try { this.message.element.removeAttribute('data-saypi-unread'); } catch {}
-      try { direct.click(); } catch {}
-      return;
-    }
-
-    this.tryOpenMoreActionsAndClickReadAloud();
+  public override teardown(): void {
+    this.disposed = true;
+    clearTimeout(this.timer);
+    this.observer.disconnect();
+    this.findActionBar()?.removeEventListener('mouseenter', this.scheduleReadAloud);
+    EventBus.off('saypi:tts:skipCurrent', this.skipCurrent);
+    this.releaseOwnMenu?.();
+    super.teardown();
   }
 
   /** Check if voice call is active by reading Conversation state */
@@ -243,215 +246,75 @@ export class ChatGPTMessageControls extends MessageControls {
       const actor = svc?.conversationActor;
       const state = actor?.getSnapshot?.() || actor?.state;
       if (!state) return false;
-      return state.matches?.('listening') || state.matches?.('responding');
+      // A standalone audio player can also enter responding.piSpeaking.
+      return state.matches?.('listening') ||
+        (state.matches?.('responding') && state.context?.lastState === 'listening');
     } catch (_) {
       return false;
     }
   }
 
-  /** Maintenance message check to mirror in-host behavior */
-  private isMaintenanceMessage(): boolean {
-    return this.message.element.classList.contains('maintenance-message');
-  }
-
-  /**
-   * Auto-click native Read Aloud for the newest assistant turn once available.
-   * Mirrors the in-file implementation used pre-refactor so tests remain valid.
-   */
-  private autoClickNativeReadAloudWhenAvailable(): void {
-    const existing = this.getReadAloudButton();
-    if (existing) {
-      return; // likely an older message
-    }
-
-    this.readAloudObserver = new MutationObserver(() => {
-      // short-circuit if button doesn't need to be clicked
-      if (!this.message.isLastMessage()) return;
-      const prefs = UserPreferenceModule.getInstance();
-      const enabled = prefs.getCachedAutoReadAloudChatGPT();
-      if (!enabled) return;
-      if (!this.isCallActive()) return;
-      if (this.skipReadAloud()) return;
-      // Only auto-click for new/streaming messages marked with data-saypi-unread
-      if (this.message.element.getAttribute('data-saypi-unread') !== 'true') return;
-      const btn = this.getReadAloudButton();
-      if ((btn && (btn as any)._saypiClicked)) return;
-      // button does need to be clicked, so open more actions and click read aloud
-      if (!btn) {
-        this.tryOpenMoreActionsAndClickReadAloud();
-        return;
-      }
-      (btn as any)._saypiClicked = true;
-      try {
-        // Clear the unread flag since we're now reading it
-        try { this.message.element.removeAttribute('data-saypi-unread'); } catch {}
-        setTimeout(() => {
-          if (this.isMaintenanceMessage()) {
-            logger.debug('[ChatGPT] Skipping read aloud for maintenance message (late check)');
-            return;
-          }
-          btn.click();
-        }, 0);
-      } catch (e) {
-        console.warn('Say, Pi auto read‑aloud click failed:', e);
-      } finally {
-        this.readAloudObserver?.disconnect();
-        this.readAloudObserver = null;
-      }
-    });
-
-    this.readAloudObserver.observe(this.message.element, { childList: true, subtree: true });
-  }
-
-  public override teardown(): void {
-    try { this.readAloudObserver?.disconnect(); } catch {}
-    this.readAloudObserver = null;
-    super.teardown();
-  }
-
-  private tryOpenMoreActionsAndClickReadAloud(): void {
-    try { this.sweepShieldAttributes(null); } catch {}
-    if (!this.message.isLastMessage()) return;
-    const prefs = UserPreferenceModule.getInstance();
-    if (!prefs.getCachedAutoReadAloudChatGPT()) return;
-    if (!this.isCallActive()) return;
-    if (this.skipReadAloud()) { logger.debug('[ChatGPT] Skipping read aloud for maintenance message (late check)'); return; }
-    // Only auto-click for new/streaming messages marked with data-saypi-unread
-    if (this.message.element.getAttribute('data-saypi-unread') !== 'true') {
-      const messageId = this.message.element.getAttribute('data-testid');
-      logger.debug('[ChatGPT] Skipping auto-click for already-read message (late check)', messageId);
+  private openReadAloudMenu([trigger, ...rest]: HTMLButtonElement[]): void {
+    if (!trigger || !this.canReadAloud()) return;
+    if (!this.getActionScope()?.contains(trigger) || this.isContextualRetryTrigger(trigger)) {
+      this.openReadAloudMenu(rest);
       return;
     }
+    const existing = new Set(document.querySelectorAll(MENU));
+    if (!this.isMenuOpen(trigger)) this.synthesizeUserClick(trigger);
 
-    const triggers = this.getActionMenuTriggers();
-    if (!triggers.length) return;
-
-    const tryTrigger = (index: number) => {
-      if (index >= triggers.length) return;
-      const trigger = triggers[index];
-      if (this.isContextualRetryTrigger(trigger)) {
-        tryTrigger(index + 1);
-        return;
+    let attempts = 0;
+    const tick = () => {
+      this.timer = undefined;
+      if (!this.canReadAloud() || !this.getActionScope()?.contains(trigger)) return;
+      if (!this.isMenuOpen(trigger)) return;
+      const menu = this.findReadAloudMenu(trigger, existing);
+      const item = menu?.querySelector<HTMLElement>(READ_ALOUD);
+      if (menu && item) {
+        item.focus();
+        // A focus handler can immediately dismiss or replace a portal.
+        if (this.getActionScope()?.contains(trigger) && this.isMenuOpen(trigger) &&
+            menu.contains(item) && this.findReadAloudMenu(trigger, existing) === menu) {
+          this.activateReadAloud(item, menu);
+        }
+      } else if (++attempts < 10) {
+        this.timer = setTimeout(tick, 25);
+      } else {
+        this.openReadAloudMenu(rest);
       }
-      if (!this.isMenuOpen(trigger) && !(trigger as any)._saypiMenuOpened) {
-        (trigger as any)._saypiMenuOpened = true;
-        try { this.synthesizeUserClick(trigger); } catch {}
-      }
-
-      let attempts = 0;
-      const maxAttempts = 10; // per trigger
-      const attemptInterval = 25;
-      const menuRenderDelay = 75;
-      let awaitingInitialRender = true;
-      const tick = () => {
-        const openMenu = document.querySelector('[data-radix-menu-content][data-state="open"], [data-radix-dropdown-menu-content][data-state="open"], [role="menu"][data-state="open"]');
-        if (!openMenu && !this.isMenuOpen(trigger) && attempts === 0) {
-          try { this.synthesizeUserClick(trigger); } catch {}
-        }
-
-        if (awaitingInitialRender) {
-          awaitingInitialRender = false;
-          setTimeout(tick, menuRenderDelay);
-          return;
-        }
-
-        const candidate = this.findReadAloudMenuItemNear(trigger);
-        if (candidate) {
-          const itemEl = candidate as HTMLElement;
-          // Identify the current menu element for selective cleanup
-          const currentMenu = (itemEl.closest('[role="menu"]') as HTMLElement | null) || null;
-          if (this.shouldSkipReadAloudMenuActivation(itemEl)) {
-            this.clearShieldFromOtherMenus(currentMenu);
-            return;
-          }
-          // Shield and activate in-place to preserve focus on the menu item
-          try {
-            const wrapper = this.getOpenMenuWrapperFor(candidate as HTMLElement) || this.getClosestOpenMenuWrapperTo(trigger);
-            if (wrapper) {
-              this.enableOutsideDismissShield(wrapper, trigger);
-            }
-          } catch {}
-          // Focus and click the item in-place
-          this.clickAndRecordReadAloudButton(itemEl);
-          // Ensure only the current menu remains shielded
-          this.clearShieldFromOtherMenus(currentMenu);
-          return; // success
-        }
-
-        if (++attempts < maxAttempts) {
-          setTimeout(tick, attemptInterval);
-        } else {
-          tryTrigger(index + 1);
-        }
-      };
-      tick();
     };
-
-    tryTrigger(0);
+    this.timer = setTimeout(tick, 75);
   }
 
-  private findReadAloudMenuItemNear(trigger: HTMLElement): HTMLElement | null {
-    const inMenu = (el: Element) => !!(el as HTMLElement).closest('[role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content]');
-    const candidates = Array.from(
-      document.querySelectorAll<HTMLElement>('[data-testid="voice-play-turn-action-button"]')
-    ).filter(inMenu);
-    if (!candidates.length) return null;
-    const tRect = trigger.getBoundingClientRect();
-    candidates.sort((a, b) => {
-      const ar = a.getBoundingClientRect();
-      const br = b.getBoundingClientRect();
-      const distA = Math.hypot(ar.left - tRect.left, ar.top - tRect.top);
-      const distB = Math.hypot(br.left - tRect.left, br.top - tRect.top);
-      if (distA !== distB) return distA - distB;
-      const pos = a.compareDocumentPosition(b);
-      if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
-      if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
-      return 0;
-    });
-    return candidates[0] || null;
+  // Radix portals sit outside the message. An old popup can be closer to
+  // this turn than its own. Prefer the trigger's explicit relationship.
+  // In older layouts accept only a single newly opened, unlabelled menu.
+  private findReadAloudMenu(trigger: HTMLElement, existing: Set<Element>): HTMLElement | null {
+    const controls = trigger.getAttribute('aria-controls');
+    const fresh: HTMLElement[] = [];
+    for (const menu of document.querySelectorAll<HTMLElement>(MENU)) {
+      if (menu.closest('[data-state="closed"], [hidden], [aria-hidden="true"]')) continue;
+      const label = menu.getAttribute('aria-labelledby');
+      if (label && !label.split(/\s+/).includes(trigger.id)) continue;
+      if (controls && controls !== menu.id) continue;
+      if (controls || label) return menu;
+      if (!existing.has(menu) && menu.querySelector(READ_ALOUD)) fresh.push(menu);
+    }
+    return fresh.length === 1 ? fresh[0] : null;
   }
 
-  private shouldSkipReadAloudMenuActivation(item: HTMLElement | null): boolean {
-    if (!item) return false;
-    if (item.getAttribute('data-saypi-read-aloud-clicked') === 'true') {
-      return true;
-    }
-    const ariaLabel = item.getAttribute('aria-label');
-    if (!ariaLabel) {
-      return false;
-    }
-    const normalized = ariaLabel.trim().toLowerCase();
-    if (!normalized) {
-      return false;
-    }
-    if (normalized === 'loading' || normalized.includes('loading')) {
-      return true;
-    }
-    if (normalized === 'stop' || normalized.includes('stop')) {
-      return true;
-    }
-    return false;
-  }
-
-  private clickAndRecordReadAloudButton(readAloudButton: HTMLElement): void {
-    try { readAloudButton.focus?.(); } catch {}
-    try { readAloudButton.setAttribute('data-saypi-read-aloud-clicked', 'true'); } catch {}
-    try { (readAloudButton as any)._saypiClicked = true; } catch {}
-    try { this.message.element.setAttribute('data-saypi-read-aloud-clicked', 'true'); } catch {}
-    // Clear the unread flag since we're now reading it
-    try { this.message.element.removeAttribute('data-saypi-unread'); } catch {}
-    try { readAloudButton.click?.(); } catch {}
-  }
-
-  private clearShieldFromOtherMenus(currentMenu: HTMLElement | null): void {
-    try {
-      const menus = Array.from(document.querySelectorAll<HTMLElement>('[role="menu"][data-saypi-shielded="true"]'));
-      menus.forEach(m => {
-        if (!currentMenu || m !== currentMenu) {
-          try { m.removeAttribute('data-saypi-shielded'); } catch {}
-        }
-      });
-    } catch {}
+  private activateReadAloud(item: HTMLElement, menu?: HTMLElement): void {
+    if (item.matches(':disabled, [aria-disabled="true"], [data-disabled]') ||
+        item.dataset.saypiReadAloudClicked === 'true' ||
+        /loading|stop/i.test(item.getAttribute('aria-label') ?? '')) return;
+    if (!item.isConnected || !this.canReadAloud()) return;
+    if (menu) this.shieldMenu(menu);
+    this.turn.markRead();
+    item.dataset.saypiReadAloudClicked = 'true';
+    this.message.element.dataset.saypiReadAloudClicked = 'true';
+    delete this.message.element.dataset.saypiUnread;
+    this.observer.disconnect();
+    item.click();
   }
 
   private isMenuOpen(trigger: HTMLElement): boolean {
@@ -462,9 +325,11 @@ export class ChatGPTMessageControls extends MessageControls {
 
   private synthesizeUserClick(target: HTMLElement): void {
     try {
-      target.focus?.();
+      target.focus();
+      if (!this.canReadAloud() || !this.getActionScope()?.contains(target)) return;
       try { target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } catch {}
       try { target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); } catch {}
+      if (!this.canReadAloud() || !this.getActionScope()?.contains(target)) return;
       try { target.click(); } catch {}
       try { target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); } catch {}
       try { target.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); } catch {}
@@ -474,79 +339,27 @@ export class ChatGPTMessageControls extends MessageControls {
     }
   }
 
-  private getOpenMenuWrapperFor(el: HTMLElement): HTMLElement | null {
-    const menu = (el.closest('[data-radix-menu-content],[data-radix-dropdown-menu-content],[role="menu"]') as HTMLElement | null);
-    const wrapper = (menu?.closest('[data-radix-popper-content-wrapper]') as HTMLElement | null) || null;
-    // If no wrapper exists (tests), return the menu itself
-    return wrapper || menu || null;
-  }
-
-  private getClosestOpenMenuWrapperTo(trigger: HTMLElement): HTMLElement | null {
-    const openMenus = Array.from(document.querySelectorAll<HTMLElement>(
-      '[data-radix-menu-content][data-state="open"], [data-radix-dropdown-menu-content][data-state="open"], [role="menu"][data-state="open"]'
-    ));
-    if (!openMenus.length) return null;
-    const tRect = trigger.getBoundingClientRect();
-    let nearest: HTMLElement | null = null;
-    let bestDist = Number.POSITIVE_INFINITY;
-    let bestIdx = -1;
-    openMenus.forEach((el, idx) => {
-      const r = el.getBoundingClientRect();
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      const tx = tRect.left + tRect.width / 2;
-      const ty = tRect.top + tRect.height / 2;
-      const d = Math.hypot(cx - tx, cy - ty);
-      if (d < bestDist || (d === bestDist && idx > bestIdx)) {
-        nearest = el;
-        bestDist = d;
-        bestIdx = idx;
-      }
-    });
-    if (!nearest) return null;
-    const wrapper = (((nearest as HTMLElement).closest('[data-radix-popper-content-wrapper]') as HTMLElement | null) || null);
-    return wrapper || nearest;
-  }
-
-  private enableOutsideDismissShield(wrapper: HTMLElement, trigger?: HTMLElement): void {
-    // Clear any previous shields then mark this wrapper and its inner menu
-    try { this.sweepShieldAttributes(null); } catch {}
-    try { wrapper.setAttribute('data-saypi-shielded', 'true'); } catch {}
-    try {
-      const inner = (wrapper.matches?.('[data-radix-menu-content],[data-radix-dropdown-menu-content],[role="menu"]')
-        ? wrapper
-        : wrapper.querySelector('[data-radix-menu-content],[data-radix-dropdown-menu-content],[role="menu"]')) as HTMLElement | null;
-      inner?.setAttribute('data-saypi-shielded', 'true');
-    } catch {}
-    try { this.repositionMenuToBottomRight(wrapper); } catch {}
-  }
-
-  private scheduleLazyAttach(): void {
-    const limit = Date.now() + 8000;
-    const timer = setInterval(() => {
-      if (Date.now() > limit) { clearInterval(timer); return; }
-      const bar = this.findActionBar();
-      if (bar) { clearInterval(timer); }
-    }, 200);
-  }
-
-  private sweepShieldAttributes(ancestor: HTMLElement | null): void {
-    const sel = '[data-saypi-shielded]';
-    const nodes = Array.from((ancestor || document).querySelectorAll(sel));
-    for (const n of nodes) { try { n.removeAttribute('data-saypi-shielded'); } catch {} }
-  }
-
-  private repositionMenuToBottomRight(wrapper: HTMLElement): void {
-    const menu = wrapper.querySelector('[data-radix-menu-content],[data-radix-dropdown-menu-content],[role="menu"]') as HTMLElement | null;
-    const rect = (menu || wrapper).getBoundingClientRect();
+  private shieldMenu(menu: HTMLElement): void {
+    ChatGPTMessageControls.releaseMenu?.();
+    const wrapper = menu.closest<HTMLElement>('[data-radix-popper-content-wrapper]') ?? menu;
+    const previous = wrapper.style.transform;
+    const rect = menu.getBoundingClientRect();
     const margin = 24;
     const x = Math.max(margin, window.innerWidth - rect.width - margin);
     const y = Math.max(margin, window.innerHeight - rect.height - margin);
-    const prev = (wrapper as any)._saypiPrevTransform ?? wrapper.style.transform;
-    (wrapper as any)._saypiPrevTransform = prev;
+    menu.dataset.saypiShielded = wrapper.dataset.saypiShielded = 'true';
     wrapper.style.transform = `translate(${x}px, ${y}px) scale(0.965)`;
+    const applied = wrapper.style.transform;
+    const release = () => {
+      delete menu.dataset.saypiShielded;
+      delete wrapper.dataset.saypiShielded;
+      if (wrapper.style.transform === applied) wrapper.style.transform = previous;
+      EventBus.off('session:ended', release);
+      ChatGPTMessageControls.releaseMenu = this.releaseOwnMenu = undefined;
+    };
+    ChatGPTMessageControls.releaseMenu = this.releaseOwnMenu = release;
+    EventBus.on('session:ended', release);
   }
-
 }
 
 export class ChatGPTTextBlockCapture extends ElementTextStream {
@@ -608,8 +421,7 @@ export class ChatGPTTextBlockCapture extends ElementTextStream {
     if (!scope) return false;
     if (scope.matches(turnSelector)) {
       // Ignore Copy or menu controls in the user prompt and in code blocks.
-      return !!scope.querySelector(":scope > .turn-action-controls button") &&
-        !!scope.querySelector(answerBodySelector)?.textContent?.trim();
+      return !!scope.querySelector(":scope > .turn-action-controls button") && hasCompletedAnswer(scope);
     }
     const sel = [
       '.message-action-bar',
@@ -684,12 +496,17 @@ export class ChatGPTTextBlockCapture extends ElementTextStream {
   }
 
   private registerActionBarObserver(): void {
-    if (!this.turnContainer) return;
+    if (!this.turnContainer || this.liveTurn?.isCurrent() === false) return;
     if (this.actionBarPresent()) { this.emitFinalAndClose(); return; }
     this.barObserver = new MutationObserver(() => {
-      if (this.closed()) { this.disconnectBarObserver(); return; }
+      if (this.closed() || this.liveTurn?.isCurrent() === false) {
+        this.disconnectBarObserver();
+        return;
+      }
       if (this.actionBarPresent()) { this.emitFinalAndClose(); }
     });
+    const owner = this.turnContainer.closest("[data-turn-key]");
+    if (owner && this.liveTurn) this.barObserver.observe(owner, { attributeFilter: ["data-turn-key"] });
     this.barObserver.observe(this.turnContainer, {
       childList: true, subtree: true, attributes: true,
       characterData: this.turnContainer.matches(turnSelector),
