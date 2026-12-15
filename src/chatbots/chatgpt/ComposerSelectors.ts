@@ -11,7 +11,7 @@ export const guestForm = 'form[data-mobile-composer][data-logged-out]';
 export const guestPromptSelector = `${guestForm} textarea[data-mobile-composer-prompt][name="prompt"]`;
 const guestSubmit = 'button[type="submit"][data-composer-submit]';
 const composer = `${unified}, ${current}, ${guestForm}`;
-const trailing = '[data-composer-trailing-controls="true"]';
+export const trailingControlsSelector = '[data-composer-trailing-controls="true"]';
 
 export function findComposerForm(searchRoot: Element | Document): HTMLFormElement | null {
   return (searchRoot instanceof Element && searchRoot.closest<HTMLFormElement>(composer))
@@ -65,7 +65,7 @@ export function findControlsContainerInComposer(searchRoot: Element | Document):
     return null;
   }
   const controls =
-    scopedRoot.querySelector<HTMLElement>(trailing) ||
+    scopedRoot.querySelector<HTMLElement>(trailingControlsSelector) ||
     (scopedRoot.querySelector?.('[grid-area="trailing"] .ms-auto') as HTMLElement | null) ||
     (scopedRoot.querySelector?.('[grid-area="trailing"]') as HTMLElement | null) ||
     (scopedRoot.querySelector?.('.ms-auto') as HTMLElement | null);
@@ -88,7 +88,7 @@ const names = new Set([...localizedSend, ...sendLabels].map(name => name.toLower
 
 // Bootstrap uses this frequently to position the call button. Keep it
 // small and never decorate the old speech container or Send feedback.
-const sendSelector = [`${guestForm} ${guestSubmit}`, `${unified} button`, `${current} ${trailing} button[type="submit"]`].flatMap(button => [
+const sendSelector = [`${guestForm} ${guestSubmit}`, `${unified} button`, `${current} ${trailingControlsSelector} button[type="submit"]`].flatMap(button => [
   `${button}[data-testid="send-button"]`,
   ...sendLabels.flatMap(label => [
     `${button}:not([data-testid])[aria-label="${label}" i]`,
@@ -120,7 +120,7 @@ export function findSendButton(prompt: HTMLElement | null): HTMLButtonElement | 
 
   // The newer form can have a separate Send action outside the trailing
   // controls. Older unified forms also used type=button for the real Send.
-  const selector = isGuest ? guestSubmit : form.matches(current) ? `${trailing} button[type="submit"]` : "button";
+  const selector = isGuest ? guestSubmit : form.matches(current) ? `${trailingControlsSelector} button[type="submit"]` : "button";
   const candidates = Array.from(form.querySelectorAll<HTMLButtonElement>(selector))
     .filter(button => {
       if (button.form !== form || button.type === "reset" || button.matches(":disabled")) return false;
