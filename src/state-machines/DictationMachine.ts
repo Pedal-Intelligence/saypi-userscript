@@ -123,6 +123,7 @@ interface DictationContext {
   transcriptions: Record<number, string>; // Global transcriptions for backwards compatibility
   transcriptionsByTarget: Record<string, Record<number, string>>; // Transcriptions grouped by target element ID
   initialTextByTarget: Record<string, string>; // Pre-existing text in each target when dictation started
+  refreshSelectionOnSpeech?: boolean;
   caretRangeByTarget: Record<string, CaretRange>; // Caret/selection offset in each target when dictation started (#178)
   isTranscribing: boolean;
   userIsSpeaking: boolean;
@@ -177,6 +178,14 @@ function smartJoinTwoTexts(firstText: string, secondText: string): string {
     // Add space if neither condition is met
     return firstText + " " + secondText;
   }
+}
+
+function captureDraft(context: DictationContext, field: HTMLElement) {
+  const id = context.targetKey(field);
+  context.initialTextByTarget[id] = readInitialDraft(field);
+  const caret = captureCaretRange(field);
+  if (caret) context.caretRangeByTarget[id] = caret;
+  else delete context.caretRangeByTarget[id];
 }
 
 /** Capture the range before asynchronous transcription can move focus. */
@@ -1088,6 +1097,9 @@ export const machine = setup({
         // We use +1 because the transcription request hasn't been sent yet
         const provisionalSequenceNum = getCurrentSequenceNumber() + 1;
         if (context.targetElement) {
+          // Focus precedes a drag or Shift+Arrow selection. Once speech starts,
+          // keep this anchor for all its segments, even if the caret moves (#795).
+          if (context.refreshSelectionOnSpeech) captureDraft(context, context.targetElement);
           context.provisionalTranscriptionTarget = {
             sequenceNumber: provisionalSequenceNum,
             element: context.targetElement
@@ -1258,6 +1270,7 @@ export const machine = setup({
         transcriptions: () => ({}),
         transcriptionsByTarget: () => ({}),
         caretRangeByTarget: () => ({}),
+        refreshSelectionOnSpeech: false,
         isTranscribing: false,
         userIsSpeaking: false,
         timeUserStoppedSpeaking: 0,
@@ -1297,21 +1310,18 @@ export const machine = setup({
       },
 
       switchTargetElement: ({ context, event }: ActionArgs) => {
-        const switchEvent = event as { type: string; targetElement: HTMLElement };
-        context.targetElement = switchEvent.targetElement;
+        if (event.type !== "saypi:switchTarget") return;
+        const field = event.targetElement;
+        context.targetElement = field;
 
-        // Capture the pre-existing text in the new target element
-        const targetId = context.targetKey(switchEvent.targetElement);
-        context.initialTextByTarget[targetId] = readInitialDraft(switchEvent.targetElement);
-
-        // Capture the caret/selection in the new target so transcribed text is
-        // inserted at that position rather than appended at the end (#178).
-        const caretRange = captureCaretRange(switchEvent.targetElement);
-        if (caretRange) {
-          context.caretRangeByTarget[targetId] = caretRange;
-        } else {
-          delete context.caretRangeByTarget[targetId];
-        }
+        // A return to a field must not redirect a pending reply or rebase a
+        // live transcript on itself. Mid-phrase switches already have audio
+        // to split, so use the selection at the instant of the switch.
+        const anchored = Object.values(context.transcriptionTargets).includes(field) ||
+          (context.userIsSpeaking && (context.speechStartTarget === field ||
+            context.targetSwitchesDuringSpeech?.some(entry => entry.target === field)));
+        if (!anchored) captureDraft(context, field);
+        context.refreshSelectionOnSpeech = !anchored && !context.userIsSpeaking;
 
         // Clear only global transcriptions, preserve target-specific mappings
         // This allows in-flight transcriptions to complete for their original targets
@@ -1322,7 +1332,7 @@ export const machine = setup({
         // In-flight transcriptions (both confirmed and provisional) need their target mappings preserved
         // These should only be cleared when the dictation session actually ends
 
-        console.log("Dictation target element switched to:", switchEvent.targetElement);
+        console.log("Dictation target element switched to:", field);
         console.log("Cleared global transcriptions context, preserved target-specific mappings");
       },
 
@@ -1355,6 +1365,8 @@ export const machine = setup({
           return;
         }
 
+        // A VAD misfire has no audio and leaves the selection open.
+        context.refreshSelectionOnSpeech = false;
         const SAMPLE_RATE = 16000;
         const MAX_RETRIES = 3;
 
@@ -1870,12 +1882,8 @@ export const machine = setup({
                 on: {
                   "saypi:switchTarget": {
                     actions: [
-                      {
-                        type: "recordTargetSwitchDuringSpeech",
-                      },
-                      {
-                        type: "switchTargetElement",
-                      },
+                      "switchTargetElement",
+                      "recordTargetSwitchDuringSpeech",
                     ],
                     description: "Record target switch timing during speech and switch target",
                   },

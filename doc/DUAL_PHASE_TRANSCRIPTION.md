@@ -70,6 +70,12 @@ The refinement response:
 - **Preserves** any pre-existing text that was in the field before the dictation session started
 - Only affects the specific target field that was active when the refined audio was captured
 
+When you switch fields between phrases, you can select the words to replace
+after focusing the new field. Dictation takes that selection when you start
+speaking. Going back to the first field keeps any pending reply anchored to
+its original selection. A switch in the middle of speech uses the selection
+at the switch because some of that audio already belongs to the new field.
+
 ### Multiple Refinement Passes
 **Important**: A given dictation target may receive **multiple refinement passes** before field switch or session end.
 

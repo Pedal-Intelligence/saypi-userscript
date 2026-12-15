@@ -121,6 +121,106 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   );
 
+  it.each(['keyboard', 'element range'])('uses the %s selection made after switching fields, even with an earlier reply pending (#795)', (mode) => {
+    const first = document.createElement('textarea');
+    first.value = 'Plan for Friday afternoon.';
+    first.setSelectionRange(9, 25);
+    startOn(first);
+    const field = document.createElement('div');
+    field.setAttribute('contenteditable', 'true');
+    field.innerHTML = 'Meet on <strong>Friday afternoon</strong>, at the <a href="#">pier</a>.';
+    document.body.append(field);
+    try {
+      const selection = window.getSelection()!;
+      selection.collapse(field.firstChild!, 0);
+      service.send('saypi:switchTarget', { targetElement: field });
+      const word = field.querySelector('strong')!;
+      if (mode === 'keyboard') {
+        selection.setBaseAndExtent(word.firstChild!, 0, word.firstChild!, 16);
+      } else {
+        const range = document.createRange();
+        range.selectNodeContents(word);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      service.send('saypi:userSpeaking');
+      const link = field.querySelector('a')!.firstChild!;
+      selection.setBaseAndExtent(link, 0, link, 4);
+      transcribe(first, 'Sunday evening');
+      transcribe(field, 'Saturday morning', 2);
+      expect(first.value).toBe('Plan for Sunday evening.');
+      expect(field.innerHTML).toBe('Meet on <strong>Saturday morning</strong>, at the <a href="#">pier</a>.');
+      expect(selection.toString()).toBe('pier');
+    } finally {
+      field.remove();
+    }
+  });
+
+  it('collapses a formatted element selection after replacing the whole word (#795)', () => {
+    startOn(document.createElement('input'));
+    const field = document.createElement('div');
+    field.setAttribute('contenteditable', 'true');
+    field.tabIndex = 0;
+    field.innerHTML = 'On <strong>Friday</strong>.';
+    document.body.append(field);
+    try {
+      field.focus();
+      service.send('saypi:switchTarget', { targetElement: field });
+      const range = document.createRange();
+      range.selectNodeContents(field.querySelector('strong')!);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      service.send('saypi:userSpeaking');
+      transcribe(field, 'Monday');
+      expect(selection.isCollapsed).toBe(true);
+      expect(selection.anchorNode).toBe(field.querySelector('strong')!.firstChild);
+      expect(selection.anchorOffset).toBe(6);
+    } finally {
+      field.remove();
+    }
+  });
+
+  it('waits for real speech before locking a new field’s selection (#795)', () => {
+    startOn(document.createElement('input'));
+    const field = document.createElement('textarea');
+    field.value = 'Visit Paris on Friday.';
+    service.send('saypi:switchTarget', { targetElement: field });
+    service.send('saypi:userSpeaking');
+    service.send('saypi:userStoppedSpeaking', { blob: new Blob([]), duration: 0 });
+    field.setSelectionRange(6, 11);
+    service.send('saypi:userSpeaking');
+    transcribe(field, 'Cork');
+    expect(field.value).toBe('Visit Cork on Friday.');
+  });
+
+  it('uses the selection made after tabbing to a textarea, then anchors the speech there (#795)', () => {
+    startOn(document.createElement('input'));
+    const field = document.createElement('textarea');
+    field.value = 'Visit Paris on Friday.';
+    field.setSelectionRange(0, 0);
+    service.send('saypi:switchTarget', { targetElement: field });
+    field.setSelectionRange(6, 11);
+    service.send('saypi:userSpeaking');
+    field.setSelectionRange(15, 21);
+    transcribe(field, 'Cork');
+    expect(field.value).toBe('Visit Cork on Friday.');
+  });
+
+  it('leaves the first selection anchored on a round trip while its transcription is pending (#795)', () => {
+    const first = document.createElement('textarea');
+    first.value = 'Visit Paris on Friday.';
+    first.setSelectionRange(6, 11);
+    startOn(first);
+    service.state.context.transcriptionTargets[1] = first;
+    service.send('saypi:switchTarget', { targetElement: document.createElement('input') });
+    first.setSelectionRange(15, 21);
+    service.send('saypi:switchTarget', { targetElement: first });
+    service.send('saypi:userSpeaking');
+    transcribe(first, 'Cork');
+    expect(first.value).toBe('Visit Cork on Friday.');
+  });
+
   it('forgets a previous field on lock even after unlock, keeping the next field live', () => {
     const a = document.createElement('input');
     const b = document.createElement('textarea');
