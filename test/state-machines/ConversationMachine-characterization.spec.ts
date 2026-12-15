@@ -726,6 +726,43 @@ describe('ConversationMachine characterization', () => {
       }
     );
 
+    it.each(['real', 'misfire'])(
+      'handles late playback while a %s follow-up is still being detected', (kind) => {
+        startChatGPTReply();
+        service.send('saypi:piWriting');
+        service.send('saypi:piStoppedWriting');
+        service.send('saypi:userSpeaking');
+        const events = captureEmits();
+        service.send('saypi:piSpeaking');
+        service.send('saypi:piStoppedSpeaking');
+        if (kind === 'real') {
+          service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: audioBlob() });
+          service.send({ type: 'saypi:transcribed', text: 'Actually, Saturday', sequenceNumber: 2 });
+          vi.advanceTimersByTime(11_000);
+          expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(['hi', 'Actually, Saturday']);
+          expect(events).not.toContain('audio:output:resume');
+        } else {
+          service.send({ type: 'saypi:userStoppedSpeaking', duration: 0 });
+          expect(events).toContain('audio:output:resume');
+          expect(uploadAudioWithRetry).toHaveBeenCalledOnce();
+        }
+        expect(events).toContain('audio:output:pause');
+      }
+    );
+
+    it('keeps waiting for a correction after an empty continuation when playback starts', () => {
+      interruptWithSpeech('writing');
+      service.send('saypi:userSpeaking');
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: audioBlob() });
+      hoisted.pending.mockReturnValue(true);
+      service.send({ type: 'saypi:transcribedEmpty', requestSequence: 3 });
+      service.send('saypi:piSpeaking');
+      hoisted.pending.mockReturnValue(false);
+      service.send({ type: 'saypi:transcribed', text: 'Actually, Saturday', sequenceNumber: 2 });
+      vi.advanceTimersByTime(11_000);
+      expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(['Actually, Saturday']);
+    });
+
     it.each(['timeout', 'playback stop', 'speech before pause'])(
       'keeps a forced interruption in its original chat across %s', (when) => {
         startChatGPTReply();

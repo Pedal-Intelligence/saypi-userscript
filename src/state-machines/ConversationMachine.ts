@@ -1,5 +1,6 @@
 import {
   setup,
+  and,
   raise,
   assign,
 } from "xstate";
@@ -128,6 +129,7 @@ interface ConversationContext {
   isTranscribing: boolean; // duplicate of state.matches("listening.converting.transcribing")
   lastState: "inactive" | "listening";
   userIsSpeaking: boolean; // duplicate of state.matches("listening.recording.userSpeaking")
+  resumeOnMisfire?: boolean;
   timeUserStoppedSpeaking: number;
   submissionDue: boolean;
   defaultPlaceholderText: string;
@@ -1117,7 +1119,7 @@ const machine = setup({
                   { type: "cancelCountdownAnimation" },
                 ],
                 exit: [
-                  assign({ userIsSpeaking: false }),
+                  assign({ userIsSpeaking: false, resumeOnMisfire: false }),
                   { type: "stopAnimation", params: { animation: "userSpeaking" } },
                 ],
                 on: {
@@ -1139,8 +1141,10 @@ const machine = setup({
                     },
                     {
                       target: "notSpeaking",
-                      guard: "hasNoAudio",
+                      guard: and(["hasNoAudio", ({ context }) => !!context.resumeOnMisfire]),
+                      actions: "resumeAudio",
                     },
+                    { target: "notSpeaking", guard: "hasNoAudio" },
                   ],
                 },
               },
@@ -1365,8 +1369,15 @@ const machine = setup({
             // way. Exiting listening would discard its transcript and timer.
             {
               guard: ({ context }) => context.isTranscribing ||
+                (context.timeUserStoppedSpeaking > 0 && hasPendingVoiceUpload(context)) ||
                 (Object.keys(context.transcriptions).length > 0 && userPreferences.getCachedAutoSubmit()),
               actions: "pauseAudio",
+            },
+            // No confirmed correction yet. Resume only if this sound turns
+            // out to be noise, just as when speech starts during playback.
+            {
+              guard: ({ context }) => context.userIsSpeaking,
+              actions: ["pauseAudio", assign({ resumeOnMisfire: true })],
             },
             { target: "#conversation.responding.piSpeaking" },
           ],
@@ -1821,19 +1832,16 @@ const machine = setup({
     },
   }
 );
-function readyToSubmitOnAllowedState(
-  allowedState: boolean,
-  context: ConversationContext
-): boolean {
-  const empty = Object.keys(context.transcriptions).length === 0;
-  const pending = isTranscriptionPending(context.chatGPTOrigin?.firstSequence);
-  const ready = allowedState && !empty && !pending;
-  return ready;
+
+function hasPendingVoiceUpload(context: ConversationContext): boolean {
+  return isTranscriptionPending(context.chatGPTOrigin?.firstSequence);
 }
+
 function provisionallyReadyToSubmit(context: ConversationContext): boolean {
-  const allowedState = !(context.userIsSpeaking || context.isTranscribing); // we don't have access to the state, so we read from a copy in the context (!DRY)
-  return readyToSubmitOnAllowedState(allowedState, context);
+  return !context.userIsSpeaking && !context.isTranscribing &&
+    Object.keys(context.transcriptions).length > 0 && !hasPendingVoiceUpload(context);
 }
+
 function isTimeoutReached(context: ConversationContext): boolean {
   // If timeUserStoppedSpeaking hasn't been updated yet, there's no timeout.
   if (context.timeUserStoppedSpeaking === 0) {
