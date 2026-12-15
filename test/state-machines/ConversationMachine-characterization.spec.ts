@@ -737,11 +737,35 @@ describe('ConversationMachine characterization', () => {
   // -------------------------------------------------------------------------
   // accumulating: draftPrompt entry + out-of-sequence saypi:transcribed
   // -------------------------------------------------------------------------
+  describe('manual Claude draft structure (#760)', () => {
+    it.each([
+      '<p>Monday<br> morning</p>',
+      '<p>Monday</p><p> morning</p>',
+      '<p><b>Monday</b> morning</p>',
+    ])('preserves a correction with unchanged textContent: %s', (edited) => {
+      vi.spyOn(StubChatbot, 'getID').mockReturnValue('claude');
+      document.body.innerHTML = '<div id="saypi-prompt" contenteditable><p><br></p></div>';
+      prefs.autoSubmit = false;
+      const editor = document.getElementById('saypi-prompt')!;
+      spyPrompt.setDraft.mockImplementationOnce((text: string) => {
+        editor.textContent = text;
+        return text;
+      });
+      driveToTranscribing(service);
+      service.send({ type: 'saypi:transcribed', text: 'Monday morning', sequenceNumber: 1 });
+      editor.innerHTML = edited;
+      service.send({ type: 'saypi:transcribed', text: 'early', sequenceNumber: 2 });
+      expect(spyPrompt.setDraft).toHaveBeenCalledTimes(1);
+      expect(service.state.matches('inactive')).toBe(true);
+    });
+  });
+
   describe.each(['pi', 'claude'])('%s typed drafts (#760)', (host) => {
     let editor: HTMLElement;
     const write = (value: string) => {
       if (editor instanceof HTMLTextAreaElement) editor.value = value;
       else editor.textContent = value;
+      return value;
     };
 
     beforeEach(() => {
@@ -784,6 +808,19 @@ describe('ConversationMachine characterization', () => {
       write('Private note');
       vi.advanceTimersByTime(11000);
       expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+      expect(service.state.matches('inactive')).toBe(true);
+    });
+
+    it('never claims text restored by the host inside an input handler', () => {
+      prefs.autoSubmit = false;
+      spyPrompt.setDraft.mockImplementationOnce((text: string) => {
+        write('Restored draft');
+        return text;
+      });
+      driveToTranscribing(service);
+      service.send({ type: 'saypi:transcribed', text: 'Monday', sequenceNumber: 1 });
+      service.send({ type: 'saypi:transcribed', text: 'morning', sequenceNumber: 2 });
+      expect(spyPrompt.setDraft).toHaveBeenCalledTimes(1);
       expect(service.state.matches('inactive')).toBe(true);
     });
 

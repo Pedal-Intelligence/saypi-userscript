@@ -176,23 +176,30 @@ function shouldAlwaysRespond(): boolean {
 let chatbot: Chatbot;
 // Before the first write a typed draft belongs to the user. With manual
 // sending, successive phrases can replace only our own unchanged text (#760).
-function editorText(editor: HTMLElement): string {
-  return editor instanceof HTMLTextAreaElement || editor instanceof HTMLInputElement
-    ? editor.value
-    : editor.textContent ?? "";
-}
-
 function hasUserDraft(previous?: ConversationContext["manualDraft"]): boolean {
   const host = chatbot?.getID?.();
   if (host !== "pi" && host !== "claude") return false;
   const editor = document.getElementById("saypi-prompt");
-  if (!editor) return !!previous;
-  // An empty ProseMirror paragraph contains a layout <br>. A mention or
-  // image can have no text at all and still be part of the user's draft.
-  if (editor.querySelector('img, [contenteditable="false"]')) return true;
-  const text = editorText(editor);
-  if (!previous) return text.trim().length > 0;
-  return previous.editor !== editor || previous.text !== text;
+  if (previous && previous.editor !== editor) return true;
+  if (!editor) return false;
+  if (editor instanceof HTMLTextAreaElement || editor instanceof HTMLInputElement) {
+    return previous ? editor.value !== previous.text : editor.value.trim().length > 0;
+  }
+  if (!previous) {
+    // An empty ProseMirror paragraph contains a layout <br>. A mention or
+    // image can have no text at all and still be part of the user's draft.
+    return !!editor.textContent?.trim() || !!editor.querySelector('img, [contenteditable="false"]');
+  }
+
+  // ProseMirror wraps a plain voice draft in one paragraph. Preserve any
+  // added marks or paragraphs, even when textContent would look identical.
+  const body = editor.childNodes.length === 1 && editor.firstElementChild?.tagName === "P"
+    ? editor.firstElementChild : editor;
+  if (body.querySelector(":not(br)")) return true;
+  const text = Array.from(body.childNodes, node =>
+    node.nodeName === "BR" ? "\n" : node.textContent
+  ).join("");
+  return previous.text !== text;
 }
 
 const endListening = ["stopRecording", "callHasEnded", "releaseWakeLock", "resetStopTime"] as const;
@@ -485,9 +492,9 @@ const machine = setup({
       const prompt = getPromptOrNull();
       const editor = document.getElementById("saypi-prompt");
       if (!prompt || !editor) return {};
-      prompt.setDraft(text);
-      if (userPreferences.getCachedAutoSubmit()) return {};
-      return { manualDraft: { editor, text: editorText(editor) } };
+      const intended = prompt.setDraft(text);
+      if (intended === undefined) return {};
+      return { manualDraft: { editor, text: intended } };
     }),
     mergeAndSubmitTranscript: ({ context }) => {
       const text = mergeService
