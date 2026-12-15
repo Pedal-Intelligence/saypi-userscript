@@ -4,6 +4,7 @@ import { PiSpeechSourceParser } from "../tts/SpeechSourceParsers";
 import { UserPrompt, SidebarConfig } from "./Chatbot";
 import { AbstractChatbot, AbstractUserPrompt } from "./AbstractChatbots";
 import { PiResponse } from "./pi/PiResponse";
+import { guardVoiceSubmit } from "./guardVoiceSubmit";
 
 class PiAIChatbot extends AbstractChatbot {
   getName(): string {
@@ -288,6 +289,11 @@ class PiPrompt extends AbstractUserPrompt {
   // Support both textarea (existing chats) and input (new chats)
   private inputElement: HTMLTextAreaElement | HTMLInputElement = this.element as HTMLTextAreaElement | HTMLInputElement;
   readonly PROMPT_CHARACTER_LIMIT = 4000;
+  private dispatchingInput?: InputEvent;
+
+  protected beginSubmission() {
+    return guardVoiceSubmit(this.inputElement, this.preferences, event => event === this.dispatchingInput);
+  }
 
   setText(text: string): void {
     this.setNativeValue(this.inputElement, text);
@@ -326,7 +332,13 @@ class PiPrompt extends AbstractUserPrompt {
     if (tracker) {
       tracker.setValue(lastValue);
     }
-    element.dispatchEvent(event);
+    // Only this exact event belongs to the write. A nested input is an edit.
+    this.dispatchingInput = event;
+    try {
+      element.dispatchEvent(event);
+    } finally {
+      this.dispatchingInput = undefined;
+    }
   }
 
   scrollToBottom(textarea: HTMLTextAreaElement) {

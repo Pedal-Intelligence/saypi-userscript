@@ -25,19 +25,25 @@ function isDocumentHidden(): boolean {
  * user's return. In a visible tab the frame always wins, leaving foreground
  * behaviour unchanged.
  */
-function scheduleTypingStep(onFrame: () => void, onHidden: () => void): void {
+function scheduleTypingStep(onFrame: () => void, onHidden: () => void, signal?: AbortSignal): void {
+  if (signal?.aborted) return;
+  let frame: number;
   let settled = false;
-  const settle = (step: () => void) => {
+  const abort = () => settle();
+  const settle = (step?: () => void) => {
     if (settled) return;
     settled = true;
     document.removeEventListener("visibilitychange", onVisibilityChange);
-    step();
+    signal?.removeEventListener("abort", abort);
+    if (step !== onFrame) globalThis.cancelAnimationFrame?.(frame);
+    step?.();
   };
   function onVisibilityChange() {
     if (isDocumentHidden()) settle(onHidden);
   }
   document.addEventListener("visibilitychange", onVisibilityChange);
-  requestAnimationFrame(() => settle(onFrame));
+  signal?.addEventListener("abort", abort);
+  frame = requestAnimationFrame(() => settle(onFrame));
 }
 
 export abstract class AbstractChatbot implements Chatbot {
@@ -127,8 +133,9 @@ export abstract class AbstractChatbot implements Chatbot {
   }
   
   interface PendingSubmission {
+    readonly signal: AbortSignal;
     isCurrent(): boolean;
-    recordDraft(): void;
+    recordDraft(value: string): void;
     cancel(): void;
   }
 
@@ -260,13 +267,13 @@ ${internalMonologueInstruction}
       if (animate) this.element.focus();
 
       const finish = () => {
-        if (!submit) return;
+        if (!submit || pending?.signal.aborted) return;
         if (pending) EventBus.emit("saypi:autoSubmit", pending);
         else EventBus.emit("saypi:autoSubmit");
       };
       const write = (value: string) => {
         this.setText(value);
-        pending?.recordDraft();
+        pending?.recordDraft(value);
       };
       if (!animate || !text || isDocumentHidden()) {
         write(text);
@@ -296,7 +303,7 @@ ${internalMonologueInstruction}
         }
         typedSoFar += sentences.shift();
         write(typedSoFar);
-        scheduleTypingStep(typeNextSentenceOrSubmit, finishWithoutAnimation);
+        scheduleTypingStep(typeNextSentenceOrSubmit, finishWithoutAnimation, pending?.signal);
       };
       typeNextSentenceOrSubmit();
     }
