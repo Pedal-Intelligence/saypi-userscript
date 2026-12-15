@@ -385,3 +385,4 @@ When a tall editor is partly visible, press F2 then Space to stop. If the
 field is completely obscured and there is nowhere safe to put the button,
 dictation should stop. Also check that moving to a select and then stopping
 outside the form leaves no old microphone behind.
+Starting from the context menu should also require space for Stop.

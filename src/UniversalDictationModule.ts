@@ -500,7 +500,10 @@ export class UniversalDictationModule {
   private startDictation(target: DictationTarget): void {
     const { element, button } = target;
 
-    if (!button || !canDictateInto(element)) return;
+    // The context menu can request a start without clicking the button.
+    // A clipped field must have a reachable Stop control before acquisition.
+    if (!button || button.style.display === "none" || button.style.visibility === "hidden" ||
+        !canDictateInto(element)) return;
 
     console.log("Starting dictation for element:", element);
 

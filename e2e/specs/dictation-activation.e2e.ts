@@ -205,3 +205,22 @@ test("stopping after moving to a select hides the previous microphone", async ({
   await expect(mic).toHaveAttribute("aria-label", "Start dictation");
   await expect(mic).toBeHidden({ timeout: 1500 });
 });
+
+test("context menu cannot start with a hidden Stop button and works after resize", async ({ page, serviceWorker }) => {
+  const field = page.getByRole("textbox");
+  const button = page.locator(".saypi-dictation-button");
+  const start = () => serviceWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: "https://hey.pi.ai/*" });
+    return chrome.tabs.sendMessage(tab.id!, { type: "start-dictation-from-context-menu" });
+  });
+  await field.evaluate(el => { el.style.width = "16px"; });
+  await expect(button).toBeHidden();
+  await start();
+  await expect(button).toHaveAttribute("aria-label", "Start dictation", { timeout: 1000 });
+  await field.evaluate(el => { el.style.width = "320px"; });
+  await expect(button).toBeVisible();
+  await start();
+  await expect(button).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+  await button.click();
+  await expect(button).toHaveAttribute("aria-label", "Start dictation");
+});
