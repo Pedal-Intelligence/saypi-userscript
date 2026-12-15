@@ -243,6 +243,10 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
       transcribe(field, "today");
       expect(field.querySelector("span")).toBe(mention);
       expect(mention!.textContent).toBe("@Pat");
+      expect(field.textContent).toBe("Meet @Pat today");
+      transcribe(field, "at noon", 2);
+      expect(field.textContent).toBe("Meet @Pat today at noon");
+      expect(field.querySelector("span")).toBe(mention);
     } finally {
       field.remove();
     }
@@ -360,6 +364,96 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
       transcribe(field, 'Saturday');
       expect(field.innerHTML).toBe('<strong>Saturday</strong> at <em>six</em>');
       expect(selection.toString()).toBe('six');
+    } finally {
+      field.remove();
+    }
+  });
+
+  it.each(["", "ProseMirror"])("replaces a word across inline styles without flattening its neighbours (%s)", (className) => {
+    const field = document.createElement("div");
+    field.contentEditable = "true";
+    field.tabIndex = 0;
+    field.className = className;
+    field.innerHTML = '<p>Leave <strong>Fri</strong><em>day</em> at <a href="#">six</a>.</p>';
+    document.body.append(field);
+    try {
+      const link = field.querySelector("a")!;
+      const first = field.querySelector("strong")!.firstChild!;
+      const last = field.querySelector("em")!.firstChild!;
+      const selection = window.getSelection()!;
+      field.focus();
+      selection.setBaseAndExtent(last, 3, first, 0);
+      startOn(field);
+      transcribe(field, "Saturday");
+      expect(field.textContent).toBe("Leave Saturday at six.");
+      expect(field.querySelector("strong")?.textContent).toBe("Saturday");
+      expect(selection.anchorNode).toBe(first);
+      expect(selection.anchorOffset).toBe(8);
+      selection.selectAllChildren(link);
+      transcribe(field, "morning", 2);
+      expect(field.textContent).toBe("Leave Saturday morning at six.");
+      expect(field.querySelector("a")).toBe(link);
+      expect(selection.toString()).toBe("six");
+    } finally {
+      field.remove();
+    }
+  });
+
+  it("uses the first selected style when ProseMirror starts at the end of the preceding text", () => {
+    const field = document.createElement("div");
+    field.contentEditable = "true";
+    field.className = "ProseMirror";
+    field.innerHTML = "<p>Leave <strong>Fri</strong><em>day</em> at six.</p>";
+    document.body.append(field);
+    try {
+      const prefix = field.firstChild!.firstChild!;
+      const end = field.querySelector("em")!.firstChild!;
+      window.getSelection()!.setBaseAndExtent(prefix, 6, end, 3);
+      startOn(field);
+      transcribe(field, "Saturday");
+      expect(prefix.textContent).toBe("Leave ");
+      expect(field.querySelector("strong")?.textContent).toBe("Saturday");
+      transcribe(field, "morning", 2);
+      expect(field.textContent).toBe("Leave Saturday morning at six.");
+    } finally {
+      field.remove();
+    }
+  });
+
+  it.each(["locked", "replaced", "break"])("leaves an unsafe selection alone (%s)", (reason) => {
+    const field = document.createElement("div");
+    field.contentEditable = "true";
+    field.innerHTML = '<strong>Leave</strong> <em>Friday</em>.';
+    document.body.append(field);
+    try {
+      const first = field.querySelector("strong")!.firstChild!;
+      const last = field.querySelector("em")!.firstChild!;
+      if (reason === "break") field.querySelector("strong")!.after(document.createElement("br"));
+      window.getSelection()!.setBaseAndExtent(first, 0, last, 6);
+      startOn(field);
+      if (reason === "locked") last.parentElement!.setAttribute("contenteditable", "false");
+      if (reason === "replaced") last.replaceWith(last.cloneNode());
+      const snapshot = field.innerHTML;
+      transcribe(field, "Saturday");
+      expect(field.innerHTML).toBe(snapshot);
+      transcribe(field, "morning", 2);
+      expect(field.innerHTML).toBe(snapshot);
+    } finally {
+      field.remove();
+    }
+  });
+
+  it("does not replace a locked chip between two selected words", () => {
+    const field = document.createElement("div");
+    field.contentEditable = "true";
+    field.innerHTML = 'Meet <span contenteditable="false">@Pat</span> tomorrow';
+    document.body.append(field);
+    try {
+      const html = field.innerHTML;
+      window.getSelection()!.setBaseAndExtent(field.firstChild!, 0, field.lastChild!, 9);
+      startOn(field);
+      transcribe(field, "Saturday");
+      expect(field.innerHTML).toBe(html);
     } finally {
       field.remove();
     }
