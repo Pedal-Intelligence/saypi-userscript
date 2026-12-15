@@ -400,20 +400,15 @@ export class UniversalDictationModule {
 
       const currentContent = this.getElementContent(element);
       
-      // Only process if this element has been used for dictation
-      if (this.hasTranscriptionHistory(element)) {
-        // Check if content changed manually (not from dictation)
-        if (currentContent !== lastDictatedContent) {
-          console.debug("Manual edit detected in element:", element, {
-            from: lastDictatedContent,
-            to: currentContent
-          });
-          
-          // Send manual edit event to the dictation machine
-          this.handleManualEdit(element, currentContent, lastDictatedContent);
-        }
+      if (currentContent !== lastDictatedContent && this.currentActiveTarget === target) {
+        target.machine?.send({
+          type: "saypi:manualEdit",
+          targetElement: element,
+          newContent: currentContent,
+          oldContent: lastDictatedContent,
+        });
       }
-      
+
       lastDictatedContent = currentContent;
     };
 
@@ -527,20 +522,25 @@ export class UniversalDictationModule {
     const machine = createDictationMachine(element);
     const service = createActor(machine);
     logStateTransitions(service, `Dictation Machine [${element.tagName}]`);
-    service.subscribe((snapshot) => {
-      // Update button appearance and placeholder text based on state machine state
-      this.updateButtonForState(target, snapshot);
-      this.updatePlaceholderForState(target, snapshot);
-    });
-
     target.machine = service;
     this.currentActiveTarget = target;
 
     // Register dictation events with the machine
     this.registerDictationEvents(service);
 
-    // Start the machine
+    // Skip the initial idle snapshot. A later return to idle can also be
+    // caused by a timeout or manual edit, without a click on the microphone.
     service.start();
+    service.subscribe((snapshot) => {
+      const active = this.currentActiveTarget;
+      if (active?.machine !== service) return;
+      if (snapshot.matches("idle")) {
+        this.stopDictation();
+        return;
+      }
+      this.updateButtonForState(active, snapshot);
+      this.updatePlaceholderForState(active, snapshot);
+    });
     service.send({ type: "saypi:startDictation", targetElement: element });
 
     // Notify background script that dictation started
@@ -600,9 +600,12 @@ export class UniversalDictationModule {
     const currentTarget = this.currentActiveTarget;
     const { machine } = currentTarget;
 
+    // Detach first. Sending stop synchronously delivers the idle snapshot.
+    this.currentActiveTarget = null;
+    currentTarget.machine = null;
     if (machine) {
-      machine.send({ type: "saypi:stopDictation" });
-      // machine.stop(); // virtual stop only
+      if (!machine.getSnapshot().matches("idle")) machine.send({ type: "saypi:stopDictation" });
+      machine.stop();
     }
 
     // Restore original placeholder text
@@ -612,9 +615,6 @@ export class UniversalDictationModule {
     // even when machine transitions don't trigger the normal state update
     this.updateButtonForIdleState(currentTarget);
 
-    // Clear the active target immediately to prevent double-calling
-    this.currentActiveTarget = null;
-    
     // Notify background script that dictation stopped
     this.notifyDictationStateChanged(false);
     
@@ -653,11 +653,6 @@ export class UniversalDictationModule {
       target.button.parentNode.removeChild(target.button);
     }
 
-    // Stop machine if running
-    if (target.machine) {
-      target.machine.stop();
-    }
-
     this.decoratedElements.delete(element);
     console.debug("Cleaned up dictation for element:", element);
   }
@@ -673,7 +668,7 @@ export class UniversalDictationModule {
     if (!button) return;
 
     // Extract the current state value for color mapping
-    const stateValue = state.value;
+    const stateValue = state.value?.errors ? "errors" : state.value;
     let color = '#bdbdbd'; // Default grey
     let ariaLabel = 'Dictation';
     let title = 'Dictation';
@@ -698,8 +693,8 @@ export class UniversalDictationModule {
           break;
         case 'errors':
           color = '#ef5350'; // Red - error
-          ariaLabel = 'Dictation error';
-          title = 'Dictation error - click to retry';
+          ariaLabel = 'Dictation error - Stop dictation';
+          title = ariaLabel;
           break;
       }
     } else if (typeof stateValue === 'object' && stateValue.listening) {
@@ -806,7 +801,7 @@ export class UniversalDictationModule {
     }
 
     // Extract the current state value for placeholder mapping
-    const stateValue = state.value;
+    const stateValue = state.value?.errors ? "errors" : state.value;
     let placeholder = target.originalPlaceholder; // Default to original
 
     // Map state machine states to placeholder texts
@@ -1059,8 +1054,12 @@ export class UniversalDictationModule {
   }
 
   private registerDictationEvents(dictationService: any): void {
-    // Register EventBus listeners that forward events to the dictation machine
-    // This mirrors the functionality in EventModule.js for conversation events
+    const unsubscribe: Array<() => void> = [];
+    const on = (name: string, handler: (detail: any) => void) => {
+      EventBus.on(name, handler);
+      unsubscribe.push(() => EventBus.off(name, handler));
+    };
+    dictationService.subscribe({ complete: () => unsubscribe.forEach(off => off()) });
 
     const CALL_READY = "saypi:callReady";
     const USER_SPEAKING = "saypi:userSpeaking";
@@ -1071,7 +1070,7 @@ export class UniversalDictationModule {
 
     // Simple events (no additional data)
     [CALL_READY, USER_SPEAKING, USER_FINISHED_SPEAKING].forEach((eventName) => {
-      EventBus.on(eventName, () => {
+      on(eventName, () => {
         logger.debug(`[UniversalDictationModule] Forwarding ${eventName} to dictation machine`);
         dictationService.send({ type: eventName });
       });
@@ -1079,7 +1078,7 @@ export class UniversalDictationModule {
 
     // Events with additional data
     [USER_STOPPED_SPEAKING, AUDIO_DEVICE_CONNECTED, SESSION_ASSIGNED].forEach((eventName) => {
-      EventBus.on(eventName, (detail: Omit<DictationSpeechStoppedEvent, 'type'> | Omit<DictationAudioConnectedEvent, 'type'> | Omit<DictationSessionAssignedEvent, 'type'>) => {
+      on(eventName, (detail: Omit<DictationSpeechStoppedEvent, 'type'> | Omit<DictationAudioConnectedEvent, 'type'> | Omit<DictationSessionAssignedEvent, 'type'>) => {
         if (detail) {
           // sanitise the detail object to replace any `frames` property with `[REDACTED]`
           const sanitisedDetail: any = { ...detail };
@@ -1095,12 +1094,12 @@ export class UniversalDictationModule {
     });
 
     // Listen for transcription events
-    EventBus.on("saypi:transcription:completed", (detail: Omit<DictationTranscribedEvent, 'type'>) => {
+    on("saypi:transcription:completed", (detail: Omit<DictationTranscribedEvent, 'type'>) => {
       logger.debug(`[UniversalDictationModule] Forwarding transcription to dictation machine`, detail);
       dictationService.send({ type: "saypi:transcribed", ...detail });
     });
 
-    EventBus.on("saypi:transcribeFailed", () => {
+    on("saypi:transcribeFailed", () => {
       logger.debug(`[UniversalDictationModule] Forwarding transcription failure to dictation machine`);
       dictationService.send({ type: "saypi:transcribeFailed" });
     });
@@ -1108,21 +1107,21 @@ export class UniversalDictationModule {
     // Listen for refinement events (Phase 2 dual-phase transcription)
     // Refinements are handled internally by DictationMachine via Promise callbacks
     // These listeners are for telemetry/debugging only
-    EventBus.on("saypi:refinement:completed", (detail: {requestId: string, text: string}) => {
+    on("saypi:refinement:completed", (detail: {requestId: string, text: string}) => {
       logger.debug(`[UniversalDictationModule] Refinement ${detail.requestId} completed: ${detail.text.substring(0, 50)}...`);
     });
 
-    EventBus.on("saypi:refinement:failed", (detail: {requestId: string, error: any}) => {
+    on("saypi:refinement:failed", (detail: {requestId: string, error: any}) => {
       logger.warn(`[UniversalDictationModule] Refinement ${detail.requestId} failed:`, detail.error);
     });
 
-    EventBus.on("saypi:transcribedEmpty", () => {
+    on("saypi:transcribedEmpty", () => {
       logger.debug(`[UniversalDictationModule] Forwarding empty transcription to dictation machine`);
       dictationService.send({ type: "saypi:transcribedEmpty" });
     });
 
     // Handle call failures
-    EventBus.on("saypi:callFailed", () => {
+    on("saypi:callFailed", () => {
       logger.debug(`[UniversalDictationModule] Forwarding call failure to dictation machine`);
       dictationService.send({ type: "saypi:callFailed" });
     });
@@ -1166,46 +1165,5 @@ export class UniversalDictationModule {
       return contentWithNewlines;
     }
     return '';
-  }
-
-  private hasTranscriptionHistory(element: HTMLElement): boolean {
-    // Check if this element has any transcription history by looking for an active machine
-    // or by checking if it's been used in dictation before
-    const target = this.decoratedElements.get(element);
-    return target?.machine !== null || this.currentActiveTarget?.element === element;
-  }
-
-  private handleManualEdit(element: HTMLElement, newContent: string, oldContent: string): void {
-    // Send manual edit event to the dictation machine if it exists
-    const target = this.decoratedElements.get(element);
-    
-    if (target?.machine) {
-      console.debug("Sending manual edit event to dictation machine", {
-        element,
-        newContent,
-        oldContent
-      });
-      
-      target.machine.send({
-        type: "saypi:manualEdit",
-        targetElement: element,
-        newContent,
-        oldContent
-      });
-    } else if (this.currentActiveTarget?.element === element && this.currentActiveTarget.machine) {
-      // Handle case where element is the current active target
-      console.debug("Sending manual edit event to active dictation machine", {
-        element,
-        newContent,
-        oldContent
-      });
-      
-      this.currentActiveTarget.machine.send({
-        type: "saypi:manualEdit",
-        targetElement: element,
-        newContent,
-        oldContent
-      });
-    }
   }
 }

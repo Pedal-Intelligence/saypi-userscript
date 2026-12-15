@@ -355,3 +355,10 @@ events must leave it idle. Tab to the button, then use Enter and Space to
 start and stop. F2 moves between the current field and its microphone, and
 Shift+Tab from the microphone returns to that field. Tab between fields should
 keep working as usual. Keep the existing field selection when clicking with a mouse.
+
+When switching fields during dictation, wait for the next speech result before
+checking both placeholders. The original field must keep its own hint after
+later speech events. Also test stopping during microphone setup with a fake
+device. An idle button alone is insufficient evidence of release. Verify that
+the audio track ends or the offscreen document closes, and that setup cannot
+start recording after cancellation.

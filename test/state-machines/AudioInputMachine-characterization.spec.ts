@@ -136,6 +136,10 @@ vi.mock("../../src/audio/AudioSegmentPersistence", () => ({
   persistAudioSegment: vi.fn(),
 }));
 
+vi.mock("../../src/prefs/PreferenceModule", () => ({
+  UserPreferenceModule: { getInstance: () => ({ getCachedQuietMode: () => false }) },
+}));
+
 vi.mock("../../src/chatbots/ChatbotIdentifier", () => ({
   ChatbotIdentifier: {
     isInDictationMode: () => false,
@@ -234,6 +238,75 @@ describe("audioInputMachine characterization", () => {
     service.send("start");
     expect(service.state.value).toBe("acquiring");
     expect(service.state.context.waitingToStart).toBe(true);
+  });
+
+  it("a late extension permission grant cannot open a cancelled microphone", async () => {
+    vi.resetModules();
+    vi.doMock("../../src/UserAgentModule", () => ({
+      likelySupportsOffscreen: () => true,
+      getBrowserInfo: () => ({ name: "test", version: "1" }),
+    }));
+    const listeners = new Set<(message: any) => void>();
+    const sendMessage = vi.fn();
+    vi.stubGlobal("chrome", { runtime: { sendMessage, onMessage: {
+      addListener: (fn: any) => listeners.add(fn),
+      removeListener: (fn: any) => listeners.delete(fn),
+    } } });
+    try {
+      const { audioInputMachine: offscreen } = await import("../../src/state-machines/AudioInputMachine");
+      const actor = createTestActor(offscreen);
+      actor.start();
+      const grant = (i: number) => listeners.forEach(fn => fn({
+        type: "MICROPHONE_PERMISSION_RESPONSE", granted: true,
+        requestId: sendMessage.mock.calls[i][0].requestId,
+      }));
+      actor.send("acquire");
+      actor.send("start");
+      actor.send("release");
+      grant(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(initializeMock).not.toHaveBeenCalled();
+      expect(emitMock).not.toHaveBeenCalledWith("saypi:callReady");
+      expect(listeners.size).toBe(0);
+      actor.send("acquire");
+      actor.send("start");
+      grant(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(initializeMock).toHaveBeenCalledTimes(1);
+      expect(startMock).toHaveBeenCalledTimes(1);
+      actor.stop();
+    } finally {
+      vi.doUnmock("../../src/UserAgentModule");
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("releases the mic if cancelled mid-acquisition without announcing readiness", async () => {
+    service.send("acquire");
+    service.send("start");
+    service.send("release");
+    await vi.runAllTimersAsync();
+    expect(service.state.value).toBe("released");
+    expect(destroyMock).toHaveBeenCalledTimes(1);
+    expect(emitMock).not.toHaveBeenCalledWith("saypi:callReady");
+    expect(startMock).not.toHaveBeenCalled();
+    await acquire(service);
+    expect(service.state.matches({ acquired: "idle" })).toBe(true);
+  });
+
+  it("a deliberate restart can reuse setup but not the cancelled start", async () => {
+    service.send("acquire");
+    service.send("start");
+    service.send("release");
+    service.send("acquire");
+    await vi.runAllTimersAsync();
+    expect(service.state.matches({ acquired: "idle" })).toBe(true);
+    expect(emitMock).toHaveBeenCalledWith("saypi:callReady");
+    expect(startMock).not.toHaveBeenCalled();
+    expect(destroyMock).not.toHaveBeenCalled();
+    service.send("start");
+    await vi.runAllTimersAsync();
+    expect(startMock).toHaveBeenCalledTimes(1);
   });
 
   it("pendingStart: a start sent during acquiring auto-transitions to recording once acquired", async () => {

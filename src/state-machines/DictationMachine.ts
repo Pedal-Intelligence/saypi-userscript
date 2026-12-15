@@ -118,6 +118,7 @@ interface CaretRange {
 }
 
 interface DictationContext {
+  startupTimedOut?: boolean;
   targetKey: (element: HTMLElement) => string;
   transcriptions: Record<number, string>; // Global transcriptions for backwards compatibility
   transcriptionsByTarget: Record<string, Record<number, string>>; // Transcriptions grouped by target element ID
@@ -1246,6 +1247,7 @@ export const machine = setup({
       }),
 
       resetDictationState: assign({
+        startupTimedOut: false,
         targetKey: () => createTargetKey(),
         initialTextByTarget: () => ({}),
         transcriptions: () => ({}),
@@ -1831,6 +1833,7 @@ export const machine = setup({
           },
           "saypi:stopDictation": {
             target: "idle",
+            actions: "stopRecording",
             description: "Dictation was cancelled before it started.",
           },
           "saypi:callFailed": {
@@ -1841,6 +1844,7 @@ export const machine = setup({
         after: {
           "10000": {
             target: "errors.micError",
+            actions: ["stopRecording", assign({ startupTimedOut: true })],
             description: "Dictation failed to start after 10 seconds.",
           },
         },
@@ -1874,6 +1878,7 @@ export const machine = setup({
                 on: {
                   "saypi:userFinishedSpeaking": {
                     target: "#dictation.idle",
+                    actions: "stopRecording",
                   },
                   "saypi:userSpeaking": {
                     target: "userSpeaking",
@@ -2080,6 +2085,9 @@ export const machine = setup({
 
       errors: {
         description: "Error states for dictation failures.",
+        on: {
+          "saypi:stopDictation": { target: "#dictation.idle", actions: "stopRecording" },
+        },
         // v5 requires an explicit initial for compound states. The machine only
         // ever targets errors.micError / errors.transcribeFailed directly, so this
         // default is never reached in practice and is behavior-neutral.
@@ -2097,10 +2105,12 @@ export const machine = setup({
           micError: {
             description: "Microphone error or no audio input detected",
             after: {
-              "3000": {
-                target: "#dictation.listening.recording.notSpeaking",
-                description: "Return to listening after showing error briefly.",
-              },
+              "3000": [
+                // A timed-out startup already released the device. Retry only
+                // on a new user activation, never from the error timer.
+                { guard: ({ context }) => !!context.startupTimedOut, target: "#dictation.idle" },
+                { target: "#dictation.listening.recording.notSpeaking" },
+              ],
             },
           },
         },

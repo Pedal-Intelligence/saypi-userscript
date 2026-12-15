@@ -209,6 +209,9 @@ export class OffscreenVADClient implements VADClientInterface {
 
     this.port.onDisconnect.addListener(() => {
       this.isPortConnected = false;
+      // No response can arrive on this port now. Let a pending acquisition
+      // settle so the next attempt can connect to a new worker.
+      this.callbacks.onInitialized?.(false, getMessage("vadDetailVADServiceDisconnected"));
       const wasActive = this.isActive;
       this.endSession();
 
@@ -286,7 +289,10 @@ export class OffscreenVADClient implements VADClientInterface {
 
     this.statusIndicator.updateStatus(getMessage('vadStatusInitializing'), getMessage('vadDetailRequestingVADSetup'));
     return new Promise((resolve) => {
-      this.callbacks.onInitialized = (success, error, mode) => resolve({ success, error, mode });
+      this.callbacks.onInitialized = (success, error, mode) => {
+        this.callbacks.onInitialized = undefined;
+        resolve({ success, error, mode });
+      };
       this.sendMessage({ type: "VAD_INITIALIZE_REQUEST", options });
     });
   }
