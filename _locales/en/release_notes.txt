@@ -1,5 +1,5 @@
-Pi keeps its own voice when you sign in to Say, Pi. A previous version could switch you to Paola without asking. This update switches both editions of Paola back to Pi’s voice once, even if you chose Paola yourself. To use Paola again, open Say, Pi Settings, choose Conversation → Pi → Browse all voices, then select Paola and press “Use Paola”. If Pi is already open, refresh the tab.
+Dictation now waits for a complete click, tap or keypress before it starts. If you cancel while the microphone is starting, Say, Pi releases it. Moving to a different form stops dictation, and a field that becomes read-only won’t receive a late transcript.
 
-The call button now follows your voice with the same ribbon you see in Focus. Listening stays visible when you resume after a pause, and a recovered message goes through without the extra wait.
+You can replace a word by voice in more editors without losing nearby formatting or links. The microphone follows your field as you scroll. If there’s no room to show the Stop button, dictation ends.
 
-Dictating over selected text in a plain editable field now replaces the selection. We also made signing in from Account more reliable.
+Prefer the keyboard? Press F2 in a supported field to focus its microphone. Press Enter or Space to start or stop, and Shift+Tab to return to the field.
