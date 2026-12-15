@@ -15,12 +15,13 @@ export function guardVoiceSubmit(
   composer: HTMLElement,
   preferences: UserPreferenceModule,
   isOwnInput?: (event: Event) => boolean,
+  readPlainDraft?: () => string | null,
 ) {
   cancelVoiceSubmit();
   const path = location.pathname;
   const field = composer instanceof HTMLTextAreaElement || composer instanceof HTMLInputElement
     ? composer : undefined;
-  const readDraft = () => field?.value ?? composer.textContent;
+  const readDraft = readPlainDraft ?? (() => field?.value ?? composer.textContent);
   let draft = readDraft();
   const controller = new AbortController();
   const { signal } = controller;
@@ -47,9 +48,14 @@ export function guardVoiceSubmit(
   composer.addEventListener("keydown", (event) => {
     if (event.key === "Enter") cancel();
   }, { signal, capture: true });
-  if (field) {
+  if (field || readPlainDraft) {
     document.addEventListener("click", (event) => {
-      if (event.target instanceof Element && event.target.closest("#saypi-submitButton")) cancel();
+      if (!(event.target instanceof Element)) return;
+      if (event.target.closest("#saypi-submitButton")) cancel();
+      // ChatGPT replaces its button as the editor changes. A manual send
+      // can arrive before the replacement has been decorated.
+      if (readPlainDraft && composer.closest("form")?.contains(event.target) &&
+        event.target.closest('button[type="submit"], [data-testid="send-button"]')) cancel();
     }, { signal, capture: true });
   }
 
@@ -62,7 +68,7 @@ export function guardVoiceSubmit(
       // normalize line breaks. ProseMirror may rewrap the text in a paragraph.
       draft = field
         ? value.replace(/\r\n?|\n/g, field instanceof HTMLTextAreaElement ? "\n" : "")
-        : composer.textContent;
+        : readPlainDraft ? value.replace(/\u00a0/g, " ") : composer.textContent;
       if (readDraft() !== draft) cancel();
     },
     isCurrent() {
@@ -71,7 +77,7 @@ export function guardVoiceSubmit(
         location.pathname !== path ||
         document.getElementById("saypi-prompt") !== composer ||
         composer.closest("fieldset.opacity-0") ||
-        readDraft() !== draft ||
+        draft === null || readDraft() !== draft ||
         (!preferences.getCachedAutoSubmit() && !ImmersionStateChecker.isViewImmersive())
       ) cancel();
       return !signal.aborted;

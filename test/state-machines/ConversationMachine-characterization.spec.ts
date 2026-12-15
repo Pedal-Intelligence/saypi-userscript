@@ -56,6 +56,7 @@ const hoisted = vi.hoisted(() => ({
   releaseWakeLock: vi.fn(),
   uploadAudioWithRetry: vi.fn(() => Promise.resolve(1)),
   clearPendingTranscriptions: vi.fn(),
+  pending: vi.fn((_firstSequence = 0) => false),
   // Mutable preference toggles consulted by the mocked PreferenceModule.
   prefs: { autoSubmit: true, allowInterruptions: true, discretionary: false },
 }));
@@ -83,9 +84,9 @@ vi.mock('../../src/TimerModule', () => ({
 
 vi.mock('../../src/TranscriptionModule', () => ({
   uploadAudioWithRetry: (...args: unknown[]) => hoisted.uploadAudioWithRetry(...(args as [])),
-  isTranscriptionPending: vi.fn(() => false),
+  isTranscriptionPending: hoisted.pending,
   clearPendingTranscriptions: () => hoisted.clearPendingTranscriptions(),
-  getCurrentSequenceNumber: vi.fn(() => 1),
+  getCurrentSequenceNumber: () => hoisted.uploadAudioWithRetry.mock.calls.length,
 }));
 
 vi.mock('../../src/TranscriptMergeService', () => ({
@@ -171,6 +172,7 @@ describe('ConversationMachine characterization', () => {
     releaseWakeLock.mockClear();
     uploadAudioWithRetry.mockClear();
     clearPendingTranscriptions.mockClear();
+    hoisted.pending.mockReset();
     document.body.innerHTML = '<textarea id="saypi-prompt"></textarea>';
     vi.useFakeTimers();
     vi.setSystemTime(new Date(1_000_000));
@@ -760,7 +762,144 @@ describe('ConversationMachine characterization', () => {
     });
   });
 
-  describe.each(['pi', 'claude'])('%s typed drafts (#760)', (host) => {
+  describe('ChatGPT turn destination (#770)', () => {
+    beforeEach(() => {
+      vi.spyOn(StubChatbot, 'getID').mockReturnValue('chatgpt');
+      document.body.innerHTML = '<div id="saypi-prompt" contenteditable="true"><p><br></p></div>';
+    });
+
+    afterEach(() => window.history.replaceState(null, '', '/'));
+
+    it.each(['route', 'temporary chat', 'editor', 'locked editor', 'missing editor'])(
+      'keeps a late transcript out of a different %s', (change) => {
+        driveToTranscribing(service);
+        const editor = document.getElementById('saypi-prompt')!;
+        if (change === 'route') window.history.replaceState(null, '', '/c/other');
+        if (change === 'temporary chat') window.history.replaceState(null, '', '/?temporary-chat=true');
+        if (change === 'editor') editor.replaceWith(editor.cloneNode(true));
+        if (change === 'locked editor') editor.setAttribute('contenteditable', 'false');
+        if (change === 'missing editor') editor.remove();
+        service.send({ type: 'saypi:transcribed', text: 'Saturday', sequenceNumber: 1 });
+        vi.advanceTimersByTime(11000);
+        expect(service.state.matches('inactive')).toBe(true);
+        expect(spyPrompt.setDraft).not.toHaveBeenCalled();
+        expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+        expect(hoisted.showNotification).not.toHaveBeenCalledWith('callDraftPreserved');
+      }
+    );
+
+    const phrase = () => {
+      service.send('saypi:userSpeaking');
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: audioBlob() });
+    };
+
+    it.each(['silent', 'speaking', 'drafted'])('drops results after hanging up and starting a %s call', (next) => {
+      driveToTranscribing(service);
+      service.send('saypi:hangup');
+      window.history.replaceState(null, '', '/c/other');
+      driveToRecording(service);
+      if (next !== 'silent') phrase();
+      if (next === 'drafted') service.send({ type: 'saypi:transcribed', text: 'second', sequenceNumber: 2 });
+
+      service.send({ type: 'saypi:transcribed', text: 'from old call', sequenceNumber: 1, requestSequence: 1 });
+      expect(service.state.context.transcriptions[1]).toBeUndefined();
+      if (next === 'speaking') service.send({ type: 'saypi:transcribed', text: 'second', sequenceNumber: 2 });
+      vi.advanceTimersByTime(11000);
+      expect(spyPrompt.setDraft.mock.calls).toEqual(next === 'silent' ? [] : [['second']]);
+      expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(next === 'silent' ? [] : ['second']);
+    });
+
+    it('sends on time when an old retry is still in flight', () => {
+      driveToTranscribing(service);
+      service.send('saypi:hangup');
+      driveToTranscribing(service);
+      hoisted.pending.mockImplementation((firstSequence = 0) => firstSequence <= 1);
+      service.send({ type: 'saypi:transcribed', text: 'second', sequenceNumber: 2, requestSequence: 2 });
+      vi.advanceTimersByTime(fixedDelayMs + 5);
+      expect(spyPrompt.setFinal).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(11000);
+      service.send({ type: 'saypi:transcribed', text: 'old', sequenceNumber: 1, requestSequence: 1 });
+      expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(['second']);
+    });
+
+    it.each(['saypi:transcribedEmpty', 'saypi:transcribeFailed'])('ignores a prior call’s %s', (type) => {
+      driveToTranscribing(service);
+      service.send('saypi:hangup');
+      driveToTranscribing(service);
+      service.send({ type, requestSequence: 1 });
+      expect(service.state.matches({ listening: { converting: 'transcribing', errorStatus: 'normal' } })).toBe(true);
+    });
+
+    it('drops a delayed first phrase after an empty second result and a chat switch', () => {
+      driveToTranscribing(service);
+      phrase();
+      service.send({ type: 'saypi:transcribedEmpty', requestSequence: 2 });
+      window.history.replaceState(null, '', '/c/other');
+      phrase();
+      service.send({ type: 'saypi:transcribed', text: 'from old chat', sequenceNumber: 1 });
+      expect(service.state.context.transcriptions[1]).toBeUndefined();
+      service.send({ type: 'saypi:transcribed', text: 'new phrase', sequenceNumber: 3 });
+      vi.advanceTimersByTime(11000);
+      expect(spyPrompt.setDraft.mock.calls).toEqual([['new phrase']]);
+      expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(['new phrase']);
+    });
+
+    it('keeps an earlier phrase in the same chat after an empty second result', () => {
+      driveToTranscribing(service);
+      phrase();
+      service.send({ type: 'saypi:transcribedEmpty', requestSequence: 2 });
+      phrase();
+      service.send({ type: 'saypi:transcribed', text: 'earlier phrase', sequenceNumber: 1 });
+      service.send({ type: 'saypi:transcribed', text: 'new phrase', sequenceNumber: 3 });
+      vi.advanceTimersByTime(11000);
+      expect(spyPrompt.setFinal.mock.calls.map(args => args[0])).toEqual(['earlier phrase new phrase']);
+    });
+
+    it('checks the route again after drafting and before sending', () => {
+      driveToTranscribing(service);
+      service.send({ type: 'saypi:transcribed', text: 'Saturday', sequenceNumber: 1 });
+      expect(spyPrompt.setDraft).toHaveBeenCalledOnce();
+      window.history.replaceState(null, '', '/c/other');
+      vi.advanceTimersByTime(11000);
+      expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+      expect(service.state.matches('inactive')).toBe(true);
+    });
+
+    it('accepts a new conversation URL before a follow-up starts', () => {
+      window.history.replaceState(null, '', '/?temporary-chat=true');
+      driveToTranscribing(service);
+      service.send({ type: 'saypi:transcribed', text: 'hi', sequenceNumber: 1 });
+      vi.advanceTimersByTime(fixedDelayMs + 5);
+      window.history.replaceState(null, '', '/c/first');
+      document.body.innerHTML = '<div id="saypi-prompt" contenteditable="true"><p><br></p></div>';
+      service.send('saypi:piSpeaking');
+      service.send('saypi:piFinishedSpeaking');
+      service.send('saypi:userSpeaking');
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: audioBlob() });
+      service.send({ type: 'saypi:transcribed', text: 'another question', sequenceNumber: 2 });
+      vi.advanceTimersByTime(11000);
+      expect(spyPrompt.setFinal).toHaveBeenCalledTimes(2);
+    });
+
+    it('binds an interruption to the conversation where speech began', () => {
+      driveToTranscribing(service);
+      service.send({ type: 'saypi:transcribed', text: 'hi', sequenceNumber: 1 });
+      vi.advanceTimersByTime(fixedDelayMs + 5);
+      window.history.replaceState(null, '', '/c/first');
+      service.send('saypi:piSpeaking');
+      service.send('saypi:userSpeaking');
+      expect(service.state.matches({ responding: 'userInterrupting' })).toBe(true);
+      window.history.replaceState(null, '', '/c/other');
+      service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: audioBlob() });
+      service.send({ type: 'saypi:transcribed', text: 'stop', sequenceNumber: 2 });
+      vi.advanceTimersByTime(11000);
+      expect(service.state.matches('inactive')).toBe(true);
+      expect(spyPrompt.setDraft).toHaveBeenCalledTimes(1);
+      expect(spyPrompt.setFinal).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe.each(['pi', 'claude', 'chatgpt'])('%s typed drafts (#760, #770)', (host) => {
     let editor: HTMLElement;
     const write = (value: string) => {
       if (editor instanceof HTMLTextAreaElement) editor.value = value;
@@ -770,8 +909,8 @@ describe('ConversationMachine characterization', () => {
 
     beforeEach(() => {
       vi.spyOn(StubChatbot, 'getID').mockReturnValue(host);
-      if (host === 'claude') {
-        document.body.innerHTML = '<div id="saypi-prompt" contenteditable><p><br></p></div>';
+      if (host !== 'pi') {
+        document.body.innerHTML = '<div id="saypi-prompt" contenteditable="true"><p><br></p></div>';
       }
       editor = document.getElementById('saypi-prompt')!;
     });

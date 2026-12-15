@@ -98,6 +98,42 @@ describe('TranscriptionModule retry ordering (#715)', () => {
     vi.useRealTimers();
   });
 
+  it('identifies empty and failed phrases for the conversation actor (#770)', async () => {
+    const { uploadAudioWithRetry, getCurrentSequenceNumber } = await import('../src/TranscriptionModule');
+    const next = getCurrentSequenceNumber() + 1;
+    api.mockResolvedValueOnce(new Response(JSON.stringify({ text: '', sequenceNumber: next })));
+    await uploadAudioWithRetry(blob, 1200);
+    api.mockRejectedValueOnce(new Error('refused'));
+    await expect(uploadAudioWithRetry(blob, 1200)).rejects.toThrow('refused');
+    expect(sendMock).toHaveBeenCalledWith({ type: 'saypi:transcribedEmpty', requestSequence: next });
+    expect(sendMock).toHaveBeenCalledWith({ type: 'saypi:transcribeFailed', requestSequence: next + 1 });
+  });
+
+  it('excludes an old retry from the next call’s pending requests (#770)', async () => {
+    const { clearPendingTranscriptions, getCurrentSequenceNumber, isTranscriptionPending, uploadAudioWithRetry } =
+      await import('../src/TranscriptionModule');
+    let release!: () => void;
+    const slow = new Promise<void>(resolve => { release = resolve; });
+    api.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const old = uploadAudioWithRetry(blob, 1200);
+    await vi.advanceTimersByTimeAsync(500);
+    clearPendingTranscriptions();
+    const first = getCurrentSequenceNumber() + 1;
+    api.mockImplementationOnce(async (...args) => {
+      await slow;
+      return respond(...args);
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    const current = uploadAudioWithRetry(blob, 800);
+    expect(isTranscriptionPending(first)).toBe(true);
+    await current;
+    expect(isTranscriptionPending()).toBe(true);
+    expect(isTranscriptionPending(first)).toBe(false);
+    release();
+    expect(await old).toBe(first - 1);
+    expect(isTranscriptionPending()).toBe(false);
+  });
+
   it('unblocks the draft as soon as the retry succeeds and binds its dictation target once', async () => {
     const { uploadAudioWithRetry, isTranscriptionPending } = await import('../src/TranscriptionModule');
     api.mockRejectedValueOnce(new TypeError('Failed to fetch'));
