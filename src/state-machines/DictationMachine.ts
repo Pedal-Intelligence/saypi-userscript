@@ -10,8 +10,9 @@ import TranscriptionErrorManager from "../error-management/TranscriptionErrorMan
 import { TranscriptMergeService } from "../TranscriptMergeService";
 import { convertToWavBlob } from "../audio/AudioEncoder";
 import { persistAudioSegment } from "../audio/AudioSegmentPersistence";
-import { ContentEditableStrategy } from "../text-insertion/TextInsertionStrategy";
 import { canDictateInto } from "../text-insertion/dictationField";
+import { captureTextRun } from "../text-insertion/captureTextRun";
+import { ContentEditableStrategy, ProseMirrorEditorStrategy } from "../text-insertion/TextInsertionStrategy";
 import { TextInsertionManager } from "../text-insertion/TextInsertionManager";
 import { calculateDelay } from "../TimerModule";
 
@@ -84,6 +85,7 @@ type DictationEvent =
   | { type: "saypi:transcribedEmpty" }
   | DictationStartEvent
   | { type: "saypi:stopDictation" }
+  | { type: "saypi:staleDraft"; targetElement: HTMLElement }
   | { type: "saypi:retireTarget"; targetElement: HTMLElement }
   | { type: "saypi:switchTarget"; targetElement: HTMLElement }
   | { type: "saypi:callReady" }
@@ -110,11 +112,13 @@ interface AudioSegment {
  * had text selected; that range is replaced by the dictation.
  */
 interface CaretRange {
+  replaceRun?: (text: string) => boolean;
   start: number;
   end: number;
 }
 
 interface DictationContext {
+  targetKey: (element: HTMLElement) => string;
   transcriptions: Record<number, string>; // Global transcriptions for backwards compatibility
   transcriptionsByTarget: Record<string, Record<number, string>>; // Transcriptions grouped by target element ID
   initialTextByTarget: Record<string, string>; // Pre-existing text in each target when dictation started
@@ -200,7 +204,11 @@ function captureCaretRange(element?: HTMLElement): CaretRange | undefined {
   if (element?.contentEditable === "true") {
     const strategy = textInsertionManager.getStrategyForTarget(element);
     if (strategy instanceof ContentEditableStrategy) {
-      return strategy.captureSelection(element, getTextInTarget(element));
+      const initialText = getTextInTarget(element);
+      return strategy.captureSelection(element, initialText) ?? captureTextRun(element, initialText);
+    }
+    if (strategy instanceof ProseMirrorEditorStrategy) {
+      return captureTextRun(element, getTextInTarget(element));
     }
   }
   return undefined;
@@ -245,7 +253,7 @@ function composeFinalTextAtCaret(
 
   // smartJoinTwoTexts appends `after` verbatim (with at most a single separating
   // space before it), so the caret lands exactly where `after` begins.
-  const text = smartJoinTwoTexts(composed, after);
+  const text = /^[.,;:!?…)\]}]/u.test(after) ? composed + after : smartJoinTwoTexts(composed, after);
   return { text, caretOffset: text.length - after.length };
 }
 
@@ -280,35 +288,23 @@ function smartJoinTranscriptions(transcriptions: Record<number, string>): string
   return result;
 }
 
-// Fallback identifiers for elements with no stable `id`, cached by element identity
-// (not by attribute value) so they stay valid even if the element's other attributes
-// change during a dictation session (e.g. UniversalDictationModule swaps `placeholder`
-// to "Recording..."/"Transcribing..." while the same field is being dictated into).
-const fallbackTargetIds = new WeakMap<HTMLElement, string>();
-let fallbackTargetIdCounter = 0;
-
-function getTargetElementId(element: HTMLElement): string {
-  // Generate a unique identifier for the target element.
-  // NOTE: this assumes an element's `id`-presence doesn't change mid-session — if
-  // something ever assigned an `id` to a target between registration and a later
-  // lookup, the same class of key-drift bug this function was fixed for (#507)
-  // would recur (registered under the fallback key, looked up under the new `id`).
-  // No such mutation exists in UniversalDictationModule today.
-  if (element.id) {
-    return element.id;
-  }
-  const cached = fallbackTargetIds.get(element);
-  if (cached) {
-    return cached;
-  }
-  // First time seeing this element: derive a readable prefix from its tag/class/name,
-  // plus a counter to guarantee uniqueness, then cache it for the element's lifetime.
-  const tagName = element.tagName.toLowerCase();
-  const className = element.className || '';
-  const name = element.getAttribute('name') || '';
-  const id = `${tagName}-${className}-${name}-${++fallbackTargetIdCounter}`.replace(/\s+/g, '-');
-  fallbackTargetIds.set(element, id);
-  return id;
+// A host can replace a node and reuse its id while speech is in flight.
+// Keep readable keys for the first owner, and never recycle one in a session.
+function createTargetKey() {
+  const keys = new WeakMap<HTMLElement, string>();
+  const issued = new Set<string>();
+  let next = 0;
+  return (element: HTMLElement) => {
+    const cached = keys.get(element);
+    if (cached) return cached;
+    const prefix = element.id || [element.tagName.toLowerCase(), element.className,
+      element.getAttribute('name') || ''].join('-').replace(/\s+/g, '-');
+    let key = element.id;
+    while (!key || key in Object.prototype || issued.has(key)) key = `${prefix}-${++next}`;
+    keys.set(element, key);
+    issued.add(key);
+    return key;
+  };
 }
 
 /**
@@ -418,7 +414,7 @@ function getInputContext(element: HTMLElement): { inputType: string | null; inpu
 }
 
 function getTranscriptionsForTarget(context: DictationContext, targetElement: HTMLElement): Record<number, string> {
-  const targetId = getTargetElementId(targetElement);
+  const targetId = context.targetKey(targetElement);
   return context.transcriptionsByTarget[targetId] || {};
 }
 
@@ -429,6 +425,7 @@ function getTranscriptionsForTarget(context: DictationContext, targetElement: HT
  */
 function handleRefinementComplete(
   context: DictationContext,
+  self: Actor,
   requestId: string,
   transcription: string
 ): void {
@@ -500,7 +497,10 @@ function handleRefinementComplete(
     (before) => smartJoinTwoTexts(before, combinedRefinement)
   );
 
-  setTextInTarget(finalText, targetElement, true, caretOffset); // Replace all content
+  if (!setTextInTarget(finalText, targetElement, caretOffset, caretRange)) {
+    self.send({ type: "saypi:staleDraft", targetElement });
+    return;
+  }
 
   // Update accumulated text if this is the current target
   if (targetElement === context.targetElement) {
@@ -575,7 +575,7 @@ function storeAudioSegment(
   sequenceNumber: number,
   captureTimestamp?: number
 ): void {
-  const targetId = getTargetElementId(targetElement);
+  const targetId = context.targetKey(targetElement);
 
   // Initialize array for this target if it doesn't exist
   if (!context.audioSegmentsByTarget[targetId]) {
@@ -630,7 +630,7 @@ function storeAudioSegment(
 // A delayed result can arrive after the host has unlocked and reused the
 // field. Remove its routing as well as the text and audio collected for it.
 function retireTarget(context: DictationContext, element: HTMLElement) {
-  const id = getTargetElementId(element);
+  const id = context.targetKey(element);
   for (const [seq, target] of Object.entries(context.transcriptionTargets)) {
     if (target === element) {
       delete context.transcriptionTargets[Number(seq)];
@@ -710,7 +710,7 @@ function uploadAudioSegment(
     finalTarget
   );
   console.debug(
-    `Sending ${Object.keys(targetTranscriptions).length} target-specific transcriptions as context for ${getTargetElementId(
+    `Sending ${Object.keys(targetTranscriptions).length} target-specific transcriptions as context for ${context.targetKey(
       finalTarget
     )}`
   );
@@ -762,32 +762,11 @@ function uploadAudioSegment(
 
 const mergeService = new TranscriptMergeService();
 
-let targetInputElement: HTMLElement | null = null;
-
-// Helper function to get the target element
-function getTargetElement(): HTMLElement | null {
-  return targetInputElement;
-}
-
-// Text insertion strategies are now imported from the shared module
-// Use TextInsertionManager for consistent text insertion across the app
-
-// Create a singleton instance of the text insertion manager
 const textInsertionManager = TextInsertionManager.getInstance();
 
-// Helper function to set text in a specific target element
-function setTextInTarget(text: string, targetElement?: HTMLElement, replaceAll: boolean = false, caretOffset?: number) {
-  const target = targetElement || getTargetElement();
-  if (!target || !canDictateInto(target)) return;
-
-  // Helper to emit our content-updated event consistently
-  const emitContentUpdated = (content: string) => {
-    EventBus.emit("dictation:contentUpdated", {
-      targetElement: target,
-      content,
-      source: "dictation",
-    });
-  };
+// A delayed result belongs to the field that recorded it, even after focus moves.
+function setTextInTarget(text: string, target: HTMLElement, caretOffset?: number, caretRange?: CaretRange) {
+  if (!canDictateInto(target)) return false;
 
   // Mark this element as being updated programmatically by dictation.
   // Input listeners can use this to avoid treating these changes as manual edits.
@@ -797,44 +776,25 @@ function setTextInTarget(text: string, targetElement?: HTMLElement, replaceAll: 
     // ignore if property cannot be set
   }
 
-  // Get the appropriate strategy for this target element using the shared TextInsertionManager
-  const success = textInsertionManager.insertText(target, text, replaceAll, caretOffset);
-
-  if (success) {
-
-    emitContentUpdated(text);
-    // Clear the programmatic update flag on the next tick
-    setTimeout(() => {
-      try {
-        delete (target as any).__dictationUpdateInProgress;
-      } catch (_) {
-        /* no-op */
-      }
-    }, 0);
-  } else {
-    // Fallback: directly set value/textContent if no strategy is available
-    if ((target as any).value !== undefined) {
-      (target as any).value = text;
-      // Honor the requested caret offset for input/textarea (#178).
-      if (typeof caretOffset === "number" && typeof (target as any).setSelectionRange === "function") {
-        try {
-          const pos = Math.max(0, Math.min(caretOffset, ((target as any).value || "").length));
-          (target as any).setSelectionRange(pos, pos);
-        } catch (_) {
-          /* setSelectionRange unsupported for this input type; ignore */
+  try {
+    if (caretRange?.replaceRun) {
+      if (!caretRange.replaceRun(text)) return false;
+    } else if (!textInsertionManager.insertText(target, text, true, caretOffset)) {
+      // Last resort for editors with no strategy.
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+        target.value = text;
+        if (typeof caretOffset === "number" && target.selectionStart !== null) {
+          target.setSelectionRange(caretOffset, caretOffset);
         }
+      } else {
+        target.textContent = text;
       }
-    } else if ((target as any).textContent !== undefined) {
-      (target as any).textContent = text;
     }
-    emitContentUpdated(text);
-    // Clear the programmatic update flag on the next tick
+    EventBus.emit("dictation:contentUpdated", { targetElement: target, content: text, source: "dictation" });
+    return true;
+  } finally {
     setTimeout(() => {
-      try {
-        delete (target as any).__dictationUpdateInProgress;
-      } catch (_) {
-        /* no-op */
-      }
+      delete (target as any).__dictationUpdateInProgress;
     }, 0);
   }
 }
@@ -911,7 +871,7 @@ function removeMergedSequencesFromContext(
     delete context.transcriptions[seq];
     const mergedTarget = context.transcriptionTargets[seq];
     if (mergedTarget) {
-      const mergedTargetId = getTargetElementId(mergedTarget);
+      const mergedTargetId = context.targetKey(mergedTarget);
       delete context.transcriptionsByTarget[mergedTargetId]?.[seq];
     }
   });
@@ -1088,7 +1048,8 @@ export function computeFinalText(
   );
 }
 
-type ActionArgs = { context: DictationContext; event: DictationEvent };
+type Actor = { send: (event: DictationEvent) => void };
+type ActionArgs = { context: DictationContext; event: DictationEvent; self: Actor };
 type GuardArgs = { context: DictationContext; event: DictationEvent };
 type DelayArgs = { context: DictationContext; event: DictationEvent };
 
@@ -1137,7 +1098,7 @@ export const machine = setup({
         }
       },
 
-      handleTranscriptionResponse: ({ context, event }: ActionArgs) => {
+      handleTranscriptionResponse: ({ context, event, self }: ActionArgs) => {
         const transcribedEvent = event as DictationTranscribedEvent;
         // Update the timestamp for endpoint detection
         context.timeLastTranscriptionReceived = Date.now();
@@ -1176,7 +1137,7 @@ export const machine = setup({
             retireTarget(context, originatingTarget);
             return;
           }
-          const targetId = getTargetElementId(originatingTarget);
+          const targetId = context.targetKey(originatingTarget);
           
           // CRITICAL FIX: Check if field was externally cleared BEFORE adding new transcription
           // This detects when chat platforms clear fields programmatically
@@ -1190,6 +1151,10 @@ export const machine = setup({
             // Check if field content is empty or doesn't match what we expect
             // This indicates external clearing (e.g., chat platform clearing after submission)
             if (currentFieldContent.trim() === "" && previousMergedContent.trim() !== "") {
+              if (context.caretRangeByTarget[targetId]?.replaceRun) {
+                self.send({ type: "saypi:staleDraft", targetElement: originatingTarget });
+                return;
+              }
               console.debug(`Detected external field clearing for target ${targetId}, resetting transcription state`);
               
               // Clear all previous transcriptions for this target
@@ -1247,7 +1212,10 @@ export const machine = setup({
             `Merged text for target ${targetId}: ${finalText}`
           );
 
-          setTextInTarget(finalText, originatingTarget, true, caretOffset); // true = replace all content
+          if (!setTextInTarget(finalText, originatingTarget, caretOffset, caretRange)) {
+            self.send({ type: "saypi:staleDraft", targetElement: originatingTarget });
+            return;
+          }
 
           // Finally, handle server-side merging if present, after those sequences have been referenced in composing the final text
           if (mergedSequences.length > 0) {
@@ -1278,6 +1246,8 @@ export const machine = setup({
       }),
 
       resetDictationState: assign({
+        targetKey: () => createTargetKey(),
+        initialTextByTarget: () => ({}),
         transcriptions: () => ({}),
         transcriptionsByTarget: () => ({}),
         caretRangeByTarget: () => ({}),
@@ -1321,14 +1291,10 @@ export const machine = setup({
 
       switchTargetElement: ({ context, event }: ActionArgs) => {
         const switchEvent = event as { type: string; targetElement: HTMLElement };
-        // Update the module-level targetInputElement to point to the new target
-        targetInputElement = switchEvent.targetElement;
-
-        // Also update the context for consistency
         context.targetElement = switchEvent.targetElement;
 
         // Capture the pre-existing text in the new target element
-        const targetId = getTargetElementId(switchEvent.targetElement);
+        const targetId = context.targetKey(switchEvent.targetElement);
         const initialText = getTextInTarget(switchEvent.targetElement);
 
         // For contenteditable elements, distinguish between DOM formatting whitespace vs user-entered content
@@ -1507,18 +1473,12 @@ export const machine = setup({
       },
 
       handleManualEdit: ({ context, event }: ActionArgs) => {
-        const editEvent = event as DictationManualEditEvent;
-        console.debug("Manual edit detected, terminating dictation", {
-          targetElement: editEvent.targetElement,
-          newContent: editEvent.newContent,
-          oldContent: editEvent.oldContent
-        });
-
-        retireTarget(context, editEvent.targetElement);
+        if (event.type !== "saypi:manualEdit" && event.type !== "saypi:staleDraft") return;
+        retireTarget(context, event.targetElement);
 
         // Emit event to notify that dictation was terminated due to manual edit
         EventBus.emit("dictation:terminatedByManualEdit", {
-          targetElement: editEvent.targetElement,
+          targetElement: event.targetElement,
           reason: "manual-edit"
         });
 
@@ -1527,7 +1487,7 @@ export const machine = setup({
         EventBus.emit("audio:tearDownRecording");
       },
 
-      performContextualRefinement: ({ context, event }: ActionArgs) => {
+      performContextualRefinement: ({ context, event, self }: ActionArgs) => {
         console.debug("[DictationMachine] performContextualRefinement triggered");
 
         // Determine which target(s) to refine
@@ -1542,7 +1502,7 @@ export const machine = setup({
           for (const targetId of context.refinementPendingForTargets) {
             // Find the target element by looking through transcription targets
             const targetElement = Object.values(context.transcriptionTargets).find(
-              el => getTargetElementId(el) === targetId
+              el => context.targetKey(el) === targetId
             );
 
             if (targetElement) {
@@ -1561,7 +1521,7 @@ export const machine = setup({
 
         // Process each target
         for (const targetElement of targetsToRefine) {
-          const targetId = getTargetElementId(targetElement);
+          const targetId = context.targetKey(targetElement);
           const segments = context.audioSegmentsByTarget[targetId];
 
           if (!segments || segments.length === 0) {
@@ -1665,7 +1625,7 @@ export const machine = setup({
             console.debug(`[DictationMachine] Marked ${segmentsToMark.length} segments as refined for target ${targetId}`);
 
             // Handle response inline (no event bus routing needed)
-            handleRefinementComplete(context, requestId, transcriptionText);
+            handleRefinementComplete(context, self, requestId, transcriptionText);
           }).catch((error) => {
             console.error(`[DictationMachine] Refinement ${requestId} failed:`, error);
             // Clean up metadata on failure
@@ -1715,7 +1675,7 @@ export const machine = setup({
         if (!targetElement) {
           return false;
         }
-        const targetId = getTargetElementId(targetElement);
+        const targetId = context.targetKey(targetElement);
         const segments = context.audioSegmentsByTarget[targetId];
         return Array.isArray(segments) && segments.length > 0;
       },
@@ -1762,6 +1722,7 @@ export const machine = setup({
 }).createMachine({
     /** @xstate-layout N4IgpgJg5mDOIC5QQJYGMAuBDDKD2AdgMSxYCeADigrHLPgQlrPVAZANoAMAuoqBTz1chfiAAeiAIxcpAJgB0AdgAscuSoBs2gBwBOOQFYANCDLS5AX0unUmHAwUoIAGzAlyVGtgBOGACLo2CIE3HxIIILCDGKSCFIqUkoKOppKcgYqhnqaCabm8TqKeoYAzFIVpVlcsjrWtkEOhAqwvrgEUB6U1GhYLi4ASmBYEGRhYlEoIbGIhkr5iHJSmgqGZfIqXGVKFXP1IHbBjq1YfigdXV6teBSB9iHjEZPTEXEJSSlpGRrZuSoLCFKmkMCk2miM6SSaxUen2hyaBBabXOnVI3QQvX6ADEsCg3BBHgIhFMYq9pKU9MlUulMr88mZELlFFJDOD5BSuKUlJo6jYDo0QkjTu1OuIThgwAosAAzCU+AAUMhqXAAlER4YKTmcOoTIsSXqA3psqV9aTl6QUVCpkmCfiodDolFwlIY4QLHC4UK0wAQUZdqNdbu7CLrnqTDdI1CaaT9zf8GfEuBoFDy5EUWVI9HpylY+RqPV6Jb6OgofGA0HgfKgLmirhgbncjiHeBN9eGJJHnZ8Y1k4wCpFyuKt9FxNFzNKPcm77gXvcWoKXy5XqwuCHgMABlCjDADWftr1AArrQfFjzl6ABaQLe7lGhtuiMnxCnR769v79wxGUElUqjmoDnoo7Tk2iKenOKKLhWVaQWum7blge41p4R4njeiF3i2TwPgQMwIC6ijOpyOicjCSayP2A4gnoRRFJyqjaIYvINDOzTgUWkFltBK4KMeYA+OhSGoihCB8QJ9YUNuECCZh4REtEj4RggZSlAopRFEoTpMS6QJSP2chAgoNFplwlIGF+3IgQiCjsT6nFLjBJZiTJyHos5ElSS5UAcFIcl6gpuFPipakaVpjplLklGpKCtEslwOilL8ShWYKtnzgoFYEAAbvxIpSmgaCHgAtoeLgOK5XgYD4WAELAaA+CgABGnBYfJJKKR2+FVEZSQJako6lAZ8YFKoijWpSsiGFw9oJclebBmBhZ2SWmU5dqC5YAVxWleVwnolVNV1Q1zU4niLV+WGHVGly3ZvnSw2IHoagprRpSDfamk6K682sYtEErYQa15ZthUlWVIr+ggB21fVTWQAAokVFAYGMrX+e1gVKQkN3UndfYJv1L1plalLckYzH8r9NlLelq25ZBIPbeDfpisEkoynK8pTTUar5mxNOQXT635aDO0iveAV4WkAIGeoRm-uo2jLFRKWzhxAPZfTJbQ0dTX7iJOuw81BJo5dmOdYNKxMUx2hKFm1qGA9CBpEOX4TdkahqFIqv8-9C5C3lhvHfr+3VTDx1gKd+ISxjeGW8ONtpPbLpO3bOgxcT2RTWs00+396v+4DWsLkHesVdQpfG4jyOoxdOFx3IVtfakSdPSnAIOkO9pplU6hJJy3s-aBCj8T4lawAoleR7i+JEKzODs7K-Hyn+PPqgtI8+GPPgT1PUfna2ktPppMtbMUv4VDySUqHnm-bxPRXoPDW+VnP4qL5zq+quvVOj+PCiPzQM-beMcDSdUdP2SkqksxlBqDsTkSxeR8jXBAOAYg+bmzNnhAAtOoAEJRQTrFljCHIShUi32cG4Q+scnxZGSFmLMwIyjvhdKfdSCgtjxRKAOB0jtb5ahFNQsBcRBwKCGolWoStUgy2WKsDIXxHTAmzKUW+aUURCPbHERuAI3p6A4fIp6WxNLciqKogWJYuLLnUdhI+Sk7b9hqNA166QvoGTMX7KCViSxwS8hoq6j05gvRdAkcEtROSUTSGIwaOgkgGW5DoLI7iC6eMcguZyCEhJ+PNm8OQ8wEwVASS9bIuis7yE0Ek5ahdNbrSyXhVQAImKqSTJSXq1p1JzRYsPNRGsgYMy2mDXatTj4fGtglAyVRnR4IJi6UE0TEiGAHLIN6FTaZF2FpXaxbVhEWDkACMmGcEpZh2CZDplNh5-x3kMrGmkQS4zmPbJY8UAT2mgaOIwVFyg5lORgu+-894z0gFczqUgiiqTuXbJ6jydB7JBUZN5pl5DvIpj8i5D8n4vx8ECt4oLbr3MhTIaFCZcjUTeSCyEZNynWEsEAA */
     context: () => ({
+      targetKey: createTargetKey(),
       transcriptions: {},
       transcriptionsByTarget: {},
       initialTextByTarget: {},
@@ -1803,7 +1764,7 @@ export const machine = setup({
                 initialTextByTarget: ({ context, event }) => {
                   const startEvent = event as DictationStartEvent;
                   if (startEvent.targetElement) {
-                    const targetId = getTargetElementId(startEvent.targetElement);
+                    const targetId = context.targetKey(startEvent.targetElement);
                     const initialText = getTextInTarget(startEvent.targetElement);
 
                     // For contenteditable elements, distinguish between DOM formatting whitespace vs user-entered content
@@ -1833,7 +1794,7 @@ export const machine = setup({
                   // Capture the caret/selection at dictation start so transcribed
                   // text is inserted there rather than appended at the end (#178).
                   if (startEvent.targetElement) {
-                    const targetId = getTargetElementId(startEvent.targetElement);
+                    const targetId = context.targetKey(startEvent.targetElement);
                     const caretRange = captureCaretRange(startEvent.targetElement);
                     const updated = { ...context.caretRangeByTarget };
                     if (caretRange) {
@@ -2155,6 +2116,16 @@ export const machine = setup({
       "saypi:switchTarget": {
         actions: "switchTargetElement",
       },
+      // Treat a changed draft like a manual edit. A stale result for a
+      // previous field must leave the current recording alone.
+      "saypi:staleDraft": [
+        {
+          guard: ({ context, event }) => event.targetElement === context.targetElement,
+          target: "#dictation.idle",
+          actions: "handleManualEdit",
+        },
+        { actions: ({ context, event }) => retireTarget(context, event.targetElement) },
+      ],
       "saypi:retireTarget": {
         actions: ({ context, event }) => retireTarget(context, event.targetElement),
       },
@@ -2167,8 +2138,9 @@ export const machine = setup({
 });
 
 
-export function createDictationMachine(targetElement?: HTMLElement) {
-  targetInputElement = targetElement || null;
+// Older callers also pass the field here. Each actor receives its own target
+// through startDictation, so there is no shared mutable "last field".
+export function createDictationMachine(_targetElement?: HTMLElement) {
   return machine;
 }
 
