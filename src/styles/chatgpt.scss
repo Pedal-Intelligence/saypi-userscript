@@ -131,6 +131,25 @@ body.chatgpt {
     --call-button-bg-hangup: color-mix(in srgb, var(--theme-secondary-btn-bg, var(--theme-user-msg-bg, #776d6d)) 85%, #000000 15%);
   }
 
+  // The signed-in grid puts its native controls inside a block. Keep
+  // both sets of controls in one row while the call button is mounted.
+  [data-composer-trailing-controls="true"]:has(> #saypi-callButton) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+
+    // The model label can truncate when space is tight. The native
+    // action buttons keep their own non-shrinking wrapper.
+    > div { flex-shrink: 1; }
+    > #saypi-callButton {
+      flex: none;
+      width: 2.25rem;
+      height: 2.25rem;
+      margin: 0;
+    }
+  }
+
   // The signed-out page has no button reset or rounded-full utility.
   // Match the native 44px touch targets and their 32px inner icons.
   form[data-mobile-composer][data-logged-out] #saypi-callButton.chatgpt-call-button {

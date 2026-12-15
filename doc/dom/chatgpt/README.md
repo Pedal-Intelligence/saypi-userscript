@@ -108,6 +108,24 @@ attribute remains present after Send becomes available. Check the visible
 action, its accessible name and disabled state before clicking. The Chromium
 test also checks the 44px target and keyboard focus at narrow widths.
 
+## Signed-in controls on 15 December 2026 (#805)
+
+On the home screen and in Temporary Chat, the grid cell marked
+`data-composer-trailing-controls="true"` contains one row with the model
+picker, Dictate and Start Voice or Send. The cell itself is a block. An extra
+button before or after the row adds 36px to the composer’s height.
+
+Keep Say, Pi after the native actions so Tab reaches it in the same order
+whether the user opens a new chat or returns to a draft. ChatGPT can
+replace its row while the call button has focus. Restore the same order
+without losing focus or recreating the call button. The expanded
+composer gives the native row full width. Leave room for the call button
+and let the model label shrink on narrow screens.
+The Chromium fixture in `e2e/specs/chatgpt-signed-in-composer.e2e.ts` checks
+both layouts. Compare the [original extra row](../../design/chatgpt-controls/before.png)
+with the [aligned controls](../../design/chatgpt-controls/composer-768.png)
+and the [draft at a 320px viewport](../../design/chatgpt-controls/draft-320.png).
+
 ## Sending a voice turn
 
 In Temporary Chat on 15 December 2026 the editor lived in a form marked

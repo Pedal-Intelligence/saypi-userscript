@@ -1,5 +1,5 @@
 import { callLeftChatGPTThread } from "./chatgpt/readAloudGating";
-import { guestPromptSelector } from "./chatgpt/ComposerSelectors";
+import { guestPromptSelector, trailingControlsSelector } from "./chatgpt/ComposerSelectors";
 import { getDecoratedPrompt, markPrompt } from "./PromptElement";
 import { Chatbot } from "./Chatbot";
 import { buttonModule } from "../ButtonModule.js";
@@ -406,7 +406,8 @@ export class DOMObserver {
     const promptContainer = this.chatbot.getPromptContainer(prompt);
     if (promptContainer) {
       // Ensure ChatGPT does not get the SayPi control panel decorations (Phase 1)
-      if ((this.chatbot as any).getID && (this.chatbot as any).getID() === 'chatgpt') {
+      const isChatGPT = this.chatbot.getID?.() === "chatgpt";
+      if (isChatGPT) {
         if (promptContainer.id === 'saypi-control-panel-main') {
           promptContainer.removeAttribute('id');
         }
@@ -439,7 +440,10 @@ export class DOMObserver {
           }
         }
         if (!document.getElementById("saypi-callButton")) {
-          const insertionPosition = !guest && this.findSubmitButton(controlsContainer).found ? -1 : 0;
+          // On signed-in ChatGPT the last child is the entire native row.
+          // Keep the call button after it even if Send was present on mount.
+          const append = guest || (isChatGPT && controlsContainer.matches(trailingControlsSelector));
+          const insertionPosition = !append && this.findSubmitButton(controlsContainer).found ? -1 : 0;
           // createButton attaches the element synchronously and only then awaits
           // the nickname for its label (#593), so the guard above is truthful and
           // this promise can only fail AFTER the button is in the DOM. Still, a
@@ -467,7 +471,16 @@ export class DOMObserver {
       return;
     }
     const prompt = getDecoratedPrompt();
-    if (document.getElementById("saypi-callButton")) {
+    const call = document.getElementById("saypi-callButton");
+    if (call) {
+      // ChatGPT can append or replace its native row without removing
+      // our button. Move only the unfocused sibling to preserve focus.
+      const row = call.nextElementSibling;
+      if (row && !call.previousElementSibling && this.chatbot.getID?.() === "chatgpt" &&
+          call.parentElement?.matches(trailingControlsSelector) && row.matches("div:has(button)")) {
+        if (document.activeElement === call) call.before(row);
+        else row.after(call);
+      }
       // Healthy: clear the budget so a LATER loss gets a full set of attempts.
       if (prompt) this.callButtonRestoreAttempts.delete(prompt);
       return;
