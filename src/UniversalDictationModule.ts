@@ -5,7 +5,7 @@ import {
   DictationAudioConnectedEvent,
   DictationSessionAssignedEvent,
 } from "./state-machines/DictationMachine";
-import { canDictateInto, dictationFieldSelector } from "./text-insertion/dictationField";
+import { canDictateInto, dictationFieldSelector, isEditingHost, readDictationField } from "./text-insertion/dictationField";
 import { createActor } from "xstate";
 import EventBus from "./events/EventBus.js";
 import { IconModule } from "./icons/IconModule";
@@ -383,7 +383,7 @@ export class UniversalDictationModule {
     };
 
     // Track last known dictated content to detect manual edits
-    let lastDictatedContent = this.getElementContent(element);
+    let lastDictatedContent = readDictationField(element);
     let isUpdatingFromDictation = false;
 
     // Listen for content changes to detect manual edits
@@ -398,7 +398,7 @@ export class UniversalDictationModule {
         return;
       }
 
-      const currentContent = this.getElementContent(element);
+      const currentContent = readDictationField(element);
       
       if (currentContent !== lastDictatedContent && this.currentActiveTarget === target) {
         target.machine?.send({
@@ -417,7 +417,7 @@ export class UniversalDictationModule {
       isUpdatingFromDictation = true;
       setTimeout(() => {
         isUpdatingFromDictation = false;
-        lastDictatedContent = this.getElementContent(element);
+        lastDictatedContent = readDictationField(element);
       }, 0);
     };
 
@@ -1012,25 +1012,7 @@ export class UniversalDictationModule {
   }
 
   private isFormElement(element: HTMLElement): boolean {
-    // Check if element is any form control element
-    const formSelectors = [
-      'input',
-      'textarea', 
-      'select',
-      'button',
-      'fieldset',
-      'legend',
-      'label',
-      '[contenteditable="true"]',
-    ];
-
-    return formSelectors.some(selector => {
-      try {
-        return element.matches(selector);
-      } catch (e) {
-        return false;
-      }
-    });
+    return element.matches("input, textarea, select, button, fieldset, legend, label") || isEditingHost(element);
   }
 
   private isWithinSameForm(targetElement: HTMLElement, currentElement: HTMLElement): boolean {
@@ -1136,34 +1118,4 @@ export class UniversalDictationModule {
     return this.currentActiveTarget?.element || null;
   }
 
-  private getElementContent(element: HTMLElement): string {
-    if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
-      return element.value;
-    } else if (element.contentEditable === 'true') {
-      // For contenteditable elements, convert <br> tags back to \n characters
-      // so the system can work with logical newlines consistently
-      const innerHTML = element.innerHTML || '';
-      
-      // Handle contenteditable paragraph spacing quirk BEFORE general br conversion:
-      // When user presses Enter once, browser creates <br><br> as temporary paragraph spacing
-      // This should be normalized to a single newline since the second <br> gets replaced 
-      // when user continues typing (it's just a placeholder)
-      let normalizedHTML = innerHTML
-        .replace(/<br\s*\/?>\s*<br\s*\/?>/gi, '\n'); // Convert <br><br> pairs to single \n
-      
-      // Convert remaining single <br> tags to \n (these represent intentional single line breaks)
-      let contentWithNewlines = normalizedHTML
-        .replace(/<br\s*\/?>/gi, '\n')  // Match remaining <br>, <br/>, <br />
-        .replace(/<div>/gi, '\n')       // <div> elements often represent line breaks too
-        .replace(/<\/div>/gi, '')       // Remove closing div tags
-        .replace(/<[^>]*>/g, '')        // Remove any other HTML tags
-        .replace(/&nbsp;/g, ' ')        // Convert non-breaking spaces
-        .replace(/&lt;/g, '<')          // Decode common HTML entities
-        .replace(/&gt;/g, '>')
-        .replace(/&amp;/g, '&');       // Decode & last to avoid double-decoding
-      
-      return contentWithNewlines;
-    }
-    return '';
-  }
 }

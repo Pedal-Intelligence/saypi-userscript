@@ -10,7 +10,7 @@ import TranscriptionErrorManager from "../error-management/TranscriptionErrorMan
 import { TranscriptMergeService } from "../TranscriptMergeService";
 import { convertToWavBlob } from "../audio/AudioEncoder";
 import { persistAudioSegment } from "../audio/AudioSegmentPersistence";
-import { canDictateInto } from "../text-insertion/dictationField";
+import { canDictateInto, isEditingHost, readDictationField, readInitialDraft } from "../text-insertion/dictationField";
 import { captureTextRun } from "../text-insertion/captureTextRun";
 import { ContentEditableStrategy, ProseMirrorEditorStrategy } from "../text-insertion/TextInsertionStrategy";
 import { TextInsertionManager } from "../text-insertion/TextInsertionManager";
@@ -202,14 +202,14 @@ function captureCaretRange(element?: HTMLElement): CaretRange | undefined {
       return undefined;
     }
   }
-  if (element?.contentEditable === "true") {
+  if (element && isEditingHost(element)) {
     const strategy = textInsertionManager.getStrategyForTarget(element);
     if (strategy instanceof ContentEditableStrategy) {
-      const initialText = getTextInTarget(element);
+      const initialText = readDictationField(element);
       return strategy.captureSelection(element, initialText) ?? captureTextRun(element, initialText);
     }
     if (strategy instanceof ProseMirrorEditorStrategy) {
-      return captureTextRun(element, getTextInTarget(element));
+      return captureTextRun(element, readDictationField(element));
     }
   }
   return undefined;
@@ -247,7 +247,9 @@ function composeFinalTextAtCaret(
 
   // For a replacement or interior caret the prefix belongs to the field.
   // Never run transcript deduplication on it ("a " also occurs in "cat").
-  const composed = start < len ? smartJoinTwoTexts(before, compose("")) : compose(before);
+  // A whitespace-only prefix is user input too. Trimming it during duplicate
+  // detection would match the empty string in every transcript.
+  const composed = start < len || !before.trim() ? smartJoinTwoTexts(before, compose("")) : compose(before);
   if (after === "") {
     return { text: composed, caretOffset: composed.length };
   }
@@ -320,7 +322,7 @@ function getInputContext(element: HTMLElement): { inputType: string | null; inpu
     inputType = element.type || 'text';
   } else if (element instanceof HTMLTextAreaElement) {
     inputType = 'textarea';
-  } else if (element.contentEditable === 'true') {
+  } else if (isEditingHost(element)) {
     inputType = 'contenteditable';
   }
 
@@ -768,6 +770,12 @@ const textInsertionManager = TextInsertionManager.getInstance();
 // A delayed result belongs to the field that recorded it, even after focus moves.
 function setTextInTarget(text: string, target: HTMLElement, caretOffset?: number, caretRange?: CaretRange) {
   if (!canDictateInto(target)) return false;
+  // Never flatten a protected child through the generic replace-all path.
+  // Managed editors such as Slate handle their own non-editable placeholders.
+  const protectedChild = !caretRange?.replaceRun && target.querySelector('[contenteditable="false" i]');
+  if (protectedChild && textInsertionManager.getStrategyForTarget(target) instanceof ContentEditableStrategy) {
+    return false;
+  }
 
   // Mark this element as being updated programmatically by dictation.
   // Input listeners can use this to avoid treating these changes as manual edits.
@@ -781,6 +789,7 @@ function setTextInTarget(text: string, target: HTMLElement, caretOffset?: number
     if (caretRange?.replaceRun) {
       if (!caretRange.replaceRun(text)) return false;
     } else if (!textInsertionManager.insertText(target, text, true, caretOffset)) {
+      if (protectedChild) return false;
       // Last resort for editors with no strategy.
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
         target.value = text;
@@ -798,52 +807,6 @@ function setTextInTarget(text: string, target: HTMLElement, caretOffset?: number
       delete (target as any).__dictationUpdateInProgress;
     }, 0);
   }
-}
-
-/**
- * Retrieve the current textual content from a target element.
- *
- * - For <input> and <textarea> elements, returns the `.value` property.
- * - For `contenteditable` elements, returns the `textContent`.
- * - Returns an empty string if the element is undefined or not a supported type.
- */
-function getTextInTarget(targetElement?: HTMLElement): string {
-  if (!targetElement) return "";
-
-  if (
-    targetElement instanceof HTMLInputElement ||
-    targetElement instanceof HTMLTextAreaElement
-  ) {
-    return targetElement.value || "";
-  }
-
-  if (targetElement.contentEditable === "true") {
-    // For contenteditable elements, convert <br> tags back to \n characters
-    // so the system can work with logical newlines consistently (same logic as UniversalDictationModule.getElementContent)
-    const innerHTML = targetElement.innerHTML || '';
-    
-    // Handle contenteditable paragraph spacing quirk BEFORE general br conversion:
-    // When user presses Enter once, browser creates <br><br> as temporary paragraph spacing
-    // This should be normalized to a single newline since the second <br> gets replaced 
-    // when user continues typing (it's just a placeholder)
-    let normalizedHTML = innerHTML
-      .replace(/<br\s*\/?>\s*<br\s*\/?>/gi, '\n'); // Convert <br><br> pairs to single \n
-    
-    // Convert remaining single <br> tags to \n (these represent intentional single line breaks)
-    let contentWithNewlines = normalizedHTML
-      .replace(/<br\s*\/?>/gi, '\n')  // Match remaining <br>, <br/>, <br />
-      .replace(/<div>/gi, '\n')       // <div> elements often represent line breaks too
-      .replace(/<\/div>/gi, '')       // Remove closing div tags
-      .replace(/<[^>]*>/g, '')        // Remove any other HTML tags
-      .replace(/&nbsp;/g, ' ')        // Convert non-breaking spaces
-      .replace(/&lt;/g, '<')          // Decode common HTML entities
-      .replace(/&gt;/g, '>')
-      .replace(/&amp;/g, '&');       // Decode & last to avoid double-decoding
-    
-    return contentWithNewlines;
-  }
-
-  return "";
 }
 
 /**
@@ -1142,7 +1105,7 @@ export const machine = setup({
           
           // CRITICAL FIX: Check if field was externally cleared BEFORE adding new transcription
           // This detects when chat platforms clear fields programmatically
-          const currentFieldContent = getTextInTarget(originatingTarget);
+          const currentFieldContent = readDictationField(originatingTarget);
           const existingTargetTranscriptions = context.transcriptionsByTarget[targetId];
           
           if (existingTargetTranscriptions && Object.keys(existingTargetTranscriptions).length > 0) {
@@ -1297,24 +1260,7 @@ export const machine = setup({
 
         // Capture the pre-existing text in the new target element
         const targetId = context.targetKey(switchEvent.targetElement);
-        const initialText = getTextInTarget(switchEvent.targetElement);
-
-        // For contenteditable elements, distinguish between DOM formatting whitespace vs user-entered content
-        let cleanedInitialText = initialText;
-        if (switchEvent.targetElement.contentEditable === "true" && initialText.trim() === "") {
-          // Check if this is just DOM formatting whitespace (spaces, tabs, newlines without <br> tags)
-          // vs user-entered whitespace (which would contain <br> tags or other HTML)
-          const innerHTML = switchEvent.targetElement.innerHTML || '';
-          const hasUserEnteredContent = innerHTML.includes('<br') || innerHTML.includes('<div') || innerHTML.includes('&nbsp;');
-          
-          if (!hasUserEnteredContent) {
-            // This is just DOM formatting whitespace, treat as empty
-            cleanedInitialText = "";
-          }
-          // Otherwise preserve the whitespace as it represents user-entered content
-        }
-          
-        context.initialTextByTarget[targetId] = cleanedInitialText;
+        context.initialTextByTarget[targetId] = readInitialDraft(switchEvent.targetElement);
 
         // Capture the caret/selection in the new target so transcribed text is
         // inserted at that position rather than appended at the end (#178).
@@ -1324,8 +1270,6 @@ export const machine = setup({
         } else {
           delete context.caretRangeByTarget[targetId];
         }
-
-        console.log(`Captured initial text for target ${targetId}:`, JSON.stringify(cleanedInitialText));
 
         // Clear only global transcriptions, preserve target-specific mappings
         // This allows in-flight transcriptions to complete for their original targets
@@ -1767,27 +1711,7 @@ export const machine = setup({
                   const startEvent = event as DictationStartEvent;
                   if (startEvent.targetElement) {
                     const targetId = context.targetKey(startEvent.targetElement);
-                    const initialText = getTextInTarget(startEvent.targetElement);
-
-                    // For contenteditable elements, distinguish between DOM formatting whitespace vs user-entered content
-                    let cleanedInitialText = initialText;
-                    if (startEvent.targetElement.contentEditable === "true" && initialText.trim() === "") {
-                      // Check if this is just DOM formatting whitespace (spaces, tabs, newlines without <br> tags)
-                      // vs user-entered whitespace (which would contain <br> tags or other HTML)
-                      const innerHTML = startEvent.targetElement.innerHTML || '';
-                      const hasUserEnteredContent = innerHTML.includes('<br') || innerHTML.includes('<div') || innerHTML.includes('&nbsp;');
-                      
-                      if (!hasUserEnteredContent) {
-                        // This is just DOM formatting whitespace, treat as empty
-                        cleanedInitialText = "";
-                      }
-                      // Otherwise preserve the whitespace as it represents user-entered content
-                    }
-                      
-                    const updated = { ...context.initialTextByTarget };
-                    updated[targetId] = cleanedInitialText;
-                    console.log(`Captured initial text for target ${targetId} on start:`, JSON.stringify(cleanedInitialText));
-                    return updated;
+                    return { ...context.initialTextByTarget, [targetId]: readInitialDraft(startEvent.targetElement) };
                   }
                   return context.initialTextByTarget;
                 },

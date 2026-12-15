@@ -148,6 +148,106 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     expect(a.value).toBe('Host replacement only new words');
   });
 
+  it.each(["", "plaintext-only"])("keeps the selection and suffix in editable mode %j", (mode) => {
+    const field = document.createElement("div");
+    field.setAttribute("contenteditable", mode);
+    field.textContent = "Meet Friday at six.";
+    document.body.append(field);
+    try {
+      const word = field.firstChild!;
+      window.getSelection()!.setBaseAndExtent(word, 11, word, 5);
+      startOn(field);
+      transcribe(field, "Saturday");
+      expect(field.textContent).toBe("Meet Saturday at six.");
+      expect(window.getSelection()!.anchorOffset).toBe(13);
+      transcribe(field, "morning", 2);
+      expect(field.textContent).toBe("Meet Saturday morning at six.");
+    } finally {
+      field.remove();
+    }
+  });
+
+  it.each(["button", "input"])("a late plain-text result leaves focus on the %s", (tag) => {
+    const field = document.createElement("div");
+    const next = document.createElement(tag);
+    field.setAttribute("contenteditable", "plaintext-only");
+    field.tabIndex = 0;
+    field.textContent = "Meet Friday at six.";
+    document.body.append(field, next);
+    try {
+      field.focus();
+      window.getSelection()!.setBaseAndExtent(field.firstChild!, 5, field.firstChild!, 11);
+      startOn(field);
+      next.focus();
+      if (next instanceof HTMLInputElement) {
+        next.value = "other field";
+        next.setSelectionRange(1, 4);
+      }
+      transcribe(field, "Saturday");
+      expect(field.textContent).toBe("Meet Saturday at six.");
+      expect(document.activeElement).toBe(next);
+      if (next instanceof HTMLInputElement) expect([next.selectionStart, next.selectionEnd]).toEqual([1, 4]);
+    } finally {
+      next.remove();
+      field.remove();
+    }
+  });
+
+  it.each(["first\nsecond", "  \n"])("preserves literal line breaks in a plain-text draft %j", (draft) => {
+    const field = document.createElement("div");
+    field.setAttribute("contenteditable", "plaintext-only");
+    field.textContent = draft;
+    document.body.append(field);
+    try {
+      window.getSelection()!.collapse(field.firstChild!, draft.length);
+      startOn(field);
+      transcribe(field, "more");
+      const expected = draft + (draft.endsWith("\n") ? "" : " ") + "more";
+      expect(field.textContent).toBe(expected);
+      transcribe(field, "words", 2);
+      expect(field.textContent).toBe(expected + " words");
+    } finally {
+      field.remove();
+    }
+  });
+
+  it("lets an empty Slate editor handle dictation without copying its locked placeholder", () => {
+    const field = document.createElement("div");
+    field.contentEditable = "true";
+    field.dataset.slateEditor = "true";
+    field.innerHTML = '<span data-slate-placeholder="true" contenteditable="false">Write here</span>';
+    document.body.append(field);
+    const previous = document.execCommand;
+    document.execCommand = vi.fn(() => true);
+    try {
+      const insert = vi.fn();
+      field.addEventListener("beforeinput", (event) => insert(event.data));
+      startOn(field);
+      transcribe(field, "Hello");
+      expect(insert).toHaveBeenCalledWith("Hello");
+    } finally {
+      document.execCommand = previous;
+      field.remove();
+    }
+  });
+
+  it("does not flatten a locked mention when the caret sits beside it", () => {
+    const field = document.createElement("div");
+    field.setAttribute("contenteditable", "");
+    field.innerHTML = 'Meet <span contenteditable="false">@Pat</span>';
+    document.body.append(field);
+    try {
+      const mention = field.lastChild;
+      window.getSelection()!.collapse(field, 2);
+      startOn(field);
+      transcribe(field, "today");
+      expect(field.querySelector("span")).toBe(mention);
+      expect(mention!.textContent).toBe("@Pat");
+    } finally {
+      field.remove();
+    }
+  });
+
   it('replaces a backward selection across a line break and preserves the suffix on updates', () => {
     const field = document.createElement('div');
     field.contentEditable = 'true';

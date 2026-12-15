@@ -120,6 +120,28 @@ describe("UniversalDictationModule — root-node decoration (issue #502)", () =>
     expect(document.querySelectorAll(".saypi-dictation-button").length).toBe(1);
   });
 
+  it.each(["", "plaintext-only", "PLAINTEXT-ONLY", "TrUe"])(
+    "decorates explicit editable mode %j and removes the button on lock",
+    async (mode) => {
+      const field = document.createElement("div");
+      field.innerHTML = "<span>inherited text</span><span contenteditable='false'>locked</span>";
+      field.setAttribute("contenteditable", mode);
+      document.body.append(field);
+      const buttons = () => document.querySelectorAll(".saypi-dictation-button");
+      await flushMutations();
+      expect(buttons()).toHaveLength(1);
+      field.setAttribute("contenteditable", "false");
+      await flushMutations();
+      expect(buttons()).toHaveLength(0);
+      field.setAttribute("contenteditable", mode);
+      await flushMutations();
+      expect(buttons()).toHaveLength(1);
+      field.setAttribute("aria-readonly", "true");
+      await flushMutations();
+      expect(buttons()).toHaveLength(0);
+    }
+  );
+
   it("only decorates writable text fields, including after a fieldset is unlocked", async () => {
     document.body.innerHTML = `
       <fieldset disabled><input><textarea></textarea></fieldset>
