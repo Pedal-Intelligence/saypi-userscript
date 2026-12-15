@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import EventBus from "../../../src/events/EventBus";
 import {
   captureMessagesPresentAtCallStart,
@@ -6,6 +6,7 @@ import {
   isMessageNewSinceCallStart,
   initCallStartTracking,
   callLeftChatGPTThread,
+  trackChatGPTSubmit,
 } from "../../../src/chatbots/chatgpt/readAloudGating";
 
 describe("ChatGPT read-aloud call-start gating", () => {
@@ -63,9 +64,11 @@ describe("ChatGPT read-aloud call-start gating", () => {
     // Call starts on a brand-new chat (no thread id) → empty snapshot.
     captureMessagesPresentAtCallStart(document, "/");
     // The reply is decorated AFTER the SPA assigns the thread id; it must stay new.
+    trackChatGPTSubmit(document.createElement("textarea"), "/")?.();
     expect(isMessageNewSinceCallStart("turn-first-reply", "/c/brand-new")).toBe(true);
     // Same for the project → thread route change in #200.
     captureMessagesPresentAtCallStart(document, "/g/g-p-abc/project");
+    trackChatGPTSubmit(document.createElement("textarea"), "/g/g-p-abc/project")?.();
     expect(isMessageNewSinceCallStart("turn-first-reply", "/g/g-p-abc/c/xyz")).toBe(true);
   });
 
@@ -82,6 +85,7 @@ describe("ChatGPT read-aloud call-start gating", () => {
     ["/g/project", "/g/project/c/one", "/c/two"],
   ])("keeps the first chat URL from %s but detects leaving %s (#799)", (start, first, next) => {
     captureMessagesPresentAtCallStart(document, start);
+    trackChatGPTSubmit(document.createElement("textarea"), start)?.();
     expect(callLeftChatGPTThread(first)).toBe(false);
     expect(callLeftChatGPTThread(first + "/")).toBe(false);
     expect(callLeftChatGPTThread(next)).toBe(true);
@@ -94,6 +98,35 @@ describe("ChatGPT read-aloud call-start gating", () => {
     captureMessagesPresentAtCallStart(document, "/c/new");
     expect(callLeftChatGPTThread("/g/project/c/new")).toBe(false);
     expect(callLeftChatGPTThread("/c/old")).toBe(true);
+  });
+
+  it.each(["/uc/previous", "/c/previous", "/codex", "/g/another/project"])(
+    "leaves a new chat before the first send on navigation to %s (#801)", path => {
+      captureMessagesPresentAtCallStart(document, "/");
+      expect(callLeftChatGPTThread("/")).toBe(false);
+      expect(isMessageNewSinceCallStart("old-reply", path)).toBe(false);
+      expect(callLeftChatGPTThread(path)).toBe(true);
+    },
+  );
+
+  it("does not give a new call the previous call’s send (#801)", () => {
+    captureMessagesPresentAtCallStart(document, "/");
+    const previous = trackChatGPTSubmit(document.createElement("textarea"), "/");
+    captureMessagesPresentAtCallStart(document, "/");
+    previous?.();
+    expect(callLeftChatGPTThread("/c/old")).toBe(true);
+  });
+
+  it("does not keep a stale send after the assignment window (#801)", () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(0);
+    try {
+      captureMessagesPresentAtCallStart(document, "/");
+      trackChatGPTSubmit(document.createElement("textarea"), "/")?.();
+      now.mockReturnValue(31_000);
+      expect(callLeftChatGPTThread("/c/old")).toBe(true);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it("captures on session:started and clears on session:ended", () => {

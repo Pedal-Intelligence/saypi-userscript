@@ -3,6 +3,7 @@ import composer from "../fixtures/chatgpt-guest-composer.html?raw";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import ChatGPTChatbot from "../../src/chatbots/ChatGPT";
 import { readChatGPTDraft } from "../../src/chatbots/chatgpt/VoiceDraft";
+import { callLeftChatGPTThread, captureMessagesPresentAtCallStart, clearMessagesPresentAtCallStart } from "../../src/chatbots/chatgpt/readAloudGating";
 import { markPrompt } from "../../src/chatbots/PromptElement";
 import EventBus from "../../src/events/EventBus";
 
@@ -145,6 +146,7 @@ describe("ChatGPT signed-out composer (#791)", () => {
 
   it("prevents a raw form POST only when an automatic guest send falls through", () => {
     markPrompt(field);
+    captureMessagesPresentAtCallStart();
     field.value = "Saturday";
     submit.hidden = false;
     submit.removeAttribute("aria-disabled");
@@ -158,11 +160,13 @@ describe("ChatGPT signed-out composer (#791)", () => {
       fellThrough = field.form!.dispatchEvent(submitEvent());
     });
     expect(bot.simulateFormSubmit()).toBe(false);
+    expect(callLeftChatGPTThread("/uc/older")).toBe(true);
     expect(fellThrough).toBe(false);
     expect(field.form!.dispatchEvent(submitEvent())).toBe(true);
     expect(field.value).toBe("Saturday");
     field.form!.onsubmit = event => event.stopPropagation();
     expect(bot.simulateFormSubmit()).toBe(false);
+    expect(callLeftChatGPTThread("/uc/older")).toBe(true);
     expect(fellThrough).toBe(false);
     expect(field.form!.dispatchEvent(submitEvent())).toBe(true);
     field.form!.onsubmit = null;
@@ -173,6 +177,10 @@ describe("ChatGPT signed-out composer (#791)", () => {
       event.preventDefault();
     }, { once: true });
     expect(bot.simulateFormSubmit()).toBe(true);
+    expect(callLeftChatGPTThread("/uc/older")).toBe(true);
+    field.value = "";
+    expect(callLeftChatGPTThread("/uc/assigned")).toBe(false);
+    clearMessagesPresentAtCallStart();
   });
 
   it("leaves a replacement textarea with the same host ID alone", async () => {

@@ -24,7 +24,7 @@ import { findThreadRoot } from "./chatgpt/HistorySelectors";
 import { ChatGPTResponse } from "./chatgpt/ChatGPTResponse";
 import { chatGPTRoute, readChatGPTDraft } from "./chatgpt/VoiceDraft";
 import { guardVoiceSubmit } from "./guardVoiceSubmit";
-import { initCallStartTracking } from "./chatgpt/readAloudGating";
+import { initCallStartTracking, trackChatGPTSubmit } from "./chatgpt/readAloudGating";
 
 export const CHATGPT_FEATURES = {
   enableControlPanel: false,
@@ -245,12 +245,16 @@ class ChatGPTChatbot extends AbstractChatbot {
   }
 
   simulateFormSubmit(): boolean {
-    const button = findSendButton(getDecoratedPrompt());
+    const prompt = getDecoratedPrompt();
+    if (!prompt) return false;
+    const button = findSendButton(prompt);
     // No synthetic Enter. While ChatGPT is busy, leave the text for review.
     if (!button) return false;
     const form = button.form;
+    const sent = trackChatGPTSubmit(prompt);
     if (!form?.matches(guestForm)) {
       button.click();
+      sent?.();
       return true;
     }
 
@@ -275,6 +279,7 @@ class ChatGPTChatbot extends AbstractChatbot {
       document.addEventListener("submit", preventNavigation, options);
       window.addEventListener("submit", preventNavigation, options);
       button.click();
+      if (handled) sent?.();
       return handled;
     } finally {
       controller.abort();
