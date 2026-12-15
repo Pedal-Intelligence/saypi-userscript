@@ -71,6 +71,13 @@ export class ChatGPTResponse extends AssistantResponse {
 
 const MENU = '[role="menu"],[data-radix-menu-content],[data-radix-dropdown-menu-content]';
 const READ_ALOUD = '[data-testid="voice-play-turn-action-button"]';
+const MENU_TRIGGER = 'button[aria-haspopup="menu"]';
+
+// A dismissed menu can linger inside the toolbar. Its item shares the
+// direct control's test ID but must pass the menu ownership checks.
+function isToolbarControl(item: HTMLElement): boolean {
+  return !item.closest(`${MENU}, [role="menuitem"], [hidden], [aria-hidden="true" i]`);
+}
 
 export class ChatGPTMessageControls extends MessageControls {
   private readonly turn = trackReadAloudTurn(this.message.element);
@@ -139,10 +146,7 @@ export class ChatGPTMessageControls extends MessageControls {
   getReadAloudButton(): HTMLElement | null {
     const scope = this.getActionScope();
     if (!scope) return null;
-    // A dismissed menu can linger inside the toolbar. Its item shares
-    // the direct control's test ID but must pass the menu ownership checks.
-    const direct = (selector: string) => Array.from(scope.querySelectorAll<HTMLElement>(selector))
-      .find(item => !item.closest(`${MENU}, [role="menuitem"], [hidden], [aria-hidden="true" i]`));
+    const direct = (selector: string) => Array.from(scope.querySelectorAll<HTMLElement>(selector)).find(isToolbarControl);
     // The December layout has no test id. Match the label exactly so e.g.
     // "Replay animation" and "Stop reading aloud" cannot start playback.
     return direct(READ_ALOUD) ?? direct(
@@ -159,13 +163,18 @@ export class ChatGPTMessageControls extends MessageControls {
     if (this.message.element.matches(guestAnswer)) return [];
     const scope = this.findActionBar() ?? this.getActionScope();
     if (!scope) return [];
-    const all = Array.from(scope.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]'));
-    if (!all.length) return [];
-
+    const all = Array.from(scope.querySelectorAll<HTMLButtonElement>(MENU_TRIGGER))
+      .filter(button => this.isCurrentMenuTrigger(button));
     const ordered = all.filter(btn => this.isOverflowMenuTrigger(btn));
-    const secondary = all.filter(btn => !this.isOverflowMenuTrigger(btn) && !this.isContextualRetryTrigger(btn));
-
+    const secondary = all.filter(btn => !this.isOverflowMenuTrigger(btn));
     return [...ordered, ...secondary];
+  }
+
+  // Focus handlers and host redraws can retire a trigger while the
+  // portal is opening, even when the button is still in the document.
+  private isCurrentMenuTrigger(trigger: HTMLButtonElement): boolean {
+    return !!this.getActionScope()?.contains(trigger) && trigger.matches(MENU_TRIGGER) &&
+      isToolbarControl(trigger) && !this.isContextualRetryTrigger(trigger);
   }
 
   private getTriggerAccessibleName(trigger: HTMLElement): string {
@@ -269,7 +278,7 @@ export class ChatGPTMessageControls extends MessageControls {
 
   private openReadAloudMenu([trigger, ...rest]: HTMLButtonElement[]): void {
     if (!trigger || !this.canReadAloud()) return;
-    if (!this.getActionScope()?.contains(trigger) || this.isContextualRetryTrigger(trigger)) {
+    if (!this.isCurrentMenuTrigger(trigger)) {
       this.openReadAloudMenu(rest);
       return;
     }
@@ -284,13 +293,13 @@ export class ChatGPTMessageControls extends MessageControls {
       // have added Read aloud alongside More actions or replaced it entirely.
       const direct = this.getReadAloudButton();
       if (direct) return this.activateReadAloud(direct);
-      if (!this.getActionScope()?.contains(trigger) || !this.isMenuOpen(trigger)) return;
+      if (!this.isCurrentMenuTrigger(trigger) || !this.isMenuOpen(trigger)) return;
       const menu = this.findReadAloudMenu(trigger, existing);
       const item = menu?.querySelector<HTMLElement>(READ_ALOUD);
       if (menu && item) {
         item.focus();
         // A focus handler can immediately dismiss or replace a portal.
-        if (this.getActionScope()?.contains(trigger) && this.isMenuOpen(trigger) &&
+        if (this.isCurrentMenuTrigger(trigger) && this.isMenuOpen(trigger) &&
             menu.contains(item) && this.findReadAloudMenu(trigger, existing) === menu) {
           this.activateReadAloud(item, menu);
         }
@@ -340,13 +349,13 @@ export class ChatGPTMessageControls extends MessageControls {
     return expanded === 'true' || state === 'open';
   }
 
-  private synthesizeUserClick(target: HTMLElement): void {
+  private synthesizeUserClick(target: HTMLButtonElement): void {
     try {
       target.focus();
-      if (!this.canReadAloud() || !this.getActionScope()?.contains(target)) return;
+      if (!this.canReadAloud() || !this.isCurrentMenuTrigger(target)) return;
       try { target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } catch {}
       try { target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); } catch {}
-      if (!this.canReadAloud() || !this.getActionScope()?.contains(target)) return;
+      if (!this.canReadAloud() || !this.isCurrentMenuTrigger(target)) return;
       try { target.click(); } catch {}
       try { target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); } catch {}
       try { target.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); } catch {}

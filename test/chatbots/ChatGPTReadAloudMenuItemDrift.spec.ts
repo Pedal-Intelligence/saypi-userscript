@@ -320,6 +320,56 @@ describe('ChatGPT auto Read Aloud — direct and overflow controls', () => {
     message.teardown();
   });
 
+  it('leaves a hidden toolbar alone until it can play the direct action', async () => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { section } = buildAssistantSection();
+    const { more, readAloudClickSpy } = buildActionBar(section);
+    const toolbar = more.parentElement!;
+    toolbar.setAttribute('aria-hidden', 'true');
+    const direct = document.createElement('button');
+    direct.setAttribute('aria-label', 'Read aloud');
+    more.before(direct);
+    const play = vi.spyOn(direct, 'click');
+    const focus = vi.spyOn(more, 'focus');
+    const message = chatbot.getAssistantResponse(section, true, true);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(focus).not.toHaveBeenCalled();
+    expect(more.click).not.toHaveBeenCalled();
+    expect(play).not.toHaveBeenCalled();
+    toolbar.removeAttribute('aria-hidden');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(more.click).not.toHaveBeenCalled();
+    expect(readAloudClickSpy).not.toHaveBeenCalled();
+    message.teardown();
+  });
+
+  it.each(['trigger focus', 'waiting for menu', 'menu item focus'])(
+    'stops following a trigger when its toolbar becomes hidden during %s',
+    async phase => {
+      vi.useFakeTimers();
+      const chatbot = new ChatGPTChatbot();
+      EventBus.emit('session:started');
+      const { section } = buildAssistantSection();
+      const { more, readAloud, readAloudClickSpy } = buildActionBar(section);
+      const hide = () => more.parentElement!.setAttribute('hidden', '');
+      const focus = vi.spyOn(readAloud, 'focus');
+      if (phase === 'trigger focus') more.addEventListener('focus', hide);
+      if (phase === 'menu item focus') readAloud.addEventListener('focus', hide);
+      const message = chatbot.getAssistantResponse(section, true, true);
+      await vi.advanceTimersByTimeAsync(20);
+      if (phase === 'waiting for menu') hide();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(more.click).toHaveBeenCalledTimes(phase === 'trigger focus' ? 0 : 1);
+      expect(focus).toHaveBeenCalledTimes(phase === 'menu item focus' ? 1 : 0);
+      expect(readAloudClickSpy).not.toHaveBeenCalled();
+      expect(document.querySelector('[data-saypi-shielded]')).toBeNull();
+      message.teardown();
+    }
+  );
+
   it('uses the late direct button once and leaves an already open menu alone', async () => {
     vi.useFakeTimers();
     const chatbot = new ChatGPTChatbot();

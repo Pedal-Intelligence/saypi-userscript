@@ -58,8 +58,10 @@ original trigger disappeared. Play that answer once and leave open menus
 alone. A dismissed menu can leave its Read aloud item in the toolbar.
 Only use menu items through their own open menu. Wait for hidden buttons
 to become visible, and remember that a visible button can also have a
-closed tooltip. The timing tests in `test/chatbots/ChatGPTReadAloudMenuItemDrift.spec.ts`
-cover both button orders and hanging up during the wait.
+closed tooltip. If ChatGPT hides the toolbar, stop following its More
+actions button before moving focus to any menu item. The timing tests
+in `test/chatbots/ChatGPTReadAloudMenuItemDrift.spec.ts` cover both button
+orders, toolbar visibility and hanging up during the wait.
 
 ## Usage
 
