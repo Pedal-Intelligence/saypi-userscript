@@ -98,6 +98,65 @@ describe('TranscriptionModule retry ordering (#715)', () => {
     vi.useRealTimers();
   });
 
+  it.each([{ text: 'Saturday.' }, { text: 'Saturday.', sequenceNumber: null }])(
+    'delivers raw text under the local request number when post-processing times out (#782): %j', async (raw) => {
+      const { uploadAudioWithRetry, isTranscriptionPending } = await import('../src/TranscriptionModule');
+      const { default: bus } = await import('../src/events/EventBus');
+      const completed = vi.fn();
+      bus.once('saypi:transcription:completed', completed);
+      api.mockResolvedValueOnce(new Response(JSON.stringify(raw)));
+      const sequenceNumber = await uploadAudioWithRetry(blob, 1200);
+      expect(sendMock).toHaveBeenLastCalledWith({
+        type: 'saypi:transcribed', text: raw.text, sequenceNumber, requestSequence: sequenceNumber,
+      });
+      expect(completed).toHaveBeenCalledWith({ text: raw.text, sequenceNumber });
+      expect(isTranscriptionPending()).toBe(false);
+    }
+  );
+
+  it('finishes an empty raw response and identifies its dictation target (#782)', async () => {
+    const { uploadAudioWithRetry, isTranscriptionPending } = await import('../src/TranscriptionModule');
+    const { default: bus } = await import('../src/events/EventBus');
+    const empty = vi.fn();
+    bus.once('saypi:transcription:empty', empty);
+    api.mockResolvedValueOnce(new Response(JSON.stringify({ text: '' })));
+    const sequenceNumber = await uploadAudioWithRetry(blob, 800);
+    expect(isTranscriptionPending()).toBe(false);
+    expect(sendMock).toHaveBeenLastCalledWith({ type: 'saypi:transcribedEmpty', requestSequence: sequenceNumber });
+    expect(empty).toHaveBeenCalledWith({ sequenceNumber });
+  });
+
+  it('keeps the echoed number in the payload but completes only its own upload (#782)', async () => {
+    const { uploadAudioWithRetry, isTranscriptionPending, getCurrentSequenceNumber } =
+      await import('../src/TranscriptionModule');
+    const { default: bus } = await import('../src/events/EventBus');
+    const received = vi.fn();
+    bus.once('saypi:transcription:received', received);
+    const second = getCurrentSequenceNumber() + 2;
+    let release!: () => void;
+    const slow = new Promise<void>(resolve => { release = resolve; });
+    api.mockImplementation(async (url, options) => {
+      const local = Number((options?.body as FormData).get('sequenceNumber'));
+      if (local === second) {
+        await slow;
+        return respond(url, options);
+      }
+      return new Response(JSON.stringify({ text: 'First', sequenceNumber: second }));
+    });
+    const firstUpload = uploadAudioWithRetry(blob, 1200);
+    const secondUpload = uploadAudioWithRetry(blob, 900);
+    expect(await firstUpload).toBe(second - 1);
+    const secondStillPending = isTranscriptionPending(second);
+    release();
+    expect(await secondUpload).toBe(second);
+    expect(secondStillPending).toBe(true);
+    expect(sendMock).toHaveBeenCalledWith({
+      type: 'saypi:transcribed', text: 'First', sequenceNumber: second, requestSequence: second - 1,
+    });
+    expect(received).toHaveBeenCalledWith(expect.objectContaining({ sequenceNumber: second - 1 }));
+    expect(isTranscriptionPending()).toBe(false);
+  });
+
   it('identifies empty and failed phrases for the conversation actor (#770)', async () => {
     const { uploadAudioWithRetry, getCurrentSequenceNumber } = await import('../src/TranscriptionModule');
     const next = getCurrentSequenceNumber() + 1;

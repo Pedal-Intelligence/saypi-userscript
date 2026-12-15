@@ -37,7 +37,7 @@ function emitTranscriptionServerTiming(response: Response): void {
 // Define the shape of the response JSON object
 interface TranscriptionResponse {
   text: string;
-  sequenceNumber: number;
+  sequenceNumber?: number | null;
   pFinishedSpeaking?: number;
   tempo?: number;
   merged?: number[];
@@ -653,15 +653,15 @@ async function uploadAudio(
     emitTranscriptionServerTiming(response);
 
     const responseJson: TranscriptionResponse = await response.json();
-    const seq = responseJson.sequenceNumber;
-    if (seq !== undefined) {
-      transcriptionReceived(seq);
-    }
+    // Raw timeout responses can omit the echo. Always retire this request,
+    // even if the server returned a different phrase number (#782).
+    const seq = responseJson.sequenceNumber ?? resolvedSequenceNumber;
+    transcriptionReceived(resolvedSequenceNumber);
     const endTime = new Date().getTime();
     const transcriptionDurationMillis = endTime - startTime;
     const transcript = responseJson.text;
     const wc = transcript.split(" ").length;
-    const payload: TranscriptionResponse = {
+    const payload: TranscriptionResponse & { sequenceNumber: number } = {
       text: transcript,
       sequenceNumber: seq,
     };
