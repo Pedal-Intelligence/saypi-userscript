@@ -54,6 +54,11 @@ export function readDictationField(element?: HTMLElement): string {
 /** Only rich markup can have indentation that is not part of the draft. */
 export function readInitialDraft(element: HTMLElement): string {
   const text = readDictationField(element);
+  // Slate keeps its empty-state hint inside the editor until the first input.
+  if (element.matches('[data-slate-editor="true"]')) {
+    const hint = element.querySelector("[data-slate-placeholder]");
+    if (hint && text.replace(/\uFEFF/g, "").trim() === hint.textContent?.trim()) return "";
+  }
   if (text.trim() || !isEditingHost(element) || isPlainTextHost(element)) return text;
   return /<br|<div|&nbsp;/i.test(element.innerHTML) ? text : "";
 }

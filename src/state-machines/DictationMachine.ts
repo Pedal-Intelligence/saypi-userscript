@@ -770,9 +770,12 @@ const textInsertionManager = TextInsertionManager.getInstance();
 // A delayed result belongs to the field that recorded it, even after focus moves.
 function setTextInTarget(text: string, target: HTMLElement, caretOffset?: number, caretRange?: CaretRange) {
   if (!canDictateInto(target)) return false;
-  // A full rewrite would flatten locked mentions and other protected widgets.
-  // Only an in-place replacement may write to a host containing these nodes.
-  if (!caretRange?.replaceRun && target.querySelector('[contenteditable="false" i]')) return false;
+  // Never flatten a protected child through the generic replace-all path.
+  // Managed editors such as Slate handle their own non-editable placeholders.
+  const protectedChild = !caretRange?.replaceRun && target.querySelector('[contenteditable="false" i]');
+  if (protectedChild && textInsertionManager.getStrategyForTarget(target) instanceof ContentEditableStrategy) {
+    return false;
+  }
 
   // Mark this element as being updated programmatically by dictation.
   // Input listeners can use this to avoid treating these changes as manual edits.
@@ -786,6 +789,7 @@ function setTextInTarget(text: string, target: HTMLElement, caretOffset?: number
     if (caretRange?.replaceRun) {
       if (!caretRange.replaceRun(text)) return false;
     } else if (!textInsertionManager.insertText(target, text, true, caretOffset)) {
+      if (protectedChild) return false;
       // Last resort for editors with no strategy.
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
         target.value = text;

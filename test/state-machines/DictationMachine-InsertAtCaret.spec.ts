@@ -211,6 +211,26 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
+  it("lets an empty Slate editor handle dictation without copying its locked placeholder", () => {
+    const field = document.createElement("div");
+    field.contentEditable = "true";
+    field.dataset.slateEditor = "true";
+    field.innerHTML = '<span data-slate-placeholder="true" contenteditable="false">Write here</span>';
+    document.body.append(field);
+    const previous = document.execCommand;
+    document.execCommand = vi.fn(() => true);
+    try {
+      const insert = vi.fn();
+      field.addEventListener("beforeinput", (event) => insert(event.data));
+      startOn(field);
+      transcribe(field, "Hello");
+      expect(insert).toHaveBeenCalledWith("Hello");
+    } finally {
+      document.execCommand = previous;
+      field.remove();
+    }
+  });
+
   it("does not flatten a locked mention when the caret sits beside it", () => {
     const field = document.createElement("div");
     field.setAttribute("contenteditable", "");
