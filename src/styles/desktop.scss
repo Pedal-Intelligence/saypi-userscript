@@ -36,8 +36,9 @@ html.desktop-view {
     margin-bottom: 0;
   }
 
-  .saypi-prompt-container {
-    /* make room in the prompt text area for the call button */
+  .saypi-prompt-container:where(:not(:has(.saypi-claude-controls))) {
+    /* Make room for the call button in the text area. Claude's current
+       controls use their own row and keep the host's padding. */
     padding-right: 0;
   }
 

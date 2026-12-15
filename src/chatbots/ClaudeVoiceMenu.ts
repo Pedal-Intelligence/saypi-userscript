@@ -174,8 +174,9 @@ export class ClaudeVoiceMenu extends VoiceSelector {
       expandButton.setAttribute("title", getMessage("signInForTTS"));
     }
 
-    expandButton.addEventListener("click", () => {
-      this.toggleMenu();
+    expandButton.addEventListener("keydown", event => this.onMenuKey(event));
+    expandButton.addEventListener("click", event => {
+      this.toggleMenu(event.detail === 0 ? "first" : undefined);
     });
     return expandButton;
   }
@@ -197,7 +198,9 @@ export class ClaudeVoiceMenu extends VoiceSelector {
       "p-1",
       "voice-menu-content"
     );
+    menu.addEventListener("keydown", event => this.onMenuKey(event));
     menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", getMessage("voiceSettings"));
     menu.setAttribute("aria-orientation", "vertical");
     menu.style.display = "none";
     return menu;
@@ -270,7 +273,7 @@ export class ClaudeVoiceMenu extends VoiceSelector {
 
     // Chips inline to the right of the name to save vertical space
     const chips = document.createElement("div");
-    chips.classList.add("flex", "items-center", "gap-2", "text-text-500", "text-xs", "pr-4");
+    chips.classList.add("voice-chips", "flex", "items-center", "gap-2", "text-text-500", "text-xs", "pr-4");
     if (voice) {
       // Accent chip: show only the flag (no BCP tag text). If missing/invalid, omit entirely.
       const accentLocale = this.getVoiceLocale(voice);
@@ -313,7 +316,7 @@ export class ClaudeVoiceMenu extends VoiceSelector {
     content.appendChild(nameContainer);
 
     const description = document.createElement("div");
-    description.classList.add("text-text-500", "pr-4", "text-xs", "overflow-hidden", "text-ellipsis", "max-w-[340px]");
+    description.classList.add("voice-description", "text-text-500", "pr-4", "text-xs", "overflow-hidden", "text-ellipsis", "max-w-[340px]");
     // Determine the appropriate description text
     if (voice) {
       // Grandfathering means an unavailable voice reaches this menu only when
@@ -358,8 +361,7 @@ export class ClaudeVoiceMenu extends VoiceSelector {
       const sampleUrl = voice.sample_url;
       const preview = document.createElement("button");
       preview.type = "button";
-      // Kept out of the roving focus for now (the menu has no keyboard model);
-      // still mouse-operable and screen-reader-labelled.
+      // Arrow navigation selects a voice independently of its sample button.
       preview.tabIndex = -1;
       preview.classList.add("saypi-voice-preview");
       preview.setAttribute("aria-label", getMessage("voicesPreview", [voice.name]));
@@ -432,19 +434,13 @@ export class ClaudeVoiceMenu extends VoiceSelector {
     // Make menu visible with correct dimensions
     this.menuContent.style.display = "block";
 
-    // Wait for the browser to calculate dimensions
-    setTimeout(() => {
-      // Use CSS class to determine mobile vs desktop
-      const isMobile = document.documentElement.classList.contains('mobile-device');
-
-      if (isMobile) {
-        // Mobile: Use full-screen modal approach
-        this.positionMenuAsMobileModal();
-      } else {
-        // Desktop: Smart positioning with space calculation
-        this.positionMenuForDesktop();
-      }
-    }, 0);
+    // Constrain the portal before moving focus. Otherwise ArrowUp focuses
+    // the last item in the full-height list and leaves it clipped on resize.
+    if (document.documentElement.classList.contains("mobile-device")) {
+      this.positionMenuAsMobileModal();
+    } else {
+      this.positionMenuForDesktop();
+    }
   }
 
   /**
@@ -556,21 +552,52 @@ export class ClaudeVoiceMenu extends VoiceSelector {
     this.menuContent.style.top = `${topPosition}px`;
     this.menuContent.style.transform = "none";
     this.menuContent.style.maxHeight = `${maxHeight}px`;
-    this.menuContent.style.overflowY = "auto";
     this.menuContent.style.zIndex = "1000";
   }
 
-  private toggleMenu(): void {
+  private onMenuKey(event: KeyboardEvent): void {
+    const { key } = event;
+    if (this.menuButton.getAttribute("aria-expanded") !== "true") {
+      if (key === "ArrowUp" || key === "ArrowDown") {
+        event.preventDefault();
+        this.toggleMenu(key === "ArrowUp" ? "last" : "first");
+      }
+      return;
+    }
+    const items = Array.from(this.menuContent.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    if (key === "Escape" || key === "Tab") {
+      this.toggleMenu();
+      this.menuButton.focus();
+      if (key === "Tab") return; // resume tab order from the trigger, not the body portal
+    } else if (index >= 0 && (key === "Enter" || key === " ")) {
+      items[index].click();
+      this.menuButton.focus();
+    } else if (["ArrowUp", "ArrowDown", "Home", "End"].includes(key)) {
+      const next = key === "Home" ? 0 : key === "End" ? items.length - 1
+        : (index + (key === "ArrowUp" ? -1 : 1) + items.length) % items.length;
+      items[next]?.focus();
+    } else {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  private toggleMenu(focus?: "first" | "last"): void {
     const isExpanded = this.menuButton.getAttribute("aria-expanded") === "true";
     this.menuButton.setAttribute("aria-expanded", (!isExpanded).toString());
 
     if (!isExpanded) {
       // refresh menu
       this.refreshMenu().then(() => {
-        // Show and position the menu
+        // The user may have dismissed the menu during catalog loading.
+        if (!this.menuButton.isConnected || this.menuButton.getAttribute("aria-expanded") !== "true") return;
         this.positionMenuAboveButton();
-        // set aria-expanded to true
-        this.menuButton.setAttribute("aria-expanded", "true");
+        if (focus) {
+          const items = this.menuContent.querySelectorAll<HTMLElement>('[role="menuitem"]');
+          items[focus === "first" ? 0 : items.length - 1]?.focus();
+        }
       });
     } else {
       // Close the menu
@@ -703,6 +730,10 @@ export class ClaudeVoiceMenu extends VoiceSelector {
     const voiceName = this.menuButton.querySelector(".voice-name");
     if (voiceName) {
       voiceName.textContent = selectedVoice ? selectedVoice.name : getMessage("voiceOff");
+      // The visible label collapses to a speaker icon on narrow screens.
+      if (!this.menuButton.classList.contains("saypi-voice-unavailable")) {
+        this.menuButton.setAttribute("aria-label", getMessage("voiceSettings") + ", " + voiceName.textContent);
+      }
     }
     
     // Update the data-voice-active attribute
@@ -912,9 +943,9 @@ export class ClaudeVoiceMenu extends VoiceSelector {
       // Close menu when clicking outside - only add if not already added
       if (!this.element.dataset.clickListenerAdded) {
         document.addEventListener("click", (event) => {
-          if (!this.element.contains(event.target as Node)) {
-            this.menuContent.style.display = "none";
-            this.menuButton.setAttribute("aria-expanded", "false");
+          if (this.menuButton.getAttribute("aria-expanded") === "true" &&
+              !this.element.contains(event.target as Node) && !this.menuContent.contains(event.target as Node)) {
+            this.toggleMenu();
           }
         });
         this.element.dataset.clickListenerAdded = "true";

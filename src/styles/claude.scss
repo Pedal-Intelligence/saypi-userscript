@@ -10,6 +10,115 @@ html body.claude {
     height: 32px;
   }
 
+  // Claude's current composer has generated CSS classes. Size our own
+  // controls explicitly so they also work without the old utility stylesheet.
+  .saypi-claude-controls.saypi-audio-controls {
+    display: inline-flex;
+    width: auto;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    margin-inline-start: auto;
+
+    #saypi-callButton,
+    #claude-voice-selector > button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      height: 28px;
+      border: none;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+      }
+    }
+
+    #saypi-callButton {
+      width: 28px;
+      border-radius: 50%;
+      svg { width: 100%; height: 100%; }
+    }
+
+    #claude-voice-selector > button {
+      min-width: 28px;
+      padding-inline: 5px;
+      border-radius: 6px;
+      font: inherit;
+      font-size: 14px;
+      &:hover, &[aria-expanded="true"] { background: rgb(128 128 128 / 15%); }
+      > div { display: flex; align-items: center; gap: 4px; }
+      .voiced-by { width: 16px; height: 16px; }
+      .chevron { width: 12px; height: 12px; margin-inline-start: 4px; }
+      .voice-name {
+        display: block;
+        max-width: 7em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      @media (max-width: 520px) {
+        .voice-name, .chevron { display: none; }
+        > div { gap: 0; }
+      }
+    }
+  }
+
+  // The native model and project selectors may already fill a narrow footer.
+  div:has(> .saypi-claude-controls) {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  // The menu moves to body when opened. Claude no longer ships every
+  // utility used by its earlier dropdowns, including icon size constraints.
+  > .voice-menu-content {
+    box-sizing: border-box;
+    position: fixed;
+    width: min(340px, calc(100vw - 16px));
+    overflow-y: auto;
+    padding: 4px;
+    background: hsl(var(--bg-000, 40 20% 99%));
+    color: hsl(var(--text-100, 30 5% 15%));
+    border: 1px solid rgb(128 128 128 / 25%);
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgb(0 0 0 / 12%);
+    font: 14px/1.4 system-ui, sans-serif;
+
+    [role="menuitem"] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+
+      &:hover, &:focus-visible { background: rgb(128 128 128 / 14%); }
+      &:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+      > div:first-child > div:first-child, .voice-chips {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .voice-chips { margin-inline-start: auto; font-size: 11px; }
+      .voice-chips :is(img, svg) { width: 14px; height: 14px; }
+      .voice-description {
+        font-size: 12px;
+        opacity: .8;
+        white-space: normal;
+      }
+      .saypi-voice-divider { display: none; }
+    }
+
+    .saypi-voice-footnote { padding: 6px 8px; font-size: 12px; }
+  }
+
   /* Suppress Claude's native placeholder while SayPi's custom placeholder is present,
      so the two don't render on top of each other (#351).
 
@@ -35,6 +144,8 @@ html body.claude {
 
   /* shift the custom placeholder up to Claude's standard placeholder position */
   #claude-placeholder {
+    // A paragraph style on the host can give the clone a real hit box.
+    pointer-events: none;
     margin-top: -24px;
     visibility: visible;
     text-align: left;
