@@ -79,3 +79,24 @@ To add a new failure reason:
 1. Add the reason to the `SpeechFailureReason` enum
 2. Update the TTS service to return the new reason when appropriate
 3. Update UI handlers to display appropriate messages for the new reason
+
+## Claude response playback
+
+Claude can mount an empty assistant row before its first words appear. On the
+current transcript feed, only the blocks marked `data-reply-words="true"` carry
+the reply. Reading the whole row would speak a second copy of the heading and
+could include tool status or action labels. Use the same filtered text for speech
+and caching. The older layout still uses the Claude response font class.
+
+For a new chat, test mounting the feed during generation and reopening a
+finished conversation separately. Only the live turn should speak. Check both
+a one-word reply that finishes during voice setup and a long answer that edits
+a text node, redraws the column, then finishes. Leaving the conversation must
+stop later edits reaching speech. See the Claude stream and chat history manager
+tests for these cases (#750).
+
+Claude marks each row as live or finished. Start watching before loading saved
+audio so a brief answer can finish while older rows are still loading. The
+first words may match a previous answer exactly. On navigation, close the
+abandoned transport with an empty final chunk and discard any pending words.
+A partial reply must never be reported as a completed recording.

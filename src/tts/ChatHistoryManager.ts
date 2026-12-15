@@ -236,24 +236,30 @@ export class ChatHistorySpeechManager implements ResourceReleasable {
     this.releaseObserver(this.newMessageObserver);
     this.newMessageObserver = null;
 
-    // One-shot pass over what is ALREADY on screen: decorate it and replay any
-    // speech from history. These messages become the additions observer's
-    // ignore list, so arriving mid-thread never re-reads what the user has
-    // already seen.
-    const existingMessagesObserver = new ChatHistoryOldMessageObserver(
-      chatHistoryElement,
-      selector,
-      this.speechSynthesis,
-      this.chatbot
-    );
-    const initialMessages =
-      await existingMessagesObserver.runOnce(recentContainer);
-    if (initialMessages.length > 0) {
-      logger.debug(
-        `Found ${initialMessages.length} recent assistant message(s)`
+    let initialMessages: AssistantResponse[] = [];
+    if (!this.chatbot.reportsStreamingState) {
+      // One-shot pass over what is ALREADY on screen: decorate it and replay any
+      // speech from history. These messages become the additions observer's
+      // ignore list, so arriving mid-thread never re-reads what the user has
+      // already seen.
+      const existingMessagesObserver = new ChatHistoryOldMessageObserver(
+        chatHistoryElement,
+        selector,
+        this.speechSynthesis,
+        this.chatbot
       );
+      initialMessages = await existingMessagesObserver.runOnce(recentContainer);
+      if (this.disposed || recentContainer !== this.observedPresentContainer) {
+        existingMessagesObserver.disconnect();
+        return null;
+      }
+      if (initialMessages.length > 0) {
+        logger.debug(
+          `Found ${initialMessages.length} recent assistant message(s)`
+        );
+      }
+      existingMessagesObserver.disconnect(); // only run once
     }
-    existingMessagesObserver.disconnect(); // only run once
 
     const newMessagesObserver = new ChatHistoryAdditionsObserver(
       chatHistoryElement,
@@ -271,24 +277,18 @@ export class ChatHistorySpeechManager implements ResourceReleasable {
     this.observers.push(newMessagesObserver);
     this.newMessageObserver = newMessagesObserver;
 
-    // The container does not always mount BETWEEN turns. On the first turn of a
-    // new pi.ai conversation there is no chat history to find until the turn is
-    // already under way, so the last message above may be Pi's answer caught
-    // half-written — settled-looking, but still growing. Offer it to the
-    // additions observer, which takes it over only if more text actually
-    // arrives (#365).
-    //
-    // Narrowly, though. This method is shared by every host, and on Claude and
-    // ChatGPT the "recent" container IS the whole chat history, so without a
-    // gate the last message of any thread the user opens would be offered up —
-    // settled, already read, already paid for. Two conditions keep that from
-    // happening:
-    //   - the host must be one whose history can be born mid-turn at all, and
-    //   - it must be the FIRST populated container this manager binds, which is
-    //     the only binding that can have happened during a turn we joined late.
-    //     (A manager is built per chat-history element, and pi.ai replaces that
-    //     element per conversation, so this is once per conversation.)
-    // The growth check in adoptIfStillWriting is what makes it safe even then.
+    if (this.chatbot.reportsStreamingState) {
+      // Attach first, then snapshot every row before awaiting a history lookup.
+      // Even a one-word reply may finish while another row loads its controls.
+      const rows = recentContainer.querySelectorAll(this.chatbot.getAssistantResponseSelector());
+      await Promise.all([
+        ...Array.from(rows, row => newMessagesObserver.findAndDecorateAssistantResponses(row)),
+        newMessagesObserver.findAndDecorateUserPrompts(recentContainer),
+      ]);
+      return this.newMessageObserver;
+    }
+
+    // Pi has no per-row streaming flag. Only adopt a growing reply.
     const lastInitialMessage = initialMessages[initialMessages.length - 1];
     if (
       lastInitialMessage &&
@@ -436,8 +436,11 @@ export class ChatHistorySpeechManager implements ResourceReleasable {
     });
   }
 
+  private disposed = false;
+
   // Teardown method to disconnect event listeners and release resources
   teardown(): void {
+    this.disposed = true;
     this.eventListeners.forEach(({ event, listener }) => {
       EventBus.off(event, listener);
     });

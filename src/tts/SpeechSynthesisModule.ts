@@ -442,12 +442,23 @@ class SpeechSynthesisModule {
     return await this.audioStreamManager.replaceSpeechInStream(uuid, from, to);
   }
 
-  async endSpeechStream(utterance: SpeechUtterance): Promise<void> {
+  private forgetStream(utterance: SpeechUtterance): void {
     const messageId = this.messageIdByUtteranceId.get(utterance.id);
     if (messageId) {
-      this.activeStreamsByMessageId.delete(messageId);
+      if (this.activeStreamsByMessageId.get(messageId)?.id === utterance.id) {
+        this.activeStreamsByMessageId.delete(messageId);
+      }
       this.messageIdByUtteranceId.delete(utterance.id);
     }
+  }
+
+  cancelSpeechStream(utterance: SpeechUtterance): void {
+    this.forgetStream(utterance);
+    this.audioStreamManager.cancelStream(utterance.id);
+  }
+
+  async endSpeechStream(utterance: SpeechUtterance): Promise<void> {
+    this.forgetStream(utterance);
     await this.audioStreamManager.endStream(utterance.id);
     // doesn't capture all stream ended cases (see audioStreamManager.endStream for more), but good enough for now
     EventBus.emit("saypi:tts:speechStreamEnded", utterance);

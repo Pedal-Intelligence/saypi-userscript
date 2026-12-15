@@ -82,6 +82,13 @@ export class AudioStreamManager {
     }
   }
 
+  cancelStream(uuid: string): void {
+    if (!this.openStreams.delete(uuid)) return;
+    this.stopKeepAlive(uuid);
+    this.getInputBuffer(uuid).cancelInput();
+    delete this.inputBuffers[uuid];
+  }
+
   async endStream(uuid: string): Promise<void> {
     this.stopKeepAlive(uuid);
     this.getInputBuffer(uuid).endInput();

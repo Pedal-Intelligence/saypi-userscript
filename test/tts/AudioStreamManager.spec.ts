@@ -58,6 +58,20 @@ describe(
       vi.resetAllMocks();
     });
 
+    it.each(["", "unsent words"])("cancels without flushing a partial reply (%s)", async text => {
+      await audioStreamManager.createStream("uuid", mockVoice, "en");
+      if (text) await audioStreamManager.addSpeechToStream("uuid", text);
+      audioStreamManager.startKeepAlive("uuid");
+      audioStreamManager.cancelStream("uuid");
+      expect(audioStreamManager.isOpen("uuid")).toBe(false);
+      expect(audioStreamManager.hasActiveKeepAlive("uuid")).toBe(false);
+      await vi.advanceTimersByTimeAsync(20000);
+      expect(textToSpeechService.addTextToSpeechStream).toHaveBeenCalledTimes(1);
+      expect(textToSpeechService.addTextToSpeechStream).toHaveBeenCalledWith(
+        "uuid", "", { isFinalChunk: true }
+      );
+    });
+
     it("should create an instance of AudioStreamManager", () => {
       expect(audioStreamManager).toBeInstanceOf(AudioStreamManager);
     });

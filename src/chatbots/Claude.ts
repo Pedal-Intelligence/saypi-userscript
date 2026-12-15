@@ -6,7 +6,7 @@ import { VoiceSelector } from "../tts/VoiceMenu";
 import { AbstractChatbot, AbstractUserPrompt } from "./AbstractChatbots";
 import { UserPrompt, SidebarConfig } from "./Chatbot";
 import { ClaudeVoiceMenu } from "./ClaudeVoiceMenu";
-import { ClaudeResponse } from "./claude/ClaudeResponse";
+import { ClaudeResponse, CLAUDE_RESPONSE_CONTENT } from "./claude/ClaudeResponse";
 import { dispatchSubmitWhenIdle, isClaudeGenerating } from "./claude/submitGate";
 
 // The prompt writer and the submit listener use different chatbot instances.
@@ -186,17 +186,12 @@ class ClaudeChatbot extends AbstractChatbot {
 
   getChatHistory(searchRoot: HTMLElement): HTMLElement {
     const selector = this.getChatHistorySelector();
-    const localChatHistory = searchRoot.querySelector(selector) as HTMLElement;
-    if (localChatHistory) {
-      return localChatHistory;
-    }
-    //return searchRoot.ownerDocument.querySelector(selector) as HTMLElement;
-    return null as unknown as HTMLElement;
+    if (searchRoot.matches(selector)) return searchRoot;
+    return searchRoot.querySelector(selector) as HTMLElement;
   }
 
   getChatHistorySelector(): string {
-    // Claude.ai removed gap-3 class from chat history container (Dec 2025)
-    return ".flex-1.flex.flex-col.px-4.max-w-3xl.mx-auto.w-full.pt-1";
+    return '[data-testid="transcript-list"][role="feed"], .flex-1.flex.flex-col.px-4.max-w-3xl.mx-auto.w-full.pt-1';
   }
 
   getPastChatHistorySelector(): string {
@@ -212,20 +207,22 @@ class ClaudeChatbot extends AbstractChatbot {
     return "#saypi-sidebar + div, #saypi-side-panel + div";
   }
 
+  readonly reportsStreamingState = true;
+
   getAssistantResponseSelector(): string {
-    return 'div[data-is-streaming]:has(> div[class*="font-claude-response"])';
+    return '[data-testid="assistant-message"][data-is-streaming], div[data-is-streaming]:has(> div[class*="font-claude-response"])';
   }
 
   getUserPromptSelector(): string {
-    return 'div.mb-1.mt-1';
+    return 'div.cds-user-message-body, div.mb-1.mt-1';
   }
 
   getUserMessageContentSelector(): string {
-    return "div[class*='font-user-message']";
+    return "[data-testid='user-message'], div[class*='font-user-message']";
   }
 
   getAssistantResponseContentSelector(): string {
-    return "div[class*='font-claude-response']";
+    return CLAUDE_RESPONSE_CONTENT;
   }
 
   getAssistantResponse(

@@ -248,6 +248,12 @@ export class InputBuffer {
     await Promise.allSettled(pending);
   }
 
+  /** Close the transport without sending an unfinished phrase from a previous chat. */
+  cancelInput(): void {
+    this.buffer = "";
+    void this.closeBuffer();
+  }
+
   endInput(): void {
     if (!this.isClosed) {
       try {

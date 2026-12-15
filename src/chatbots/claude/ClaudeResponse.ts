@@ -21,25 +21,31 @@ import { logger } from "../../LoggingModule";
 // charged — and, because it cycles through a sequence of headlines while only the
 // final one survives into the settled message text, the streamed-vs-message hash
 // never matches and the speech is never cached (issue #383).
-export function extractClaudeReadableText(node: Node): string {
-  const BLOCKED_CLASSES = new Set([
-    "transition-all",
-    "transition-colors",
-    "code-block__code",
-    "sr-only",
-  ]);
-  const BLOCKED_CLASS_COMBINATIONS = [["ease-out", "border-border-300"]];
-  const SKIPPED_ELEMENTS = new Set(["pre"]);
+// The feed mounts this column before any answer words exist. Claude puts
+// tool status next to the answer, and a duplicate heading outside the column.
+const REPLY_COLUMN = '[data-testid="assistant-message"] > div.flex.flex-col';
+export const CLAUDE_RESPONSE_CONTENT = REPLY_COLUMN + ", div[class*='font-claude-response']";
+const BLOCKED_CLASSES = new Set(["transition-all", "transition-colors", "code-block__code", "sr-only"]);
+const BLOCK_TAGS = new Set(["P", "LI", "BR", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE"]);
 
+export function extractClaudeReadableText(node: Node): string {
+  // The host can replace its layout classes mid-answer. The row identity
+  // survives that change. Walk through ancestors so a hidden copy of the
+  // answer never leaks into either the spoken text or its cache key.
+  const feed = node.parentElement?.dataset.testid === "assistant-message";
+  const text = readableText(node, feed, !feed);
+  return feed ? text.trimEnd() : text;
+}
+
+function readableText(node: Node, feed: boolean, insideAnswer: boolean): string {
+  let startOfBlock = false;
   if (node.nodeType === Node.ELEMENT_NODE) {
     const el = node as HTMLElement;
-    if (SKIPPED_ELEMENTS.has(el.tagName.toLowerCase())) {
-      return "";
-    }
-    const hasBlockedCombination = BLOCKED_CLASS_COMBINATIONS.some((combination) =>
-      combination.every((cls) => el.classList.contains(cls))
-    );
-    if (hasBlockedCombination) {
+    if (el.hasAttribute("hidden") || el.getAttribute("aria-hidden") === "true") return "";
+    startOfBlock = feed && !insideAnswer && el.dataset?.replyWords === "true";
+    insideAnswer ||= startOfBlock;
+    if (el.tagName === "PRE" ||
+        (el.classList.contains("ease-out") && el.classList.contains("border-border-300"))) {
       return "";
     }
     for (const cls of el.classList) {
@@ -50,30 +56,36 @@ export function extractClaudeReadableText(node: Node): string {
   }
 
   if (node.nodeType === Node.TEXT_NODE) {
-    return node.textContent ?? "";
+    return insideAnswer ? node.textContent ?? "" : "";
   }
 
   let text = "";
   node.childNodes.forEach((child) => {
-    text += extractClaudeReadableText(child);
+    text += readableText(child, feed, insideAnswer);
   });
+  if (feed && insideAnswer && (startOfBlock || BLOCK_TAGS.has(node.nodeName)) && (text || node.nodeName === "BR")) {
+    return text.trimEnd() + " ";
+  }
   return text;
 }
 
 export class ClaudeResponse extends AssistantResponse {
-  constructor(element: HTMLElement, includeInitialText?: boolean) {
-    super(element, includeInitialText);
-  }
+  override readonly streamingOnArrival = this.element.dataset.isStreaming === "true";
 
   get contentSelector(): string {
-    return "div[class*='font-claude-response']";
+    return CLAUDE_RESPONSE_CONTENT;
   }
 
   createTextStream(
     content: HTMLElement,
     options: InputStreamOptions = { includeInitialText: false }
   ): ElementTextStream {
-    return new ClaudeTextStream(content, options);
+    return new ClaudeTextStream(content, {
+      ...options,
+      // Voice setup may finish after a short answer. Never replay a row
+      // that was already settled when the user opened the thread.
+      includeInitialText: this.streamingOnArrival,
+    });
   }
 
   decorateControls(): MessageControls {
@@ -94,7 +106,7 @@ export class ClaudeMessageControls extends MessageControls {
     return ["text-sm"];
   }
   getActionBarSelector(): string {
-    return "div.flex.items-stretch";
+    return '[data-testid="message-actions"][role="toolbar"], div.flex.items-stretch';
   }
 }
 
@@ -161,49 +173,78 @@ export class ClaudeTextBlockCapture extends ElementTextStream {
     element: HTMLElement,
     options: InputStreamOptions = { includeInitialText: false }
   ) {
-    super(element, options);
-
-    const messageElement = element.parentElement;
-    if (this.isClaudeTextStream(messageElement)) {
-      const claudeMessage = messageElement as HTMLElement;
-      this.toolUseRoot = claudeMessage;
-
-      // check if Claude is already streaming text by the time we start observing it
-      const isAlreadyStreaming = this.dataIsStreaming(claudeMessage);
-      if (isAlreadyStreaming) {
-        const initialText = this.getNestedText(element).trimEnd();
-        EventBus.emit("saypi:llm:first-token", { text: initialText, time: Date.now() });
-        this.handleTextAddition(initialText);
+    // The generic initial-text reader would include Claude's thinking UI.
+    super(element, { ...options, includeInitialText: false });
+    const row = element.parentElement;
+    if (row && this.isClaudeTextStream(row)) {
+      this.toolUseRoot = row;
+      if (this.dataIsStreaming(row)) {
+        this.readReply();
+      } else if (options.includeInitialText) {
+        this.readReply(true);
+        this.subject.complete();
+        this.disconnect();
+        return;
       }
-
-      // now, continue observing for more streaming text, including completion
-      let wasStreaming = isAlreadyStreaming;
-      const messageObserver = new MutationObserver(() => {
-        const streamingInProgress = this.dataIsStreaming(claudeMessage);
-        const streamingStarted = !wasStreaming && streamingInProgress;
-        const streamingStopped = wasStreaming && !streamingInProgress;
-        const streamingText = this.getNestedText(element).trimEnd();
-        if (streamingStarted) {
-          EventBus.emit("saypi:llm:first-token", { text: streamingText, time: Date.now() });
-          this.handleTextAddition(streamingText);
-        } else if (streamingStopped) {
-          this.handleTextAddition(streamingText, true);
-          this.subject.complete();
-        } else if (streamingInProgress) {
-          this.handleTextAddition(streamingText);
-        }
-        wasStreaming = streamingInProgress;
-        this.refreshToolUseStateFromDom();
-      });
-      messageObserver.observe(claudeMessage, {
-        childList: false,
-        subtree: false,
-        characterData: false,
-        attributes: true, // watch data-is-streaming
-      });
     }
-
     this.refreshToolUseStateFromDom();
+  }
+
+  private announced = false;
+
+  private readReply(final = false): void {
+    const text = this.getNestedText(this.element).trimEnd();
+    if (text && !this.announced) {
+      this.announced = true;
+      EventBus.emit("saypi:llm:first-token", { text, time: Date.now() });
+    }
+    this.handleTextAddition(text, final);
+  }
+
+  // A single observer owns both the streaming flag and the text. Reading once
+  // per delivery catches edits inside text nodes without rescanning per record.
+  protected override registerObserver(): void {
+    const row = this.element.parentElement;
+    if (!row || !this.isClaudeTextStream(row)) return super.registerObserver();
+
+    const connected = row.isConnected;
+    let streaming = this.dataIsStreaming(row);
+    this.observer = new MutationObserver(records => {
+      if (connected && !row.isConnected) {
+        this.disconnect();
+        return;
+      }
+      const active = this.dataIsStreaming(row);
+      if (!active && !streaming) return;
+      const content = this.element.parentElement === row
+        ? this.element
+        : row.querySelector<HTMLElement>(CLAUDE_RESPONSE_CONTENT);
+      if (content && content !== this.element) {
+        this.element = content;
+        this.refreshToolUseStateFromDom();
+      }
+      if (content && !content.classList.contains("content")) content.classList.add("content");
+      for (const record of records) {
+        if (content?.contains(record.target)) this.handleMutationEvent(record);
+      }
+      if (content) this.readReply(!active);
+      streaming = active;
+      if (!active) {
+        this.subject.complete();
+        this.disconnect();
+      }
+    });
+    this.observer.observe(row, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+      attributeFilter: ["data-is-streaming"],
+    });
+  }
+
+  override disconnect(): void {
+    super.disconnect();
+    this.toolUseRoot = null;
   }
 
   getNestedText(node: Node): string {
@@ -219,7 +260,7 @@ export class ClaudeTextBlockCapture extends ElementTextStream {
   }
 
   override closed(): boolean {
-    return super.closed() || !this.dataIsStreaming(this.element);
+    return super.closed() || !this.dataIsStreaming(this.toolUseRoot);
   }
 
   isClaudeTextStream(element: HTMLElement | null): boolean {

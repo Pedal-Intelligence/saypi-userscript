@@ -381,7 +381,7 @@ describe("the first turn of a new conversation, joined mid-reply", () => {
  * Neither host may synthesise anything, or announce writing, when nothing is
  * being written.
  */
-describe("an already-settled conversation on the other hosts", () => {
+describe("conversation lifecycle on Claude and ChatGPT", () => {
   const mockVoice: SpeechSynthesisVoiceRemote = {
     id: "shimmer",
     name: "Shimmer",
@@ -477,6 +477,7 @@ describe("an already-settled conversation on the other hosts", () => {
     vi.spyOn(SpeechSynthesisModule, "getInstance").mockReturnValue({
       getActiveAudioProvider: vi.fn(async () => audioProviders.SayPi),
       createSpeechStreamOrPlaceholder,
+      cancelSpeechStream: vi.fn(),
       createSpeech: vi.fn(),
       speak: vi.fn(),
     } as unknown as SpeechSynthesisModule);
@@ -488,6 +489,251 @@ describe("an already-settled conversation on the other hosts", () => {
     process.off("uncaughtException", captureUncaught);
     manager?.teardown();
     vi.restoreAllMocks();
+  });
+
+  const claudeFeed = () => {
+    document.body.innerHTML = '<div role="feed" data-testid="transcript-list"></div>';
+    return document.body.firstElementChild as HTMLElement;
+  };
+
+  const claudeRow = (text: string, live = true) => {
+    const row = document.createElement("div");
+    row.dataset.testid = "assistant-message";
+    row.dataset.isStreaming = String(live);
+    row.innerHTML = `
+      <div class="flex flex-col">
+        <div>Thinking...</div><div data-reply-words="true"><p></p></div>
+      </div>
+      <div data-testid="message-actions" role="toolbar"></div>`;
+    row.querySelector("p")!.textContent = text;
+    return row;
+  };
+
+  it.each(["after setup", "during setup", "already on screen"])(
+    "speaks a live answer matching an earlier one (%s)", async phase => {
+      const feed = claudeFeed();
+      feed.append(claudeRow("Yes.", false));
+      const row = claudeRow("Yes.");
+      if (phase === "already on screen") feed.append(row);
+      manager = new ChatHistorySpeechManager(new ClaudeChatbot(), feed);
+      if (phase === "after setup") await settle();
+      if (phase !== "already on screen") feed.append(row);
+      if (phase === "after setup") await settle();
+      else await Promise.resolve();
+      row.querySelector("p")!.textContent = "Yes. I would.";
+      row.dataset.isStreaming = "false";
+      await settle();
+      expect(spokenText.join("")).toBe("Yes. I would.");
+      expect(createSpeechStreamOrPlaceholder).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it("adds controls without synthesising settled replies appended on scroll", async () => {
+    const feed = claudeFeed();
+    manager = new ChatHistorySpeechManager(new ClaudeChatbot(), feed);
+    await settle();
+    const row = claudeRow("Old answer.", false);
+    feed.append(row);
+    await settle();
+    expect(row.querySelector(".message-action-bar")).toBeTruthy();
+    expect(createSpeechStreamOrPlaceholder).not.toHaveBeenCalled();
+  });
+
+  it("filters tool status even when Claude replaces its layout classes", async () => {
+    const feed = claudeFeed();
+    manager = new ChatHistorySpeechManager(new ClaudeChatbot(), feed);
+    await settle();
+    const row = claudeRow("Before.");
+    feed.append(row);
+    await settle();
+    row.querySelector(".flex")!.className = "new-layout";
+    row.querySelector("p")!.textContent = "Before. After.";
+    row.dataset.isStreaming = "false";
+    await settle();
+    expect(spokenText.join("")).toBe("Before. After.");
+    expect(row.querySelector(".content")).toBeTruthy();
+  });
+
+  it("reads a column replaced during speech setup", async () => {
+    const feed = claudeFeed();
+    manager = new ChatHistorySpeechManager(new ClaudeChatbot(), feed);
+    const row = claudeRow("");
+    const create = createSpeechStreamOrPlaceholder.getMockImplementation()!;
+    createSpeechStreamOrPlaceholder.mockImplementationOnce(async () => {
+      row.querySelector(".flex")!.replaceWith(claudeRow("Bring the flask.").querySelector(".flex")!);
+      row.dataset.isStreaming = "false";
+      return create();
+    });
+    feed.append(row);
+    await settle();
+    expect(spokenText).toEqual(["Bring the flask."]);
+    expect(SpeechSynthesisModule.getInstance().cancelSpeechStream).not.toHaveBeenCalled();
+  });
+
+  it("releases a live stream if a whole thread disappears without another token", async () => {
+    const feed = claudeFeed();
+    manager = new ChatHistorySpeechManager(new ClaudeChatbot(), feed);
+    feed.append(claudeRow("A partial answer"));
+    await settle();
+    expect(spokenText).toEqual(["A partial answer"]);
+    feed.remove();
+    await settle();
+    expect(SpeechSynthesisModule.getInstance().cancelSpeechStream).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["row", "feed during setup"])("abandons speech when Claude removes the %s", async phase => {
+    const feed = claudeFeed();
+    manager = new ChatHistorySpeechManager(new ClaudeChatbot(), feed);
+    await settle();
+    let resume!: () => void;
+    const pending = new Promise<void>(resolve => { resume = resolve; });
+    const create = createSpeechStreamOrPlaceholder.getMockImplementation()!;
+    if (phase === "feed during setup") {
+      createSpeechStreamOrPlaceholder.mockImplementationOnce(async () => {
+        await pending;
+        return create();
+      });
+    }
+    const row = claudeRow("");
+    feed.append(row);
+    await settle();
+    expect(createSpeechStreamOrPlaceholder).toHaveBeenCalledTimes(1);
+    if (phase === "row") row.remove();
+    else feed.remove();
+    row.querySelector("p")!.textContent = "From a different chat.";
+    row.dataset.isStreaming = "false";
+    resume();
+    await settle();
+    expect(spokenText).toEqual([]);
+    expect(SpeechSynthesisModule.getInstance().cancelSpeechStream).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["active", "starting"])("silences a Claude reply on teardown while %s", async (phase) => {
+    const history = document.createElement("div");
+    document.body.appendChild(history);
+    manager = new ChatHistorySpeechManager(new ClaudeChatbot(), history);
+    await settle();
+
+    let resume!: () => void;
+    const pending = new Promise<void>(resolve => { resume = resolve; });
+    const create = createSpeechStreamOrPlaceholder.getMockImplementation()!;
+    if (phase === "starting") {
+      createSpeechStreamOrPlaceholder.mockImplementationOnce(async () => {
+        await pending;
+        return create();
+      });
+    }
+    const message = settledClaudeThread("").firstElementChild as HTMLElement;
+    message.dataset.isStreaming = "true";
+    history.appendChild(message);
+    await settle();
+    expect(createSpeechStreamOrPlaceholder).toHaveBeenCalledTimes(1);
+    manager.teardown();
+    history.remove();
+    resume();
+    await settle();
+    message.firstElementChild!.textContent = "Late words from the previous chat.";
+    message.dataset.isStreaming = "false";
+    await settle();
+    expect(spokenText).toEqual([]);
+    expect(writingEvents).toBe(0);
+    expect(uncaught).toEqual([]);
+    expect(SpeechSynthesisModule.getInstance().cancelSpeechStream).toHaveBeenCalledTimes(1);
+  });
+
+  // Claude, December 2026. Reply words and actions arrive after the streaming
+  // row. The heading and tool labels are outside the visible reply.
+  it.each(["new row", "feed mounted mid-turn"])("reads only Claude's current reply (%s)", async phase => {
+    const claude = new ClaudeChatbot();
+    document.body.innerHTML = '<div role="feed" data-testid="transcript-list"></div>';
+    const history = document.body.firstElementChild as HTMLElement;
+    const message = document.createElement("div");
+    message.dataset.testid = "assistant-message";
+    message.dataset.isStreaming = "true";
+    message.innerHTML = `
+      <h3 class="sr-only">Claude responded</h3>
+      <div class="flex flex-col"><div>Thinking...</div></div>
+      <div class="actions"></div>`;
+    if (phase === "feed mounted mid-turn") history.append(message);
+    manager = new ChatHistorySpeechManager(claude, history);
+    await settle();
+    if (phase === "new row") history.append(message);
+    await settle();
+    expect(spokenText).toEqual([]);
+
+    const answer = document.createElement("div");
+    answer.dataset.replyWords = "true";
+    answer.innerHTML = '<div class="standard-markdown"><ol><li>Walk.</li><li>Bring <b>tea.</b></li></ol></div>';
+    message.querySelector(".flex")!.append(answer);
+    await settle();
+    expect(spokenText.join("")).toBe("Walk. Bring tea.");
+    expect(writingEvents).toBe(1);
+
+    answer.querySelector(".standard-markdown")!.insertAdjacentHTML("beforeend", "<p>And boots.</p>");
+    message.dataset.isStreaming = "false";
+    message.querySelector(".actions")!.innerHTML = '<div data-testid="message-actions" role="toolbar">Copy</div>';
+    await settle();
+    expect(message.querySelector(".message-action-bar")).toBeTruthy();
+    expect(spokenText.join("")).toBe("Walk. Bring tea. And boots.");
+    expect(claude.getAssistantResponse(message).text).toBe(spokenText.join(""));
+    expect(createSpeechStreamOrPlaceholder).toHaveBeenCalledTimes(1);
+    expect(uncaught).toEqual([]);
+  });
+
+  it("keeps a short answer that finishes in the same update as its first words", async () => {
+    const history = settledClaudeThread("");
+    const row = history.firstElementChild as HTMLElement;
+    row.dataset.isStreaming = "true";
+    manager = new ChatHistorySpeechManager(new ClaudeChatbot(), history);
+    await settle();
+    row.firstElementChild!.textContent = "Yes, bring the flask.";
+    row.dataset.isStreaming = "false";
+    await settle();
+    expect(spokenText).toEqual(["Yes, bring the flask."]);
+    expect(writingEvents).toBe(1);
+  });
+
+  it("keeps a short answer that finishes while the voice provider is starting", async () => {
+    const history = document.createElement("div");
+    document.body.appendChild(history);
+    manager = new ChatHistorySpeechManager(new ClaudeChatbot(), history);
+    await settle();
+    let resume!: () => void;
+    const pending = new Promise<void>(resolve => { resume = resolve; });
+    const create = createSpeechStreamOrPlaceholder.getMockImplementation()!;
+    createSpeechStreamOrPlaceholder.mockImplementationOnce(async () => {
+      await pending;
+      return create();
+    });
+    const row = settledClaudeThread("").firstElementChild as HTMLElement;
+    row.dataset.isStreaming = "true";
+    history.append(row);
+    await settle();
+    row.firstElementChild!.textContent = "Bring a flask.";
+    row.dataset.isStreaming = "false";
+    resume();
+    await settle();
+    expect(spokenText).toEqual(["Bring a flask."]);
+    expect(writingEvents).toBe(1);
+  });
+
+  it("finds Claude's current feed and keeps settled history silent", async () => {
+    const claude = new ClaudeChatbot();
+    document.body.innerHTML = `
+      <main data-testid="chat-column"><div data-testid="transcript-list" role="feed">
+        <div data-testid="assistant-message" data-is-streaming="false">
+          <div class="flex flex-col"><div data-reply-words="true"><p>Old answer</p></div></div>
+          <div data-testid="message-actions" role="toolbar"></div>
+        </div>
+      </div></main>`;
+    const feed = document.querySelector<HTMLElement>('[role="feed"]')!;
+    expect(claude.getChatHistory(document.body)).toBe(feed);
+    expect(claude.getChatHistory(feed)).toBe(feed);
+    manager = new ChatHistorySpeechManager(claude, feed);
+    await settle();
+    expect(feed.querySelector(".assistant-message .content")).toBeTruthy();
+    expect(createSpeechStreamOrPlaceholder).not.toHaveBeenCalled();
+    expect(spokenText).toEqual([]);
   });
 
   it("does not re-read the last message when a Claude thread is opened", async () => {
