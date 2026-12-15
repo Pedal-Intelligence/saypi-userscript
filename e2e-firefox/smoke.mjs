@@ -229,11 +229,17 @@ async function main() {
         `(probe: ${JSON.stringify(state)})`,
     );
 
-    // Press the button (it listens for mousedown) and wait for the VAD to come up.
+    // A page-generated press must not activate the microphone. Use the
+    // browser's native click for the positive case, including hit testing.
+    const microphone = await driver.findElement(By.css(".saypi-dictation-button"));
     await driver.executeScript(`
-      document.querySelector(".saypi-dictation-button")
-        .dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-    `);
+      arguments[0].dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      arguments[0].click();
+    `, microphone);
+    if (await microphone.getAttribute("aria-label") !== "Start dictation") {
+      throw new Error("Page-generated events activated dictation");
+    }
+    await microphone.click();
     const vadDeadline = Date.now() + VAD_TIMEOUT_MS;
     let vad = null;
     let vadReady = false;

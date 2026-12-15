@@ -26,7 +26,7 @@ The smoke brings the original tab forward and checks visibility, document
 focus and the active field before it accepts the microphone button (#683).
 The rapid refocus check observes the result directly, without recovery.
 
-- It then presses the button with Firefox's fake microphone enabled
+- It verifies that page-generated events leave the microphone idle, then clicks the button through WebDriver with Firefox's fake microphone enabled
   (`media.navigator.streams.fake`) and asserts the **in-page VAD starts and keeps
   running** for a few seconds (#655). Firefox has no offscreen document, so this
   is the only automated check that onnxruntime-web's WASM + `.mjs` glue, the
