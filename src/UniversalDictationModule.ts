@@ -141,7 +141,12 @@ export class UniversalDictationModule {
 
   private reconcileField(element: HTMLElement): void {
     if (!canDictateInto(element)) {
-      this.cleanupElement(element);
+      // A pending turn may belong to a previous field in the same session.
+      // Retire its work even if the host unlocks it before the reply arrives.
+      if (this.decoratedElements.has(element)) {
+        this.currentActiveTarget?.machine?.send({ type: "saypi:retireTarget", targetElement: element });
+        this.cleanupElement(element);
+      }
     } else if (!this.decoratedElements.has(element)) {
       this.decorateInput(element);
     }
@@ -949,7 +954,8 @@ export class UniversalDictationModule {
     }
 
     // Check if the interaction is with any form element within the same form as the current target
-    if (target.matches("input, textarea, [contenteditable]") && !canDictateInto(target)) {
+    if (target.matches('input[type="password"]') ||
+        (target.matches(dictationFieldSelector) && !canDictateInto(target))) {
       this.stopDictation();
       return;
     }

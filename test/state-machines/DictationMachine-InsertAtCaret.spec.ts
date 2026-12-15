@@ -121,6 +121,33 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   );
 
+  it('forgets a previous field on lock even after unlock, keeping the next field live', () => {
+    const a = document.createElement('input');
+    const b = document.createElement('textarea');
+    a.id = 'origin';
+    a.value = 'Leave Friday at six.';
+    startOn(a);
+    const ctx = service.state.context;
+    ctx.transcriptionTargets[1] = a;
+    ctx.pendingRefinements.set('old', { targetElement: a, targetId: a.id, segmentCount: 1 });
+    ctx.refinedTextByTarget[a.id] = 'previous phrase';
+    service.send('saypi:switchTarget', { targetElement: b });
+    a.readOnly = true;
+    service.send('saypi:retireTarget', { targetElement: a });
+    a.value = 'Host replacement';
+    a.readOnly = false;
+    service.send('saypi:transcribed', { text: 'Saturday', sequenceNumber: 1 });
+    expect(a.value).toBe('Host replacement');
+    expect(ctx.pendingRefinements.has('old')).toBe(false);
+    expect(ctx.refinedTextByTarget[a.id]).toBeUndefined();
+    expect(ctx.transcriptionsByTarget[a.id]).toBeUndefined();
+    transcribe(b, 'keep this', 2);
+    expect(b.value).toBe('keep this');
+    service.send('saypi:switchTarget', { targetElement: a });
+    transcribe(a, 'only new words', 3);
+    expect(a.value).toBe('Host replacement only new words');
+  });
+
   it('replaces a backward selection across a line break and preserves the suffix on updates', () => {
     const field = document.createElement('div');
     field.contentEditable = 'true';

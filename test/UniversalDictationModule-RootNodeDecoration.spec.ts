@@ -166,4 +166,28 @@ describe("UniversalDictationModule — root-node decoration (issue #502)", () =>
     await flushMutations();
     expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(0);
   });
+
+  it("keeps the active field while tabbing through same-form controls", async () => {
+    document.body.innerHTML = '<form><input><input type="checkbox"><input type="radio"><input type="button"></form>';
+    await flushMutations();
+    const [field, ...others] = document.querySelectorAll("input");
+    const stop = vi.spyOn(module as any, "stopDictation").mockImplementation(() => {});
+    (module as any).currentActiveTarget = { element: field };
+    for (const control of others) control.focus();
+    expect(stop).not.toHaveBeenCalled();
+    (module as any).currentActiveTarget = null;
+  });
+
+  it("retires the prior field on lock while another field owns the mic", async () => {
+    document.body.innerHTML = "<form><input><input></form>";
+    await flushMutations();
+    const [a, b] = document.querySelectorAll("input");
+    const machine = { send: vi.fn() };
+    (module as any).currentActiveTarget = { element: b, machine };
+    a.readOnly = true;
+    await flushMutations();
+    expect(machine.send).toHaveBeenCalledWith({ type: "saypi:retireTarget", targetElement: a });
+    expect(module.getCurrentTarget()).toBe(b);
+    (module as any).currentActiveTarget = null;
+  });
 });
