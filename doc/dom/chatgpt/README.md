@@ -115,3 +115,18 @@ button may now do something else. If there is no single available Send
 action in that editor, leave the words in the field for manual review.
 `test/chatbots/ChatGPTSubmit.spec.ts` covers both layouts, including a
 second form with its own Send feedback button.
+
+## Guest answers on 15 December 2026 (#793)
+
+In a signed-out desktop conversation, ChatGPT put each speaker in a separate
+list item under `[data-web-mobile-conversation] [data-conversation-transcript]`.
+The first answer appeared while the URL moved from the home page to `/uc/…`.
+The completed text was visible but the extension still showed “ChatGPT is
+thinking…” until its recovery timer fired.
+
+Only the assistant row’s markdown contains the answer. Its heading, sources
+menu and sponsored area are siblings and should stay silent. A row’s
+`data-message-complete` flag ends the turn once it contains text. The tested
+guest UI had no native Read aloud control. More actions offered View sources.
+The extension should leave that menu alone, honour the current voice choice
+and resume listening when there is no speech to play.

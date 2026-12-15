@@ -15,7 +15,7 @@ import {
   guestPromptSelector,
 } from "./chatgpt/ComposerSelectors";
 import {
-  answerBodySelector,
+  answerSelector,
   conversationSelector,
   getAssistantContentSelector,
   turnSelector,
@@ -217,7 +217,7 @@ class ChatGPTChatbot extends AbstractChatbot {
   }
 
   getAssistantResponseSelector(): string {
-    return `[data-turn="assistant"], ${turnSelector}:has(${answerBodySelector})`;
+    return `[data-turn="assistant"], ${answerSelector}`;
   }
 
   getAssistantResponseSearchRoot(node: Element): Element {

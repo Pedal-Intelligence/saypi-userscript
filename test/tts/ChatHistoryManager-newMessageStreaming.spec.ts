@@ -752,6 +752,92 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
     expect(uncaught).toEqual([]);
   });
 
+  // The signed-out guest layout groups answers and prompts as separate rows.
+  describe("ChatGPT guest replies", () => {
+    function conversation() {
+      document.body.innerHTML = `<main><section data-web-mobile-conversation>
+        <ol data-conversation-transcript><li data-message-role="user">
+        <p data-user-message-copy>What should I pack?</p></li></ol></section></main>`;
+      return document.querySelector<HTMLElement>("[data-conversation-transcript]")!;
+    }
+
+    function answer(id: string, text: string) {
+      const row = document.createElement("li");
+      row.id = id;
+      row.setAttribute("data-message-role", "assistant");
+      row.innerHTML = `<h4>ChatGPT said</h4><div><div data-assistant-markdown-root data-assistant-markdown>${text}</div></div>
+        <div data-assistant-message-actions><button aria-haspopup="menu" aria-label="More actions">Sources</button></div>
+        <section data-conversation-ads-supplement>Nearby events.</section>`;
+      return row;
+    }
+
+    afterEach(() => {
+      clearMessagesPresentAtCallStart();
+      window.history.replaceState(null, "", "/");
+    });
+
+    it("recognises only new guest answers, even on first attachment and remount", async () => {
+      const gpt = new ChatGPTChatbot();
+      const feed = conversation();
+      expect(gpt.getChatHistory(document.body)).toBe(feed);
+      expect(document.querySelector(gpt.getChatHistorySelector())).toBe(feed);
+      const old = answer("old", "Yesterday.");
+      old.setAttribute("data-message-complete", "");
+      feed.append(old);
+      captureMessagesPresentAtCallStart();
+      const fresh = answer("fresh", "A raincoat.");
+      fresh.setAttribute("data-message-complete", "");
+      feed.append(fresh);
+      const sources = vi.spyOn(fresh.querySelector("button")!, "click");
+      manager = new ChatHistorySpeechManager(gpt, feed);
+      await settle();
+      expect(spokenText.join("")).toBe("A raincoat.");
+      expect(writingEvents).toBe(1);
+      expect(sources).not.toHaveBeenCalled();
+      const replacement = answer("fresh", "A raincoat.");
+      replacement.setAttribute("data-message-complete", "");
+      fresh.replaceWith(replacement);
+      await settle();
+      expect(createSpeechStreamOrPlaceholder).toHaveBeenCalledTimes(1);
+    });
+
+    it("follows a guest answer through streaming and completes once without waiting for a safety timer", async () => {
+      const feed = conversation();
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      const row = answer("live", "");
+      feed.append(row);
+      await settle();
+      expect(writingEvents).toBe(0);
+      row.querySelector("[data-assistant-markdown-root]")!.textContent = "Take";
+      await settle();
+      expect(writingEvents).toBe(1);
+      expect(spokenText.join("")).toBe("");
+      row.querySelector("[data-assistant-markdown-root]")!.textContent = "Take a jacket.";
+      row.setAttribute("data-message-complete", "");
+      await settle();
+      expect(spokenText.join("")).toBe("Take a jacket.");
+      expect(uncaught).toEqual([]);
+    });
+
+    it("drops a pending guest answer when the user changes chats", async () => {
+      const feed = conversation();
+      window.history.replaceState(null, "", "/uc/one");
+      captureMessagesPresentAtCallStart();
+      manager = new ChatHistorySpeechManager(new ChatGPTChatbot(), feed);
+      await settle();
+      const row = answer("live", "One");
+      feed.append(row);
+      await settle();
+      expect(writingEvents).toBe(1);
+      window.history.replaceState(null, "", "/uc/two");
+      row.setAttribute("data-message-complete", "");
+      await settle();
+      expect(spokenText.join("")).toBe("");
+    });
+  });
+
   // Sanitised Temporary Chat markup, 2026-12-15 (#773). Unlike the legacy
   // article/section layout a single key now contains both speakers.
   describe("ChatGPT virtualised turns", () => {

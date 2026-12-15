@@ -3,17 +3,30 @@
  * We keep this centralized and testable.
  */
 
-// In Temporary Chat the prompt, tool output and final answer share one
-// virtualised row. The assistant action bar is a sibling of the transcript.
-export const conversationSelector = '[data-thread-find-target="conversation"]';
-export const turnSelector = '[data-talvt-turn-state]';
-export const answerBodySelector =
-  '[data-turn-response="answer"] [data-chatgpt-assistant-response] [data-response-body]';
+// The signed-out feed also appears at desktop widths. Only its direct
+// assistant rows carry a reply id. Sources and promotions sit outside the markdown.
+const guestTranscript = '[data-web-mobile-conversation] [data-conversation-transcript]';
+export const guestAnswer = `${guestTranscript} > li[data-message-role="assistant"][id]`;
+const guestBody = '[data-assistant-markdown-root][data-assistant-markdown]';
+
+// In Temporary Chat a single virtualised row contains both speakers and tool output.
+const sharedBody = '[data-turn-response="answer"] [data-chatgpt-assistant-response] [data-response-body]';
+
+export const conversationSelector = `[data-thread-find-target="conversation"], ${guestTranscript}`;
+export const turnSelector = `:is([data-talvt-turn-state], ${guestAnswer})`;
+export const answerSelector =
+  `[data-talvt-turn-state]:has(${sharedBody}), ${guestAnswer}:has(${guestBody})`;
+
+// Both layouts put controls and other non-answer text inside the row.
+export function answerBody(row: Element): string {
+  return row.matches(guestAnswer) ? guestBody : sharedBody;
+}
 
 export function getAssistantContentSelector(): string {
   // Union of common content containers
   return [
-    answerBodySelector,
+    sharedBody,
+    `${guestAnswer} ${guestBody}`,
     '.markdown',
     '.prose',
     '[data-message-id]'
