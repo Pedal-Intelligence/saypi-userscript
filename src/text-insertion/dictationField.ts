@@ -29,6 +29,12 @@ export function canDictateInto(element: HTMLElement): boolean {
   return element instanceof HTMLTextAreaElement || isEditingHost(element);
 }
 
+// Each top-level Quill block is a line. Keep the text nodes verbatim so
+// offsets from Range.toString() also work for nonbreaking spaces.
+export function readQuillText(element: HTMLElement): string {
+  return Array.from(element.childNodes, block => block.textContent).join("\n");
+}
+
 /** The edit listener and speech composer need the same view of the draft. */
 export function readDictationField(element?: HTMLElement): string {
   if (!element) return "";
@@ -37,6 +43,8 @@ export function readDictationField(element?: HTMLElement): string {
   }
   if (!isEditingHost(element)) return "";
   if (isPlainTextHost(element) && !element.childElementCount) return element.textContent ?? "";
+
+  if (element.classList.contains("ql-editor")) return readQuillText(element);
 
   // A pair of breaks after Enter includes one temporary placeholder.
   // Decode ampersands last so literal encoded text survives a round trip.
@@ -59,6 +67,6 @@ export function readInitialDraft(element: HTMLElement): string {
     const hint = element.querySelector("[data-slate-placeholder]");
     if (hint && text.replace(/\uFEFF/g, "").trim() === hint.textContent?.trim()) return "";
   }
-  if (text.trim() || !isEditingHost(element) || isPlainTextHost(element)) return text;
+  if (text.trim() || !isEditingHost(element) || isPlainTextHost(element) || element.classList.contains("ql-editor")) return text;
   return /<br|<div|&nbsp;/i.test(element.innerHTML) ? text : "";
 }

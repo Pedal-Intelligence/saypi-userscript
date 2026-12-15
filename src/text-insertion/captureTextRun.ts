@@ -1,25 +1,58 @@
+import { readQuillText } from "./dictationField";
+
 // A failed range check must not fall through to replacing the entire editor.
-const unsafeSelection = { start: 0, end: 0, replaceRun: () => false };
+export const unsafeSelection = { start: 0, end: 0, replaceRun: () => false };
 export const lockedWidgetSelector = '[contenteditable="false" i], [aria-readonly="true" i], [aria-disabled="true" i]';
 const protectedElements = lockedWidgetSelector + ", input, textarea, select, button, iframe, svg, img, video, audio, object, canvas";
 const inline = "a, abbr, b, bdi, bdo, code, del, em, font, i, ins, kbd, mark, s, small, span, strong, sub, sup, u";
+
+function blankParagraphBreak(paragraph: Node | null): Element | null {
+  if (paragraph?.nodeName !== "P" || paragraph.childNodes.length !== 1) return null;
+  const child = paragraph.firstChild;
+  return child instanceof Element && child.tagName === "BR" ? child : null;
+}
+
+// A DOM range counts text only. Quill also has a newline for each block
+// before this one. Never replace a selection that spans two blocks.
+function quillBlockIndex(target: HTMLElement, range: Range): number {
+  const block = Array.from(target.childNodes).findIndex(node => node.contains(range.startContainer));
+  return block >= 0 && target.childNodes[block].contains(range.endContainer) ? block : -1;
+}
 
 /** Replace inline text without serializing the surrounding editor or moving
  * focus away from a newer selection. Keep the first run's style across phrases. */
 export function captureTextRun(target: HTMLElement, initialText: string) {
   const doc = target.ownerDocument;
   const selection = doc.getSelection();
-  if (!selection?.rangeCount) return;
-  const range = selection.getRangeAt(0).cloneRange();
+  // Focusing the microphone can clear the browser selection. Only a
+  // structurally blank editor has an unambiguous insertion point then.
+  const quill = target.classList.contains("ql-editor");
+  const onlyBreak = quill && target.childNodes.length === 1 ? blankParagraphBreak(target.firstChild) : null;
+  let range: Range;
+  if (onlyBreak) {
+    range = doc.createRange();
+    range.setStartBefore(onlyBreak);
+    range.collapse(true);
+  } else {
+    if (!selection?.rangeCount) return;
+    range = selection.getRangeAt(0).cloneRange();
+  }
   const first = range.startContainer;
   const last = range.endContainer;
   if (!target.contains(first) || !target.contains(last)) return;
 
+  const blockIndex = quill ? quillBlockIndex(target, range) : 0;
+  if (blockIndex < 0) return unsafeSelection;
+  const placeholder = quill && range.collapsed ? blankParagraphBreak(first) : null;
+  if (placeholder?.closest(protectedElements)) return unsafeSelection;
+  const readText = () => quill ? readQuillText(target) : target.textContent;
+
   // A caret beside a chip can point at the editor itself. Do not insert
   // even an empty text node until a result actually arrives.
-  const boundary = range.collapsed && first instanceof HTMLElement && !!first.querySelector(lockedWidgetSelector);
+  const boundary = range.collapsed && first instanceof HTMLElement &&
+    (!!placeholder || !!first.querySelector(lockedWidgetSelector));
   if (!boundary && (first.nodeType !== Node.TEXT_NODE || last.nodeType !== Node.TEXT_NODE)) return;
-  if (target.textContent !== initialText) return range.collapsed ? undefined : unsafeSelection;
+  if (readText() !== initialText) return range.collapsed ? undefined : unsafeSelection;
 
   const startOffset = range.startOffset;
   const endOffset = range.endOffset;
@@ -27,7 +60,8 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
   const prefix = doc.createRange();
   prefix.selectNodeContents(target);
   prefix.setEnd(first, startOffset);
-  const start = prefix.toString().length;
+  const prefixText = prefix.toString();
+  const start = prefixText.length + blockIndex;
   const end = start + range.toString().length;
   const before = initialText.slice(0, start);
   const after = initialText.slice(end);
@@ -67,7 +101,7 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
   return {
     start, end,
     replaceRun(text: string): boolean {
-      if ((connected && !target.isConnected) || target.textContent !== previous ||
+      if ((connected && !target.isConnected) || readText() !== previous ||
           textNode.data !== previousRun || !text.startsWith(before) || !text.endsWith(after)) return false;
       const active = doc.getSelection();
       const current = active?.rangeCount ? active.getRangeAt(0) : undefined;
@@ -81,11 +115,17 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
         if (!target.contains(first) || !target.contains(last) ||
             range.startContainer !== first || range.endContainer !== last ||
             range.startOffset !== startOffset || range.endOffset !== endOffset ||
-            prefix.toString() !== before || range.toString() !== initialText.slice(start, end) ||
+            prefix.toString() !== prefixText || range.toString() !== initialText.slice(start, end) ||
+            (quill && quillBlockIndex(target, range) !== blockIndex) ||
             !canReplace(range)) return false;
         if (boundary) {
           if ((first.childNodes[startOffset] ?? null) !== sibling) return false;
-          first.insertBefore(textNode, sibling);
+          if (placeholder) {
+            if (blankParagraphBreak(first) !== placeholder || placeholder.closest(protectedElements)) return false;
+            first.replaceChild(textNode, placeholder);
+          } else {
+            first.insertBefore(textNode, sibling);
+          }
         } else if (first !== last) {
           if (textNode !== first) {
             if (!target.contains(textNode) || !range.intersectsNode(textNode)) return false;
