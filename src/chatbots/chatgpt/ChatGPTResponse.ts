@@ -73,12 +73,6 @@ const MENU = '[role="menu"],[data-radix-menu-content],[data-radix-dropdown-menu-
 const READ_ALOUD = '[data-testid="voice-play-turn-action-button"]';
 const MENU_TRIGGER = 'button[aria-haspopup="menu"]';
 
-// A dismissed menu can linger inside the toolbar. Its item shares the
-// direct control's test ID but must pass the menu ownership checks.
-function isToolbarControl(item: HTMLElement): boolean {
-  return !item.closest(`${MENU}, [role="menuitem"], [hidden], [aria-hidden="true" i]`);
-}
-
 export class ChatGPTMessageControls extends MessageControls {
   private readonly turn = trackReadAloudTurn(this.message.element);
   private readonly observer = new MutationObserver(() => this.scheduleReadAloud());
@@ -146,7 +140,8 @@ export class ChatGPTMessageControls extends MessageControls {
   getReadAloudButton(): HTMLElement | null {
     const scope = this.getActionScope();
     if (!scope) return null;
-    const direct = (selector: string) => Array.from(scope.querySelectorAll<HTMLElement>(selector)).find(isToolbarControl);
+    const direct = (selector: string) => Array.from(scope.querySelectorAll<HTMLElement>(selector))
+      .find(item => this.isToolbarControl(item));
     // The December layout has no test id. Match the label exactly so e.g.
     // "Replay animation" and "Stop reading aloud" cannot start playback.
     return direct(READ_ALOUD) ?? direct(
@@ -170,11 +165,25 @@ export class ChatGPTMessageControls extends MessageControls {
     return [...ordered, ...secondary];
   }
 
+  private isToolbarControl(item: HTMLElement, openMenu?: HTMLElement | null): boolean {
+    // A dismissed menu can linger inside the toolbar. Its item shares the
+    // direct control's test ID but must pass the menu ownership checks.
+    if (item.closest(`${MENU}, [role="menuitem"], [hidden]`)) return false;
+    const background = item.closest('[aria-hidden="true" i]');
+    if (!background) return true;
+
+    // Radix can hide the app behind an open portal. Accept only the
+    // linked menu outside that background, never a hidden turn or toolbar.
+    return !!openMenu?.id && item.getAttribute('aria-controls') === openMenu.id &&
+      background !== this.message.element && background.contains(this.message.element) &&
+      !background.contains(openMenu);
+  }
+
   // Focus handlers and host redraws can retire a trigger while the
   // portal is opening, even when the button is still in the document.
-  private isCurrentMenuTrigger(trigger: HTMLButtonElement): boolean {
+  private isCurrentMenuTrigger(trigger: HTMLButtonElement, openMenu?: HTMLElement | null): boolean {
     return !!this.getActionScope()?.contains(trigger) && trigger.matches(MENU_TRIGGER) &&
-      isToolbarControl(trigger) && !this.isContextualRetryTrigger(trigger);
+      this.isToolbarControl(trigger, openMenu) && !this.isContextualRetryTrigger(trigger);
   }
 
   private getTriggerAccessibleName(trigger: HTMLElement): string {
@@ -293,13 +302,14 @@ export class ChatGPTMessageControls extends MessageControls {
       // have added Read aloud alongside More actions or replaced it entirely.
       const direct = this.getReadAloudButton();
       if (direct) return this.activateReadAloud(direct);
-      if (!this.isCurrentMenuTrigger(trigger) || !this.isMenuOpen(trigger)) return;
+      if (!this.isMenuOpen(trigger)) return;
       const menu = this.findReadAloudMenu(trigger, existing);
+      if (!this.isCurrentMenuTrigger(trigger, menu)) return;
       const item = menu?.querySelector<HTMLElement>(READ_ALOUD);
       if (menu && item) {
         item.focus();
         // A focus handler can immediately dismiss or replace a portal.
-        if (this.isCurrentMenuTrigger(trigger) && this.isMenuOpen(trigger) &&
+        if (this.isCurrentMenuTrigger(trigger, menu) && this.isMenuOpen(trigger) &&
             menu.contains(item) && this.findReadAloudMenu(trigger, existing) === menu) {
           this.activateReadAloud(item, menu);
         }
@@ -319,7 +329,7 @@ export class ChatGPTMessageControls extends MessageControls {
     const controls = trigger.getAttribute('aria-controls');
     const fresh: HTMLElement[] = [];
     for (const menu of document.querySelectorAll<HTMLElement>(MENU)) {
-      if (menu.closest('[data-state="closed"], [hidden], [aria-hidden="true"]')) continue;
+      if (menu.closest('[data-state="closed"], [hidden], [aria-hidden="true" i]')) continue;
       const label = menu.getAttribute('aria-labelledby');
       if (label && !label.split(/\s+/).includes(trigger.id)) continue;
       if (controls && controls !== menu.id) continue;

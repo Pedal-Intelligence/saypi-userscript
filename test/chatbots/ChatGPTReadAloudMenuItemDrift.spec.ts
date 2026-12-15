@@ -157,6 +157,38 @@ describe('ChatGPT auto Read Aloud — direct and overflow controls', () => {
     expect(switchClickSpy).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['linked portal', 1],
+    ['unlinked portal', 0],
+    ['hidden toolbar', 0],
+    ['hidden turn', 0],
+    ['hidden portal', 0],
+    ['hidden list', 0],
+  ] as const)('checks menu ownership when Radix hides the background (%s)', async (scenario, plays) => {
+    vi.useFakeTimers();
+    const chatbot = new ChatGPTChatbot();
+    EventBus.emit('session:started');
+    const { list, section } = buildAssistantSection();
+    const message = chatbot.getAssistantResponse(section, true, true);
+    const { more, readAloud, readAloudClickSpy } = buildActionBar(section);
+    const menu = readAloud.parentElement!;
+    menu.id = 'answer-menu';
+    if (scenario !== 'unlinked portal') more.setAttribute('aria-controls', menu.id);
+    const focus = vi.spyOn(readAloud, 'focus');
+    await vi.advanceTimersByTimeAsync(20);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(menu.parentElement).toBe(document.body);
+    list.setAttribute('aria-hidden', 'true');
+    if (scenario === 'hidden toolbar') more.parentElement!.setAttribute('aria-hidden', 'true');
+    if (scenario === 'hidden turn') section.setAttribute('aria-hidden', 'true');
+    if (scenario === 'hidden portal') menu.setAttribute('aria-hidden', 'true');
+    if (scenario === 'hidden list') list.hidden = true;
+    await vi.advanceTimersByTimeAsync(500);
+    expect(focus).toHaveBeenCalledTimes(plays);
+    expect(readAloudClickSpy).toHaveBeenCalledTimes(plays);
+    message.teardown();
+  });
+
   it.each(['hangup', 'restart', 'disabled', 'navigation', 'skip', 'detach', 'teardown'])(
     'does not activate a pending menu after %s',
     async action => {

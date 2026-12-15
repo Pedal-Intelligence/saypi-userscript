@@ -59,7 +59,9 @@ alone. A dismissed menu can leave its Read aloud item in the toolbar.
 Only use menu items through their own open menu. Wait for hidden buttons
 to become visible, and remember that a visible button can also have a
 closed tooltip. If ChatGPT hides the toolbar, stop following its More
-actions button before moving focus to any menu item. The timing tests
+actions button before moving focus to any menu item. Radix can also hide
+the whole app behind a visible menu. In this case, follow only the open
+menu that the button identifies with `aria-controls`. The timing tests
 in `test/chatbots/ChatGPTReadAloudMenuItemDrift.spec.ts` cover both button
 orders, toolbar visibility and hanging up during the wait.
 
