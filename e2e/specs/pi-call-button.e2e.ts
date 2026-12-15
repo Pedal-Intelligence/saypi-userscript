@@ -179,3 +179,18 @@ test("Pi keeps the ribbon countdown after speech and clears it on hangup", async
   await expect(button).not.toHaveClass(/glow/);
   await page.close();
 });
+
+test("Space ends a call started with Enter without refocusing the handset", async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto("https://pi.ai/talk");
+  const button = page.locator("#saypi-callButton");
+  await button.focus();
+  // Locator.press would refocus the button and hide a loss of focus during startup.
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("data-call-state", "active", { timeout: 15_000 });
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(button).toHaveAttribute("data-call-state", "inactive");
+  await expect(button).toBeFocused();
+  await page.close();
+});

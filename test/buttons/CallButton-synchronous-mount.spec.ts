@@ -31,7 +31,7 @@ import { CallButton } from "../../src/buttons/CallButton";
  */
 function buildCallButton(overrides: Record<string, any> = {}) {
   const cb: any = Object.create(CallButton.prototype);
-  cb.sayPiActor = { send: vi.fn() };
+  cb.sayPiActor = { send: vi.fn(), getSnapshot: () => ({ matches: () => false }) };
   cb.segments = [];
   cb.currentSegment = null;
   cb.callIsActive = false;
@@ -54,6 +54,95 @@ describe("CallButton.createButton — synchronous mount (#593)", () => {
     document.body.innerHTML = "";
     container = document.createElement("div");
     document.body.appendChild(container);
+  });
+
+  function watchCall(cb: ReturnType<typeof buildCallButton>) {
+    let report!: (state: { matches: (name: string) => boolean }) => void;
+    let current = "inactive";
+    const snapshot = { matches: (name: string) => name === current };
+    cb.sayPiActor.subscribe = (listener: typeof report) => { report = listener; };
+    cb.sayPiActor.getSnapshot = () => snapshot;
+    cb.glowColorUpdater.setSpeaking = vi.fn();
+    cb.registerOtherEvents();
+    return (state: string) => {
+      current = state;
+      report(snapshot);
+    };
+  }
+
+  it("keeps starting focusable but inert even if the nickname arrives late", async () => {
+    let finish!: (name: string) => void;
+    const cb = buildCallButton({
+      getNickname: () => new Promise<string>(resolve => { finish = resolve; }),
+    });
+    const transition = watchCall(cb);
+    const created = cb.createButton(container);
+    const button = container.querySelector("button")!;
+    button.focus();
+    button.click();
+    transition("callStarting");
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    button.click();
+    finish("Sunshine");
+    await created;
+    expect(button.dataset.callState).toBe("starting");
+    button.click();
+    expect(cb.sayPiActor.send.mock.calls).toEqual([[{ type: "saypi:call" }]]);
+    transition("listening");
+    expect(button.hasAttribute("aria-disabled")).toBe(false);
+    button.click();
+    expect(cb.sayPiActor.send).toHaveBeenLastCalledWith({ type: "saypi:hangup" });
+  });
+
+  it("keeps a replacement handset inert while the same call connects", async () => {
+    const cb = buildCallButton();
+    const transition = watchCall(cb);
+    const first = await cb.createButton(container);
+    transition("callStarting");
+    first.remove();
+    const replacement = await cb.createButton(container);
+    expect(replacement.dataset.callState).toBe("starting");
+    replacement.click();
+    expect(cb.sayPiActor.send).not.toHaveBeenCalled();
+  });
+
+  it("does not restore the start action if a nickname arrives during a call", async () => {
+    let finish!: (name: string) => void;
+    const cb = buildCallButton({
+      getNickname: () => new Promise<string>(resolve => { finish = resolve; }),
+    });
+    const transition = watchCall(cb);
+    const created = cb.createButton(container);
+    transition("callStarting");
+    transition("listening");
+    finish("Sunshine");
+    const button = await created;
+    expect(button.dataset.callState).toBe("active");
+    button.click();
+    expect(cb.sayPiActor.send).toHaveBeenLastCalledWith({ type: "saypi:hangup" });
+  });
+
+  it("leaves keyboard focus where the user moved it during setup", async () => {
+    const cb = buildCallButton();
+    const transition = watchCall(cb);
+    const button = await cb.createButton(container);
+    const other = container.appendChild(document.createElement("input"));
+    button.focus();
+    transition("callStarting");
+    other.focus();
+    transition("listening");
+    expect(document.activeElement).toBe(other);
+  });
+
+  it("still blocks starting a new call during an ordinary assistant reply", async () => {
+    const cb = buildCallButton();
+    const transition = watchCall(cb);
+    const button = await cb.createButton(container);
+    transition("responding");
+    expect(button.disabled).toBe(true);
+    button.click();
+    expect(cb.sayPiActor.send).not.toHaveBeenCalled();
   });
 
   it("attaches the button before awaiting the nickname", () => {
