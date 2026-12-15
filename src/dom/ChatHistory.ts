@@ -718,22 +718,30 @@ class ChatHistoryNewMessageObserver
 
     // A row can exist before its content. Don't open a speech stream until
     // there's a node to watch, or a discarded row could leave it open forever.
-    const messageContent = await message.decoratedContent();
+    let messageContent = await message.decoratedContent();
     if (stale()) return null;
     const utterance = await this.speechSynthesis.createSpeechStreamOrPlaceholder(
       provider,
       this.chatbot,
       message.messageId
     );
-    if (stale()) {
-      if (message.streamingOnArrival && utterance.provider === audioProviders.SayPi) {
-        this.speechSynthesis.cancelSpeechStream(utterance);
+    const ownsStream = message.streamingOnArrival && utterance.provider === audioProviders.SayPi;
+    // The host can redraw the column while the voice service opens. Never
+    // attach a stream to a detached copy, even if the row itself survived.
+    if (message.streamingOnArrival && !message.element.contains(messageContent)) {
+      const current = message.element.querySelector<HTMLElement>(message.contentSelector);
+      if (!current) {
+        if (ownsStream) this.speechSynthesis.cancelSpeechStream(utterance);
+        return null;
       }
+      current.classList.add("content");
+      messageContent = current;
+    }
+    if (stale()) {
+      if (ownsStream) this.speechSynthesis.cancelSpeechStream(utterance);
       return null;
     }
-    if (message.streamingOnArrival && utterance.provider === audioProviders.SayPi) {
-      this.activeReply = { element: message.element, utterance };
-    }
+    if (ownsStream) this.watchActiveReply(message.element, utterance);
     message.decorateSpeech(utterance);
 
     const chatbotName = this.chatbot.getName();
@@ -752,7 +760,7 @@ class ChatHistoryNewMessageObserver
         logger.debug(`${chatbotName} started writing at`, startTime);
       },
       (text) => {
-        this.activeReply = null;
+        this.releaseActiveReply();
         EventBus.emit("saypi:piStoppedWriting", {
           utterance: utterance,
           text,
@@ -862,20 +870,30 @@ class ChatHistoryNewMessageObserver
 
   // A removed live row won't send a final token. Close its transport without
   // a text:completed event: an incomplete answer must not enter speech history.
-  private activeReply: { element: HTMLElement; utterance: SpeechUtterance } | null = null;
+  private activeReply: { removal: MutationObserver; utterance: SpeechUtterance } | null = null;
+
+  private watchActiveReply(row: HTMLElement, utterance: SpeechUtterance): void {
+    // Removing a whole thread produces no mutation inside the feed. Observe
+    // only direct child changes along the ancestry, never the document subtree.
+    const removal = new MutationObserver(() => {
+      if (!row.isConnected || !this.target?.contains(row)) this.cancelActiveReply();
+    });
+    for (let parent = row.parentNode; parent; parent = parent.parentNode) {
+      removal.observe(parent, { childList: true });
+    }
+    this.activeReply = { removal, utterance };
+  }
+
+  private releaseActiveReply(): void {
+    this.activeReply?.removal.disconnect();
+    this.activeReply = null;
+  }
 
   private cancelActiveReply(): void {
     if (!this.activeReply) return;
     this.speechSynthesis.cancelSpeechStream(this.activeReply.utterance);
-    this.activeReply = null;
+    this.releaseActiveReply();
     this.textStream?.disconnect();
-  }
-
-  protected override async callback(mutations: MutationRecord[]): Promise<void> {
-    if (this.activeReply && !this.target?.contains(this.activeReply.element)) {
-      this.cancelActiveReply();
-    }
-    return super.callback(mutations);
   }
 
   // Provider lookup and utterance creation may still be pending on navigation.

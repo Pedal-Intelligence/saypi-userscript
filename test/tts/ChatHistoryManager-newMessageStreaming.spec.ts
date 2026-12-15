@@ -554,6 +554,33 @@ describe("conversation lifecycle on Claude and ChatGPT", () => {
     expect(row.querySelector(".content")).toBeTruthy();
   });
 
+  it("reads a column replaced during speech setup", async () => {
+    const feed = claudeFeed();
+    manager = new ChatHistorySpeechManager(new ClaudeChatbot(), feed);
+    const row = claudeRow("");
+    const create = createSpeechStreamOrPlaceholder.getMockImplementation()!;
+    createSpeechStreamOrPlaceholder.mockImplementationOnce(async () => {
+      row.querySelector(".flex")!.replaceWith(claudeRow("Bring the flask.").querySelector(".flex")!);
+      row.dataset.isStreaming = "false";
+      return create();
+    });
+    feed.append(row);
+    await settle();
+    expect(spokenText).toEqual(["Bring the flask."]);
+    expect(SpeechSynthesisModule.getInstance().cancelSpeechStream).not.toHaveBeenCalled();
+  });
+
+  it("releases a live stream if a whole thread disappears without another token", async () => {
+    const feed = claudeFeed();
+    manager = new ChatHistorySpeechManager(new ClaudeChatbot(), feed);
+    feed.append(claudeRow("A partial answer"));
+    await settle();
+    expect(spokenText).toEqual(["A partial answer"]);
+    feed.remove();
+    await settle();
+    expect(SpeechSynthesisModule.getInstance().cancelSpeechStream).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["row", "feed during setup"])("abandons speech when Claude removes the %s", async phase => {
     const feed = claudeFeed();
     manager = new ChatHistorySpeechManager(new ClaudeChatbot(), feed);
