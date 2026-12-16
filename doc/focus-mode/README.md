@@ -28,6 +28,12 @@ Pi keeps its full-screen view, the mint and gold ribbon and its existing hands-f
 | --- | --- |
 | ![Pi at night](focus-dark.jpg) | ![Pi by day](focus-light.jpg) |
 
+## At high zoom
+
+In a short window, Focus scales the ribbon down to keep the status and call controls in view. The optional speech indicator sits beside the handset. Locking the screen hides the indicator until you unlock it.
+
+![ChatGPT in Focus at 400% zoom with the listening status above the handset and the speech indicator to the right.](zoom.png)
+
 ## Where the pulse comes from
 
 The microphone path samples a level from frames the speech detector is already processing. Focus never requests its own microphone. Chrome sends a number over the existing extension channel to the tab that owns the call. Firefox reads the level in the same document. See [the VAD lifecycle](../../src/vad/README.md) for what happens if a tab disappears.
