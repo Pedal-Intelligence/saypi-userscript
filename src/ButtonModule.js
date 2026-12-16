@@ -1,3 +1,4 @@
+import { trackPiSubmit } from "./chatbots/pi/CallRoute";
 import { ImmersionService } from "./ImmersionService.js";
 import { addChild, createElement, createSVGElement } from "./dom/DOMModule.ts";
 import EventBus from "./events/EventBus.js";
@@ -72,9 +73,12 @@ class ButtonModule {
       return;
     }
 
+    const sent = this.chatbot?.getID?.() === "pi" ? trackPiSubmit() : undefined;
     const submitButton = document.getElementById("saypi-submitButton");
 
     if (submitButton) {
+      // A disabled button ignores click(), so it cannot claim a first thread.
+      if (sent && submitButton.matches(":disabled")) return;
       if (submitErrorHandler.detectSubmitError()) {
         console.error(
           `Autosubmit failed after ${this.submissionsWithoutAnError} turns.`
@@ -84,6 +88,7 @@ class ButtonModule {
       } else {
         this.submissionsWithoutAnError++;
         submitButton.click();
+        sent?.();
       }
       console.debug("Sending message via SayPi button at", Date.now());
       return;
@@ -91,6 +96,7 @@ class ButtonModule {
 
     // Use chatbot-specific submit logic
     if (this.chatbot && this.chatbot.simulateFormSubmit()) {
+      sent?.();
       this.submissionsWithoutAnError++;
       return;
     }

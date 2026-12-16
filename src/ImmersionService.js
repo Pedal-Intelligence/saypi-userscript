@@ -206,7 +206,7 @@ export class ImmersionService {
   // A new conversation can acquire its first URL during a call. The call
   // tracker handles that case. When idle, any navigation leaves Focus.
   static onRouteChange(leftThread) {
-    if (!ImmersionStateChecker.isViewImmersive() || ImmersionStateChecker.isPiFocus()) return;
+    if (!ImmersionStateChecker.isViewImmersive()) return;
     if (leftThread || document.getElementById("saypi-callButton")?.dataset.callState === "inactive") {
       ImmersionService.exitImmersiveMode();
     }

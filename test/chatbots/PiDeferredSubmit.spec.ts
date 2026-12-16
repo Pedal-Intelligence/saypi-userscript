@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PiAIChatbot } from "../../src/chatbots/Pi";
+import { callLeftPiThread, clearPiCall, startPiCall } from "../../src/chatbots/pi/CallRoute";
 import EventBus from "../../src/events/EventBus";
 import { UserPreferenceModule } from "../../src/prefs/PreferenceModule";
 import { submitErrorHandler } from "../../src/SubmitErrorHandler";
@@ -42,6 +43,10 @@ describe("Pi's pending voice submit (#761)", () => {
 
   afterEach(() => {
     EventBus.emit("session:ended");
+    clearPiCall();
+    // vitest.setup supplies a separate JSDOM window. The route watcher uses
+    // window.location while the deferred draft guard uses global location.
+    window.history.replaceState(null, "", "/");
     vi.useRealTimers();
     vi.restoreAllMocks();
     history.replaceState(null, "", "/");
@@ -54,6 +59,18 @@ describe("Pi's pending voice submit (#761)", () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(EventBus.listenerCount("session:ended")).toBe(listeners);
   }
+
+  it("does not grant a disabled Send the next Pi thread (#833)", async () => {
+    window.history.replaceState(null, "", "/talk");
+    startPiCall();
+    submit.disabled = true;
+    await bot.getPrompt(field).setFinal("Saturday");
+    await settle();
+    expect(sent).toEqual([]);
+    field.value = "";
+    window.history.pushState(null, "", "/talk/history");
+    expect(callLeftPiThread()).toBe(true);
+  });
 
   it("allows Pi's own React input events and sends once", async () => {
     await bot.getPrompt(field).setFinal("Saturday. At noon.");

@@ -111,6 +111,7 @@ vi.mock('../../src/prefs/PreferenceModule', () => ({
 }));
 
 import { trackChatGPTSubmit } from '../../src/chatbots/chatgpt/readAloudGating';
+import { trackPiSubmit } from '../../src/chatbots/pi/CallRoute';
 import { trackClaudeSubmit } from '../../src/chatbots/claude/CallRoute';
 import { createConversationMachine } from '../../src/state-machines/ConversationMachine';
 import EventBus from '../../src/events/EventBus';
@@ -967,6 +968,7 @@ describe('ConversationMachine characterization', () => {
   });
 
   describe.each(['pi', 'claude', 'chatgpt'])('%s turn destination (#770, #779)', (host) => {
+    const thread = (id: string) => (host === 'pi' ? '/talk/' : host === 'claude' ? '/chat/' : '/c/') + id;
     const emptyEditor = host === 'pi'
       ? '<textarea id="saypi-prompt"></textarea>'
       : '<div id="saypi-prompt" contenteditable="true"><p><br></p></div>';
@@ -974,22 +976,21 @@ describe('ConversationMachine characterization', () => {
     beforeEach(() => {
       vi.spyOn(StubChatbot, 'getID').mockReturnValue(host);
       document.body.innerHTML = emptyEditor;
+      if (host === 'pi') window.history.replaceState(null, '', '/talk');
     });
 
     afterEach(() => window.history.replaceState(null, '', '/'));
 
-    if (host === 'claude' || host === 'chatgpt') {
-      it('does not rebind the call to a chat opened while the mic starts (#816)', () => {
-        const emitted = captureEmits();
-        service.send('saypi:call');
-        window.history.replaceState(null, '', host === 'claude' ? '/chat/other' : '/c/other');
-        service.send('saypi:callReady');
-        expect(service.state.matches('inactive')).toBe(true);
-        expect(emitted).not.toContain('session:started');
-        expect(emitted).not.toContain('audio:startRecording');
-        expect(emitted).toContain('audio:tearDownRecording');
-      });
-    }
+    it('does not rebind the call to a chat opened while the mic starts (#816)', () => {
+      const emitted = captureEmits();
+      service.send('saypi:call');
+      window.history.replaceState(null, '', thread('other'));
+      service.send('saypi:callReady');
+      expect(service.state.matches('inactive')).toBe(true);
+      expect(emitted).not.toContain('session:started');
+      expect(emitted).not.toContain('audio:startRecording');
+      expect(emitted).toContain('audio:tearDownRecording');
+    });
 
     it.each(['route', 'editor', 'locked editor', 'missing editor', ...(host === 'chatgpt' ? ['temporary chat'] : [])])(
       'keeps a late transcript out of a different %s', (change) => {
@@ -1116,13 +1117,11 @@ describe('ConversationMachine characterization', () => {
       driveToTranscribing(service);
       phrase();
       service.send({ type: 'saypi:transcribedEmpty', requestSequence: 2 });
-      window.history.replaceState(null, '', host === 'claude' ? '/chat/other' : '/c/other');
-      if (host !== 'pi') {
-        // The reused editor may only receive the new phrase after an explicit restart.
-        service.send('saypi:userSpeaking');
-        expect(service.state.matches('inactive')).toBe(true);
-        driveToRecording(service);
-      }
+      window.history.replaceState(null, '', thread('other'));
+      // The reused editor may only receive the new phrase after an explicit restart.
+      service.send('saypi:userSpeaking');
+      expect(service.state.matches('inactive')).toBe(true);
+      driveToRecording(service);
       phrase();
       service.send({ type: 'saypi:transcribed', text: 'from old chat', sequenceNumber: 1 });
       expect(service.state.context.transcriptions[1]).toBeUndefined();
@@ -1156,13 +1155,19 @@ describe('ConversationMachine characterization', () => {
     function assignFirstThread() {
       // The stub prompt does not dispatch the host's real Enter or click.
       const editor = document.getElementById('saypi-prompt')!;
+      if (editor instanceof HTMLTextAreaElement) {
+        editor.value = 'hi';
+        const sent = trackPiSubmit();
+        editor.value = '';
+        sent?.();
+      }
       if (host === 'claude') trackClaudeSubmit(editor)?.();
       if (host === 'chatgpt') trackChatGPTSubmit(editor)?.();
-      window.history.replaceState(null, '', host === 'claude' ? '/chat/first' : '/c/first');
+      window.history.replaceState(null, '', thread('first'));
     }
 
     it('accepts a new conversation URL before a follow-up starts', () => {
-      window.history.replaceState(null, '', host === 'claude' ? '/new' : '/?temporary-chat=true');
+      window.history.replaceState(null, '', host === 'pi' ? '/talk' : host === 'claude' ? '/new' : '/?temporary-chat=true');
       driveToTranscribing(service);
       service.send({ type: 'saypi:transcribed', text: 'hi', sequenceNumber: 1 });
       vi.advanceTimersByTime(fixedDelayMs + 5);
@@ -1185,14 +1190,14 @@ describe('ConversationMachine characterization', () => {
       service.send('saypi:piSpeaking');
       service.send('saypi:userSpeaking');
       expect(service.state.matches({ responding: 'userInterrupting' })).toBe(true);
-      window.history.replaceState(null, '', host === 'claude' ? '/chat/other' : '/c/other');
+      window.history.replaceState(null, '', thread('other'));
       service.send({ type: 'saypi:userStoppedSpeaking', duration: 800, blob: audioBlob() });
       service.send({ type: 'saypi:transcribed', text: 'stop', sequenceNumber: 2 });
       vi.advanceTimersByTime(11000);
       expect(service.state.matches('inactive')).toBe(true);
       expect(spyPrompt.setDraft).toHaveBeenCalledTimes(1);
       expect(spyPrompt.setFinal).toHaveBeenCalledTimes(1);
-      if (host !== 'pi') expect(uploadAudioWithRetry).toHaveBeenCalledOnce();
+      expect(uploadAudioWithRetry).toHaveBeenCalledOnce();
     });
   });
 
