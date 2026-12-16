@@ -1,5 +1,5 @@
-Focus mode is now available on Claude and ChatGPT. Select the Focus icon near the message box to put the conversation front and centre. You can switch views mid-call without hanging up or losing your draft.
+You can switch between Focus and the chat without interrupting your call. Say, Pi now stops listening when you leave a Pi conversation, switch into or out of Temporary Chat on ChatGPT, or return to a chat where the hang-up button is missing. On Pi, hanging up also stops the reply, even if it’s still loading.
 
-The ribbon follows your voice in both views. Look for the tilted handset to start a call and the horizontal handset on red to end it. Switching to a different Claude or ChatGPT conversation in the same tab ends the call.
+On Pi, Claude and ChatGPT, the screen stays locked if you lift your finger early or slide it off Unlock. Keyboard and screen reader users can reach Unlock without landing on the call button behind it.
 
-On ChatGPT, if you start a call with the keyboard and review your words before sending, Space still hangs up when your draft appears. On Claude, the controls now leave room for the note below the reply box.
+When you zoom in or turn your phone sideways, the ribbon leaves room for the call controls and the instructions to unlock the screen.
