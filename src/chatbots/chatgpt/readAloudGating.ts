@@ -1,5 +1,6 @@
 import { watchCallRoute } from "../CallRoute";
 import { findSendButton } from "./ComposerSelectors";
+import { chatGPTRoute } from "./VoiceDraft";
 import { guestAnswer } from "./MessageSelectors";
 import EventBus from "../../events/EventBus";
 
@@ -90,10 +91,21 @@ export function trackReadAloudTurn(element: HTMLElement) {
   };
 }
 
+// A call belongs to one privacy mode. Use the same URL as voice drafts,
+// but changing the model or a fragment alone should not end the call.
+const temporary = "?temporary-chat=true";
+function callRoute(route = chatGPTRoute()): string {
+  if (!route.includes("?") && !route.includes("#")) return route;
+  const { pathname, searchParams } = new URL(route, window.location.origin);
+  return searchParams.get("temporary-chat") === "true" ? pathname + temporary : pathname;
+}
+
 /** The `/c/<id>` or guest `/uc/<id>` thread in a ChatGPT path (also matches `/g/.../c/<id>`), or null. */
 function threadIdFromPath(pathname: string): string | null {
   const match = pathname.match(/\/(u?c\/[^/?#]+)/);
-  return match ? match[1] : null;
+  // A verified first Send can replace the landing URL (including its
+  // query). Once assigned, keep both the thread and its privacy mode.
+  return match ? match[1] + (pathname.endsWith(temporary) ? temporary : "") : null;
 }
 
 function confirmManualSend(prompt: HTMLElement, clicked: HTMLButtonElement | null, sent: () => void) {
@@ -118,19 +130,19 @@ function confirmManualSend(prompt: HTMLElement, clicked: HTMLButtonElement | nul
   setTimeout(() => form.removeEventListener("submit", confirm, true), 0);
 }
 
-export function trackChatGPTSubmit(prompt: HTMLElement, pathname = window.location.pathname) {
-  return currentCall?.trackSubmit(prompt, pathname);
+export function trackChatGPTSubmit(prompt: HTMLElement, route?: string) {
+  return currentCall?.trackSubmit(prompt, callRoute(route));
 }
 
-export function callLeftChatGPTThread(pathname = window.location.pathname): boolean {
-  return currentCall?.hasLeft(pathname) ?? false;
+export function callLeftChatGPTThread(route?: string): boolean {
+  return currentCall?.hasLeft(callRoute(route)) ?? false;
 }
 
 // Own the route while microphone permission is pending. Read Aloud must
 // still wait for the message snapshot taken when the call actually starts.
-export function startChatGPTCall(pathname = window.location.pathname) {
+export function startChatGPTCall(route?: string) {
   clearMessagesPresentAtCallStart();
-  currentCall = watchCallRoute(pathname, threadIdFromPath, confirmManualSend);
+  currentCall = watchCallRoute(callRoute(route), threadIdFromPath, confirmManualSend, callRoute);
 }
 
 /**
@@ -139,9 +151,9 @@ export function startChatGPTCall(pathname = window.location.pathname) {
  */
 export function captureMessagesPresentAtCallStart(
   root: ParentNode = document,
-  pathname: string = window.location.pathname
+  route?: string
 ): void {
-  if (!currentCall || presentAtCallStart) startChatGPTCall(pathname);
+  if (!currentCall || presentAtCallStart) startChatGPTCall(route);
   const ids = new Set<string>();
   root.querySelectorAll(`[data-turn-id], [data-turn-key], ${guestAnswer}`).forEach((el) => {
     const id = readAloudTurnId(el);
@@ -173,10 +185,10 @@ export function clearMessagesPresentAtCallStart(): void {
  */
 export function isMessageNewSinceCallStart(
   turnId: string | null | undefined,
-  pathname: string = window.location.pathname
+  route?: string
 ): boolean {
   if (!presentAtCallStart) return false;
-  if (callLeftChatGPTThread(pathname)) return false;
+  if (callLeftChatGPTThread(route)) return false;
   const id = turnId?.trim();
   if (!id) return false;
   return !presentAtCallStart.has(id);

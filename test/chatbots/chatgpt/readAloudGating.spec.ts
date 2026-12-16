@@ -91,6 +91,34 @@ describe("ChatGPT read-aloud call-start gating", () => {
     expect(callLeftChatGPTThread(next)).toBe(true);
   });
 
+  it.each([
+    ["/", "/?temporary-chat=true"],
+    ["/?temporary-chat=true", "/"],
+    ["/c/one?model=one", "/c/one?temporary-chat=true"],
+    ["/c/one?temporary-chat=true", "/g/project/c/one"],
+  ])("rejects speech and playback crossing from %s to %s (#834)", (start, next) => {
+    const original = window.location.href;
+    try {
+      window.history.replaceState(null, "", start);
+      captureMessagesPresentAtCallStart();
+      window.history.replaceState(null, "", next);
+      expect(callLeftChatGPTThread()).toBe(true);
+      expect(isMessageNewSinceCallStart("other-session")).toBe(false);
+    } finally {
+      window.history.replaceState(null, "", original);
+    }
+  });
+
+  it("ignores model and hash changes, then follows only the verified first thread (#834)", () => {
+    captureMessagesPresentAtCallStart(document, "/?model=first&temporary-chat=true");
+    const route = "/?temporary-chat=true&model=next#tools";
+    expect(callLeftChatGPTThread(route)).toBe(false);
+    trackChatGPTSubmit(document.createElement("textarea"), route)?.();
+    expect(callLeftChatGPTThread("/c/new")).toBe(false);
+    expect(isMessageNewSinceCallStart("first", "/c/new?model=next")).toBe(true);
+    expect(callLeftChatGPTThread("/c/new?temporary-chat=true")).toBe(true);
+  });
+
   it("checks the current call when navigation and a restart race (#799)", () => {
     captureMessagesPresentAtCallStart(document, "/c/old");
     clearMessagesPresentAtCallStart();
