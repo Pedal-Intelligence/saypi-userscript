@@ -11,8 +11,9 @@ function isCleared(editor: HTMLElement | undefined): boolean {
 // landing page. Keep only the route and transient evidence of a submit.
 export function watchCallRoute(
   landingPath: string,
-  threadIdFromPath: (path: string) => string | null,
+  threadIdFromPath: (path: string, fromLanding?: string) => string | null,
   confirmSend: (prompt: HTMLElement, clicked: HTMLButtonElement | null, sent: () => void) => void,
+  currentPath = () => window.location.pathname,
 ) {
   const controller = new window.AbortController();
   const { signal } = controller;
@@ -21,7 +22,7 @@ export function watchCallRoute(
 
   // Capture before dispatch. A synchronous handler may change the URL or
   // restart the call, and a guest form may fall through to a raw POST.
-  function trackSubmit(prompt: HTMLElement, pathname = window.location.pathname) {
+  function trackSubmit(prompt: HTMLElement, pathname = currentPath()) {
     if (signal.aborted || threadId || pathname !== landingPath) return;
     return () => {
       if (!signal.aborted) {
@@ -76,11 +77,11 @@ export function watchCallRoute(
    * Bind the first URL a new chat receives. Compare against the live session,
    * since a new call can start in the destination before the route poll runs.
    */
-  function hasLeft(pathname = window.location.pathname): boolean {
+  function hasLeft(pathname = currentPath()): boolean {
     if (signal.aborted) return false;
-    const thread = threadIdFromPath(pathname);
-    if (threadId) return thread !== threadId;
+    if (threadId) return threadIdFromPath(pathname) !== threadId;
     if (pathname === landingPath) return false;
+    const thread = threadIdFromPath(pathname, landingPath);
     if (!thread || !pendingSend || performance.now() - pendingSend.at > FIRST_URL_WINDOW_MS) return true;
     // A cancelled button or Enter handled by autocomplete can leave a complete
     // draft behind. Only accept a URL after the original editor clears.

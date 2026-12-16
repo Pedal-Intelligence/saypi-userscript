@@ -118,30 +118,75 @@ for (const layout of ["home", "draft", "late controls"]) {
   });
 }
 
+const signedInComposer = `<!doctype html><main>
+  <form data-chatgpt-composer data-thread-find-composer="true">
+    <div id="prompt-textarea" contenteditable="true" class="ProseMirror"><p><br></p></div>
+    <div data-composer-trailing-controls="true"><div class="flex">
+      <button type="button" aria-label="Select ChatGPT model">Instant</button>
+      <button type="button" aria-label="Dictate">Mic</button>
+      <button type="submit" aria-label="Send">Send</button>
+    </div></div>
+  </form>
+  <output></output>
+  <script>
+    document.querySelector("form").onsubmit = event => {
+      event.preventDefault();
+      document.querySelector("output").textContent = "sent";
+    };
+  </script>
+</main>`;
+
+for (const focus of [false, true]) {
+  test(`Switching ${focus ? "out of" : "into"} Temporary Chat ends the call in ${focus ? "Focus" : "chat"} (#834)`, async ({
+    context, serviceWorker,
+  }) => {
+    const page = await context.newPage();
+    const temporary = "/?temporary-chat=true";
+    const url = "https://chatgpt.com" + (focus ? temporary : "/");
+    await page.route(url, route => route.fulfill({ contentType: "text/html", body: signedInComposer }));
+    await page.goto(url);
+    const call = page.locator("#saypi-callButton");
+    if (focus) await page.locator(".saypi-focus-entry").click();
+    await call.click();
+    await expect(call).toHaveAttribute("data-call-state", "active", { timeout: 15_000 });
+    expect(await hasOffscreenDocument(serviceWorker)).toBe(true);
+    const editor = page.locator(".ProseMirror");
+    await editor.evaluate((field, next) => {
+      history.pushState(null, "", next);
+      field.textContent = "Keep my new draft";
+    }, focus ? "/" : temporary);
+    await expect(call).toHaveAttribute("data-call-state", "inactive");
+    await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(false);
+    await expect(page.locator(".saypi-focus")).toHaveCount(0);
+    await expect(editor).toHaveText("Keep my new draft");
+  });
+}
+
+test("The first manual Send can assign a thread from Temporary Chat (#834)", async ({ context }) => {
+  const page = await context.newPage();
+  const url = "https://chatgpt.com/?temporary-chat=true";
+  await page.route(url, route => route.fulfill({ contentType: "text/html", body: signedInComposer }));
+  await page.goto(url);
+  const call = page.locator("#saypi-callButton");
+  await call.click();
+  await expect(call).toHaveAttribute("data-call-state", "active", { timeout: 15_000 });
+  await page.locator(".ProseMirror").fill("Saturday?");
+  await page.locator("form").evaluate(form => form.addEventListener("submit", () => {
+    form.querySelector(".ProseMirror")!.replaceChildren();
+    history.pushState(null, "", "/c/assigned");
+  }));
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page).toHaveURL("https://chatgpt.com/c/assigned");
+  await expect(call).toHaveAttribute("data-call-state", "active");
+  await call.click();
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+});
+
 test("Space still ends the call after a manual ChatGPT voice draft (#823)", async ({ context, serviceWorker }) => {
   await serviceWorker.evaluate(() => chrome.storage.local.set({ autoSubmit: false }));
   const page = await context.newPage();
   const url = "https://chatgpt.com/c/keyboard";
-  await page.route(url, route => route.fulfill({
-    contentType: "text/html",
-    body: `<!doctype html><main>
-      <form data-chatgpt-composer data-thread-find-composer="true">
-        <div id="prompt-textarea" contenteditable="true" class="ProseMirror"><p><br></p></div>
-        <div data-composer-trailing-controls="true"><div class="flex">
-          <button type="button" aria-label="Select ChatGPT model">Instant</button>
-          <button type="button" aria-label="Dictate">Mic</button>
-          <button type="submit" aria-label="Send">Send</button>
-        </div></div>
-      </form>
-      <output></output>
-      <script>
-        document.querySelector("form").onsubmit = event => {
-          event.preventDefault();
-          document.querySelector("output").textContent = "sent";
-        };
-      </script>
-    </main>`,
-  }));
+  await page.route(url, route => route.fulfill({ contentType: "text/html", body: signedInComposer }));
   await page.goto(url);
   const call = page.locator("#saypi-callButton");
   const editor = page.locator(".ProseMirror");

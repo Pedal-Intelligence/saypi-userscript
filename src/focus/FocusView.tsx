@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { mountInto, unmountFrom } from "../ui/preact/mount";
 import getMessage from "../i18n";
+import { keyboardDialog } from "../ImmersionService.js";
 import type service from "../StateMachineService";
 import { getCallButtonInstance } from "../buttons/CallButton";
 import { type Phase, phaseFor } from "./motion";
@@ -35,17 +36,10 @@ function visible(element: HTMLElement | null): element is HTMLElement {
   return !!element && element.getClientRects().length > 0 && getComputedStyle(element).visibility === "visible";
 }
 
-function dialogOpen() {
-  return Array.from(document.querySelectorAll<HTMLElement>(
-    'dialog[open], [role="dialog"], [role="alertdialog"]'
-  )).some(visible);
-}
-
 // The call and screen lock buttons live outside the canvas container. Keep
 // Tab off the obscured chat while leaving dialogs their own keyboard handling.
-function cycleControls(event: KeyboardEvent) {
-  if (event.key !== "Tab" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || dialogOpen()) return;
-  const controls = focusControls();
+function cycleControls(event: KeyboardEvent, controls: HTMLElement[]) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
   if (!controls.length) return;
   if (event.shiftKey) controls.reverse();
   const index = controls.findIndex(button => button === document.activeElement);
@@ -53,7 +47,8 @@ function cycleControls(event: KeyboardEvent) {
   controls[(index + 1) % controls.length].focus({preventScroll: true});
 }
 
-function focusControls() {
+function focusControls(dialog: Element | null) {
+  if (dialog) return Array.from(dialog.querySelectorAll<HTMLElement>("button:enabled")).filter(visible);
   const unlock = document.getElementById("saypi-unlockButton");
   return visible(unlock) ? [unlock] : [
     document.getElementById("saypi-exit-button"),
@@ -73,8 +68,9 @@ function keepFocusOnControls() {
   let previous: HTMLElement | undefined;
   let timer: ReturnType<typeof setTimeout>;
   function restore() {
-    if (dialogOpen()) return;
-    const controls = focusControls();
+    const dialog = keyboardDialog();
+    if (dialog?.contains(document.activeElement)) return;
+    const controls = focusControls(dialog);
     if (controls.some(control => control === document.activeElement)) return;
     const target = previous && controls.includes(previous) ? previous : controls[0];
     target?.focus({preventScroll: true});
@@ -82,7 +78,9 @@ function keepFocusOnControls() {
   function onFocus(event: FocusEvent) {
     if (!(event.target instanceof HTMLElement)) return;
     clearTimeout(timer);
-    if (focusControls().includes(event.target)) {
+    const dialog = keyboardDialog();
+    if (dialog?.contains(event.target)) return;
+    if (!dialog && focusControls(dialog).includes(event.target)) {
       previous = event.target;
       return;
     }
@@ -91,9 +89,13 @@ function keepFocusOnControls() {
     timer = setTimeout(restore, menu ? 400 : 0);
   }
   function onKey(event: KeyboardEvent) {
-    if (event.key === "Tab") return cycleControls(event);
-    if (!event.isTrusted || event.key === "Escape" || dialogOpen()) return;
-    if (focusControls().some(control => control === event.target)) return;
+    if (!event.isTrusted || event.key === "Escape") return;
+    const dialog = keyboardDialog();
+    // Only the soft prompt needs us to loop Tab once the dialog has focus.
+    if (dialog?.contains(document.activeElement) && !dialog.classList.contains("saypi-auth-modal-soft")) return;
+    const controls = focusControls(dialog);
+    if (event.key === "Tab") return cycleControls(event, controls);
+    if (controls.some(control => control === event.target)) return;
     // Never let a real keystroke reach a hidden composer during the handoff.
     if (!event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault();
@@ -124,7 +126,7 @@ function FocusView({actor, exit, unlock, createThemeButton, host, name}: FocusOp
     const returnTheme = theme && borrow(theme, themeSlot.current!);
     if (!theme) createThemeButton(themeSlot.current!);
     const releaseKeyboard = keepFocusOnControls();
-    if (!dialogOpen()) close?.focus({preventScroll: true});
+    if (!keyboardDialog()) close?.focus({preventScroll: true});
 
     const ctx = canvas.current?.getContext("2d");
     const scene = ctx && startScene(ctx, phase, undefined, host);
@@ -141,7 +143,7 @@ function FocusView({actor, exit, unlock, createThemeButton, host, name}: FocusOp
       scene?.dispose();
       if (returnClose) returnClose();
       returnTheme?.();
-      if (!dialogOpen()) {
+      if (!keyboardDialog()) {
         const launcher = host === "pi" ? ".immersive-mode-button" : ".saypi-focus-entry";
         document.querySelector<HTMLElement>(launcher)?.focus({preventScroll: true});
       }
@@ -213,10 +215,20 @@ export function bindFocus(container: HTMLElement, options: FocusOptions) {
       });
     }
   }
+  // Enter activates on keydown. Its repeats can land on Exit after opening
+  // Focus, or on the launcher after closing it. Cover both sides of the move.
+  function preventRepeat(event: KeyboardEvent) {
+    if (event.repeat && event.key === "Enter" && event.target instanceof Element &&
+        event.target.matches(".immersive-mode-button, .saypi-focus-entry, .saypi-focus-corner button")) {
+      event.preventDefault();
+    }
+  }
+  document.addEventListener("keydown", preventRepeat, true);
   const observer = new MutationObserver(sync);
   observer.observe(root, { attributes: true, attributeFilter: ["class"] });
   sync();
   return () => {
+    document.removeEventListener("keydown", preventRepeat, true);
     observer.disconnect();
     unmountFrom(container);
   };
