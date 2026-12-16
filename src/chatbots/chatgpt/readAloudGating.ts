@@ -126,6 +126,13 @@ export function callLeftChatGPTThread(pathname = window.location.pathname): bool
   return currentCall?.hasLeft(pathname) ?? false;
 }
 
+// Own the route while microphone permission is pending. Read Aloud must
+// still wait for the message snapshot taken when the call actually starts.
+export function startChatGPTCall(pathname = window.location.pathname) {
+  clearMessagesPresentAtCallStart();
+  currentCall = watchCallRoute(pathname, threadIdFromPath, confirmManualSend);
+}
+
 /**
  * Snapshot the turn ids currently in the DOM. Called when a call starts; on a
  * brand-new chat this captures nothing, so the first reply is correctly "new".
@@ -134,17 +141,13 @@ export function captureMessagesPresentAtCallStart(
   root: ParentNode = document,
   pathname: string = window.location.pathname
 ): void {
+  if (!currentCall || presentAtCallStart) startChatGPTCall(pathname);
   const ids = new Set<string>();
-  pendingAtCallStart = new WeakSet();
   root.querySelectorAll(`[data-turn-id], [data-turn-key], ${guestAnswer}`).forEach((el) => {
     const id = readAloudTurnId(el);
     if (id) ids.add(id);
     if (id?.startsWith("pending-") && el.matches(guestAnswer)) pendingAtCallStart.add(el);
   });
-  currentCall?.abort();
-  currentCall = watchCallRoute(pathname, threadIdFromPath, confirmManualSend);
-  capturedTurns.clear();
-  readThisCall.clear();
   presentAtCallStart = ids;
 }
 

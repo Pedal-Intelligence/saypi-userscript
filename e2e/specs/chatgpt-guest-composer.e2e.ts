@@ -1,6 +1,7 @@
 import type { BrowserContext, Worker } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { test, expect } from "../fixtures/extension";
+import { getTranscribeHits } from "../support/dictation";
 import { hasOffscreenDocument } from "../support/lifecycle";
 import { DEFAULT_TRANSCRIPT } from "../support/transcribe-response";
 
@@ -251,6 +252,34 @@ test("starting the next draft keeps the first confirmed Send (#801)", async ({ c
   });
   await expect(call).toHaveAttribute("data-call-state", "active", { timeout: 1000 });
   await expect(field).toHaveValue("Next\n");
+  await call.click();
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+});
+
+test("ChatGPT stops startup when the host reuses its editor in another chat (#816)", async ({
+  context, serviceWorker,
+}) => {
+  const page = await context.newPage();
+  const url = "https://chatgpt.com/uc/first";
+  await page.route(url, route => route.fulfill({
+    contentType: "text/html", body: `<!doctype html><main>${composer}</main>`,
+  }));
+  await page.goto(url);
+  const call = page.locator("#saypi-callButton");
+  await call.evaluate(button => {
+    const observer = new MutationObserver(() => {
+      if (button.getAttribute("data-call-state") !== "starting") return;
+      observer.disconnect();
+      history.pushState(null, "", "/uc/other");
+    });
+    observer.observe(button, { attributes: true, attributeFilter: ["data-call-state"] });
+  });
+  await call.click();
+  await expect(page).toHaveURL(/\/uc\/other$/);
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  expect(await getTranscribeHits(serviceWorker)).toBe(0);
+  await call.click();
+  await expect(call).toHaveAttribute("data-call-state", "active", { timeout: 15_000 });
   await call.click();
   await expect(call).toHaveAttribute("data-call-state", "inactive");
 });

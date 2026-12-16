@@ -1,3 +1,4 @@
+import { callLeftChatGPTThread, clearMessagesPresentAtCallStart, startChatGPTCall } from "../chatbots/chatgpt/readAloudGating";
 import { callLeftClaudeThread, clearClaudeCall, startClaudeCall } from "../chatbots/claude/CallRoute";
 import { getDecoratedPrompt } from "../chatbots/PromptElement";
 import {
@@ -241,8 +242,14 @@ function hasUserDraft(context?: ConversationContext): boolean {
 const endListening = ["stopRecording", "callHasEnded", "releaseWakeLock"] as const;
 // Speech events can beat the DOM observer and route poll. Check again
 // before treating the next phrase as input and before uploading any audio.
-const stopIfLeftClaude = {
-  guard: callLeftClaudeThread,
+function leftCallThread() {
+  const host = chatbot?.getID?.();
+  return (host === "claude" && callLeftClaudeThread()) ||
+    (host === "chatgpt" && callLeftChatGPTThread());
+}
+
+const stopIfLeftThread = {
+  guard: leftCallThread,
   target: "#conversation.inactive",
   actions: endListening,
 } as const;
@@ -568,12 +575,17 @@ const machine = setup({
 
     callIsStarting: () => {
       // Bind before awaiting the microphone. The page can navigate during startup.
-      if (chatbot?.getID?.() === "claude") startClaudeCall();
+      const host = chatbot?.getID?.();
+      if (host === "claude") startClaudeCall();
+      if (host === "chatgpt") startChatGPTCall();
     },
     callFailedToStart: () => {
       audibleNotifications.callFailed();
     },
-    callNotStarted: clearClaudeCall,
+    callNotStarted: () => {
+      clearClaudeCall();
+      clearMessagesPresentAtCallStart();
+    },
     callHasStarted: () => {
       // buttonModule.callActive();
       audibleNotifications.callStarted();
@@ -1013,7 +1025,7 @@ const machine = setup({
         on: {
           "saypi:callReady": [
             {
-              guard: callLeftClaudeThread,
+              guard: leftCallThread,
               target: "inactive",
               actions: "stopRecording",
             },
@@ -1112,7 +1124,7 @@ const machine = setup({
                     target: "#conversation.inactive",
                   },
                   "saypi:userSpeaking": [
-                    stopIfLeftClaude,
+                    stopIfLeftThread,
                     // While an upload is in flight, a second phrase must never
                     // join it from another chat, even if we return before STT.
                     {
@@ -1146,7 +1158,7 @@ const machine = setup({
                 ],
                 on: {
                   "saypi:userStoppedSpeaking": [
-                    stopIfLeftClaude,
+                    stopIfLeftThread,
                     {
                       target: [
                         "notSpeaking",
@@ -1437,7 +1449,7 @@ const machine = setup({
         initial: "piThinking",
         // An interruption can begin as the first reply assigns its URL,
         // before any DOM mutations have reached the observer.
-        always: stopIfLeftClaude,
+        always: stopIfLeftThread,
         on: {
           "saypi:hangup": {
             target: "inactive",
@@ -1781,7 +1793,7 @@ const machine = setup({
             on: {
               "saypi:piSpeaking": { target: ".audio", actions: "pauseAudio" },
               "saypi:userStoppedSpeaking": [
-                stopIfLeftClaude,
+                stopIfLeftThread,
                 {
                   target: "#conversation.responding.piSpeaking.buffering",
                   actions: {
