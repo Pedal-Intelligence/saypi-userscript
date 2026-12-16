@@ -60,7 +60,7 @@ for (const [name, url, composer] of [
     await expect(call).toBeFocused();
     // The focus indicator must fit inside the disc, clear of the moving
     // strands and the countdown arc (the outer 4 of 64 SVG units).
-    const focus = await call.evaluate(button => {
+    const keyboardRing = () => call.evaluate(button => {
       const css = getComputedStyle(button);
       const width = button.getBoundingClientRect().width;
       const disc = button.querySelector("svg")!.getBoundingClientRect().width;
@@ -72,6 +72,7 @@ for (const [name, url, composer] of [
         arc: disc * 28 / 64,
       };
     });
+    const focus = await keyboardRing();
     expect(focus.visible).toBe(true);
     expect(focus.outerEdge).toBeLessThanOrEqual(focus.arc);
     expect(focus.innerEdge).toBeGreaterThan(focus.handset);
@@ -99,6 +100,13 @@ for (const [name, url, composer] of [
     expect(progress).toMatchObject({ opacity: "1", fill: "rgb(183, 73, 57)" });
     expect(progress.disc).toBeGreaterThan(progress.receiver);
     expect(progress.progress).toBeGreaterThan(progress.disc);
+    // Keep the white keyboard ring entirely on red. Otherwise the outline
+    // can hide all of the status colour left inside the countdown arc.
+    const speaking = await keyboardRing();
+    expect(speaking.visible).toBe(true);
+    expect(speaking.innerEdge).toBeGreaterThan(speaking.handset);
+    expect(speaking.outerEdge).toBeLessThanOrEqual(progress.disc / 2);
+    expect(progress.disc / 2).toBeLessThan(speaking.arc);
     await expect(call).toHaveClass(/glow-fade-out/, { timeout: 12_000 });
     expect((await layers()).map(s => s.motion)).toEqual(["saypi-ribbon-fade", "saypi-ribbon-fade"]);
     await page.emulateMedia({ reducedMotion: "reduce" });

@@ -50,6 +50,6 @@ body:is(.claude, .chatgpt) #saypi-callButton[data-call-state="inactive"] {
   transform: scale(1.11);
   ~ path.background {
     transform-origin: center;
-    transform: scale(0.75);
+    transform: scale(var(--saypi-call-centre, 0.75));
   }
 }

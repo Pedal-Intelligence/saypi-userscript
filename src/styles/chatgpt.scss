@@ -60,7 +60,7 @@ body.chatgpt {
   /* Tooltip handled by the body-level portal (.saypi-tooltip); styled below. */
 
   #saypi-callButton.chatgpt-call-button {
-    --saypi-ribbon-focus-offset: -5px;
+    --saypi-ribbon-focus-offset: -6px;
     position: relative;
     border-radius: 50%;
     cursor: pointer;
@@ -96,7 +96,7 @@ body.chatgpt {
   form[data-mobile-composer][data-logged-out] #saypi-callButton.chatgpt-call-button {
     // The guest button already has 6px of space around its 32px disc.
     --saypi-ribbon-inset: 0px;
-    --saypi-ribbon-focus-offset: -10px;
+    --saypi-ribbon-focus-offset: -11px;
     display: inline-flex;
     align-items: center;
     justify-content: center;

@@ -38,6 +38,8 @@ html:not(.immersive-view) #saypi-callButton.call-button:is(.glow, .glow-fade-out
   // Keep the keyboard indicator inside the disc, clear of the countdown
   // arc around its edge and the motion outside it. Pi retains its own focus.
   &:is(.chatgpt-call-button, .claude-call-button):focus-visible {
+    // Leave room on red for the white outline, inside the status band.
+    --saypi-call-centre: 0.82;
     border-radius: 50%;
     outline: var(--saypi-ribbon-focus-width, 2px) solid white;
     outline-offset: var(--saypi-ribbon-focus-offset, -4px);
