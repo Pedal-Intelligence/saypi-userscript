@@ -59,75 +59,17 @@ body.chatgpt {
 
   /* Tooltip handled by the body-level portal (.saypi-tooltip); styled below. */
 
-  /* Subtle hover background using ::before overlay (composer-btn inspired) */
-  #saypi-callButton {
-    position: relative;
-  }
-  #saypi-callButton:not(.glow, .glow-fade-out)::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: 9999px;
-    background-color: rgba(0,0,0,0); /* transparent by default */
-    z-index: -1; /* behind icon */
-    transition: background-color 0.15s ease-in-out;
-  }
-  /* Theme-aware hover wash: darker on light theme, lighter on dark theme */
-  @media (hover: hover) {
-    html:not(.dark) & #saypi-callButton:not(.glow, .glow-fade-out):hover::before {
-      background-color: var(--interactive-bg-secondary-hover, rgba(0,0,0,0.06));
-    }
-    html.dark & #saypi-callButton:not(.glow, .glow-fade-out):hover::before {
-      background-color: rgba(255,255,255,0.08);
-    }
-  }
-
-  /* ChatGPT theme-aware call button colors using accent theme */
   #saypi-callButton.chatgpt-call-button {
-    --saypi-ribbon-focus-offset: -5px;
-    /* Set custom properties for SVG colors based on ChatGPT's accent theme */
-    --call-button-bg: var(--theme-secondary-btn-bg, var(--theme-user-msg-bg, var(--saypi-green)));
-    --call-button-bg-starting: #4e84be; /* Keep blue for starting state */
-    --call-button-bg-hangup: var(--theme-secondary-btn-bg, var(--theme-user-msg-bg, #776d6d)); /* Use accent color when available, fall back to gray */
-    --call-button-icon: #ffffff; /* Always white icon for good contrast */
-    
-    /* Apply colors to SVG paths via CSS classes */
-    svg .saypi-call-bg {
-      fill: var(--call-button-bg);
-      fill-opacity: 1;
-    }
-    
-    svg .saypi-call-icon {
-      fill: currentColor;
-    }
-    
-    /* Different colors for different states */
-    &.call-starting svg .saypi-call-bg {
-      fill: var(--call-button-bg-starting);
-    }
-    
-    &.call-hangup svg .saypi-call-bg {
-      fill: var(--call-button-bg-hangup);
-    }
-  }
+    --saypi-ribbon-focus-offset: -6px;
+    position: relative;
+    border-radius: 50%;
+    cursor: pointer;
 
-  /* Match native secondary button hover: slightly reduce circle opacity */
-  @media (hover: hover) {
-    #saypi-callButton.chatgpt-call-button:hover svg .saypi-call-bg { fill-opacity: 0.8; }
-  }
-
-  /* Dark theme adjustments for better contrast */
-  html.dark & #saypi-callButton.chatgpt-call-button {
-    --call-button-icon: #ffffff; /* Always white icon on dark theme */
-  }
-
-  /* Light theme adjustments */
-  html:not(.dark) & #saypi-callButton.chatgpt-call-button {
-    /* Ensure good contrast on light backgrounds */
-    --call-button-icon: #ffffff;
-    /* For very light accent colors, darken the background slightly */
-    --call-button-bg: color-mix(in srgb, var(--theme-secondary-btn-bg, var(--theme-user-msg-bg, var(--saypi-green))) 85%, #000000 15%);
-    --call-button-bg-hangup: color-mix(in srgb, var(--theme-secondary-btn-bg, var(--theme-user-msg-bg, #776d6d)) 85%, #000000 15%);
+    &:not(.glow, .glow-fade-out):focus-visible {
+      outline: 2px solid var(--saypi-call-ink);
+      outline-offset: 2px;
+    }
+    &[aria-disabled="true"] { cursor: progress; }
   }
 
   // The signed-in grid puts its native controls inside a block. Keep
@@ -154,9 +96,7 @@ body.chatgpt {
   form[data-mobile-composer][data-logged-out] #saypi-callButton.chatgpt-call-button {
     // The guest button already has 6px of space around its 32px disc.
     --saypi-ribbon-inset: 0px;
-    --saypi-ribbon-focus-offset: -10px;
-    --call-button-bg: var(--saypi-green);
-    --call-button-bg-hangup: #776d6d;
+    --saypi-ribbon-focus-offset: -11px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -167,15 +107,10 @@ body.chatgpt {
     margin: 0;
     padding: 0;
     border: 0;
-    border-radius: 50%;
     background: transparent;
-    color: var(--call-button-icon);
-    cursor: pointer;
 
     svg { width: 32px; height: 32px; }
-    &:not(.glow, .glow-fade-out):focus-visible { outline: 2px solid var(--saypi-green); outline-offset: -2px; }
-    &[aria-disabled="true"] { cursor: progress; }
-    &[data-call-state="active"] { --call-button-bg: var(--call-button-bg-hangup); }
+    &:not(.glow, .glow-fade-out):focus-visible { outline-offset: -2px; }
   }
 
   /* ChatGPT colour/shape for the portal tooltip (structure is in common.scss).

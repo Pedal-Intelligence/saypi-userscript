@@ -83,8 +83,7 @@ export function computeGeometry(
 /**
  * Per-segment wedge specs in draw order. Returns `[]` for no segments or a
  * degenerate layout (too many segments for the gap) — mirroring the widget's
- * original early-return behaviour (where the background is left hidden and no
- * wedges are drawn).
+ * original early-return behaviour. With no wedges the handset fills the disc.
  */
 export function computeSegmentPaths(
   statuses: SegmentStatus[],

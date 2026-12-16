@@ -48,6 +48,35 @@ for (const [name, url, composer, paper] of [
     const editor = page.locator("textarea, [contenteditable=true]").first();
     await expect(call).toBeVisible();
     await expect(launch).toHaveAccessibleName(/Focus/);
+    // Compare the actual SVG, including its wash, across independent themes (#821).
+    const disc = call.locator("svg");
+    const start = async (dark: boolean) => {
+      const ink = name === "Claude"
+        ? (dark ? "rgb(255, 171, 124)" : "rgb(166, 66, 46)")
+        : (dark ? "rgb(239, 244, 252)" : "rgb(38, 50, 61)");
+      await expect(call).toHaveAccessibleName(name === "Claude" ? /Start a hands-free conversation/ : /Use standard voice mode/);
+      await expect(disc).toHaveCSS("border-top-style", "solid");
+      await expect(disc).toHaveCSS("border-top-color", ink);
+      await expect(call.locator(".phone-receiver")).toHaveCSS("fill", ink);
+      return {
+        shape: await call.locator(".phone-receiver").getAttribute("d"),
+        wash: await call.locator(".background").evaluate(el => getComputedStyle(el).fill),
+      };
+    };
+    const end = async () => {
+      await expect(call).toHaveAccessibleName(name === "Claude" ? /End hands-free conversation/ : /End voice mode/);
+      await expect(disc).toHaveCSS("border-top-width", "0px");
+      await expect(call.locator(".background")).toHaveCSS("fill", "rgb(183, 73, 57)");
+      await expect(call.locator(".phone-receiver")).toHaveCSS("fill", "rgb(255, 250, 240)");
+      return call.locator(".phone-receiver").getAttribute("d");
+    };
+    const lightStart = await start(false);
+    await page.evaluate(claude => {
+      if (claude) document.documentElement.dataset.mode = "dark";
+      else document.documentElement.classList.add("dark");
+    }, name === "Claude");
+    const darkStart = await start(true);
+    expect(darkStart.wash).not.toBe(lightStart.wash);
     await editor.fill("A half-written thought");
     const readDraft = () => editor.evaluate(el => el instanceof HTMLTextAreaElement ? el.value : el.textContent);
     const original = await call.elementHandle();
@@ -57,17 +86,8 @@ for (const [name, url, composer, paper] of [
     await expect(scene).toHaveAttribute("data-phase", "idle");
     await expect(close).toBeFocused();
     await expect(page.locator("#saypi-panel")).toHaveCSS("background-color", paper);
-    const checkClaudeStart = async () => {
-      if (name !== "Claude") return;
-      await expect(call).toHaveAccessibleName(/Start a hands-free conversation/);
-      const disc = call.locator("svg");
-      await expect(disc).toHaveCSS("border-top-style", "solid");
-      await expect(disc).toHaveCSS("border-top-color", await call.locator(".phone-receiver").evaluate(
-        el => getComputedStyle(el).fill,
-      ));
-      expect(await disc.boundingBox()).toEqual(await call.boundingBox());
-    };
-    await checkClaudeStart();
+    expect(await start(true)).toEqual(darkStart);
+    expect(await disc.boundingBox()).toEqual(await call.boundingBox());
     await expect(call).toBeInViewport();
     await call.click({ trial: true });
     await page.keyboard.press("Tab");
@@ -75,7 +95,8 @@ for (const [name, url, composer, paper] of [
     await theme.press("Space");
     await expect(page.locator("html")).toHaveAttribute("data-saypi-theme", "light");
     await expect(page.locator("body")).toHaveClass(/\bdark\b/);
-    await checkClaudeStart();
+    expect(await start(false)).toEqual(lightStart);
+    expect(await disc.boundingBox()).toEqual(await call.boundingBox());
     await page.keyboard.press("Tab");
     await expect(page.locator("#saypi-lockButton")).toBeFocused();
     await page.keyboard.press("Tab");
@@ -97,6 +118,7 @@ for (const [name, url, composer, paper] of [
     expect(await readDraft()).toBe("A half-written thought");
     expect(await original.evaluate((el, host) => el.parentElement === host, parent)).toBe(true);
     await expect(call).toHaveAttribute("data-call-state", "inactive");
+    expect(await start(true)).toEqual(darkStart);
     await editor.fill("");
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await launch.click();
@@ -104,11 +126,8 @@ for (const [name, url, composer, paper] of [
     await expect(scene).toHaveAttribute("data-phase", /^(listening|user)$/, {timeout: 15000});
     await expect(scene.getByRole("status")).toContainText(name.split(" ")[0]);
     await expect(call).toHaveCSS("box-shadow", "none");
-    if (name === "Claude") {
-      await expect(call).toHaveAccessibleName(/End hands-free conversation/);
-      await expect(call.locator("svg")).toHaveCSS("border-top-width", "0px");
-      await expect(call.locator(".background")).toHaveCSS("fill", "rgb(183, 73, 57)");
-    }
+    const hangup = await end();
+    expect(hangup).not.toEqual(lightStart.shape);
     const badge = page.locator(".saypi-vad-status-indicator");
     if (await badge.isVisible()) {
       const area = (await badge.boundingBox())!;
@@ -119,11 +138,13 @@ for (const [name, url, composer, paper] of [
     await expect(scene).toHaveCount(0);
     await expect(launch).toBeFocused();
     await expect(call).toHaveAttribute("data-call-state", "active");
+    expect(await end()).toEqual(hangup);
     await launch.click();
     await expect(scene).not.toHaveAttribute("data-phase", "idle");
     await call.click();
     await expect(scene).toHaveAttribute("data-phase", "idle");
-    await checkClaudeStart();
+    expect(await start(false)).toEqual(lightStart);
+    expect(await disc.boundingBox()).toEqual(await call.boundingBox());
     await close.click();
     await expect(launch).toHaveCount(1);
     await expect(page.locator("body")).not.toHaveAttribute("data-sent", "yes");

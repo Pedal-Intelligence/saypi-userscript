@@ -4,9 +4,11 @@ Open **Focus** from Pi’s sidebar or the Focus icon in the Claude or ChatGPT co
 
 ![ChatGPT in graphite and silver above Claude in terracotta and apricot. The light views are ready to start. The dark views show an active call.](host-focus.png)
 
-In Claude Focus, the tilted handset in an outlined circle starts a call. Once Claude is listening, the button fills in and the handset turns sideways.
+The tilted handset starts a call. Look for an outline in terracotta or apricot on Claude, graphite or pearl on ChatGPT, and a green button on Pi. The button grows when you open Focus, but the action stays the same.
 
-![The Claude toolbar after leaving Focus. The green handset starts a call. The horizontal handset with a ribbon ends it.](claude-toolbar.png)
+A horizontal handset on red ends the call in either view. As you speak, a thin ring around it shows transcription progress. You can still hang up while the assistant replies.
+
+![Start and end controls beside the prompt and in Focus on Pi, Claude and ChatGPT in light and dark themes.](call-controls.png)
 
 The ribbon opens as you speak and gathers while the assistant thinks. A line below it tells you whose turn it is, even with reduced motion. The sun or moon changes the Focus theme without changing the chat page. Until you pick a theme, Focus follows your system colours.
 
@@ -28,4 +30,4 @@ During native Pi speech, a browser with `captureStream` can analyse a local copy
 
 ## Checking it locally
 
-After the [development build](../../e2e/README.md), run `npm run test:e2e -- specs/host-focus.e2e specs/pi-focus.e2e specs/chatgpt-signed-in-composer.e2e`. These checks use local pages, a recorded audio fixture and the real speech detector. They cover keyboard controls, call continuity, draft protection, screen lock, ChatGPT’s Read Aloud menu and Claude’s offscreen playback in Chromium. Firefox supports voice input on Claude, with the same playback limits as the standard view. All screenshots here use test conversations.
+After the [development build](../../e2e/README.md), run `npm run test:e2e -- specs/host-focus.e2e specs/pi-focus.e2e specs/pi-call-button.e2e specs/call-ribbon.e2e specs/chatgpt-signed-in-composer.e2e`. These checks use local pages, a recorded audio fixture and the real speech detector. They cover keyboard controls, call continuity, draft protection, screen lock, ChatGPT’s Read Aloud menu and Claude’s offscreen playback in Chromium. Firefox supports voice input on Claude, with the same playback limits as the standard view. All screenshots here use test conversations.

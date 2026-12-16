@@ -60,7 +60,7 @@ for (const [name, url, composer] of [
     await expect(call).toBeFocused();
     // The focus indicator must fit inside the disc, clear of the moving
     // strands and the countdown arc (the outer 4 of 64 SVG units).
-    const focus = await call.evaluate(button => {
+    const keyboardRing = () => call.evaluate(button => {
       const css = getComputedStyle(button);
       const width = button.getBoundingClientRect().width;
       const disc = button.querySelector("svg")!.getBoundingClientRect().width;
@@ -72,6 +72,7 @@ for (const [name, url, composer] of [
         arc: disc * 28 / 64,
       };
     });
+    const focus = await keyboardRing();
     expect(focus.visible).toBe(true);
     expect(focus.outerEdge).toBeLessThanOrEqual(focus.arc);
     expect(focus.innerEdge).toBeGreaterThan(focus.handset);
@@ -83,6 +84,29 @@ for (const [name, url, composer] of [
     expect((await layers())[0].gradient).not.toBe(light[0].gradient);
     await expect.poll(() => call.evaluate(b => Number(b.style.getPropertyValue("--saypi-speech"))),
       { timeout: 15_000 }).toBeGreaterThan(0);
+    // Speech progress must remain visible without replacing the red handset
+    // with an entirely grey, blue or green button mid-call (#821).
+    await expect(call.locator("#saypi-segments-group path").first()).toBeAttached();
+    const progress = await call.evaluate(b => {
+      const disc = b.querySelector("path.background")!;
+      return {
+        opacity: getComputedStyle(disc).fillOpacity,
+        fill: getComputedStyle(disc).fill,
+        disc: disc.getBoundingClientRect().width,
+        receiver: b.querySelector(".phone-receiver")!.getBoundingClientRect().width,
+        progress: b.querySelector("#saypi-segments-group")!.getBoundingClientRect().width,
+      };
+    });
+    expect(progress).toMatchObject({ opacity: "1", fill: "rgb(183, 73, 57)" });
+    expect(progress.disc).toBeGreaterThan(progress.receiver);
+    expect(progress.progress).toBeGreaterThan(progress.disc);
+    // Keep the white keyboard ring entirely on red. Otherwise the outline
+    // can hide all of the status colour left inside the countdown arc.
+    const speaking = await keyboardRing();
+    expect(speaking.visible).toBe(true);
+    expect(speaking.innerEdge).toBeGreaterThan(speaking.handset);
+    expect(speaking.outerEdge).toBeLessThanOrEqual(progress.disc / 2);
+    expect(progress.disc / 2).toBeLessThan(speaking.arc);
     await expect(call).toHaveClass(/glow-fade-out/, { timeout: 12_000 });
     expect((await layers()).map(s => s.motion)).toEqual(["saypi-ribbon-fade", "saypi-ribbon-fade"]);
     await page.emulateMedia({ reducedMotion: "reduce" });

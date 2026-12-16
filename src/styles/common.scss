@@ -1,7 +1,8 @@
 
 @use "sass:meta";
 
-#saypi-callButton.disabled svg path.background {
+// During a reply, the active handset can still hang up.
+#saypi-callButton.disabled:not(.active) svg path.background {
   fill: var(--saypi-cream); /* bg-cream-550 */
 }
 
@@ -77,6 +78,7 @@ html:not(.immersive-view) .theme-toggle-button {
 
 @include meta.load-css("./progress-ring.scss");
 @include meta.load-css("./neon.scss");
+@include meta.load-css("./call-handset.scss");
 @include meta.load-css("./call-ribbon.scss");
 @include meta.load-css("./notifications.scss");
 @include meta.load-css("./voices.scss");
