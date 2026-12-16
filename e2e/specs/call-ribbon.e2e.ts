@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect } from "../fixtures/extension";
+import { hasOffscreenDocument } from "../support/lifecycle";
 
 const signedIn = `<main><form data-chatgpt-composer data-thread-find-composer="true">
   <div id="prompt-textarea" contenteditable="true" class="ProseMirror"><p><br></p></div>
@@ -31,6 +32,12 @@ for (const [name, url, composer] of [
     const call = page.locator("#saypi-callButton");
     await expect(call).toBeVisible();
     const idle = await call.boundingBox();
+    // The browser's fake mic loops. Under load it can join two clips into
+    // one long turn, so give the real detector a single phrase then silence.
+    await page.evaluate(() => window.dispatchEvent(
+      new CustomEvent("saypi:dev-feed-speech", { detail: { loop: false } }),
+    ));
+    await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
     await call.hover();
     await call.press("Enter");
     await expect(call).toHaveClass(/\bglow\b/, { timeout: 15_000 });
