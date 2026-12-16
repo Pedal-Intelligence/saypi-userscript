@@ -1,4 +1,4 @@
-import { getDecoratedPrompt } from "../PromptElement";
+import { watchCallRoute } from "../CallRoute";
 import { findSendButton } from "./ComposerSelectors";
 import { guestAnswer } from "./MessageSelectors";
 import EventBus from "../../events/EventBus";
@@ -25,15 +25,12 @@ import EventBus from "../../events/EventBus";
 let presentAtCallStart: Set<string> | null = null;
 // A pending guest row can outlive a call and get its final ID after restart.
 let pendingAtCallStart = new WeakSet<Element>();
-// The thread the call was placed in, or null if it began on a new chat / project
-// page (where the conversation only gets its `/c/<id>` once the first reply arrives).
-let callStartThreadId: string | null = null;
 let trackingRegistered = false;
 
 // Re-rendering a completed row must not create another speech stream. Native
 // playback is gated independently, since it can start after capture completes.
 const capturedTurns = new Set<string>();
-let currentCall: AbortController | undefined;
+let currentCall: ReturnType<typeof watchCallRoute> | undefined;
 
 export function readAloudTurnId(element: Element): string | undefined {
   if (element.matches(guestAnswer)) {
@@ -99,53 +96,7 @@ function threadIdFromPath(pathname: string): string | null {
   return match ? match[1] : null;
 }
 
-// A call on a landing page has no thread yet. Opening a previous conversation
-// must not make its history the first "reply". Keep no prompt text.
-let landingPath = "";
-let pendingSend: { at: number; editor?: WeakRef<HTMLElement> } | undefined;
-const FIRST_URL_WINDOW_MS = 30_000;
-
-function isCleared(editor: HTMLElement | undefined): boolean {
-  return !!editor && !(editor instanceof HTMLTextAreaElement ? editor.value : editor.textContent)?.trim();
-}
-
-// Capture before dispatch. A synchronous handler may change the URL or
-// restart the call, and a guest form may fall through to a raw POST.
-export function trackChatGPTSubmit(prompt: HTMLElement, pathname = window.location.pathname) {
-  if (!currentCall || callStartThreadId || pathname !== landingPath) return;
-  const call = currentCall;
-  return () => {
-    if (call === currentCall) {
-      pendingSend = { at: performance.now(), editor: isCleared(prompt) ? undefined : new WeakRef(prompt) };
-    }
-  };
-}
-
-// Settle a pending gesture before a different action can clear the draft.
-// For instance, opening history may reset an editor whose Send was cancelled.
-function settleSend(event: Event): void {
-  if (!event.isTrusted || !pendingSend?.editor) return;
-  if (isCleared(pendingSend.editor.deref())) pendingSend.editor = undefined;
-  else pendingSend = undefined;
-}
-
-function observeManualSend(event: MouseEvent | KeyboardEvent): void {
-  if (!event.isTrusted || callStartThreadId || !(event.target instanceof Element)) return;
-  settleSend(event);
-  if (event instanceof MouseEvent && event.target.closest("a[href]")) {
-    if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.target.closest('a[target="_blank"]')) {
-      pendingSend = undefined;
-    }
-    return;
-  }
-  if (event instanceof KeyboardEvent && (event.key !== "Enter" || event.isComposing ||
-      event.keyCode === 229 || event.repeat || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey)) return;
-  const prompt = getDecoratedPrompt();
-  if (!prompt || isCleared(prompt)) return;
-  const clicked = event.target.closest("button");
-  if (event instanceof KeyboardEvent ? !prompt.contains(event.target) : !clicked) return;
-  const sent = trackChatGPTSubmit(prompt);
-  if (!sent) return;
+function confirmManualSend(prompt: HTMLElement, clicked: HTMLButtonElement | null, sent: () => void) {
   const send = findSendButton(prompt);
   if (send) {
     if (!clicked || clicked === send) sent();
@@ -167,22 +118,19 @@ function observeManualSend(event: MouseEvent | KeyboardEvent): void {
   setTimeout(() => form.removeEventListener("submit", confirm, true), 0);
 }
 
-/**
- * Bind the first URL a new chat receives. Compare against the live session,
- * since a new call can start in the destination before the route poll runs.
- */
+export function trackChatGPTSubmit(prompt: HTMLElement, pathname = window.location.pathname) {
+  return currentCall?.trackSubmit(prompt, pathname);
+}
+
 export function callLeftChatGPTThread(pathname = window.location.pathname): boolean {
-  if (!currentCall) return false;
-  const thread = threadIdFromPath(pathname);
-  if (callStartThreadId) return thread !== callStartThreadId;
-  if (pathname === landingPath) return false;
-  if (!thread || !pendingSend || performance.now() - pendingSend.at > FIRST_URL_WINDOW_MS) return true;
-  // A cancelled button or Enter handled by autocomplete can leave a complete
-  // draft behind. Only accept a URL after the original editor clears.
-  if (pendingSend.editor && !isCleared(pendingSend.editor.deref())) return true;
-  pendingSend = undefined;
-  callStartThreadId = thread;
-  return false;
+  return currentCall?.hasLeft(pathname) ?? false;
+}
+
+// Own the route while microphone permission is pending. Read Aloud must
+// still wait for the message snapshot taken when the call actually starts.
+export function startChatGPTCall(pathname = window.location.pathname) {
+  clearMessagesPresentAtCallStart();
+  currentCall = watchCallRoute(pathname, threadIdFromPath, confirmManualSend);
 }
 
 /**
@@ -193,34 +141,14 @@ export function captureMessagesPresentAtCallStart(
   root: ParentNode = document,
   pathname: string = window.location.pathname
 ): void {
+  if (!currentCall || presentAtCallStart) startChatGPTCall(pathname);
   const ids = new Set<string>();
-  pendingAtCallStart = new WeakSet();
   root.querySelectorAll(`[data-turn-id], [data-turn-key], ${guestAnswer}`).forEach((el) => {
     const id = readAloudTurnId(el);
     if (id) ids.add(id);
     if (id?.startsWith("pending-") && el.matches(guestAnswer)) pendingAtCallStart.add(el);
   });
-  currentCall?.abort();
-  currentCall = new window.AbortController();
-  capturedTurns.clear();
-  readThisCall.clear();
   presentAtCallStart = ids;
-  callStartThreadId = threadIdFromPath(pathname);
-  landingPath = pathname;
-  pendingSend = undefined;
-  if (!callStartThreadId) {
-    const options = { capture: true, signal: currentCall.signal };
-    document.addEventListener("pointerdown", settleSend, options);
-    document.addEventListener("click", observeManualSend, options);
-    document.addEventListener("keydown", observeManualSend, options);
-    // Browser history traversal is never the result of a first Send.
-    window.addEventListener("popstate", event => {
-      if (event.isTrusted) pendingSend = undefined;
-    }, options);
-    document.addEventListener("beforeinput", event => {
-      if (event.target === pendingSend?.editor?.deref()) settleSend(event);
-    }, options);
-  }
 }
 
 /** Drop the snapshot. Called when a call ends so stale state can't read messages. */
@@ -231,9 +159,6 @@ export function clearMessagesPresentAtCallStart(): void {
   readThisCall.clear();
   presentAtCallStart = null;
   pendingAtCallStart = new WeakSet();
-  callStartThreadId = null;
-  pendingSend = undefined;
-  landingPath = "";
 }
 
 /**

@@ -224,3 +224,93 @@ test("Claude keeps an existing draft private and explains why the call did not s
   await call.press("Space");
   await expect(call).toHaveAttribute("data-call-state", "inactive");
 });
+
+for (const mode of ["existing", "history", "Enter", "click", "voice"]) {
+  test(`Claude keeps a call only in its own thread with a reused editor (${mode}, #816)`, async ({
+    context, serviceWorker,
+  }) => {
+    await serviceWorker.evaluate(autoSubmit => chrome.storage.local.set({ autoSubmit }), mode === "voice");
+    const page = await context.newPage();
+    const path = mode === "existing" ? "/chat/a" : mode === "click" ? "/project/example" : "/new";
+    const url = "https://claude.ai" + path;
+    await page.route(url, route => route.fulfill({
+      contentType: "text/html", body: `<!doctype html><style>${layout}</style>${composer}`,
+    }));
+    await page.goto(url);
+    const call = page.locator("#saypi-callButton");
+    const editor = page.getByTestId("chat-input");
+    await expect(call).toBeVisible();
+    await page.evaluate(() => {
+      const field = document.querySelector<HTMLElement>('[data-testid="chat-input"]')!;
+      const send = document.querySelector<HTMLButtonElement>('[data-testid="chat-input-send"]')!;
+      send.disabled = false;
+      document.querySelector('[data-testid="voice-mode-button"]')!.parentElement!.remove();
+      const submit = (event: Event) => {
+        event.preventDefault();
+        if (!field.textContent?.trim()) return;
+        field.replaceChildren();
+        history.pushState({}, "", "/chat/first");
+      };
+      field.addEventListener("keydown", event => { if (event.key === "Enter") submit(event); });
+      send.addEventListener("click", submit);
+    });
+    if (mode === "voice") {
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent("saypi:dev-feed-speech")));
+      await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
+    }
+    await call.click();
+    await expect(call).toHaveAttribute("data-call-state", "active", { timeout: 15_000 });
+
+    if (mode === "existing") {
+      // Switch while the fake microphone is hearing the fixture.
+      await expect.poll(() => call.evaluate(b => Number(b.style.getPropertyValue("--saypi-speech"))),
+        { timeout: 15_000 }).toBeGreaterThan(0);
+    } else if (mode !== "history") {
+      if (mode !== "voice") {
+        await editor.fill("A new idea");
+        if (mode === "click") await page.getByTestId("chat-input-send").click({ timeout: 3000 });
+        else await editor.press("Enter");
+      }
+      await expect(page).toHaveURL(/\/chat\/first$/, { timeout: 30_000 });
+      // Force another observer pass on the assigned thread before leaving it.
+      await page.evaluate(() => { document.body.append(document.createElement("article")); });
+      await expect(call).toHaveAttribute("data-call-state", "active");
+    }
+
+    await page.evaluate(() => history.pushState({}, "", "/chat/other"));
+    await expect(call).toHaveAttribute("data-call-state", "inactive");
+    await expect(editor).toHaveText("");
+    expect(await getTranscribeHits(serviceWorker)).toBe(mode === "voice" ? 1 : 0);
+    await page.close();
+  });
+}
+
+test("keyboard history on Claude cannot use a pending first Send (#816)", async ({ context }) => {
+  const page = await context.newPage();
+  const url = "https://claude.ai/new";
+  await page.route(url, route => route.fulfill({
+    contentType: "text/html", body: `<!doctype html><style>${layout}</style>${composer}`,
+  }));
+  await page.goto(url);
+  const call = page.locator("#saypi-callButton");
+  const editor = page.getByTestId("chat-input");
+  await call.click();
+  await expect(call).toHaveAttribute("data-call-state", "active", { timeout: 15_000 });
+  await editor.evaluate(field => {
+    field.addEventListener("keydown", event => {
+      if ((event as KeyboardEvent).key !== "Enter") return;
+      event.preventDefault();
+      field.replaceChildren();
+    });
+    const older = document.createElement("button");
+    older.textContent = "Earlier conversation";
+    older.onclick = () => history.pushState(null, "", "/chat/earlier");
+    document.body.append(older);
+  });
+  await editor.fill("A new idea");
+  await editor.press("Enter");
+  await expect(editor).toHaveText("");
+  await page.getByText("Earlier conversation").press("Enter");
+  await expect(page).toHaveURL(/\/chat\/earlier$/);
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+});

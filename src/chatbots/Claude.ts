@@ -1,3 +1,4 @@
+import { trackClaudeSubmit } from "./claude/CallRoute";
 import { AssistantResponse, UserMessage } from "../dom/MessageElements";
 import { Observation } from "../dom/Observation";
 import { UserPreferenceModule } from "../prefs/PreferenceModule";
@@ -215,7 +216,9 @@ class ClaudeChatbot extends AbstractChatbot {
         keyCode: 13,
         which: 13,
       });
+      const sent = trackClaudeSubmit(composer);
       composer.dispatchEvent(enterEvent);
+      sent?.();
       console.debug("Dispatched Enter keydown event to Claude at", Date.now());
     };
     if (!isClaudeGenerating()) {
