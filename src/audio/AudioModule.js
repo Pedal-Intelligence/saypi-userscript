@@ -249,6 +249,7 @@ export default class AudioModule {
         (changed && !isVoiceSampleUrl(offscreenSource) &&
           (!provider.matches(offscreenSource) || (voice && !voice.matchesSource(offscreenSource)))))) {
       this.lastAudioUrl = null;
+      this.offscreenReplyActive = false;
       this.offscreenPlaybackCancelled = true;
       previousPlaybackStopped = this.offscreenBridge.stopAudio().catch((error) => {
         logger.error("[AudioModule] Could not stop the previous voice", error);
@@ -275,7 +276,7 @@ export default class AudioModule {
       // A user request is stronger than passive auth/startup reconciliation:
       // release inherited mutes, skip/replay state and canceled custom events.
       this.offscreenPlaybackCancelled = true;
-      this.audioOutputActor?.send({ type: "restoreNative" });
+      this.audioOutputActor?.send({ type: "resetPlayback" });
       const request = {};
       this.nativeRestoreRequest = request;
       void this.restorePiNativePlayback(request, previousPlaybackStopped).catch(error => {
@@ -708,13 +709,18 @@ export default class AudioModule {
     });
     EventBus.on("session:ended", () => {
       if (outputActor) {
+        const state = outputActor.getSnapshot();
         outputActor.send({ type: "callEnded" });
+        if (state.context.callActive && ChatbotIdentifier.isChatbotType("pi")) {
+          this.stopPiReply(outputActor);
+        }
       }
     });
     EventBus.on("audio:skipCurrent", async (e) => {
       // pause both offscreen and onscreen audio
       this.stopOnscreenAudio();
       if (this.useOffscreenAudio) {
+        this.offscreenReplyActive = false;
         await this.offscreenBridge.stopAudio();
       }
     });
@@ -749,6 +755,31 @@ export default class AudioModule {
     });
   }
 
+  stopPiReply(outputActor) {
+    // Pi can mount a second player before the first one finishes. Pause only
+    // speech, preserving the host sources for a deliberate replay.
+    for (const audio of findHostAudioElements(document)) {
+      if (!audio.paused && isPiNativeSpeechSource(audioSource(audio))) audio.pause();
+    }
+
+    // Firefox shares the page player. Chrome's offscreen player is shared
+    // across tabs, so use its owner-checked stop only for a live reply.
+    if (this.isSharedPlayback(this.audioElement) && !isVoiceSampleUrl(this.sharedPlaybackSource)) {
+      this.stopOnscreenAudio();
+    } else if (this.useOffscreenAudio && this.offscreenReplyActive) {
+      // Autoplay can be pending before even the first loadstart arrives.
+      // Ignore callbacks until another explicit load and release the actor
+      // now, since it won't receive the cancelled player's emptied event.
+      this.offscreenReplyActive = false;
+      this.offscreenPlaybackCancelled = true;
+      this.lastAudioUrl = null;
+      outputActor.send({ type: "resetPlayback" });
+      this.offscreenBridge.stopAudio().catch(error => {
+        logger.error("[AudioModule] Could not stop the current reply", error);
+      });
+    }
+  }
+
   stopOnscreenAudio() {
     this.sharedPlaybackSource = null;
     this.cancelPendingPlayback();
@@ -778,7 +809,7 @@ export default class AudioModule {
       this.cancelPendingPlayback();
 
       if (this.useOffscreenAudio) {
-        // Use offscreen bridge - now with loadAudio instead of playAudio
+        this.offscreenReplyActive = !isVoiceSampleUrl(url);
         await this.offscreenBridge.loadAudio(url, play);
         return;
       }
@@ -1126,6 +1157,7 @@ export default class AudioModule {
     for (const event of playbackEvents) {
       EventBus.on(`audio:offscreen:${event}`, (detail) => {
         if (this.offscreenPlaybackCancelled) return;
+        if (event === "ended" || event === "error") this.offscreenReplyActive = false;
         this.forwardPlaybackEvent(outputActor, event, detail?.source || "offscreen");
       }, this);
     }

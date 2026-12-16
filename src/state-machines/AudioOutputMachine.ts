@@ -44,7 +44,7 @@ type AudioOutputEvent =
   | { type: "canplaythrough" }
   | { type: "seeked" }
   | { type: "emptied" }
-  | { type: "restoreNative" }
+  | { type: "resetPlayback" }
   | ChangeProviderEvent
   | ChangeVoiceEvent
   | ReplayingAudioEvent
@@ -168,7 +168,7 @@ export const audioOutputMachine = setup({
   id: "audioOutput",
   initial: "idle",
   on: {
-    restoreNative: {
+    resetPlayback: {
       target: ".idle",
       actions: ["clearSkip", "clearReplaying"],
     },
