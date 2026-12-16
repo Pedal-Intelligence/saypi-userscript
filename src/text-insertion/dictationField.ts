@@ -29,10 +29,44 @@ export function canDictateInto(element: HTMLElement): boolean {
   return element instanceof HTMLTextAreaElement || isEditingHost(element);
 }
 
-// Each top-level Quill block is a line. Keep the text nodes verbatim so
-// offsets from Range.toString() also work for nonbreaking spaces.
-export function readQuillText(element: HTMLElement): string {
-  return Array.from(element.childNodes, block => block.textContent).join("\n");
+function isParagraph(node: Node): boolean {
+  return node.nodeName === "P" || node.nodeName === "DIV";
+}
+
+export function blankParagraphBreak(paragraph: Node | null): Element | null {
+  if (!paragraph || !isParagraph(paragraph) || paragraph.childNodes.length !== 1) return null;
+  const child = paragraph.firstChild;
+  return child instanceof Element && child.tagName === "BR" ? child : null;
+}
+
+// A DOM Range counts only text nodes. The composer also needs line boundaries
+// for spacing. Read the draft and the range's start in the same coordinates.
+export function readFormattedDraft(target: HTMLElement, range?: Range) {
+  const quill = target.classList.contains("ql-editor");
+  let text = "";
+  let start: number | undefined;
+  function visit(parent: Node) {
+    const atBoundary = parent === range?.startContainer;
+    const next = atBoundary ? parent.childNodes[range.startOffset] : null;
+    for (let child = parent.firstChild; child; child = child.nextSibling) {
+      if (child === next) start = text.length;
+      // Quill treats each top-level child as a line. Elsewhere a lone BR
+      // in a blank paragraph is a placeholder for the first character.
+      const prev = child.previousSibling;
+      if (prev && (quill ? parent === target : isParagraph(prev) || isParagraph(child))) text += "\n";
+      if (child.nodeType === Node.TEXT_NODE) {
+        if (child === range?.startContainer) start = text.length + range.startOffset;
+        text += child.textContent;
+      } else if (child.nodeName === "BR") {
+        if (!quill && !blankParagraphBreak(parent)) text += "\n";
+      } else {
+        visit(child);
+      }
+    }
+    if (atBoundary && !next) start = text.length;
+  }
+  visit(target);
+  return { text, start };
 }
 
 /** The edit listener and speech composer need the same view of the draft. */
@@ -44,14 +78,15 @@ export function readDictationField(element?: HTMLElement): string {
   if (!isEditingHost(element)) return "";
   if (isPlainTextHost(element) && !element.childElementCount) return element.textContent ?? "";
 
-  if (element.classList.contains("ql-editor")) return readQuillText(element);
+  if (element.classList.contains("ql-editor") || element.querySelector(":not(br)")) {
+    return readFormattedDraft(element).text;
+  }
 
   // A pair of breaks after Enter includes one temporary placeholder.
   // Decode ampersands last so literal encoded text survives a round trip.
   return element.innerHTML
     .replace(/<br\s*\/?>\s*<br\s*\/?>/gi, "\n")
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<div>/gi, "\n")
     .replace(/<[^>]*>/g, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")

@@ -35,6 +35,10 @@ This implementation provides a functional MVP of universal dictation for Say, Pi
   - `[contenteditable="true"]`
 - **Event Handling**: Focus/blur to show/hide buttons, click to toggle dictation
 
+### Dictating into formatted drafts
+
+A blank paragraph between two lines can contain a placeholder `<br>`. Say, Pi replaces that break with the first phrase and updates the same text node as more speech arrives. It counts line breaks when locating the caret, so the surrounding links, images and paragraphs stay in place. If the editor replaces or locks the selected content before the reply arrives, dictation leaves the draft alone.
+
 ## Key Features Implemented
 
 ### ✅ Core Requirements Met

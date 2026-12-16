@@ -395,6 +395,7 @@ describe('Universal Dictation State Accumulation Bug - ContentEditable Elements'
 
     // Simulate platform adding HTML formatting, then clearing
     contentEditableElement.innerHTML = '<p><br></p>'; // Some platforms do this
+    const paragraph = contentEditableElement.firstChild;
     expect(contentEditableElement.textContent).toBe(''); // textContent should be empty
 
     // Second transcription should detect clearing (register transcriptionTargets[2])
@@ -406,9 +407,13 @@ describe('Universal Dictation State Accumulation Bug - ContentEditable Elements'
     });
     
     expect(contentEditableElement.textContent).toBe('Fresh start');
+    expect(contentEditableElement.firstChild).toBe(paragraph);
     expect(service.state.context.transcriptionsByTarget['chat-editable']).toEqual({
       2: 'Fresh start'
     });
+    driveSpeechTurn(service);
+    service.send({ type: 'saypi:transcribed', text: 'today', sequenceNumber: 3 });
+    expect(contentEditableElement.innerHTML).toBe('<p>Fresh start today</p>');
   });
 
   it('should work with mixed input and contentEditable elements', async () => {

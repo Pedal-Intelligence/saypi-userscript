@@ -845,9 +845,10 @@ function setTextInTarget(
   // adjacent breaks. Read back the write before host input listeners run.
   const rememberWrite = () => { context.lastWrittenByTarget[id] = readInitialDraft(target); };
 
-  // Never flatten a protected child through the generic replace-all path.
+  // Only a flat field can be rebuilt from text and line breaks. A selection
+  // can disappear, or the host can add formatting while STT is in flight.
   // Managed editors such as Slate handle their own non-editable placeholders.
-  const protectedChild = !caretRange?.replaceRun && target.querySelector(lockedWidgetSelector);
+  const protectedChild = !caretRange?.replaceRun && target.querySelector(`:not(br), ${lockedWidgetSelector}`);
   if (protectedChild) {
     const strategy = textInsertionManager.getStrategyForTarget(target);
     if (strategy instanceof ContentEditableStrategy || strategy instanceof ProseMirrorEditorStrategy) return false;
@@ -1208,11 +1209,10 @@ export const machine = setup({
               });
               delete context.transcriptionsByTarget[targetId];
               
-              // Clear initial text (and the now-meaningless caret offset) for this
-              // target since the field was cleared.
-              delete context.initialTextByTarget[targetId];
+              // A chat app can reset the editor to a new empty paragraph.
+              // Anchor the next message in that paragraph, including later phrases.
               delete context.lastWrittenByTarget[targetId];
-              delete context.caretRangeByTarget[targetId];
+              captureDraft(context, originatingTarget);
 
               // Reset accumulated text if this is the current target
               if (originatingTarget === context.targetElement) {
