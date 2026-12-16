@@ -217,14 +217,11 @@ function captureCaretRange(element?: HTMLElement): CaretRange | undefined {
       const initialText = readDictationField(element);
       return strategy.captureSelection(element, initialText) ?? captureTextRun(element, initialText);
     }
-    // Quill observes edits to the live text node. Its replace-all strategy
-    // would select the entire document, even after focus moved elsewhere.
-    // Scope this to the real editing surface, not the strategy's heuristics.
-    if (strategy instanceof QuillEditorStrategy && element.classList.contains("ql-editor")) {
-      return captureTextRun(element, readDictationField(element)) ?? unsafeSelection;
-    }
-    if (strategy instanceof ProseMirrorEditorStrategy) {
-      return captureTextRun(element, readDictationField(element));
+    // A wrapper can select Quill's strategy even without a .ql-editor.
+    // Anchor either strategy to the live text so it cannot select all.
+    if (strategy instanceof QuillEditorStrategy || strategy instanceof ProseMirrorEditorStrategy) {
+      const range = captureTextRun(element, readDictationField(element));
+      return range ?? (element.classList.contains("ql-editor") ? unsafeSelection : undefined);
     }
   }
   return undefined;
@@ -815,13 +812,10 @@ function setTextInTarget(
   context: DictationContext, text: string, target: HTMLElement, caretOffset?: number, caretRange?: CaretRange
 ) {
   if (!canDictateInto(target)) return false;
-  // A site may change a field without firing input while it is unfocused.
-  // A rich run verifies its own contents. Check plain replacements against
-  // the last text we wrote, or the original draft before our first write.
+  // A rich run verifies its own contents. All other writes replace the
+  // whole draft, including beforeinput events sent to Lexical and Slate.
   const id = context.targetKey(target);
-  const plain = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ||
-    (!caretRange?.replaceRun && textInsertionManager.getStrategyForTarget(target) instanceof ContentEditableStrategy);
-  if (plain) {
+  if (!caretRange?.replaceRun) {
     const expected = context.lastWrittenByTarget[id]?.text ?? context.initialTextByTarget[id];
     if (expected !== undefined && readInitialDraft(target) !== expected) return false;
   }
@@ -832,13 +826,20 @@ function setTextInTarget(
     context.lastWrittenByTarget[id] = { text: value, caretOffset: Math.min(caretOffset ?? value.length, value.length) };
   };
 
-  // Never flatten a protected child through the generic replace-all path.
+  // Only a flat field can be rebuilt from text and line breaks. A selection
+  // can disappear, or the host can add formatting while STT is in flight.
   // Managed editors such as Slate handle their own non-editable placeholders.
-  const protectedChild = !caretRange?.replaceRun && target.querySelector(lockedWidgetSelector);
+  const protectedChild = !caretRange?.replaceRun && target.querySelector(`:not(br), ${lockedWidgetSelector}`);
   if (protectedChild) {
     const strategy = textInsertionManager.getStrategyForTarget(target);
-    if (strategy instanceof ContentEditableStrategy || strategy instanceof ProseMirrorEditorStrategy) return false;
+    if (strategy instanceof ContentEditableStrategy || strategy instanceof ProseMirrorEditorStrategy ||
+        strategy instanceof QuillEditorStrategy) return false;
   }
+
+  // Managed editors can render asynchronously. Expect the requested text,
+  // never whatever draft happens to be visible just after beforeinput.
+  // Native fields update this expectation with their normalized value.
+  if (!caretRange?.replaceRun) context.lastWrittenByTarget[id] = { text, caretOffset: caretOffset ?? text.length };
 
   // Mark this element as being updated programmatically by dictation.
   // Input listeners can use this to avoid treating these changes as manual edits.
@@ -863,7 +864,7 @@ function setTextInTarget(
       } else {
         target.textContent = text;
       }
-      if (plain) rememberWrite();
+      rememberWrite();
     }
     EventBus.emit("dictation:contentUpdated", { targetElement: target, content: text, source: "dictation" });
     return true;
@@ -1130,7 +1131,7 @@ export const machine = setup({
           // treat a replacement paragraph as permission to write into it.
           const field = context.targetElement;
           const previous = context.transcriptionsByTarget[context.targetKey(field)];
-          if (previous && Object.keys(previous).length && !readDictationField(field).trim()) {
+          if (previous && Object.keys(previous).length && !readInitialDraft(field).trim()) {
             retireTarget(context, field);
             captureDraft(context, field);
           } else if (context.refreshSelectionOnSpeech) {
