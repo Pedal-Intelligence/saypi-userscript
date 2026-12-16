@@ -80,6 +80,29 @@ html body.claude {
     row-gap: 8px;
   }
 
+  // In Reply, Claude takes the disclaimer link out of flow and relies on
+  // space-between to keep the model selector at the other end. Once our
+  // controls join the row, the link needs its own space (#824).
+  div:has(> .saypi-claude-controls):has(> a[href] ~ div [data-testid="model-selector-dropdown"]) {
+    justify-content: flex-end;
+    padding-block: 6px;
+
+    > a[href] {
+      position: static;
+      flex: 0 1 auto;
+      margin-inline: 8px auto;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    > .saypi-claude-controls {
+      margin-inline-start: 4px;
+
+      // Claude reserves a hidden copy of the permission label on the last group.
+      &::after { content: none; }
+    }
+  }
+
   // The menu moves to body when opened. Claude no longer ships every
   // utility used by its earlier dropdowns, including icon size constraints.
   > .voice-menu-content {

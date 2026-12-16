@@ -37,6 +37,59 @@ const layout = `
   .in-chat .mock-right { right: 0 }
 `;
 
+// Claude's Reply footer reserves space for the disclaimer with an absolute
+// link and space-between. Its last group gets an invisible permission label.
+test("Claude keeps the Reply disclaimer and controls clear of each other (#824)", async ({ context }) => {
+  const page = await context.newPage();
+  await page.route("https://claude.ai/chat/a", route => route.fulfill({
+    contentType: "text/html; charset=utf-8",
+    body: `<!doctype html><style>${layout}
+      fieldset { position: relative; max-width: 768px; padding: 0; border: 0; font-size: 13px }
+      .mock-footer { min-height: 40px; margin: 0; padding: 0 8px; justify-content: space-between; gap: normal }
+      .mock-footer > a {
+        position: absolute; inset-inline: 0; margin-inline: 16px auto;
+        width: fit-content; flex: 1; min-width: 0; white-space: nowrap
+      }
+      .mock-options { gap: 4px }
+      .mock-options > :not(button) { display: none }
+      .mock-options button { width: 46px; height: 24px }
+      .mock-options button:first-child { width: 140px }
+      .mock-footer > div:last-child::after { content: "Auto"; visibility: hidden; padding-inline: 8px }
+    </style><body class="in-chat">${composer}</body>`,
+  }));
+  await page.goto("https://claude.ai/chat/a");
+  const footer = page.locator(".mock-footer");
+  const focus = footer.getByRole("button", { name: "Enter Focus Mode" });
+  await expect(focus).toBeVisible();
+  await footer.evaluate(row => {
+    row.querySelector(".mock-project")!.replaceChildren();
+    row.querySelector('[data-testid="model-selector-dropdown"]')!.textContent = "Sonnet 5.5 Medium";
+    row.querySelector(":scope > span")!.outerHTML = '<a href="#help">Claude is AI and can make mistakes.</a>';
+  });
+  const link = footer.getByRole("link");
+  const model = footer.getByTestId("model-selector-dropdown");
+  const controls = [model, footer.getByRole("button", { name: "Permission mode: Auto" }),
+    footer.locator("#claude-voice-selector > button"), footer.locator("#saypi-callButton"), focus];
+  for (const width of [1024, 540, 360, 320]) {
+    await page.setViewportSize({ width, height: 640 });
+    const notice = (await link.boundingBox())!;
+    const row = (await footer.boundingBox())!;
+    for (const control of controls) {
+      const box = (await control.boundingBox())!;
+      expect(box.x >= notice.x + notice.width || box.y >= notice.y + notice.height).toBe(true);
+      await control.click({ trial: true, timeout: 3_000 });
+    }
+    await link.click({ trial: true, timeout: 3_000 });
+    await link.focus();
+    await page.keyboard.press("Tab");
+    await expect(model).toBeFocused();
+    const edge = (await focus.boundingBox())!;
+    if (width === 1024) expect(row.height).toBe(40);
+    expect(edge.x + edge.width).toBeCloseTo(row.x + row.width - 8);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
 test("Claude keeps its own controls alongside a keyboard-operated Say, Pi call (#752)", async ({
   context, serviceWorker,
 }) => {
