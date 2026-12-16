@@ -5,6 +5,7 @@ import EventBus from '../src/events/EventBus.js';
 // Mock dependencies
 vi.mock('../src/TranscriptionModule', () => ({
   uploadAudioWithRetry: vi.fn(() => Promise.resolve(1)),
+  uploadAudioForRefinement: vi.fn(),
   isTranscriptionPending: vi.fn(() => false),
   clearPendingTranscriptions: vi.fn(),
   getCurrentSequenceNumber: vi.fn(() => 1),
@@ -64,14 +65,15 @@ import * as TranscriptionModule from '../src/TranscriptionModule';
  * The active target is `context.targetElement` (set by startDictation / switchTarget),
  * so each turn maps the current target. A non-empty `blob` and positive `duration`
  * are required to pass the machine's `hasAudio` guard. `frames` is intentionally
- * omitted to keep the fallback (single-segment) path and avoid Phase-2 buffering.
+ * omitted except when exercising Phase-2 buffering.
  */
-const driveSpeechTurn = (svc: any) => {
+const driveSpeechTurn = (svc: any, frames?: Float32Array) => {
   svc.send({ type: 'saypi:userSpeaking' });
   svc.send({
     type: 'saypi:userStoppedSpeaking',
     duration: 1000,
     blob: new Blob(['x'], { type: 'audio/wav' }),
+    frames,
   });
 };
 
@@ -460,6 +462,72 @@ describe('Universal Dictation State Accumulation Bug - ContentEditable Elements'
     service.send({ type: 'saypi:transcribed', text: 'Late phrase', sequenceNumber: 2 });
     expect(field.innerHTML).toBe('<p><br></p>');
     expect(input).not.toHaveBeenCalled();
+  });
+
+  describe.each(['lexical', 'slate'])('%s managed editor resets (#850)', (editor) => {
+    const original = document.execCommand;
+    const empty = editor === 'lexical'
+      ? '<p><br></p>'
+      : '<p><span data-slate-placeholder="true" contenteditable="false">Message</span><span>\uFEFF</span></p>';
+    const insert = vi.fn((text: string | null) => { contentEditableElement.textContent = text; });
+
+    beforeEach(() => {
+      document.execCommand = vi.fn(() => true);
+      const field = contentEditableElement;
+      field.setAttribute(`data-${editor}-editor`, 'true');
+      field.innerHTML = empty;
+      field.addEventListener('beforeinput', event => insert(event.data));
+      service.start();
+      service.send({ type: 'saypi:startDictation', targetElement: field });
+      service.send({ type: 'saypi:callReady' });
+      driveSpeechTurn(service, new Float32Array(10));
+      service.send({ type: 'saypi:transcribed', text: 'First message', sequenceNumber: 1 });
+      expect(field.textContent).toBe('First message');
+    });
+
+    afterEach(() => {
+      document.execCommand = original;
+    });
+
+    it('does not send late speech to the newly cleared editor', () => {
+      driveSpeechTurn(service);
+      contentEditableElement.innerHTML = empty;
+      service.send({ type: 'saypi:transcribed', text: 'Late phrase', sequenceNumber: 2 });
+      expect(insert).toHaveBeenCalledTimes(1);
+      expect(contentEditableElement.innerHTML).toBe(empty);
+    });
+
+    it.each([true, false])('checks an asynchronous update before the next reply (rendered=%s)', (rendered) => {
+      driveSpeechTurn(service);
+      driveSpeechTurn(service);
+      insert.mockImplementationOnce(() => {});
+      service.send({ type: 'saypi:transcribed', text: 'today', sequenceNumber: 2 });
+      expect(insert).toHaveBeenLastCalledWith('First message today');
+      if (rendered) contentEditableElement.textContent = 'First message today';
+      service.send({ type: 'saypi:transcribed', text: 'at noon', sequenceNumber: 3 });
+      expect(insert).toHaveBeenCalledTimes(rendered ? 3 : 2);
+      expect(contentEditableElement.textContent).toBe(rendered ? 'First message today at noon' : 'First message');
+    });
+
+    it('starts fresh when the user speaks after a reset', () => {
+      contentEditableElement.innerHTML = empty;
+      driveSpeechTurn(service);
+      service.send({ type: 'saypi:transcribed', text: 'Fresh start', sequenceNumber: 2 });
+      expect(contentEditableElement.textContent).toBe('Fresh start');
+    });
+
+    it.each([true, false])('applies a correction only to an unchanged draft (cleared=%s)', async (cleared) => {
+      driveSpeechTurn(service, new Float32Array(10));
+      service.send({ type: 'saypi:transcribed', text: 'today', sequenceNumber: 2 });
+      expect(contentEditableElement.textContent).toBe('First message today');
+      vi.mocked(TranscriptionModule.uploadAudioForRefinement).mockResolvedValueOnce('Corrected message');
+      service.send({ type: 'saypi:refineTranscription', targetElement: contentEditableElement });
+      expect(TranscriptionModule.uploadAudioForRefinement).toHaveBeenCalledOnce();
+      if (cleared) contentEditableElement.innerHTML = empty;
+      await Promise.resolve();
+      expect(insert).toHaveBeenCalledTimes(cleared ? 2 : 3);
+      expect(contentEditableElement.innerHTML).toBe(cleared ? empty : 'Corrected message');
+    });
   });
 
   it('should work with mixed input and contentEditable elements', async () => {

@@ -828,13 +828,10 @@ function setTextInTarget(
   context: DictationContext, text: string, target: HTMLElement, caretOffset?: number, caretRange?: CaretRange
 ) {
   if (!canDictateInto(target)) return false;
-  // A site may change a field without firing input while it is unfocused.
-  // A rich run verifies its own contents. Check plain replacements against
-  // the last text we wrote, or the original draft before our first write.
+  // A rich run verifies its own contents. All other writes replace the
+  // whole draft, including beforeinput events sent to Lexical and Slate.
   const id = context.targetKey(target);
-  const plain = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ||
-    (!caretRange?.replaceRun && textInsertionManager.getStrategyForTarget(target) instanceof ContentEditableStrategy);
-  if (plain) {
+  if (!caretRange?.replaceRun) {
     const expected = context.lastWrittenByTarget[id] ?? context.initialTextByTarget[id];
     if (expected !== undefined && readInitialDraft(target) !== expected) return false;
   }
@@ -851,6 +848,11 @@ function setTextInTarget(
     if (strategy instanceof ContentEditableStrategy || strategy instanceof ProseMirrorEditorStrategy ||
         strategy instanceof QuillEditorStrategy) return false;
   }
+
+  // Managed editors can render asynchronously. Expect the requested text,
+  // never whatever draft happens to be visible just after beforeinput.
+  // Native fields update this expectation with their normalized value.
+  if (!caretRange?.replaceRun) context.lastWrittenByTarget[id] = text;
 
   // Mark this element as being updated programmatically by dictation.
   // Input listeners can use this to avoid treating these changes as manual edits.
@@ -874,7 +876,7 @@ function setTextInTarget(
       } else {
         target.textContent = text;
       }
-      if (plain) rememberWrite();
+      rememberWrite();
     }
     EventBus.emit("dictation:contentUpdated", { targetElement: target, content: text, source: "dictation" });
     return true;
@@ -1127,7 +1129,7 @@ export const machine = setup({
           // treat a replacement paragraph as permission to write into it.
           const field = context.targetElement;
           const previous = context.transcriptionsByTarget[context.targetKey(field)];
-          if (previous && Object.keys(previous).length && !readDictationField(field).trim()) {
+          if (previous && Object.keys(previous).length && !readInitialDraft(field).trim()) {
             retireTarget(context, field);
             captureDraft(context, field);
           } else if (context.refreshSelectionOnSpeech) {
