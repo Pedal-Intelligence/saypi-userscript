@@ -153,6 +153,7 @@ interface DictationContext {
 
   // Phase 2 (Refinement) - See doc/DUAL_PHASE_TRANSCRIPTION.md
   audioSegmentsByTarget: Record<string, AudioSegment[]>;
+  unrefinedClipCountByTarget: Record<string, number>;
   refinementPendingForTargets: Set<string>;
   pendingRefinements: Map<string, {
     targetId: string;
@@ -500,8 +501,7 @@ function handleRefinementComplete(
   }
   for (const seq of Object.keys(live).map(Number)) {
     if (seq < 0 || covered.has(seq)) delete live[seq];
-    // The audio buffer can trim an uncorrected phrase. An incomplete
-    // correction cannot safely replace the beginning of that draft.
+    // Never overwrite an earlier live reply routed outside this request.
     else if (seq < last) return;
   }
 
@@ -526,6 +526,7 @@ function handleRefinementComplete(
     delete context.transcriptions[segment.sequenceNumber];
     delete context.transcriptionTargets[segment.sequenceNumber];
   }
+  context.unrefinedClipCountByTarget[targetId] -= segments.length;
   context.refinedTextByTarget[targetId] = combinedRefinement;
   context.transcriptionsByTarget[targetId] = updated;
   context.transcriptions[refinementKey] = combinedRefinement;
@@ -592,12 +593,16 @@ function storeAudioSegment(
   context: DictationContext,
   targetElement: HTMLElement,
   blob: Blob,
-  frames: Float32Array,
+  frames: Float32Array | undefined,
   duration: number,
   sequenceNumber: number,
   captureTimestamp?: number
 ): void {
   const targetId = context.targetKey(targetElement);
+  // A single live reply can contain several clips. Count them at capture,
+  // even when we have no frames or later evict audio from the buffer.
+  context.unrefinedClipCountByTarget[targetId] = (context.unrefinedClipCountByTarget[targetId] ?? 0) + 1;
+  if (!frames?.length) return;
 
   // Initialize array for this target if it doesn't exist
   if (!context.audioSegmentsByTarget[targetId]) {
@@ -683,6 +688,7 @@ function retireTarget(context: DictationContext, element: HTMLElement) {
  */
 function clearAudioForTarget(context: DictationContext, targetId: string): void {
   delete context.audioSegmentsByTarget[targetId];
+  delete context.unrefinedClipCountByTarget[targetId];
   context.refinementPendingForTargets.delete(targetId);
 
   // Clear any pending refinements for this target (UUID-based tracking)
@@ -702,6 +708,7 @@ function clearAudioForTarget(context: DictationContext, targetId: string): void 
  */
 function clearAllAudioBuffers(context: DictationContext): void {
   context.audioSegmentsByTarget = {};
+  context.unrefinedClipCountByTarget = {};
   context.refinementPendingForTargets.clear();
   context.pendingRefinements.clear();
   console.debug('Cleared all audio buffers');
@@ -742,18 +749,15 @@ function uploadAudioSegment(
   const { inputType, inputLabel } = getInputContext(finalTarget);
   console.debug(`Input context for transcription: type="${inputType}", label="${inputLabel}"`);
 
-  // Store audio segment for Phase 2 refinement if frames are available
-  if (frames) {
-    storeAudioSegment(
-      context,
-      finalTarget,
-      audioBlob,
-      frames,
-      duration,
-      expectedSequenceNumber,
-      captureTimestamp
-    );
-  }
+  storeAudioSegment(
+    context,
+    finalTarget,
+    audioBlob,
+    frames,
+    duration,
+    expectedSequenceNumber,
+    captureTimestamp
+  );
 
   uploadAudioWithRetry(
     audioBlob,
@@ -1251,6 +1255,7 @@ export const machine = setup({
         targetSwitchesDuringSpeech: () => undefined,
         speechStartTarget: () => undefined,
         audioSegmentsByTarget: () => ({}),
+        unrefinedClipCountByTarget: () => ({}),
         refinementPendingForTargets: () => new Set<string>(),
         pendingRefinements: () => new Map(),
         refinedTextByTarget: () => ({}),
@@ -1504,8 +1509,9 @@ export const machine = setup({
           // This avoids re-uploading already-refined audio, reducing upload from O(n²) to O(n)
           const unrefinedSegments = segments.filter(seg => !seg.refined);
 
-          if (unrefinedSegments.length === 0) {
-            console.debug(`[DictationMachine] No new segments to refine for target ${targetId}, all ${segments.length} segments already refined`);
+          // A partial pass could erase words merged into a later live reply.
+          // Skip it before encoding and leave any complete request in flight.
+          if (!unrefinedSegments.length || unrefinedSegments.length !== context.unrefinedClipCountByTarget[targetId]) {
             context.refinementPendingForTargets.delete(targetId);
             continue;
           }
@@ -1696,6 +1702,7 @@ export const machine = setup({
       targetSwitchesDuringSpeech: undefined,
       speechStartTarget: undefined,
       audioSegmentsByTarget: {},
+      unrefinedClipCountByTarget: {},
       refinementPendingForTargets: new Set<string>(),
       pendingRefinements: new Map(),
       refinedTextByTarget: {},

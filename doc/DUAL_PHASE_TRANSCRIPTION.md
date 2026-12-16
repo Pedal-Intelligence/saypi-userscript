@@ -72,7 +72,7 @@ draft from a delayed correction.
 ### Audio Buffering
 - Audio segments are buffered per target in `context.audioSegmentsByTarget`
 - Maximum buffer size: **120 seconds** (2 minutes) per target to prevent unbounded memory growth
-- When limit is reached, oldest segments are automatically trimmed
+- When the limit is reached, the oldest clips are trimmed. If a clip still needs correction and its audio was trimmed or missing, Say, Pi skips the partial upload. This preserves words that may already be part of a merged live reply. Trimming a clip that was already corrected does not prevent later corrections.
 - Buffers persist across multiple EOS events (enabling multiple refinement passes)
 - Switching fields keeps each field’s buffer separate. Stopping dictation or manually editing the current field clears the buffers.
 

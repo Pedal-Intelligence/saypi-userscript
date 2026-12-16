@@ -387,12 +387,15 @@ describe('DictationMachine - Dual-Phase Refinement', () => {
       service.send('saypi:callReady');
     };
 
-    const speak = (sequenceNumber: number, text?: string, merged?: number[]) => {
+    const speak = (
+      sequenceNumber: number, text?: string, merged?: number[],
+      { duration = 1000, frames = true } = {}
+    ) => {
       vi.mocked(TranscriptionModule.getCurrentSequenceNumber).mockReturnValue(sequenceNumber - 1);
       vi.mocked(TranscriptionModule.uploadAudioWithRetry).mockImplementationOnce(resolveUpload(sequenceNumber));
       service.send('saypi:userSpeaking');
       service.send('saypi:userStoppedSpeaking', {
-        duration: 1000, blob: new Blob(['audio']), frames: new Float32Array(16),
+        duration, blob: new Blob(['audio']), frames: frames ? new Float32Array(16) : undefined,
       });
       if (text) service.send('saypi:transcribed', { sequenceNumber, text, merged });
     };
@@ -415,6 +418,42 @@ describe('DictationMachine - Dual-Phase Refinement', () => {
       speak(2, 'Orange.', merged ? [1] : []);
       expect(inputElement.value).toBe('an Orange.');
       expect(inputElement.selectionStart).toBe(inputElement.value.length);
+    });
+
+    it.each(['trimmed', 'missing'])('skips a partial correction when audio for a merged clip is %s', async reason => {
+      start();
+      const clip = { duration: 10_000 };
+      speak(1, 'first', undefined, { ...clip, frames: reason !== 'missing' });
+      speak(2, 'first second', [1], clip);
+      for (let n = 3; n <= 13; n++) speak(n, 'word' + n, undefined, clip);
+
+      const draft = inputElement.value;
+      expect(draft).toMatch(/^first second /);
+      expect(service.state.context.audioSegmentsByTarget[inputElement.id]).toHaveLength(12);
+      vi.mocked(TranscriptionModule.uploadAudioForRefinement).mockResolvedValue(draft.slice('first '.length));
+      service.send('saypi:refineTranscription', { targetElement: inputElement });
+      await Promise.resolve();
+      expect(inputElement.value).toBe(draft);
+      expect(AudioEncoder.convertToWavBlob).not.toHaveBeenCalled();
+      expect(TranscriptionModule.uploadAudioForRefinement).not.toHaveBeenCalled();
+
+      inputElement.value = '';
+      speak(14, 'new');
+      speak(15, 'message');
+      await holdCorrection()('New message.');
+      expect(inputElement.value).toBe('New message.');
+    });
+
+    it('still corrects the next phrases after trimming already corrected audio', async () => {
+      start();
+      const clip = { duration: 10_000 };
+      speak(1, 'first', undefined, clip);
+      speak(2, 'first second', [1], clip);
+      await holdCorrection()('First, second.');
+      for (let n = 3; n <= 13; n++) speak(n, 'word' + n, undefined, clip);
+      await holdCorrection()('The rest.');
+      expect(inputElement.value).toBe('First, second. The rest.');
+      expect(TranscriptionModule.uploadAudioForRefinement).toHaveBeenCalledTimes(2);
     });
 
     it('keeps the next live phrase exactly once through two corrections', async () => {
