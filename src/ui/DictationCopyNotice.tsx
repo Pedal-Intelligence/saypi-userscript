@@ -6,6 +6,7 @@ import { mountInto, unmountFrom } from "./preact/mount";
 type State = "ready" | "copying" | "failed" | "copied";
 interface Offer {
   field: WeakRef<HTMLElement>;
+  activeField?: () => HTMLElement | undefined;
   phrase: string;
   state: State;
   closeTimer?: ReturnType<typeof setTimeout>;
@@ -14,6 +15,22 @@ const cards = new WeakMap<HTMLElement, HTMLDivElement>();
 const offers = new Map<HTMLDivElement, Offer>();
 let stack: HTMLDivElement | undefined;
 let observer: MutationObserver | undefined;
+
+const actions = new WeakSet<Element>();
+const registerAction = (node: HTMLButtonElement | null) => { if (node) actions.add(node); };
+
+export function isCopyAction(node: EventTarget | null): boolean {
+  return node instanceof Element && actions.has(node) && !!stack?.contains(node);
+}
+
+// Leave the microphone reachable even on a bottom-docked mobile composer.
+// Called when opening the notice and whenever the existing mic tracker moves.
+export function positionCopyNotice(micCenterY: number) {
+  if (!stack) return;
+  const above = micCenterY > window.innerHeight / 2;
+  stack.style.top = above ? "0" : "auto";
+  stack.style.bottom = above ? "auto" : "0";
+}
 
 function releasePhrase(card: HTMLDivElement) {
   const offer = offers.get(card);
@@ -25,7 +42,9 @@ function releasePhrase(card: HTMLDivElement) {
 // Return focus only when a user action would remove the focused button.
 // The user may already be typing elsewhere when a clipboard prompt closes.
 function focusedOrigin(card: HTMLDivElement) {
-  const field = offers.get(card)?.field.deref();
+  const offer = offers.get(card);
+  // A late offer for A must not redirect B's active microphone back to A.
+  const field = offer?.activeField?.() ?? offer?.field.deref();
   return field?.isConnected && card.contains(document.activeElement) ? field : undefined;
 }
 
@@ -57,7 +76,7 @@ function createStack() {
     all: initial; position: fixed; z-index: 2147483647;
     inset-inline-end: 0; bottom: 0; padding: 14px; box-sizing: border-box;
     display: flex; flex-direction: column; gap: 8px; width: min(390px, 100vw);
-    max-height: 55vh; overflow-y: auto; pointer-events: none;
+    max-height: calc(50vh - 16px); overflow-y: auto; pointer-events: none;
     font: 14px/1.45 system-ui, sans-serif; color: var(--saypi-ink, #0d3c26);
   `;
   document.body.append(container);
@@ -120,13 +139,13 @@ function renderCard(card: HTMLDivElement, state: State, position?: string) {
     </div>
     {state !== "copied" && (
       <div role="group" aria-label={position} style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;">
-        <button type="button" style={button + "background: var(--saypi-ink, #0d3c26); color: white;"}
+        <button type="button" ref={registerAction} style={button + "background: var(--saypi-ink, #0d3c26); color: white;"}
           onClick={event => {
             if (event.isTrusted && event.button === 0 && card.isConnected) void copyPhrase(card);
           }}>
           {getMessage("dictationCopyFullPhrase")}
         </button>
-        <button type="button" style={button + "background: transparent; color: inherit;"}
+        <button type="button" ref={registerAction} style={button + "background: transparent; color: inherit;"}
           onClick={event => {
             if (event.isTrusted && event.button === 0 && card.isConnected) dismiss(card, true);
           }}>
@@ -137,7 +156,9 @@ function renderCard(card: HTMLDivElement, state: State, position?: string) {
   </>);
 }
 
-export function offerDictationCopy(field: HTMLElement, phrase: string): void {
+export function offerDictationCopy(
+  field: HTMLElement, phrase: string, activeField?: () => HTMLElement | undefined
+): void {
   if (!phrase || !document.body) return;
   if (stack && stack.parentNode !== document.body) dismissAll();
   const card = cards.get(field) ?? document.createElement("div");
@@ -153,6 +174,6 @@ export function offerDictationCopy(field: HTMLElement, phrase: string): void {
     stack.append(card);
   }
   releasePhrase(card);
-  offers.set(card, { field: new WeakRef(field), phrase, state: "ready" });
+  offers.set(card, { field: new WeakRef(field), activeField, phrase, state: "ready" });
   renderCards();
 }
