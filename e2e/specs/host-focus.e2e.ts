@@ -341,7 +341,10 @@ test("Claude can assign a first thread after sending a voice turn in Focus", asy
   await page.close();
 });
 
-for (const scenario of ["removed", "removed at startup", "hidden", "inert", "replaced immediately", "replaced at startup"]) {
+for (const scenario of [
+  "removed", "removed at startup", "hidden", "inert", "collapsed", "cloned at startup",
+  "replaced immediately", "replaced at startup",
+]) {
   test("Leaving Focus with the ChatGPT composer " + scenario + " (#837)", async ({ context, serviceWorker }) => {
     const page = await context.newPage();
     const url = "https://chatgpt.com/";
@@ -349,24 +352,29 @@ for (const scenario of ["removed", "removed at startup", "hidden", "inert", "rep
     await page.goto(url);
     const call = page.locator("#saypi-callButton");
     const launch = page.locator(".saypi-focus-entry");
-    await launch.click();
+    await expect(launch).toBeVisible();
     const original = (await page.locator("form").elementHandle())!;
+    // A framework may restore an earlier DOM snapshot with IDs but no handlers.
+    const snapshot = scenario === "cloned at startup"
+      ? await original.evaluateHandle(form => form.cloneNode(true)) : null;
+    await launch.click();
     const handset = (await call.elementHandle())!;
     const replaced = scenario.startsWith("replaced");
     if (scenario.endsWith("at startup")) {
       // Exit synchronously on the first startup render, before the mic is ready.
-      await handset.evaluate((button, replacement) => {
+      await handset.evaluate((button, { replacement, snapshot }) => {
         const observer = new MutationObserver(() => {
           if (button.getAttribute("data-call-state") !== "starting") return;
           observer.disconnect();
-          if (replacement) document.querySelector("main")!.outerHTML = replacement;
+          if (snapshot) document.querySelector("form")!.replaceWith(snapshot);
+          else if (replacement) document.querySelector("main")!.outerHTML = replacement;
           else document.querySelector("form")!.remove();
           document.getElementById("saypi-exit-button")!.click();
         });
         observer.observe(button, { attributes: true, attributeFilter: ["data-call-state"] });
-      }, replaced ? signedIn : "");
+      }, { replacement: replaced ? signedIn : "", snapshot });
       await call.click();
-      await expect(page.locator("form")).toHaveCount(replaced ? 1 : 0);
+      await expect(page.locator("form")).toHaveCount(replaced || snapshot ? 1 : 0);
     } else {
       await call.click();
       await expect(call).toHaveAttribute("data-call-state", "active", { timeout: 15_000 });
@@ -379,6 +387,7 @@ for (const scenario of ["removed", "removed at startup", "hidden", "inert", "rep
       } else {
         await original.evaluate((form, action) => {
           if (action === "removed") form.remove();
+          else if (action === "collapsed") (form as HTMLElement).style.transform = "scale(0)";
           else form.setAttribute(action, "");
         }, scenario);
         await page.locator("#saypi-exit-button").click();
@@ -389,12 +398,17 @@ for (const scenario of ["removed", "removed at startup", "hidden", "inert", "rep
       // The old handset remains observable even when the form was detached.
       await expect.poll(() => handset.getAttribute("data-call-state")).toBe("inactive");
       await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(false);
-      await original.evaluate(form => {
+      if (!snapshot) await original.evaluate(form => {
         form.removeAttribute("hidden");
         form.removeAttribute("inert");
+        (form as HTMLElement).style.removeProperty("transform");
         if (!form.isConnected) document.querySelector("main")!.append(form);
       });
       await expect(call).toHaveAttribute("data-call-state", "inactive");
+      if (snapshot) {
+        await launch.click();
+        await page.locator("#saypi-exit-button").click();
+      }
       await call.click();
     }
     await expect(launch).toHaveCount(1);

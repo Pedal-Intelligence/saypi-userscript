@@ -239,6 +239,10 @@ export class CallButton {
     }
 
     // --- Button Creation and State Updates ---
+    public owns(button: HTMLElement): boolean {
+        return button === this.element;
+    }
+
     public async createButton(container: HTMLElement, position: number = 0): Promise<HTMLButtonElement> {
         const button = document.createElement("button");
         button.id = "saypi-callButton";

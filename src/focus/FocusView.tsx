@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { mountInto, unmountFrom } from "../ui/preact/mount";
 import getMessage from "../i18n";
 import type service from "../StateMachineService";
+import { getCallButtonInstance } from "../buttons/CallButton";
 import { type Phase, phaseFor } from "./motion";
 import type { FocusHost } from "./palette";
 import { startScene } from "./scene";
@@ -168,9 +169,19 @@ function checkReturnedHandset(actor: FocusOptions["actor"]) {
   if (!starting && !state.matches("listening") &&
       !(state.matches("responding") && state.context.lastState === "listening")) return;
 
-  const button = document.getElementById("saypi-callButton");
+  const handsets = document.querySelectorAll<HTMLButtonElement>("button#saypi-callButton");
+  const button = handsets[0];
+  // A cloned composer copies our IDs but not the handlers. Retire both
+  // copies and let bootstrap rebuild the controls from the stopped actor.
+  if (button && (handsets.length > 1 || !getCallButtonInstance()?.owns(button))) {
+    actor.send({ type: "saypi:hangup" });
+    document.querySelectorAll("button#saypi-callButton, button.saypi-focus-entry").forEach(control => control.remove());
+    return;
+  }
+  const box = button?.getBoundingClientRect();
   // During startup the real handset intentionally has no click handler.
-  if (!visible(button) || button.matches(":disabled") || button.closest("[hidden], [inert]") ||
+  if (!box?.width || !box.height || !visible(button) || button.matches(":disabled") ||
+      button.closest("[hidden], [inert]") ||
       button.checkVisibility?.({ checkOpacity: true }) === false ||
       getComputedStyle(button).pointerEvents === "none" || (!starting && !button.onclick)) {
     actor.send({ type: "saypi:hangup" });
