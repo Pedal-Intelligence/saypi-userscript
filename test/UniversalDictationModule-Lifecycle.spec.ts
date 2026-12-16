@@ -52,6 +52,169 @@ describe("Dictation session ownership", () => {
     document.body.innerHTML = "";
   });
 
+  it("follows a same-form field focused before the mutation observer runs", async () => {
+    EventBus.emit("saypi:callReady");
+    const fresh = document.createElement("textarea");
+    a.after(fresh);
+    fresh.focus();
+    expect(module.getCurrentTarget()).toBe(fresh);
+    await Promise.resolve();
+    expect(a.placeholder).toBe("A");
+    expect(fresh.placeholder).toBe("dictationPlaceholderListening");
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(3);
+  });
+
+  it.each(["starting", "listening"])("releases the mic if its button disappears while %s", async phase => {
+    if (phase === "listening") EventBus.emit("saypi:callReady");
+    const emit = vi.spyOn(EventBus, "emit");
+    const old = document.querySelector(".saypi-dictation-button")!;
+    old.remove();
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+    expect(emit).toHaveBeenCalledWith("audio:tearDownRecording");
+    expect(a.placeholder).toBe("A");
+    a.blur();
+    a.focus();
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(2);
+    expect(module.isDictationActive()).toBe(false);
+    toggle();
+    expect(module.getCurrentTarget()).toBe(a);
+  });
+
+  it("does not start from a disconnected button before removal is observed", () => {
+    toggle();
+    document.querySelector(".saypi-dictation-button")!.remove();
+    toggle();
+    expect(module.isDictationActive()).toBe(false);
+  });
+
+  it("ends dictation when the form becomes inert and allows a deliberate restart", async () => {
+    EventBus.emit("saypi:callReady");
+    document.body.setAttribute("inert", "");
+    await Promise.resolve();
+    const active = module.isDictationActive();
+    document.body.removeAttribute("inert");
+    await Promise.resolve();
+    expect(active).toBe(false);
+    a.blur();
+    a.focus();
+    toggle();
+    expect(module.getCurrentTarget()).toBe(a);
+  });
+
+  it("stops on attempted navigation but stays usable if the user remains", () => {
+    EventBus.emit("saypi:callReady");
+    const exit = new Event("beforeunload", { cancelable: true });
+    exit.preventDefault();
+    window.dispatchEvent(exit);
+    expect(module.isDictationActive()).toBe(false);
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(2);
+    b.focus();
+    toggle();
+    expect(module.getCurrentTarget()).toBe(b);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(module.isDictationActive()).toBe(false);
+  });
+
+  it.each(["removed", "inert"])("does not follow a new field after the first field is %s", async change => {
+    toggle();
+    const form = document.createElement("form");
+    document.body.append(form);
+    const first = document.createElement("input");
+    form.append(first);
+    await Promise.resolve();
+    first.focus();
+    toggle();
+    EventBus.emit("saypi:callReady");
+    expect(module.getCurrentTarget()).toBe(first);
+    if (change === "removed") first.remove();
+    else first.setAttribute("inert", "");
+    const next = document.createElement("textarea");
+    (change === "removed" ? document.body : form).append(next);
+    next.focus();
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+  });
+
+  it.each(["disabled", "inert", "hidden"])("stops if the site makes Stop %s", async attribute => {
+    EventBus.emit("saypi:callReady");
+    const button = document.querySelector(".saypi-dictation-button")!;
+    button.setAttribute(attribute, "");
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+    toggle();
+    expect(module.isDictationActive()).toBe(false);
+    button.removeAttribute(attribute);
+    toggle();
+    expect(module.getCurrentTarget()).toBe(a);
+  });
+
+  it("respects an inert wrapper outside the active component's own shadow root", async () => {
+    toggle();
+    const host = document.createElement("section");
+    const inner = document.createElement("section");
+    const field = document.createElement("textarea");
+    document.body.append(host);
+    host.attachShadow({ mode: "open" }).append(inner);
+    inner.attachShadow({ mode: "open" }).append(field);
+    field.focus();
+    toggle();
+    EventBus.emit("saypi:callReady");
+    expect(module.getCurrentTarget()).toBe(field);
+    inner.setAttribute("inert", "");
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+  });
+
+  it.each(["move", "form attribute"])("keeps a recording in its original form on a %s", async change => {
+    toggle();
+    const first = document.createElement("form");
+    const second = document.createElement("form");
+    second.id = "new-form";
+    const field = document.createElement("input");
+    first.append(field);
+    document.body.append(first, second);
+    await Promise.resolve();
+    field.focus();
+    toggle();
+    EventBus.emit("saypi:callReady");
+    expect(module.getCurrentTarget()).toBe(field);
+    if (change === "move") second.append(field);
+    else field.setAttribute("form", second.id);
+    const next = document.createElement("textarea");
+    second.append(next);
+    next.focus();
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+  });
+
+  it("stops if a site hides the new field's Stop button with an inline style", async () => {
+    EventBus.emit("saypi:callReady");
+    b.focus();
+    const button = document.querySelectorAll<HTMLElement>(".saypi-dictation-button")[1];
+    expect(module.getCurrentTarget()).toBe(b);
+    button.style.display = "none";
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+  });
+
+  it("stops if an external form loses the id binding its recording field", async () => {
+    toggle();
+    const owner = document.createElement("form");
+    owner.id = "compose";
+    document.body.append(owner);
+    a.setAttribute("form", "compose");
+    await Promise.resolve();
+    toggle();
+    EventBus.emit("saypi:callReady");
+    expect(module.getCurrentTarget()).toBe(a);
+    // Deliver the button mutations from startup before the isolated rename.
+    await Promise.resolve();
+    owner.id = "submitted";
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+  });
+
   it("does not start via the context menu if the Stop control cannot fit", () => {
     toggle();
     const button = document.querySelector<HTMLElement>(".saypi-dictation-button")!;

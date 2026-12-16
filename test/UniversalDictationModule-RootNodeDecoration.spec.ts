@@ -230,6 +230,7 @@ describe("UniversalDictationModule — root-node decoration (issue #502)", () =>
     const [a, b] = document.querySelectorAll("input");
     const machine = { send: vi.fn() };
     (module as any).currentActiveTarget = { element: b, machine };
+    (module as any).recordingForm = b.form;
     a.readOnly = true;
     await flushMutations();
     expect(machine.send).toHaveBeenCalledWith({ type: "saypi:retireTarget", targetElement: a });

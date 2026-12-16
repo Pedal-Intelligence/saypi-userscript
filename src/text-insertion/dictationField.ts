@@ -18,9 +18,17 @@ export const dictationFieldSelector = [
   'textarea', editingHosts,
 ].join(", ");
 
+// A modal or a form transition can make the entire section inert, including
+// fields inside its web components. closest() stops at each shadow boundary.
+function inInertSection(element: Element): boolean {
+  if (element.closest("[inert]")) return true;
+  const root = element.getRootNode();
+  return root instanceof window.ShadowRoot && inInertSection(root.host);
+}
+
 /** The host can lock a field between focus, recording and the last STT reply. */
 export function canDictateInto(element: HTMLElement): boolean {
-  if (element.matches(':disabled, [readonly], [aria-readonly="true" i], [aria-disabled="true" i]')) {
+  if (inInertSection(element) || element.matches(':disabled, [readonly], [aria-readonly="true" i], [aria-disabled="true" i]')) {
     return false;
   }
   if (element instanceof HTMLInputElement) {
