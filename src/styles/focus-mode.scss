@@ -201,6 +201,49 @@ html.immersive-view body:is(.pi, .chatgpt, .claude) {
     .saypi-focus canvas { width: min(94vw, 61dvh); }
     .saypi-focus-status { font-size: 15px; }
   }
+  // At 400% zoom a 720px window has only 180 CSS pixels. Let the
+  // status wrap first, then fit the ribbon in the remaining grid row.
+  @media (max-height: 360px) {
+    --focus-gap: 8px;
+    --focus-foot: max(env(safe-area-inset-bottom), 8px);
+
+    .saypi-focus {
+      // A small ribbon fits between the corner controls. Give a larger
+      // one its own row below them as soon as the height allows it.
+      padding-top: max(env(safe-area-inset-top), clamp(4px, 100dvh - 176px, 60px));
+      padding-bottom: calc(var(--focus-foot) + var(--focus-call-size) + 10px);
+    }
+    .saypi-focus canvas { width: auto; height: min(100%, 61dvh, 94vw); }
+    .saypi-focus-status { padding-inline: 8px; }
+
+    // The speech badge sits above Lock in the stacking order. Give it
+    // the space beside Hang Up and keep its close button out of Lock.
+    .saypi-vad-status-indicator {
+      top: auto !important;
+      bottom: var(--focus-foot) !important;
+      right: 8px !important;
+      max-width: min(280px, 50vw - 46px) !important;
+      max-height: calc(var(--focus-call-size) + 4px);
+      padding: 4px 6px !important;
+      transform: none !important;
+      overflow: auto;
+      overflow-wrap: anywhere;
+      .saypi-vad-status-text { padding-right: 20px; }
+    }
+    &.locked .saypi-vad-status-indicator { visibility: hidden; }
+
+    // Replace the dimmed status with the lock hint above the handset.
+    #saypi-lock-panel #saypi-locked-text {
+      top: auto;
+      bottom: calc(var(--focus-foot) + var(--focus-call-size) + 8px);
+      transform: translateX(-50%);
+      margin: 0;
+      width: 100%;
+      font-size: clamp(18px, 10dvh, 26px);
+      line-height: 1.1;
+      background: var(--focus-paper);
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     #saypi-callButton, .saypi-focus-corner button, #saypi-lock-panel #saypi-locked-text {
       animation: none;
