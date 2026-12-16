@@ -14,6 +14,12 @@ The ribbon opens as you speak and gathers while the assistant thinks. A line bel
 
 Use **×** or press **Escape** twice to return to the conversation. The call stays on. Use the handset to hang up. With manual sending, leave Focus to review and send the draft. Changing to a different Claude or ChatGPT conversation ends the old call. The first message in a new chat can still get a thread URL without interrupting the call.
 
+## Claude
+
+In a conversation, look for Focus beside the handset under the Reply box. On smaller screens the controls wrap so you can still read and open Claude’s disclaimer.
+
+![Claude’s Reply toolbar with the disclaimer on the left and model, permission, voice, handset and Focus controls on the right.](claude-reply.png)
+
 ## Pi
 
 Pi keeps its full-screen view, the mint and gold ribbon and its existing hands-free behaviour.
