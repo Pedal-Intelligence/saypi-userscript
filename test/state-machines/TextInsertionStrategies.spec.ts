@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 
 // Import the actual strategy classes from the shared module
 import {
+  ContentEditableStrategy,
   InputTextareaStrategy,
   SlateEditorStrategy,
   QuillEditorStrategy,
@@ -196,6 +197,11 @@ describe('TextInsertionStrategies', () => {
       const genericDiv = document.createElement('div');
       genericDiv.contentEditable = 'true';
       expect(quillStrategy.canHandle(genericDiv)).toBe(false);
+      genericDiv.setAttribute('role', 'textbox');
+      genericDiv.dataset.placeholder = 'Message';
+      expect(textInsertionManager.getStrategyForTarget(genericDiv)).toBeInstanceOf(ContentEditableStrategy);
+      genericDiv.className = 'ProseMirror';
+      expect(textInsertionManager.getStrategyForTarget(genericDiv)).toBeInstanceOf(ProseMirrorEditorStrategy);
 
       const regularTextarea = document.createElement('textarea');
       expect(quillStrategy.canHandle(regularTextarea)).toBe(false);

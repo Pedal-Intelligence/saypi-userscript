@@ -649,6 +649,132 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     },
   );
 
+  it.each([
+    ["", "p", false], ["ProseMirror", "p", false], ["", "div", false],
+    ["", "p", true], ["ProseMirror", "p", true], ["custom-quill", "p", true],
+  ] as const)("fills the blank line between formatted lines (%s, %s, textbox=%s, #850)", (className, tag, textbox) => {
+    const field = document.createElement("div");
+    field.contentEditable = "true";
+    field.className = className;
+    field.tabIndex = 0;
+    if (textbox) {
+      field.setAttribute("role", "textbox");
+      field.dataset.placeholder = "Message";
+    }
+    const html = `<${tag}>Contact <a href="#">Sasha</a>.</${tag}><${tag}><br></${tag}><${tag}>Keep this.</${tag}>`;
+    field.innerHTML = html;
+    document.body.append(field);
+    const previous = document.execCommand;
+    document.execCommand = vi.fn(() => false);
+    try {
+      const link = field.querySelector("a");
+      const paragraph = field.children[1];
+      field.focus();
+      const selection = window.getSelection()!;
+      selection.collapse(paragraph, 0);
+      startOn(field);
+      transcribe(field, "Saturday.");
+      expect(field.innerHTML).toBe(html.replace("<br>", "Saturday."));
+      transcribe(field, "At noon.", 2);
+      expect(field.innerHTML).toBe(html.replace("<br>", "Saturday. At noon."));
+      expect(field.querySelector("a")).toBe(link);
+      expect(selection.anchorNode).toBe(paragraph.firstChild);
+      expect(selection.anchorOffset).toBe("Saturday. At noon.".length);
+      if (textbox) expect(field.dataset.placeholder).toBe("Message");
+      expect(document.execCommand).not.toHaveBeenCalled();
+    } finally {
+      document.execCommand = previous;
+      field.remove();
+    }
+  });
+
+  it.each(["", "custom-quill"])("does not rewrite a textbox when its selection is gone (%s, #850)", (className) => {
+    const field = document.createElement("div");
+    field.className = className;
+    field.contentEditable = "true";
+    field.setAttribute("role", "textbox");
+    field.dataset.placeholder = "Message";
+    field.innerHTML = '<p><a href="#">Draft</a></p>';
+    document.body.append(field);
+    try {
+      const link = field.querySelector("a");
+      window.getSelection()!.removeAllRanges();
+      startOn(field);
+      transcribe(field, "Late");
+      expect(field.querySelector("a")).toBe(link);
+      expect(field.textContent).toBe("Draft");
+      expect(field.dataset.placeholder).toBe("Message");
+    } finally {
+      field.remove();
+    }
+  });
+
+  it("still dictates at the end of plain text with paired line breaks (#850)", () => {
+    const field = document.createElement("div");
+    field.contentEditable = "true";
+    field.innerHTML = "Meeting<br><br>notes";
+    document.body.append(field);
+    try {
+      window.getSelection()!.collapse(field.lastChild!, 5);
+      startOn(field);
+      transcribe(field, "for");
+      transcribe(field, "today", 2);
+      expect(field.textContent).toBe("Meetingnotes for today");
+      expect(field.querySelector("br")).not.toBeNull();
+    } finally {
+      field.remove();
+    }
+  });
+
+  it("keeps the original link and image while inserting after a line break (#850)", () => {
+    const field = document.createElement("div");
+    field.contentEditable = "true";
+    const html = 'Plan: <a href="/brief">brief</a><br>Meet today. <img alt="map">';
+    field.innerHTML = html;
+    document.body.append(field);
+    try {
+      const link = field.querySelector("a");
+      const image = field.querySelector("img");
+      const line = field.querySelector("br")!.nextSibling!;
+      window.getSelection()!.collapse(line, 5);
+      startOn(field);
+      transcribe(field, "here");
+      expect(field.innerHTML).toBe(html.replace("Meet today", "Meet here today"));
+      transcribe(field, "at noon", 2);
+      expect(field.innerHTML).toBe(html.replace("Meet today", "Meet here at noon today"));
+      expect(field.querySelector("a")).toBe(link);
+      expect(field.querySelector("img")).toBe(image);
+    } finally {
+      field.remove();
+    }
+  });
+
+  it.each(["missing selection", "locked", "replaced", "new markup"])(
+    "leaves a formatted draft untouched if insertion becomes unsafe (%s, #850)", (reason) => {
+      const field = document.createElement("div");
+      field.contentEditable = "true";
+      field.innerHTML = reason === "new markup" ? "Draft" : '<p><a href="#">Draft</a></p><p><br></p>';
+      document.body.append(field);
+      try {
+        const selection = window.getSelection()!;
+        if (reason === "missing selection") selection.removeAllRanges();
+        else selection.collapse(field.lastChild!, 0);
+        startOn(field);
+        if (reason === "locked") field.querySelector("br")!.setAttribute("aria-readonly", "true");
+        if (reason === "replaced") field.querySelector("br")!.replaceWith(document.createElement("br"));
+        if (reason === "new markup") field.innerHTML = '<a href="#">Draft</a>';
+        const snapshot = field.innerHTML;
+        const input = vi.fn();
+        field.addEventListener("input", input);
+        transcribe(field, "Saturday");
+        expect(field.innerHTML).toBe(snapshot);
+        expect(input).not.toHaveBeenCalled();
+      } finally {
+        field.remove();
+      }
+    },
+  );
+
   it('inserts literal text at a caret inside a paragraph and keeps the suffix', () => {
     const field = document.createElement('div');
     field.contentEditable = 'true';
