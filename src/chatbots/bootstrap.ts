@@ -1,3 +1,4 @@
+import { callLeftClaudeThread } from "./claude/CallRoute";
 import { callLeftChatGPTThread } from "./chatgpt/readAloudGating";
 import { guestPromptSelector, trailingControlsSelector } from "./chatgpt/ComposerSelectors";
 import { getDecoratedPrompt, markPrompt } from "./PromptElement";
@@ -60,14 +61,16 @@ export class DOMObserver {
 
   // An abandoned reply has no final token to clear “Writing”. End the call
   // before decorating a different thread, even if React reused the composer.
-  private checkChatGPTCall(): void {
-    if (this.chatbot.getID?.() === "chatgpt" && callLeftChatGPTThread()) {
+  private checkCallRoute(): void {
+    const host = this.chatbot.getID?.();
+    if ((host === "chatgpt" && callLeftChatGPTThread()) ||
+        (host === "claude" && callLeftClaudeThread())) {
       EventBus.emit("saypi:hangup");
     }
   }
 
   private domMutationCallback = (mutations: MutationRecord[]) => {
-    this.checkChatGPTCall();
+    this.checkCallRoute();
     const retired = this.retireStaleClaudeComposer();
     // Skip decoration work entirely on non-chatable pages
     if (!this.shouldDecorateUI()) {
@@ -163,7 +166,7 @@ export class DOMObserver {
         const prevUrl = lastUrl;
         lastUrl = currentUrl;
         // The URL may also change after the last DOM mutation.
-        this.checkChatGPTCall();
+        this.checkCallRoute();
 
         // Navigating AWAY from the current conversation (new chat or a different
         // thread) = no active voice turn for the incoming view, so clear the

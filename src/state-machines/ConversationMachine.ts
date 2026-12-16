@@ -1,3 +1,4 @@
+import { callLeftClaudeThread, clearClaudeCall, startClaudeCall } from "../chatbots/claude/CallRoute";
 import { getDecoratedPrompt } from "../chatbots/PromptElement";
 import {
   setup,
@@ -238,6 +239,13 @@ function hasUserDraft(context?: ConversationContext): boolean {
 }
 
 const endListening = ["stopRecording", "callHasEnded", "releaseWakeLock"] as const;
+// Speech events can beat the DOM observer and route poll. Check again
+// before treating the next phrase as input and before uploading any audio.
+const stopIfLeftClaude = {
+  guard: callLeftClaudeThread,
+  target: "#conversation.inactive",
+  actions: endListening,
+} as const;
 
 // Playback can also start outside a call. Only return to listening if we
 // were listening before the audio began, whether it stopped or finished.
@@ -559,18 +567,13 @@ const machine = setup({
     },
 
     callIsStarting: () => {
-      // buttonModule.callStarting();
+      // Bind before awaiting the microphone. The page can navigate during startup.
+      if (chatbot?.getID?.() === "claude") startClaudeCall();
     },
     callFailedToStart: () => {
-      // buttonModule.callInactive();
       audibleNotifications.callFailed();
     },
-    callNotStarted: () => {
-      //if (buttonModule) {
-        // buttonModule may not be available on initial load
-        // buttonModule.callInactive();
-      //}
-    },
+    callNotStarted: clearClaudeCall,
     callHasStarted: () => {
       // buttonModule.callActive();
       audibleNotifications.callStarted();
@@ -1008,32 +1011,22 @@ const machine = setup({
           }
         ],
         on: {
-          "saypi:callReady": {
-            target: "#conversation.listening.recording",
-            actions: [
-              {
-                type: "callHasStarted",
-              },
-              {
-                type: "startRecording",
-              },
-              {
-                type: "activateAudioOutput",
-              },
-              {
-                type: "requestWakeLock",
-              }
-            ],
-            description: "VAD microphone is ready.\nStart it recording.",
-          },
+          "saypi:callReady": [
+            {
+              guard: callLeftClaudeThread,
+              target: "inactive",
+              actions: "stopRecording",
+            },
+            {
+              target: "#conversation.listening.recording",
+              actions: ["callHasStarted", "startRecording", "activateAudioOutput", "requestWakeLock"],
+              description: "VAD microphone is ready.\nStart it recording.",
+            },
+          ],
           "saypi:hangup": {
             target: "inactive",
             description: "Call was cancelled before it started.",
-            actions: [
-              {
-                type: "callFailedToStart",
-              },
-            ],
+            actions: ["stopRecording", "callFailedToStart"],
           },
           "saypi:callFailed": {
             target: "inactive",
@@ -1119,6 +1112,7 @@ const machine = setup({
                     target: "#conversation.inactive",
                   },
                   "saypi:userSpeaking": [
+                    stopIfLeftClaude,
                     // While an upload is in flight, a second phrase must never
                     // join it from another chat, even if we return before STT.
                     {
@@ -1152,6 +1146,7 @@ const machine = setup({
                 ],
                 on: {
                   "saypi:userStoppedSpeaking": [
+                    stopIfLeftClaude,
                     {
                       target: [
                         "notSpeaking",
@@ -1440,6 +1435,9 @@ const machine = setup({
 
       responding: {
         initial: "piThinking",
+        // An interruption can begin as the first reply assigns its URL,
+        // before any DOM mutations have reached the observer.
+        always: stopIfLeftClaude,
         on: {
           "saypi:hangup": {
             target: "inactive",
@@ -1783,6 +1781,7 @@ const machine = setup({
             on: {
               "saypi:piSpeaking": { target: ".audio", actions: "pauseAudio" },
               "saypi:userStoppedSpeaking": [
+                stopIfLeftClaude,
                 {
                   target: "#conversation.responding.piSpeaking.buffering",
                   actions: {
