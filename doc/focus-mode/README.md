@@ -14,6 +14,10 @@ The ribbon opens as you speak and gathers while the assistant thinks. A line bel
 
 Use **×** or press **Escape** twice to return to the conversation. The call stays on. Use the handset to hang up. With manual sending, leave Focus to review and send the draft. Changing conversations ends the old call on Pi, Claude and ChatGPT. The first message in a new chat can still get a thread URL without interrupting the call.
 
+## Screen lock
+
+On a phone, tap the padlock to keep accidental touches from ending a call. Hold Unlock until the screen opens, or use Enter or Space with a keyboard. A screen reader can still announce whose turn it is while the handset, theme switch and Exit button are unavailable.
+
 ## Claude
 
 In a conversation, look for Focus beside the handset under the Reply box. On smaller screens the controls wrap so you can still read and open Claude’s disclaimer.

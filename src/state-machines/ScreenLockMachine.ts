@@ -1,4 +1,5 @@
 import { setup } from "xstate";
+import { coverForScreenLock, uncoverAfterScreenLock } from "../buttons/screenUnlock";
 import { AudibleNotificationsModule } from "../NotificationsModule";
 import { enterFullscreen } from "../FullscreenModule";
 
@@ -19,12 +20,15 @@ export const machine = setup({
       unlockButton?.classList.add("glow");
       document.body.classList.remove("unlocked");
       lockPanel?.classList.remove("unlocked");
+      document.querySelectorAll<HTMLElement>("#saypi-panel .saypi-focus-corner, #saypi-callButton")
+        .forEach(coverForScreenLock);
       notificationsModule.lockScreen();
       console.log("Screen locked");
     },
     unlockScreen: () => {
       const lockPanel = document.getElementById("saypi-lock-panel");
       const unlockButton = document.getElementById("saypi-unlockButton");
+      uncoverAfterScreenLock();
       document.body.classList.remove("locked");
       lockPanel?.classList.remove("locked");
       unlockButton?.classList.remove("glow");

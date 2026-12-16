@@ -2,6 +2,21 @@ import type { ActorRefFrom } from "xstate";
 import type { machine } from "../state-machines/ScreenLockMachine";
 import getMessage from "../i18n";
 
+// A touch shield and a Tab loop do not cover a screen reader's button list.
+// Leave the live status, the host editor and any foreground dialog available.
+export function coverForScreenLock(control: HTMLElement) {
+  if (control.inert) return;
+  control.inert = true;
+  control.dataset.saypiLockCover = "";
+}
+
+export function uncoverAfterScreenLock() {
+  document.querySelectorAll<HTMLElement>(":is(.saypi-focus-corner, #saypi-callButton)[data-saypi-lock-cover]").forEach(control => {
+    control.inert = false;
+    delete control.dataset.saypiLockCover;
+  });
+}
+
 // Keyboard activation is immediate. A pointer must stay on Unlock for the
 // whole hold, within the same locked session, even if Focus is reopened.
 export function bindUnlockHold(

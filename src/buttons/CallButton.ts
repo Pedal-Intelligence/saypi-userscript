@@ -4,6 +4,7 @@ import { UserPreferenceModule } from "../prefs/PreferenceModule";
 import StateMachineService from "../StateMachineService";
 import EventBus from "../events/EventBus";
 import AnimationModule from "../AnimationModule";
+import { coverForScreenLock } from "./screenUnlock";
 import { CallRibbon } from "./CallRibbon";
 import { addChild, createSVGElement } from "../dom/DOMModule";
 import getMessage from "../i18n";
@@ -246,6 +247,8 @@ export class CallButton {
     public async createButton(container: HTMLElement, position: number = 0): Promise<HTMLButtonElement> {
         const button = document.createElement("button");
         button.id = "saypi-callButton";
+        // A host can replace its composer while the screen is locked.
+        if (document.querySelector("#saypi-lock-panel.locked")) coverForScreenLock(button);
         button.type = "button";
         // Keep the host's form.elements and default action unchanged.
         if (container.closest(guestForm)) button.setAttribute("form", "");
