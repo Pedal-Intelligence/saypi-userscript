@@ -65,6 +65,69 @@ describe("ChatGPT's pending voice submit (#770)", () => {
     expect(EventBus.listenerCount("session:ended")).toBe(listeners);
   }
 
+  function focusHangUp() {
+    const button = document.createElement("button");
+    button.id = "saypi-callButton";
+    button.type = "button";
+    submit.after(button);
+    button.focus();
+    return button;
+  }
+
+  it("keeps Space on Hang Up for every phrase unless the user moves focus (#823)", () => {
+    const call = focusHangUp();
+    const prompt = bot.getPrompt(field);
+    prompt.setDraft("Saturday.");
+    expect(document.activeElement).toBe(call);
+    prompt.setDraft("Saturday. At noon.");
+    expect(document.activeElement).toBe(call);
+    expect(field.textContent?.trim()).toBe("Saturday. At noon.");
+    submit.focus();
+    prompt.setDraft("Saturday. At noon. Outside.");
+    expect(document.activeElement).toBe(submit);
+    field.focus();
+    prompt.setDraft("Saturday. At noon. Outside. Please.");
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("keeps the active control during automatic sending, including later sentences", async () => {
+    const call = focusHangUp();
+    await bot.getPrompt(field).setFinal("Saturday. At noon.");
+    expect(document.activeElement).toBe(call);
+    submit.focus();
+    await settle();
+    expect(document.activeElement).toBe(submit);
+    expect(sent).toEqual(["Saturday. At noon.\u00a0"]);
+  });
+
+  it("leaves a dialog opened by a focus handler in control", () => {
+    focusHangUp();
+    const dialogButton = document.createElement("button");
+    document.body.append(dialogButton);
+    field.addEventListener("focus", () => dialogButton.focus());
+    bot.getPrompt(field).setDraft("Saturday.");
+    expect(document.activeElement).toBe(dialogButton);
+    expect(TextInsertionManager.getInstance().insertText).not.toHaveBeenCalled();
+  });
+
+  it.each(["dialog", "route change", "editor swap", "button swap"])(
+    "does not reclaim Hang Up after a synchronous %s", action => {
+      const call = focusHangUp();
+      const other = document.createElement("button");
+      document.body.append(other);
+      field.addEventListener("input", () => {
+        if (action === "dialog") other.focus();
+        if (action === "route change") window.history.replaceState(null, "", "/c/elsewhere");
+        if (action === "editor swap") field.replaceWith(field.cloneNode(true));
+        if (action === "button swap") call.replaceWith(call.cloneNode(true));
+      });
+      bot.getPrompt(field).setDraft("Saturday.");
+      expect(document.activeElement).not.toBe(call);
+      expect(document.activeElement?.id).not.toBe("saypi-callButton");
+      if (action === "dialog") expect(document.activeElement).toBe(other);
+    }
+  );
+
   it("does not turn manual review into automatic Send in Focus", async () => {
     document.documentElement.classList.add("immersive-view");
     const prefs = UserPreferenceModule.getInstance();

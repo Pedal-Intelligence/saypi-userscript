@@ -118,6 +118,50 @@ for (const layout of ["home", "draft", "late controls"]) {
   });
 }
 
+test("Space still ends the call after a manual ChatGPT voice draft (#823)", async ({ context, serviceWorker }) => {
+  await serviceWorker.evaluate(() => chrome.storage.local.set({ autoSubmit: false }));
+  const page = await context.newPage();
+  const url = "https://chatgpt.com/c/keyboard";
+  await page.route(url, route => route.fulfill({
+    contentType: "text/html",
+    body: `<!doctype html><main>
+      <form data-chatgpt-composer data-thread-find-composer="true">
+        <div id="prompt-textarea" contenteditable="true" class="ProseMirror"><p><br></p></div>
+        <div data-composer-trailing-controls="true"><div class="flex">
+          <button type="button" aria-label="Select ChatGPT model">Instant</button>
+          <button type="button" aria-label="Dictate">Mic</button>
+          <button type="submit" aria-label="Send">Send</button>
+        </div></div>
+      </form>
+      <output></output>
+      <script>
+        document.querySelector("form").onsubmit = event => {
+          event.preventDefault();
+          document.querySelector("output").textContent = "sent";
+        };
+      </script>
+    </main>`,
+  }));
+  await page.goto(url);
+  const call = page.locator("#saypi-callButton");
+  const editor = page.locator(".ProseMirror");
+  await expect(call).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(
+    new CustomEvent("saypi:dev-feed-speech", { detail: { loop: false } }),
+  ));
+  await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
+  await call.press("Enter");
+  await expect(editor).toHaveText(DEFAULT_TRANSCRIPT, { timeout: 30_000 });
+  const draft = await editor.textContent();
+  await expect(call).toBeFocused();
+  // Using call.press here would refocus the button and hide the regression.
+  await page.keyboard.press("Space");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  expect(await editor.textContent()).toBe(draft);
+  await expect(page.locator("output")).toBeEmpty();
+  await page.close();
+});
+
 test("ChatGPT Focus follows native Read Aloud through More actions (#815)", async ({ context, serviceWorker }) => {
   await serviceWorker.evaluate(() => chrome.storage.local.set({
     allowInterruptions: false, autoSubmit: true, conversationPause: "short", autoReadAloudChatGPT: true,

@@ -417,9 +417,9 @@ class ChatGPTChatbot extends AbstractChatbot {
 class ChatGPTPrompt extends AbstractUserPrompt {
   readonly PROMPT_CHARACTER_LIMIT = 32000;
 
-  // Native value insertion needs no selection. Leave keyboard focus on
-  // Hang Up and let only the host control the textarea's read-only state.
-  protected readonly focusForInsertion = !(this.element instanceof HTMLTextAreaElement);
+  // The guest textarea needs no focus. For ProseMirror, borrow focus only
+  // inside each synchronous write, never across sentences or a send delay.
+  protected readonly focusForInsertion = false;
   private writing = false;
 
   protected beginSubmission() {
@@ -438,23 +438,34 @@ class ChatGPTPrompt extends AbstractUserPrompt {
   }
 
   setText(text: string): void {
-    // Focusing the editor can restore a local draft before insertion.
     const before = readChatGPTDraft(this.element);
-    const route = chatGPTRoute();
-    if (this.focusForInsertion) this.element.focus();
-    if (before === null || !this.element.isConnected ||
-      route !== chatGPTRoute() || readChatGPTDraft(this.element) !== before) return;
+    if (before === null || !this.element.isConnected) return;
 
-    // execCommand and the ProseMirror adapter both fire input synchronously.
-    // The guard checks the resulting text against our intended value too.
-    this.writing = true;
+    const route = chatGPTRoute();
+    const previous = document.activeElement;
+    const richText = !(this.element instanceof HTMLTextAreaElement);
     try {
+      if (richText) {
+        this.element.focus({ preventScroll: true });
+        // Focus handlers can redirect to a dialog or restore a saved draft.
+        if (document.activeElement !== this.element || route !== chatGPTRoute() ||
+          readChatGPTDraft(this.element) !== before) return;
+      }
+
+      // execCommand and the ProseMirror adapter both fire input synchronously.
+      this.writing = true;
       if (!TextInsertionManager.getInstance().insertText(this.element, text, true)) {
         this.element.textContent = text;
         this.element.dispatchEvent(new Event("input", { bubbles: true }));
       }
     } finally {
       this.writing = false;
+      // Only give back focus we borrowed. A host action during input wins.
+      if (richText && previous instanceof HTMLElement && previous !== this.element &&
+        previous.isConnected && document.activeElement === this.element &&
+        getDecoratedPrompt() === this.element && route === chatGPTRoute()) {
+        previous.focus({ preventScroll: true });
+      }
     }
   }
 
