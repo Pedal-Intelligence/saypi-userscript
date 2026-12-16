@@ -37,8 +37,8 @@ npm run release:submit -- firefox --yes
 ```
 
 Requires the built artifacts (`release:build` first): `dist/saypi.chrome.zip`,
-`dist/saypi.edge.zip`, `.output/firefox-mv2/` + `source-code.zip`. Release notes are read from
-`_locales/en/release_notes.txt` (AMO version notes) automatically.
+`dist/saypi.edge.zip`, `dist/saypi.firefox.xpi`, `.output/firefox-mv2/` and `source-code.zip`.
+AMO version notes come from `_locales/en/release_notes.txt` at the submitted commit.
 
 ## 🟢 Chrome Web Store — env vars
 
@@ -104,8 +104,9 @@ Partner Center." Edge has **no deferred publish**: a real submit goes straight t
 | `WEB_EXT_API_SECRET` | AMO JWT **secret** |
 
 Create both at `https://addons.mozilla.org/developers/addon/api/key/`. Submission uses
-`web-ext sign --channel=listed` (already a devDependency) and signs from **`.output/firefox-mv2/`**
-(the build dir — `web-ext sign` rebuilds from source, it does not take the prebuilt `.xpi`).
+`web-ext sign --channel=listed`, which repackages a directory. Just before signing,
+the release tool copies `.output/firefox-mv2/` to `dist/firefox-signing-*` and
+checks the copy against the verified XPI. This keeps the local upload ID out of the build.
 `--upload-source-code=source-code.zip` satisfies the minified-build source requirement; build steps
 go into the reviewer notes automatically. Listed submissions enter the AMO review queue (not
 instantly public). Ensure `.output/firefox-mv2/manifest.json` carries `gecko@saypi.ai`.

@@ -9,6 +9,7 @@ vi.mock("node:fs", () => ({
 }));
 vi.mock("node:child_process", () => ({ spawnSync: vi.fn(() => ({ status: 0, stdout: "8.5.0" })) }));
 
+import { spawnSync } from "node:child_process";
 import { chromeSubmit, edgeSubmit, firefoxSubmit, submitToStore } from "../../scripts/release-publish.mjs";
 
 const CWS_ENV = { CWS_CLIENT_ID: "c", CWS_CLIENT_SECRET: "s", CWS_REFRESH_TOKEN: "r", CWS_PUBLISHER_ID: "p", CWS_EXTENSION_ID: "e" };
@@ -199,10 +200,12 @@ describe("firefoxSubmit (web-ext) + dispatcher", () => {
 
   it("counts AMO review submission and never a dry run", () => {
     const onAccepted = vi.fn();
-    const opts = { sourceDir: "extension", sourceCode: "source.zip", env: AMO_ENV, log: noop, onAccepted };
+    const opts = { sourceDir: "dist/firefox-signing-test", sourceCode: "source.zip", env: AMO_ENV, log: noop, onAccepted };
     firefoxSubmit({ ...opts, dryRun: true });
     expect(onAccepted).not.toHaveBeenCalled();
-    firefoxSubmit(opts);
+    submitToStore("firefox", opts);
+    expect(spawnSync).toHaveBeenLastCalledWith(expect.any(String),
+      expect.arrayContaining(["sign", "--source-dir=dist/firefox-signing-test"]), expect.anything());
     expect(onAccepted).toHaveBeenCalledExactlyOnceWith("IN_REVIEW");
   });
 

@@ -233,6 +233,9 @@ build. Reviews can finish days apart. Record which versions are live separately.
 2. Keep the packages and `source-code.zip` in place. Each successful submission
    saves a local `dist/submission-<store>.json` with the version, commit,
    acceptance state and combined SHA-256 fingerprint of the four archives.
+   The CLI refuses a second upload with an existing receipt. Firefox signs
+   a separate, verified copy under `dist/firefox-signing-*` so its local
+   upload ID stays outside the verified package directory.
    These records guard against mixing builds. Keep the store confirmations,
    commit and checksums in the release issue too. A rebuild clears `dist`.
    Never resubmit just to regenerate a missing receipt.
@@ -246,8 +249,10 @@ build. Reviews can finish days apart. Record which versions are live separately.
 
    Both commands check all three receipts against the archives, the source
    commit and its package version. Even if `main` advances, the tag and English
-   notes come from the submitted commit. Finalization pushes only that tag,
-   checks its remote target and verifies the published GitHub release.
+   notes come from the submitted commit. Finalization uses GitHub CLI to
+   create only that tag in `Pedal-Intelligence/saypi-userscript`, check its
+   remote target and verify the published GitHub release. Git push URLs
+   are never used.
    Never force a tag, push `main` or use an older finalizer that pushes a branch.
 4. If a command fails, reconcile the local and remote tags and GitHub release
    with the recorded build. Retry only the incomplete step. Stop on any

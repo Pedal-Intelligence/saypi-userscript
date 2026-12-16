@@ -13,8 +13,8 @@ must itself pass store review.
 
 1. **Characterize blast radius first** (minutes, not hours). Which hosts/features
    break, for whom (all users? one host? one browser/manifest?), and since which
-   published version (the store dashboards / `gh release list` give the baseline —
-   remember the store version may lag `main` by weeks). A Layer-4 CDP run against
+   published version? Check each store dashboard. A GitHub release can exist
+   while a store still serves an earlier build. A Layer-4 CDP run against
    the **store** build (not the dev build) reproduces what users actually see.
    Don't start a patch until the defect fits in one sentence.
 2. **Server-side mitigation beats store review — check it first.** The extension

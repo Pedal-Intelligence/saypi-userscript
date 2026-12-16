@@ -7,7 +7,7 @@
  * does the git/fs/shell work and calls into here.
  *
  * The headline rule (founder-emphasized): the release version is DERIVED from the
- * published baseline + the actual payload — never assumed from package.json, which a
+ * release tag + the actual payload — never assumed from package.json, which a
  * developer may have bumped (or not, or wrongly) for this payload. See decideVersion().
  */
 
@@ -185,7 +185,7 @@ export function bumpSemver(v, level) {
  * against whatever package.json currently holds (which may be wrong for this payload).
  *
  * @param {object} args
- * @param {string|null} args.baseline   Highest published version (e.g. last release tag "1.10.7"). Falls back to pkgVersion.
+ * @param {string|null} args.baseline   Highest tagged version (e.g. last release tag "1.10.7"). Falls back to pkgVersion.
  * @param {string} args.pkgVersion Current package.json version.
  * @param {Commit[]} args.commits  Categorized payload since baseline.
  * @returns {{version:string, level:string, baseline:string, candidate:string, pkgVersion:string,
@@ -235,7 +235,7 @@ export function decideVersion({ baseline, pkgVersion, commits = [] }) {
   }
 
   if (!base) {
-    warnings.push(`No published baseline tag found — used package.json (${pkg}) as the baseline.`);
+    warnings.push(`No release tag found — used package.json (${pkg}) as the baseline.`);
   }
 
   const reasoning =

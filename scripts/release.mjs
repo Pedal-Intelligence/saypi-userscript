@@ -518,10 +518,25 @@ function buildFingerprint() {
 
 const receiptPath = store => join(DIST, `submission-${store}.json`);
 
-function closeoutTarget(command, { version, yes, dryRun }) {
+// Use the same repository for checking, creating and publishing the tag.
+// Git's read URL and push URLs can differ. This path never pushes a branch or sends commits.
+const repository = "Pedal-Intelligence/saypi-userscript";
+const gh = (args, input) => execFileSync("gh", args, { cwd: repoRoot, encoding: "utf8", input, stdio: "pipe" });
+const gitApi = (path, ...args) => gh(["api", `repos/${repository}/git/${path}`, "--hostname", "github.com", ...args]);
+
+function hasRemoteTag(tag, sha) {
+  const matches = JSON.parse(gitApi(`matching-refs/tags/${tag}`));
+  const remote = matches.find(item => item.ref === `refs/tags/${tag}`);
+  if (!remote) return false;
+  if (remote.object.type !== "commit" || remote.object.sha !== sha) throw new Error(`Conflicting remote tag ${tag}.`);
+  return true;
+}
+
+function closeoutTarget(command, { version, yes, dryRun, ghRelease }) {
   requireYes(command, { yes });
   assertMainCheckout(command);
   assertOnMain(command);
+  if (!ghRelease) throw new Error("Close-out requires verification of the GitHub release.");
   if (!version || dryRun) throw new Error("Specify the approved release version. Close-out has no dry run.");
   const receipts = PUBLISH_STORES.map(store => {
     const file = receiptPath(store);
@@ -544,8 +559,7 @@ function closeoutTarget(command, { version, yes, dryRun }) {
   const ref = `refs/tags/${tag}`;
   const local = git(["tag", "--list", tag]);
   if (local && git(["rev-parse", ref]) !== sha) throw new Error(`Conflicting local tag ${tag}.`);
-  const remote = git(["ls-remote", "--refs", "origin", ref]);
-  if (remote && remote !== `${sha}\t${ref}`) throw new Error(`Conflicting remote tag ${tag}.`);
+  const remote = hasRemoteTag(tag, sha);
   return { tag, ref, sha, notes, local, remote };
 }
 
@@ -559,23 +573,18 @@ function cmdTag(flags) {
 function cmdFinalize(flags) {
   const { tag, ref, sha, local, remote, notes } = closeoutTarget("finalize", flags);
   if (!local) throw new Error(`Create and check ${tag} with the tag command first.`);
-  // Pin the source SHA too. A concurrent checkout or ref change must never push a branch.
-  if (!remote) git(["push", "--no-follow-tags", "origin", `${sha}:${ref}`]);
-  if (git(["ls-remote", "--refs", "origin", ref]) !== `${sha}\t${ref}`) {
-    throw new Error(`Could not verify ${tag} on origin.`);
-  }
+  if (!remote) gitApi("refs", "-X", "POST", "-f", `ref=${ref}`, "-f", `sha=${sha}`);
+  if (!hasRemoteTag(tag, sha)) throw new Error(`Could not verify ${tag} on GitHub.`);
   ok(`Verified remote tag ${tag} → ${sha}.`);
-  if (!flags.ghRelease) return;
 
-  const gh = (args, input) => execFileSync("gh", ["release", ...args, "--repo", "Pedal-Intelligence/saypi-userscript"],
-    { cwd: repoRoot, encoding: "utf8", input, stdio: "pipe" });
+  const repo = `github.com/${repository}`;
   // A retry can find the release already published. Never overwrite another release.
   try {
-    gh(["create", tag, "--title", tag, "--notes-file", "-", "--verify-tag"], notes);
+    gh(["release", "create", tag, "--title", tag, "--notes-file", "-", "--verify-tag", "--repo", repo], notes);
   } catch {
     warn(`Checking whether ${tag} was already published.`);
   }
-  const release = JSON.parse(gh(["view", tag, "--json", "tagName,isDraft,isPrerelease,body"]));
+  const release = JSON.parse(gh(["release", "view", tag, "--json", "tagName,isDraft,isPrerelease,body", "--repo", repo]));
   if (release.tagName !== tag || release.isDraft !== false || release.isPrerelease !== false ||
       release.body?.trim() !== notes) throw new Error(`GitHub release ${tag} does not match the approved release.`);
   ok(`Verified published GitHub release ${tag}.`);
@@ -618,7 +627,12 @@ async function cmdSubmit({ store, version, yes, dryRun }) {
   // tree with no .env.publish. Refuse anything but the main checkout on `main`.
   assertOnMain(`submit ${store}`);
   assertMainCheckout(`submit ${store}`);
-  if (!dryRun) requireYes(`submit ${store}`, { yes });
+  if (!dryRun) {
+    requireYes(`submit ${store}`, { yes });
+    if (existsSync(receiptPath(store))) {
+      throw new Error(`Check the existing ${store} receipt and store status before considering another upload.`);
+    }
+  }
   const v = version || pkgVersion();
   log(`${C.bold}${dryRun ? "Dry-run" : "Submitting"} ${store} — v${v}${C.reset}`);
   // Never upload what `build` didn't verify: re-check the artifacts against the target
@@ -632,13 +646,25 @@ async function cmdSubmit({ store, version, yes, dryRun }) {
     bad(`aborting ${store} ${dryRun ? "dry-run" : "submission"} before upload — listing URLs must answer 200.`);
     process.exit(1);
   }
-  const releaseNotes = existsSync(RELEASE_NOTES_PATH) ? readFileSync(RELEASE_NOTES_PATH, "utf8").trim() : "";
+  const releaseNotes = dryRun ? "" : git(["show", `${candidate.sha}:_locales/en/release_notes.txt`]);
   const approvalNotes =
     "Build with Node 22, npm 10 and Python 3.11. Run npm ci && npm run setup:python && npm run build:firefox. " +
     "No private configuration is needed. Source in source-code.zip " +
     "(pre-minification). The onnxruntime eval() is in the WASM-unused fallback path and is never executed.";
   if (candidate && (candidate.build !== buildFingerprint() || candidate.sha !== git(["rev-parse", "HEAD"]))) {
     throw new Error("Release changed during listing checks. Verify the packages again.");
+  }
+  // web-ext signs a directory and writes a local receipt into it. Isolate that
+  // directory so a concurrent Firefox build cannot change what AMO receives.
+  let sourceDir;
+  if (candidate && store === "firefox") {
+    sourceDir = mkdtempSync(join(DIST, "firefox-signing-"));
+    cpSync(join(repoRoot, ".output/firefox-mv2"), sourceDir, { recursive: true });
+    const archive = join(DIST, "saypi.firefox.xpi");
+    const bytes = execFileSync("unzip", ["-p", archive], { maxBuffer: 96 * 1024 * 1024 });
+    if (!bytes.equals(bundleBytes(sourceDir, zipEntries(archive)))) {
+      throw new Error("Firefox upload changed during listing checks.");
+    }
   }
   let accepted;
   try {
@@ -650,6 +676,7 @@ async function cmdSubmit({ store, version, yes, dryRun }) {
       notes: `Automated release of v${v}.`,
       releaseNotes,
       approvalNotes,
+      ...(sourceDir ? { sourceDir } : {}),
       onAccepted: state => { accepted = state; },
     });
     ok(result);
@@ -661,7 +688,7 @@ async function cmdSubmit({ store, version, yes, dryRun }) {
     if (!accepted) throw new Error(`Check ${store} before retrying. No confirmed public review submission.`);
     try {
       if (candidate.build !== buildFingerprint()) throw new Error("Packages changed during submission.");
-      writeFileSync(receiptPath(store), JSON.stringify({ ...candidate, state: accepted }) + "\n");
+      writeFileSync(receiptPath(store), JSON.stringify({ ...candidate, state: accepted }) + "\n", { flag: "wx" });
     } catch (error) {
       throw new Error(`${store} accepted the submission but recording it failed. Do not resubmit. ${error.message}`);
     }

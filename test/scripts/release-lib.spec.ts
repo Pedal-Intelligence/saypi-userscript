@@ -214,7 +214,7 @@ describe("decideVersion — the derived-not-assumed rule", () => {
     expect(d.version).toBe("2.0.0");
   });
 
-  it("never proposes a version <= the published baseline", () => {
+  it("never proposes a version <= the tagged baseline", () => {
     const commits = categorizeCommits(log("fix(x): y (#1)"));
     const d = decideVersion({ baseline: "1.10.7", pkgVersion: "1.10.5", commits });
     expect(compareSemver(d.version, "1.10.7")).toBe(1);
@@ -225,7 +225,7 @@ describe("decideVersion — the derived-not-assumed rule", () => {
     const commits = categorizeCommits(log("feat(ui): thing (#1)"));
     const d = decideVersion({ baseline: null, pkgVersion: "1.10.8", commits });
     expect(d.version).toBe("1.11.0");
-    expect(d.warnings.join(" ")).toMatch(/no published baseline/i);
+    expect(d.warnings.join(" ")).toMatch(/no release tag found/i);
   });
 });
 
