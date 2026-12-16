@@ -109,6 +109,27 @@ describe("ChatGPT read-aloud call-start gating", () => {
     }
   });
 
+  it.each([
+    ["/", "/c/other?temporary-chat=true"],
+    ["/?temporary-chat=true", "/c/new?temporary-chat=false"],
+  ])("pending Send from %s cannot switch privacy modes at %s (#834)", (start, first) => {
+    captureMessagesPresentAtCallStart(document, start);
+    trackChatGPTSubmit(document.createElement("textarea"), start)?.();
+    expect(callLeftChatGPTThread(first)).toBe(true);
+    expect(isMessageNewSinceCallStart("other-session", first)).toBe(false);
+  });
+
+  it.each([
+    ["/", "/c/one?temporary-chat=false", "/c/one"],
+    ["/?temporary-chat=true", "/c/new?temporary-chat=true", "/c/new?model=next&temporary-chat=true"],
+    ["/?temporary-chat=true", "/c/new", "/c/new?temporary-chat=false"],
+  ])("follows a compatible first URL from %s to %s (#834)", (start, first, next) => {
+    captureMessagesPresentAtCallStart(document, start);
+    trackChatGPTSubmit(document.createElement("textarea"), start)?.();
+    expect(callLeftChatGPTThread(first)).toBe(false);
+    expect(callLeftChatGPTThread(next)).toBe(false);
+  });
+
   it("ignores model and hash changes, then follows only the verified first thread (#834)", () => {
     captureMessagesPresentAtCallStart(document, "/?model=first&temporary-chat=true");
     const route = "/?temporary-chat=true&model=next#tools";

@@ -94,18 +94,25 @@ export function trackReadAloudTurn(element: HTMLElement) {
 // A call belongs to one privacy mode. Use the same URL as voice drafts,
 // but changing the model or a fragment alone should not end the call.
 const temporary = "?temporary-chat=true";
+const threadPath = /\/(u?c\/[^/?#]+)/;
 function callRoute(route = chatGPTRoute()): string {
   if (!route.includes("?") && !route.includes("#")) return route;
   const { pathname, searchParams } = new URL(route, window.location.origin);
-  return searchParams.get("temporary-chat") === "true" ? pathname + temporary : pathname;
+  const mode = searchParams.get("temporary-chat");
+  if (mode === "true") return pathname + temporary;
+  // Only a first thread assignment needs to distinguish an explicit
+  // switch to regular chat from ChatGPT dropping the query after Send.
+  if (mode === "false" && threadPath.test(pathname)) return pathname + "?temporary-chat=false";
+  return pathname;
 }
 
 /** The `/c/<id>` or guest `/uc/<id>` thread in a ChatGPT path (also matches `/g/.../c/<id>`), or null. */
-function threadIdFromPath(pathname: string): string | null {
-  const match = pathname.match(/\/(u?c\/[^/?#]+)/);
-  // A verified first Send can replace the landing URL (including its
-  // query). Once assigned, keep both the thread and its privacy mode.
-  return match ? match[1] + (pathname.endsWith(temporary) ? temporary : "") : null;
+function threadIdFromPath(route: string, fromLanding?: string): string | null {
+  const match = route.match(threadPath);
+  if (!match) return null;
+  const isTemporary = route.endsWith(temporary);
+  if (fromLanding && route.includes("?") && fromLanding.endsWith(temporary) !== isTemporary) return null;
+  return match[1] + (isTemporary ? temporary : "");
 }
 
 function confirmManualSend(prompt: HTMLElement, clicked: HTMLButtonElement | null, sent: () => void) {

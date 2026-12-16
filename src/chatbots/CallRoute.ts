@@ -11,7 +11,7 @@ function isCleared(editor: HTMLElement | undefined): boolean {
 // landing page. Keep only the route and transient evidence of a submit.
 export function watchCallRoute(
   landingPath: string,
-  threadIdFromPath: (path: string) => string | null,
+  threadIdFromPath: (path: string, fromLanding?: string) => string | null,
   confirmSend: (prompt: HTMLElement, clicked: HTMLButtonElement | null, sent: () => void) => void,
   currentPath = () => window.location.pathname,
 ) {
@@ -79,9 +79,9 @@ export function watchCallRoute(
    */
   function hasLeft(pathname = currentPath()): boolean {
     if (signal.aborted) return false;
-    const thread = threadIdFromPath(pathname);
-    if (threadId) return thread !== threadId;
+    if (threadId) return threadIdFromPath(pathname) !== threadId;
     if (pathname === landingPath) return false;
+    const thread = threadIdFromPath(pathname, landingPath);
     if (!thread || !pendingSend || performance.now() - pendingSend.at > FIRST_URL_WINDOW_MS) return true;
     // A cancelled button or Enter handled by autocomplete can leave a complete
     // draft behind. Only accept a URL after the original editor clears.
