@@ -1,3 +1,4 @@
+import { positionDictationOverlay } from "../../src/ui/dictationOverlay";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, within } from "@testing-library/preact";
 import { options } from "preact";
@@ -168,6 +169,16 @@ describe("Dictation copy notice (#855)", () => {
     expect(mountedCount()).toBe(initial);
     expect(document.body.querySelector("button")).toBeNull();
     expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("keeps a stationary bottom microphone clear after the first offer closes", () => {
+    positionDictationOverlay(window.innerHeight - 40);
+    offerDictationCopy(field, "one");
+    activate(dismiss()[0]);
+    offerDictationCopy(field, "two");
+    const panel = copy()[0].closest(".saypi-dictation-copy-notice")!.parentElement!.parentElement!;
+    expect(panel.style.top).toBe("0px");
+    expect(panel.style.bottom).toBe("auto");
   });
 
   it("localizes every action, explanation and result in every supported locale", () => {

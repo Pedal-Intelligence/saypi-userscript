@@ -12,7 +12,8 @@ import EventBus from "./events/EventBus.js";
 import { IconModule } from "./icons/IconModule";
 import { logger, logStateTransitions } from "./LoggingModule.js";
 import getMessage from "./i18n";
-import { isCopyAction, offerDictationCopy, positionCopyNotice } from "./ui/DictationCopyNotice";
+import { isOverlayAction, positionDictationOverlay } from "./ui/dictationOverlay";
+import { offerDictationCopy } from "./ui/DictationCopyNotice";
 import { ChatbotIdentifier } from "./chatbots/ChatbotIdentifier";
 
 function focusedField(): Element | null {
@@ -417,7 +418,7 @@ export class UniversalDictationModule {
     const size = Math.min(element.getBoundingClientRect().height * 0.8, 28);
     if (!size || rect.height < size) return false;
     const centerY = rect.top + rect.height / 2;
-    positionCopyNotice(centerY);
+    positionDictationOverlay(centerY);
     // Leave room for password managers and search controls. Never cover a
     // sticky heading, even when the field is still behind it in the hit list.
     for (let slot = 1; slot <= 3; slot++) {
@@ -475,7 +476,7 @@ export class UniversalDictationModule {
 
     const hideButton = (event: FocusEvent) => {
       if (event.relatedTarget === button) return;
-      if (this.currentActiveTarget === target && isCopyAction(event.relatedTarget)) return;
+      if (this.currentActiveTarget === target && isOverlayAction(event.relatedTarget)) return;
       // Trigger refinement if dictation is active for this element
       if (target.machine) {
         const state = target.machine.getSnapshot();
@@ -853,12 +854,12 @@ export class UniversalDictationModule {
       if (listeningState.converting) {
         if (listeningState.converting === 'transcribing') {
           color = '#42a5f5'; // Blue - processing/transcribing
-          ariaLabel = 'Transcribing speech...';
-          title = 'Transcribing speech to text';
+          ariaLabel = 'Transcribing speech - Stop dictation';
+          title = ariaLabel;
         } else if (listeningState.converting === 'accumulating') {
           color = '#66bb6a'; // Green - accumulating transcriptions
-          ariaLabel = 'Processing speech into text...';
-          title = 'Transcribing speech to text';
+          ariaLabel = 'Processing speech into text - Stop dictation';
+          title = ariaLabel;
         }
       }
     }
@@ -1120,7 +1121,7 @@ export class UniversalDictationModule {
 
     // Check if the interaction is with our dictation button
     const isDictationButton = target.closest('.saypi-dictation-button');
-    if (isDictationButton || isCopyAction(target)) {
+    if (isDictationButton || isOverlayAction(target)) {
       return;
     }
 
@@ -1194,13 +1195,12 @@ export class UniversalDictationModule {
       });
     });
 
+    on("dictation:statusDismissed", () => {
+      this.currentActiveTarget?.element.focus({ preventScroll: true });
+    });
+
     on("dictation:phraseTooLong", ({ targetElement, phrase }) => {
       offerDictationCopy(targetElement, phrase, () => this.currentActiveTarget?.element);
-      const button = this.currentActiveTarget?.button;
-      if (button) {
-        const rect = button.getBoundingClientRect();
-        positionCopyNotice(rect.top + rect.height / 2);
-      }
     });
 
     // Listen for transcription events
