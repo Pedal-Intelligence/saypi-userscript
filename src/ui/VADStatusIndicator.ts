@@ -1,3 +1,5 @@
+import EventBus from "../events/EventBus.js";
+import { attachDictationOverlay, detachDictationOverlay, registerOverlayAction } from "./dictationOverlay";
 import { ChatbotIdentifier } from "../chatbots/ChatbotIdentifier";
 import getMessage from "../i18n";
 import { UserPreferenceModule } from "../prefs/PreferenceModule";
@@ -32,7 +34,8 @@ export class VADStatusIndicator {
     this.container.className = 'saypi-vad-status-indicator'; // Unique class name
     // ChatGPT puts Hang Up in the bottom-right. Keep the dismissible
     // panel below the header, clear of the composer even during fade-out.
-    const chatGPT = ChatbotIdentifier.isInChatMode() && ChatbotIdentifier.isChatbotType("chatgpt");
+    const chat = ChatbotIdentifier.isInChatMode();
+    const chatGPT = chat && ChatbotIdentifier.isChatbotType("chatgpt");
     this.container.style.cssText = `
       position: fixed;
       ${chatGPT ? 'top: 72px' : 'bottom: 20px'};
@@ -88,13 +91,26 @@ export class VADStatusIndicator {
       line-height: 1;
     `;
     closeButton.addEventListener('click', (e) => {
-        e.stopPropagation(); 
-        UserPreferenceModule.getInstance().setVadStatusIndicatorEnabled(false);
-        this.hide();
+      e.stopPropagation();
+      if (!chat && document.activeElement === closeButton) {
+        EventBus.emit("dictation:statusDismissed");
+      }
+      UserPreferenceModule.getInstance().setVadStatusIndicatorEnabled(false);
+      this.hide();
     });
     this.container.appendChild(closeButton);
 
-    document.body.appendChild(this.container);
+    if (chat) {
+      document.body.appendChild(this.container);
+    } else {
+      this.container.style.cssText += `
+        position: relative; bottom: 0; right: auto; flex: none; pointer-events: auto;
+        box-sizing: border-box; max-width: min(280px, 100vw - 32px);
+        margin: 10px 16px; padding-right: 28px; overflow-wrap: anywhere;
+      `;
+      registerOverlayAction(closeButton);
+      attachDictationOverlay(this.container, "status");
+    }
   }
 
   private cancelPendingStatus(): void {
@@ -169,6 +185,9 @@ export class VADStatusIndicator {
       }
       return;
     }
+    if (!this.container.isConnected && document.body && !ChatbotIdentifier.isInChatMode()) {
+      attachDictationOverlay(this.container, "status");
+    }
     if (!this.visible) {
       this.container.style.display = 'flex';
       // Trigger transition
@@ -214,7 +233,7 @@ export class VADStatusIndicator {
   public destroy(): void {
     this.cancelPendingStatus();
     if (this.container) {
-      this.container.remove();
+      detachDictationOverlay(this.container);
       this.container = null;
       this.statusElement = null;
       this.detailsElement = null;

@@ -109,6 +109,19 @@ describe("Speech status placement (#784)", () => {
     vi.useRealTimers();
   });
 
+  it("reattaches a detached universal panel when the host replaces its content", () => {
+    vi.spyOn(ChatbotIdentifier, "isInChatMode").mockReturnValue(false);
+    const status = new VADStatusIndicator();
+    try {
+      const panel = document.querySelector<HTMLElement>(".saypi-vad-status-indicator")!;
+      panel.parentElement!.remove();
+      status.updateStatus("Listening");
+      expect(panel.isConnected).toBe(true);
+    } finally {
+      status.destroy();
+    }
+  });
+
   it.each([
     ["chatgpt", true, "top"],
     ["chatgpt", false, "bottom"],

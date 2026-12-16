@@ -1,3 +1,4 @@
+import { attachDictationOverlay, detachDictationOverlay, registerOverlayAction } from "./dictationOverlay";
 import getMessage from "../i18n";
 import { mountInto, unmountFrom } from "./preact/mount";
 
@@ -15,22 +16,6 @@ const cards = new WeakMap<HTMLElement, HTMLDivElement>();
 const offers = new Map<HTMLDivElement, Offer>();
 let stack: HTMLDivElement | undefined;
 let observer: MutationObserver | undefined;
-
-const actions = new WeakSet<Element>();
-const registerAction = (node: HTMLButtonElement | null) => { if (node) actions.add(node); };
-
-export function isCopyAction(node: EventTarget | null): boolean {
-  return node instanceof Element && actions.has(node) && !!stack?.contains(node);
-}
-
-// Leave the microphone reachable even on a bottom-docked mobile composer.
-// Called when opening the notice and whenever the existing mic tracker moves.
-export function positionCopyNotice(micCenterY: number) {
-  if (!stack) return;
-  const above = micCenterY > window.innerHeight / 2;
-  stack.style.top = above ? "0" : "auto";
-  stack.style.bottom = above ? "auto" : "0";
-}
 
 function releasePhrase(card: HTMLDivElement) {
   const offer = offers.get(card);
@@ -58,7 +43,7 @@ function dismiss(card: HTMLDivElement, returnFocus = false) {
     observer?.disconnect();
     observer = undefined;
     window.removeEventListener("pagehide", dismissAll);
-    stack?.remove();
+    if (stack) detachDictationOverlay(stack);
     stack = undefined;
   } else {
     renderCards();
@@ -73,21 +58,20 @@ function dismissAll() {
 function createStack() {
   const container = document.createElement("div");
   container.style.cssText = `
-    all: initial; position: fixed; z-index: 2147483647;
-    inset-inline-end: 0; bottom: 0; padding: 14px; box-sizing: border-box;
-    display: flex; flex-direction: column; gap: 8px; width: min(390px, 100vw);
-    max-height: calc(50vh - 16px); overflow-y: auto; pointer-events: none;
+    all: initial; padding: 14px; box-sizing: border-box;
+    display: flex; flex: none; flex-direction: column; gap: 8px;
+    width: min(390px, 100vw); max-width: 100%; pointer-events: none;
     font: 14px/1.45 system-ui, sans-serif; color: var(--saypi-ink, #0d3c26);
   `;
-  document.body.append(container);
+  const overlay = attachDictationOverlay(container, "notice");
   // A single-page app may discard the entire body or just this overlay.
   observer = new MutationObserver(() => {
-    if (container.parentNode !== document.body) return dismissAll();
+    if (container.parentNode !== overlay || overlay.parentNode !== document.body) return dismissAll();
     for (const card of offers.keys()) {
       if (card.parentNode !== container) dismiss(card);
     }
   });
-  for (const node of [document.documentElement, document.body, container]) {
+  for (const node of [document.documentElement, document.body, overlay, container]) {
     observer.observe(node, { childList: true });
   }
   window.addEventListener("pagehide", dismissAll);
@@ -139,13 +123,13 @@ function renderCard(card: HTMLDivElement, state: State, position?: string) {
     </div>
     {state !== "copied" && (
       <div role="group" aria-label={position} style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;">
-        <button type="button" ref={registerAction} style={button + "background: var(--saypi-ink, #0d3c26); color: white;"}
+        <button type="button" ref={registerOverlayAction} style={button + "background: var(--saypi-ink, #0d3c26); color: white;"}
           onClick={event => {
             if (event.isTrusted && event.button === 0 && card.isConnected) void copyPhrase(card);
           }}>
           {getMessage("dictationCopyFullPhrase")}
         </button>
-        <button type="button" ref={registerAction} style={button + "background: transparent; color: inherit;"}
+        <button type="button" ref={registerOverlayAction} style={button + "background: transparent; color: inherit;"}
           onClick={event => {
             if (event.isTrusted && event.button === 0 && card.isConnected) dismiss(card, true);
           }}>
@@ -160,7 +144,7 @@ export function offerDictationCopy(
   field: HTMLElement, phrase: string, activeField?: () => HTMLElement | undefined
 ): void {
   if (!phrase || !document.body) return;
-  if (stack && stack.parentNode !== document.body) dismissAll();
+  if (stack && stack.parentNode?.parentNode !== document.body) dismissAll();
   const card = cards.get(field) ?? document.createElement("div");
   if (card.parentNode !== stack) {
     cards.set(field, card);

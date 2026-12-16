@@ -1,3 +1,4 @@
+import { VADStatusIndicator } from "../src/ui/VADStatusIndicator";
 import { options } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import EventBus from "../src/events/EventBus.js";
@@ -87,6 +88,40 @@ describe("Dictation session ownership", () => {
       expect(writeText).toHaveBeenCalledTimes(action === "dismissNotice" ? 0 : 1);
     } finally {
       options.event = original;
+      window.dispatchEvent(new Event("pagehide"));
+    }
+  });
+
+  it.each(["order", "focus"])("preserves keyboard %s when a late copy offer joins the status panel", async mode => {
+    toggle();
+    const form = document.body.appendChild(document.createElement("form"));
+    form.append(a, b);
+    await Promise.resolve();
+    b.focus();
+    toggle();
+    EventBus.emit("saypi:callReady");
+    const status = new VADStatusIndicator();
+    try {
+      const panel = document.querySelector<HTMLElement>(".saypi-vad-status-indicator")!;
+      panel.style.display = "flex";
+      EventBus.emit("dictation:phraseTooLong", { targetElement: a, phrase: "Saturday" });
+      const copy = document.querySelector<HTMLButtonElement>(".saypi-dictation-copy-notice button")!;
+      const close = panel.querySelector("button")!;
+      if (mode === "order") {
+        expect(copy.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      } else {
+        close.focus();
+        expect(module.getCurrentTarget()).toBe(b);
+        copy.focus();
+        expect(module.getCurrentTarget()).toBe(b);
+        // Page-owned controls must still end an active form recording.
+        const fake = close.cloneNode(true) as HTMLButtonElement;
+        panel.append(fake);
+        fake.focus();
+        expect(module.isDictationActive()).toBe(false);
+      }
+    } finally {
+      status.destroy();
       window.dispatchEvent(new Event("pagehide"));
     }
   });
