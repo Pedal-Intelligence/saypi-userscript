@@ -1,3 +1,4 @@
+import { DEFAULT_TRANSCRIPT } from "../support/transcribe-response";
 import { test, expect } from "../fixtures/extension";
 import { hasOffscreenDocument } from "../support/lifecycle";
 
@@ -262,4 +263,27 @@ test("context menu cannot start with a hidden Stop button and works after resize
   await expect(button).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
   await button.click();
   await expect(button).toHaveAttribute("aria-label", "Start dictation");
+});
+
+test("a full field keeps its selection and offers the phrase without posting it to the page", async ({ page, serviceWorker }) => {
+  const field = page.getByRole("textbox");
+  await field.evaluate((input: HTMLInputElement) => {
+    input.maxLength = 10;
+    input.value = "On Friday.";
+    input.setSelectionRange(3, 9);
+  });
+  const button = page.locator(".saypi-dictation-button");
+  await button.click();
+  const copy = page.getByRole("button", { name: "Copy full phrase" });
+  await expect(copy).toBeVisible({ timeout: 30000 });
+  await expect(field).toHaveValue("On Friday.");
+  await expect(field).toBeFocused();
+  expect(await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([3, 9]);
+  await expect(button).toHaveAttribute("aria-label", "Start dictation");
+  await expect.poll(() => hasOffscreenDocument(serviceWorker), { timeout: 8000 }).toBe(false);
+  expect(await page.locator("body").innerHTML()).not.toContain(DEFAULT_TRANSCRIPT);
+  await copy.evaluate(el => (el as HTMLButtonElement).click());
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(copy).toHaveCount(0);
+  await expect(field).toHaveValue("On Friday.");
 });
