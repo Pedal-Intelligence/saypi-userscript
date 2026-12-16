@@ -2377,6 +2377,18 @@
     "message": "Getting ready...",
     "description": "Placeholder text shown in input field when dictation is starting up."
   },
+  "dictationPhraseDidNotFit": {
+    "message": "The full phrase didn’t fit. Your draft is unchanged.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Copy full phrase",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Couldn’t copy the phrase. Please try again.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "message": "Listening...",
     "description": "Placeholder text shown in input field when dictation is listening for speech."

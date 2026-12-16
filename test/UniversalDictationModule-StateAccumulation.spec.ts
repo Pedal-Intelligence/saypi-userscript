@@ -140,6 +140,8 @@ describe('Universal Dictation State Accumulation Bug', () => {
       start(field);
       speak(text);
       expect(field.value).toBe(draft);
+      expect(EventBus.emit).toHaveBeenCalledWith('audio:tearDownRecording');
+      expect(EventBus.emit).not.toHaveBeenCalledWith('dictation:complete', expect.anything());
       expect([field.selectionStart, field.selectionEnd, field.selectionDirection]).toEqual([from, to, 'backward']);
       expect(input).not.toHaveBeenCalled();
       expect(EventBus.emit).not.toHaveBeenCalledWith('dictation:contentUpdated', expect.anything());

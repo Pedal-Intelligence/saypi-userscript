@@ -456,6 +456,18 @@
     "description": "语音输入遇到错误时在输入框中显示的占位符文本。",
     "message": "语音输入错误 - 点击重试"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "输入框放不下整段话。草稿未更改。",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "复制整段话",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "无法复制这段话。请重试。",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "语音输入正在监听语音时在输入框中显示的占位符文本。",
     "message": "正在监听..."

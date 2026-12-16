@@ -120,6 +120,22 @@ Use `test/fixtures/test-dictation.html` to verify:
 4. **Analytics**: Usage tracking and performance metrics
 5. **Settings**: User preferences for timeout, shortcut key, etc.
 
+## When a phrase won't fit
+
+A site can limit how much a person can type in a field. Setting the value
+directly bypasses that limit. Check the result of the entire edit, including
+spaces, text on both sides of the selection and native line break handling.
+
+If it won't fit, keep the draft and selection, stop listening in that field
+and offer **Copy full phrase**. Copy requires a user action. A failed copy
+leaves the phrase available for another try. The notice holds the words in
+memory and keeps them out of the web page's markup. Dismiss, a successful
+copy or leaving the page clears them. A new offer for the same field replaces
+the previous one.
+
+A late reply for an earlier field must leave a new recording alone. If only
+a correction is too long, keep the accepted words and let dictation continue.
+
 ## Integration Notes
 
 The implementation follows Say, Pi's existing patterns:

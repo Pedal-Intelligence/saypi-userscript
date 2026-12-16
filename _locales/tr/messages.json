@@ -456,6 +456,18 @@
     "description": "Dikte bir hata ile karşılaştığında giriş alanında gösterilen yer tutucu metin.",
     "message": "Dikte hatası - yeniden denemek için dokun"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "İfadenin tamamı sığmadı. Taslağınız değişmedi.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "İfadenin tamamını kopyala",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "İfade kopyalanamadı. Lütfen tekrar deneyin.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Dikte konuşmayı dinlerken giriş alanında gösterilen yer tutucu metin.",
     "message": "Dinliyor..."

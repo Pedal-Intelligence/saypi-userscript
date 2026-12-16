@@ -456,6 +456,18 @@
     "description": "A helyettesítő szöveg, amely az input mezőben jelenik meg, amikor a diktálás hibába ütközik.",
     "message": "Diktálási hiba - érintsd meg a megújításhoz"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "A teljes kifejezés nem fért el. A piszkozat változatlan maradt.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Teljes kifejezés másolása",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Nem sikerült másolni a kifejezést. Próbálja újra.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "A helyettesítő szöveg, amely az input mezőben jelenik meg, amikor a diktálás hallgatja a beszédet.",
     "message": "Hallgatás..."

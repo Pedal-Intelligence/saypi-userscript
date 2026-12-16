@@ -456,6 +456,18 @@
     "description": "Testo segnaposto mostrato nel campo di input quando la dettatura incontra un errore.",
     "message": "Errore di dettatura - tocca per riprovare"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Non c’era spazio per l’intera frase. La bozza è rimasta invariata.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Copia tutta la frase",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Impossibile copiare la frase. Riprova.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Testo segnaposto mostrato nel campo di input quando la dettatura è in ascolto per il parlato.",
     "message": "In ascolto..."

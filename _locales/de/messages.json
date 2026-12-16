@@ -588,6 +588,18 @@
     "description": "Platzhaltertext, der im Eingabefeld angezeigt wird, wenn beim Diktat ein Fehler auftritt.",
     "message": "Diktatfehler - tippe, um es erneut zu versuchen"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Der ganze Satz passte nicht ins Feld. Dein Entwurf ist unverändert.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Ganzen Satz kopieren",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Der Satz konnte nicht kopiert werden. Versuche es erneut.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Platzhaltertext, der im Eingabefeld angezeigt wird, wenn das Diktat auf Sprache hört.",
     "message": "Hört zu..."

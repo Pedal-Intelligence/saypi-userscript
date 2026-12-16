@@ -456,6 +456,18 @@
     "description": "Teks tempat letak yang ditunjukkan dalam medan input apabila pengucapan mengalami ralat.",
     "message": "Ralat pengucapan - ketuk untuk mencuba lagi"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Ruang tidak cukup untuk seluruh frasa. Draf anda tidak berubah.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Salin seluruh frasa",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Frasa tidak dapat disalin. Cuba lagi.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Teks tempat letak yang ditunjukkan dalam medan input apabila pengucapan sedang mendengar untuk ucapan.",
     "message": "Mendengar..."

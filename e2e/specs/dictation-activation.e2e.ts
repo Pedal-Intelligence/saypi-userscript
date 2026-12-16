@@ -283,7 +283,11 @@ test("a full field keeps its selection and offers the phrase without posting it 
   await expect.poll(() => hasOffscreenDocument(serviceWorker), { timeout: 8000 }).toBe(false);
   expect(await page.locator("body").innerHTML()).not.toContain(DEFAULT_TRANSCRIPT);
   await copy.evaluate(el => (el as HTMLButtonElement).click());
-  await page.getByRole("button", { name: "Dismiss" }).click();
+  const dismiss = page.getByRole("button", { name: "Dismiss" });
+  await dismiss.focus();
+  await page.keyboard.press("Enter");
   await expect(copy).toHaveCount(0);
+  await expect(field).toBeFocused();
+  expect(await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([3, 9]);
   await expect(field).toHaveValue("On Friday.");
 });

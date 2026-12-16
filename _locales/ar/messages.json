@@ -456,6 +456,18 @@
     "description": "نص نموذج يظهر في حقل الإدخال عندما يواجه الإملاء خطأ.",
     "message": "خطأ في الإملاء - انقر لإعادة المحاولة"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "لم تتّسع الخانة للعبارة كاملة. لم تتغيّر مسودتك.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "نسخ العبارة كاملة",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "تعذّر نسخ العبارة. يُرجى إعادة المحاولة.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "نص نموذج يظهر في حقل الإدخال عندما يكون الإملاء يستمع للكلام.",
     "message": "يستمع..."

@@ -12,6 +12,7 @@ import EventBus from "./events/EventBus.js";
 import { IconModule } from "./icons/IconModule";
 import { logger, logStateTransitions } from "./LoggingModule.js";
 import getMessage from "./i18n";
+import { offerDictationCopy } from "./ui/DictationCopyNotice";
 import { ChatbotIdentifier } from "./chatbots/ChatbotIdentifier";
 
 function focusedField(): Element | null {
@@ -1189,6 +1190,10 @@ export class UniversalDictationModule {
           logger.warn(`[UniversalDictationModule] Received ${eventName} without details.`);
         }
       });
+    });
+
+    on("dictation:phraseTooLong", ({ targetElement, phrase }) => {
+      offerDictationCopy(targetElement, phrase);
     });
 
     // Listen for transcription events

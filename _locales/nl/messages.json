@@ -456,6 +456,18 @@
     "description": "Plaatsvervangende tekst die in het invoerveld wordt weergegeven wanneer er een fout optreedt bij de dictatie.",
     "message": "Dictatiefout - tik om het opnieuw te proberen"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "De hele zin paste niet in het veld. Je concept is ongewijzigd.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Hele zin kopiëren",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "De zin kon niet worden gekopieerd. Probeer het opnieuw.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Plaatsvervangende tekst die in het invoerveld wordt weergegeven wanneer de dictatie luistert naar spraak.",
     "message": "Aan het luisteren..."

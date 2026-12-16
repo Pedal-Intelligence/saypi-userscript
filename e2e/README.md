@@ -366,6 +366,12 @@ start and stop. F2 moves between the current field and its microphone, and
 Shift+Tab from the microphone returns to that field. Tab between fields should
 keep working as usual. Keep the existing field selection when clicking with a mouse.
 
+With a native character limit, select a word and dictate a replacement that
+would make the whole draft too long. Check that the input and selection stay
+intact, audio is released, and the notice offers Copy full phrase. Exercise
+Dismiss by keyboard and verify focus returns. Use a stub for clipboard tests
+so the checks leave the system clipboard alone.
+
 Also append and focus a second input in one step as listening starts. Only
 the new field should receive speech. If the site removes the Stop button
 or makes the form inert, the offscreen audio document must close. Refocusing

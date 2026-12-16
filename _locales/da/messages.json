@@ -456,6 +456,18 @@
     "description": "Pladsholdertekst vist i indtastningsfeltet, når diktering støder på en fejl.",
     "message": "Dikteringsfejl - tryk for at prøve igen"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Der var ikke plads til hele sætningen. Din kladde er uændret.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Kopiér hele sætningen",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Sætningen kunne ikke kopieres. Prøv igen.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Pladsholdertekst vist i indtastningsfeltet, når diktering lytter til tale.",
     "message": "Lytter..."

@@ -456,6 +456,18 @@
     "description": "Teks placeholder yang ditampilkan di bidang input saat terjadi kesalahan pengenalan suara.",
     "message": "Kesalahan pengenalan suara - ketuk untuk mencoba lagi"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Frasa lengkap tidak muat. Draf Anda tidak berubah.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Salin frasa lengkap",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Frasa tidak dapat disalin. Coba lagi.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Teks placeholder yang ditampilkan di bidang input saat pengenalan suara mendengarkan ucapan.",
     "message": "Mendengarkan..."

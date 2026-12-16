@@ -456,6 +456,18 @@
     "description": "받아쓰기에서 오류가 발생했을 때 입력 필드에 표시되는 자리 표시자 텍스트입니다.",
     "message": "받아쓰기 오류 - 다시 시도하려면 탭하세요"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "문구 전체가 입력란에 들어가지 않았습니다. 초안은 그대로입니다.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "전체 문구 복사",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "문구를 복사하지 못했습니다. 다시 시도해 주세요.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "받아쓰기가 음성을 듣고 있을 때 입력 필드에 표시되는 자리 표시자 텍스트입니다.",
     "message": "듣는 중..."
