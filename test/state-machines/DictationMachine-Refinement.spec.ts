@@ -380,6 +380,389 @@ describe('DictationMachine - Dual-Phase Refinement', () => {
     });
   });
 
+  describe('Corrections after a pause (#851)', () => {
+    const start = (field: HTMLElement = inputElement) => {
+      service.start();
+      service.send('saypi:startDictation', { targetElement: field });
+      service.send('saypi:callReady');
+    };
+
+    const speak = (
+      sequenceNumber: number, text?: string, merged?: number[],
+      { duration = 1000, frames = true } = {}
+    ) => {
+      vi.mocked(TranscriptionModule.getCurrentSequenceNumber).mockReturnValue(sequenceNumber - 1);
+      vi.mocked(TranscriptionModule.uploadAudioWithRetry).mockImplementationOnce(resolveUpload(sequenceNumber));
+      service.send('saypi:userSpeaking');
+      service.send('saypi:userStoppedSpeaking', {
+        duration, blob: new Blob(['audio']), frames: frames ? new Float32Array(16) : undefined,
+      });
+      if (text) service.send('saypi:transcribed', { sequenceNumber, text, merged });
+    };
+
+    const holdCorrection = (field: HTMLElement = inputElement) => {
+      let finish!: (text: string) => void;
+      const reply = new Promise<string>(resolve => { finish = resolve; });
+      vi.mocked(TranscriptionModule.uploadAudioForRefinement).mockReturnValueOnce(reply);
+      service.send('saypi:refineTranscription', { targetElement: field });
+      return async (text: string) => {
+        finish(text);
+        await reply;
+      };
+    };
+
+    it.each([false, true])('keeps a typed prefix when speech contains its letters (merged=%s)', (merged) => {
+      inputElement.value = 'an ';
+      start();
+      if (merged) speak(1, 'apple');
+      speak(2, 'Orange.', merged ? [1] : []);
+      expect(inputElement.value).toBe('an Orange.');
+      expect(inputElement.selectionStart).toBe(inputElement.value.length);
+    });
+
+    it.each(['trimmed', 'missing'])('skips a partial correction when audio for a merged clip is %s', async reason => {
+      start();
+      const clip = { duration: 10_000 };
+      speak(1, 'first', undefined, { ...clip, frames: reason !== 'missing' });
+      speak(2, 'first second', [1], clip);
+      for (let n = 3; n <= 13; n++) speak(n, 'word' + n, undefined, clip);
+
+      const draft = inputElement.value;
+      expect(draft).toMatch(/^first second /);
+      expect(service.state.context.audioSegmentsByTarget[inputElement.id]).toHaveLength(12);
+      vi.mocked(TranscriptionModule.uploadAudioForRefinement).mockResolvedValue(draft.slice('first '.length));
+      service.send('saypi:refineTranscription', { targetElement: inputElement });
+      await Promise.resolve();
+      expect(inputElement.value).toBe(draft);
+      expect(AudioEncoder.convertToWavBlob).not.toHaveBeenCalled();
+      expect(TranscriptionModule.uploadAudioForRefinement).not.toHaveBeenCalled();
+
+      inputElement.value = '';
+      speak(14, 'new');
+      speak(15, 'message');
+      await holdCorrection()('New message.');
+      expect(inputElement.value).toBe('New message.');
+    });
+
+    it('still corrects the next phrases after trimming already corrected audio', async () => {
+      start();
+      const clip = { duration: 10_000 };
+      speak(1, 'first', undefined, clip);
+      speak(2, 'first second', [1], clip);
+      await holdCorrection()('First, second.');
+      for (let n = 3; n <= 13; n++) speak(n, 'word' + n, undefined, clip);
+      await holdCorrection()('The rest.');
+      expect(inputElement.value).toBe('First, second. The rest.');
+      expect(TranscriptionModule.uploadAudioForRefinement).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the next live phrase exactly once through two corrections', async () => {
+      inputElement.value = 'Plan: Friday at six.';
+      inputElement.setSelectionRange(6, 12);
+      start();
+      speak(1, 'first');
+      speak(2, 'second');
+      const finish = holdCorrection();
+      speak(3, 'third');
+      expect(inputElement.value).toBe('Plan: first second third at six.');
+      await finish('First, second');
+      expect(inputElement.value).toBe('Plan: First, second third at six.');
+      expect(service.state.context.transcriptionsByTarget[inputElement.id][3]).toBe('third');
+      await holdCorrection()('Third');
+      expect(inputElement.value).toBe('Plan: First, second Third at six.');
+    });
+
+    it.each(['older', 'newer'])('accepts overlapping audio once when the %s request finishes first', async first => {
+      start();
+      speak(1, 'first');
+      speak(2, 'second');
+      const older = holdCorrection();
+      speak(3, 'third');
+      const newer = holdCorrection();
+      if (first === 'older') await older('First, second.');
+      await newer('First, second, third.');
+      if (first === 'newer') await older('First, second.');
+      expect(inputElement.value).toBe('First, second, third.');
+      expect(service.state.context.pendingRefinements.size).toBe(0);
+    });
+
+    it('does not duplicate speech the server already merged with a later phrase', async () => {
+      start();
+      speak(1, 'first');
+      speak(2, 'second');
+      const finish = holdCorrection();
+      speak(3, 'First, second, third.', [1, 2]);
+      await finish('First, second.');
+      expect(inputElement.value).toBe('First, second, third.');
+    });
+
+    it('does not duplicate a correction when the next live upload merges the same clips', async () => {
+      start();
+      speak(1, 'first');
+      speak(2, 'second');
+      const finish = holdCorrection();
+      speak(3);
+      await finish('First, second.');
+      service.send('saypi:transcribed', {
+        sequenceNumber: 3, text: 'First, second, third.', merged: [1, 2],
+      });
+      expect(inputElement.value).toBe('First, second, third.');
+      expect(service.state.context.pendingRefinements.size).toBe(0);
+      speak(4, 'fourth');
+      expect(inputElement.value).toBe('First, second, third. fourth');
+    });
+
+    it('keeps both new clips when the second reply arrives first after submission', async () => {
+      start();
+      speak(1, 'old');
+      speak(2, 'message');
+      inputElement.value = '';
+      speak(3);
+      speak(4, 'second');
+      service.send('saypi:transcribed', { sequenceNumber: 3, text: 'first' });
+      expect(inputElement.value).toBe('first second');
+      expect(service.state.context.audioSegmentsByTarget[inputElement.id]).toHaveLength(2);
+      await holdCorrection()('First, second.');
+      expect(inputElement.value).toBe('First, second.');
+    });
+
+    it('drops old audio, context and correction before uploading any part of the next draft', async () => {
+      start();
+      speak(1, 'old');
+      speak(2, 'message');
+      const finish = holdCorrection();
+      inputElement.value = '';
+      speak(3);
+      await finish('Old message.');
+      service.send('saypi:transcribed', { sequenceNumber: 3, text: 'new' });
+      expect(inputElement.value).toBe('new');
+      expect(vi.mocked(TranscriptionModule.uploadAudioWithRetry).mock.calls.at(-1)?.[2]).toEqual({});
+    });
+
+    it('keeps a correction if the outstanding live reply covers only new speech', async () => {
+      start();
+      speak(1, 'first');
+      speak(2, 'second');
+      const finish = holdCorrection();
+      speak(3);
+      await finish('First, second.');
+      service.send('saypi:transcribed', { sequenceNumber: 3, text: 'Third.' });
+      expect(inputElement.value).toBe('First, second. Third.');
+      expect(service.state.context.pendingRefinements.size).toBe(0);
+    });
+
+    it('allows the next correction to cover a missing live reply', async () => {
+      start();
+      speak(1, 'first');
+      speak(2, 'second');
+      const finish = holdCorrection();
+      speak(3);
+      await finish('First, second.');
+      speak(4, 'fourth');
+      await holdCorrection()('First, second, third, fourth.');
+      expect(inputElement.value).toBe('First, second, third, fourth.');
+      expect(service.state.context.pendingRefinements.size).toBe(0);
+    });
+
+    it('does not reinsert the previous message if the site clears the draft during upload', () => {
+      start();
+      speak(1, 'old');
+      speak(2);
+      inputElement.value = '';
+      service.send('saypi:transcribed', { sequenceNumber: 2, text: 'old message', merged: [1] });
+      expect(inputElement.value).toBe('');
+    });
+
+    describe('Caret and focus in editable drafts', () => {
+      let field: HTMLDivElement;
+      let other: HTMLTextAreaElement;
+      const originalExec = document.execCommand;
+      const selection = window.getSelection()!;
+      const render = (event: InputEvent) => {
+        field.textContent = event.data;
+        selection.collapse(field.firstChild!, field.textContent!.length);
+      };
+
+      beforeEach(() => {
+        vi.stubGlobal('HTMLSelectElement', window.HTMLSelectElement);
+        document.execCommand = vi.fn(() => true);
+        field = document.createElement('div');
+        other = document.createElement('textarea');
+        document.body.append(field, other);
+        field.contentEditable = 'true';
+        field.tabIndex = 0;
+        field.focus();
+      });
+
+      afterEach(() => {
+        field.removeEventListener('beforeinput', render);
+        field.remove();
+        other.remove();
+        document.execCommand = originalExec;
+        vi.unstubAllGlobals();
+      });
+
+      const dictate = (editor: string) => {
+        if (editor === 'formatted') {
+          field.innerHTML = '<p><b>Draft</b></p>';
+          selection.collapse(field.querySelector('b')!.firstChild!, 5);
+        } else {
+          if (editor !== 'flat') {
+            field.setAttribute(`data-${editor}-editor`, 'true');
+            field.addEventListener('beforeinput', render);
+          }
+          selection.collapse(field, 0);
+        }
+        start(field);
+        speak(1, 'first');
+        speak(2, 'second');
+        expect(field.textContent).toBe(editor === 'formatted' ? 'Draft first second' : 'first second');
+        return holdCorrection(field);
+      };
+
+      it.each(['flat', 'formatted', 'slate', 'lexical'])('respects a moved caret in a %s editor', async editor => {
+        const finish = dictate(editor);
+        const node = selection.anchorNode!;
+        const original = selection.anchorOffset;
+        const moved = editor === 'formatted' ? 8 : 2;
+        selection.collapse(node, moved);
+        await finish('First, second.');
+        expect(selection.anchorOffset).toBe(moved);
+        expect(selection.anchorNode).toBe(node);
+        expect(field.textContent).toContain('first second');
+
+        // Skipping one correction must not end dictation or consume its clips.
+        selection.collapse(node, original);
+        speak(3, 'third');
+        expect(field.textContent).toContain('first second third');
+        await holdCorrection(field)('First, second, third.');
+        expect(field.textContent).toContain('First, second, third.');
+      });
+
+      it.each(['flat', 'formatted', 'slate', 'lexical'])('keeps keyboard focus in another field after a %s correction', async editor => {
+        const finish = dictate(editor);
+        other.focus();
+        other.value = 'draft';
+        other.setSelectionRange(2, 2);
+        await finish('First, second.');
+        expect(document.activeElement).toBe(other);
+        expect(other.selectionStart).toBe(2);
+        const corrected = editor === 'flat' || editor === 'formatted';
+        expect(field.textContent).toContain(corrected ? 'First, second.' : 'first second');
+      });
+    });
+
+    it('keeps an active selection in an editable draft', async () => {
+      const field = document.createElement('div');
+      field.setAttribute('contenteditable', 'true');
+      vi.stubGlobal('HTMLSelectElement', window.HTMLSelectElement);
+      document.body.append(field);
+      try {
+        const selection = window.getSelection()!;
+        selection.collapse(field, 0);
+        start(field);
+        speak(1, 'first');
+        speak(2, 'second');
+        const finish = holdCorrection(field);
+        selection.setBaseAndExtent(field.firstChild!, 6, field.firstChild!, 12);
+        await finish('First, second.');
+        expect(selection.toString()).toBe('second');
+        expect(field.textContent).toBe('first second');
+      } finally {
+        vi.unstubAllGlobals();
+        field.remove();
+      }
+    });
+
+    it('ignores a late live reply already included in a successful correction', async () => {
+      start();
+      speak(1);
+      speak(2, 'second');
+      await holdCorrection()('First, second.');
+      service.send('saypi:transcribed', { sequenceNumber: 1, text: 'first' });
+      expect(inputElement.value).toBe('First, second.');
+    });
+
+    it.each(['', '  ', '…', '...', '?!', '。'])('discards a correction with no words (%j) without consuming the audio', async text => {
+      inputElement.value = 'Meet Friday at school.';
+      inputElement.setSelectionRange(5, 11);
+      start();
+      speak(1, 'Saturday');
+      speak(2, 'morning');
+      const finish = holdCorrection();
+      vi.mocked(EventBus.emit).mockClear();
+      await finish(text);
+      expect(inputElement.value).toBe('Meet Saturday morning at school.');
+      expect(EventBus.emit).not.toHaveBeenCalledWith('dictation:refined', expect.anything());
+      expect(service.state.context.pendingRefinements.size).toBe(0);
+      expect(service.state.context.audioSegmentsByTarget[inputElement.id].map((s: { refined: boolean }) => s.refined))
+        .toEqual([false, false]);
+      speak(3, 'early');
+      await holdCorrection()('early Saturday morning');
+      expect(inputElement.value).toBe('Meet early Saturday morning at school.');
+    });
+
+    it('never restores a submitted draft after the host clears the field', async () => {
+      start();
+      speak(1, 'old');
+      speak(2, 'message');
+      const finish = holdCorrection();
+      inputElement.value = '';
+      speak(3, 'new');
+      await finish('Old message.');
+      expect(inputElement.value).toBe('new');
+      speak(4, 'message');
+      await holdCorrection()('New message.');
+      expect(inputElement.value).toBe('New message.');
+      expect(service.state.context.audioSegmentsByTarget[inputElement.id]).toHaveLength(2);
+    });
+
+    it('keeps a moved caret in a textarea', async () => {
+      const field = document.createElement('textarea');
+      start(field);
+      speak(1, 'first');
+      speak(2, 'second');
+      const finish = holdCorrection(field);
+      field.setSelectionRange(2, 2);
+      await finish('First, second.');
+      expect(field.selectionStart).toBe(2);
+      expect(field.value).toBe('first second');
+    });
+
+    it('keeps a typed prefix when no native selection API is available', () => {
+      const field = document.createElement('input');
+      field.type = 'email';
+      field.value = 'an';
+      start(field);
+      speak(1, 'Orange.');
+      expect(field.value).toBe('an Orange.');
+    });
+
+    it('leaves a newer selection alone while a correction is in flight', async () => {
+      start();
+      speak(1, 'first');
+      speak(2, 'second');
+      const finish = holdCorrection();
+      inputElement.setSelectionRange(0, 5);
+      await finish('First, second.');
+      expect(inputElement.value).toBe('first second');
+      expect([inputElement.selectionStart, inputElement.selectionEnd]).toEqual([0, 5]);
+    });
+
+    it.each(['saypi:userFinishedSpeaking', 'saypi:stopDictation', 'stop'])(
+      'ignores corrections after the session ends via %s', async event => {
+        start();
+        speak(1, 'first');
+        speak(2, 'second');
+        const finish = holdCorrection();
+        if (event === 'stop') service.stop();
+        else service.send(event);
+        await finish('First, second.');
+        expect(inputElement.value).toBe('first second');
+      }
+    );
+  });
+
   describe('Refinement Response Handling', () => {
     it('should replace Phase 1 transcriptions with refined result (full contextual refinement)', async () => {
       service.start();

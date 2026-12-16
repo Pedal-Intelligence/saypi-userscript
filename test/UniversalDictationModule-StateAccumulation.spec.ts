@@ -576,13 +576,19 @@ describe('Universal Dictation State Accumulation Bug - ContentEditable Elements'
     const empty = editor === 'lexical'
       ? '<p><br></p>'
       : '<p><span data-slate-placeholder="true" contenteditable="false">Message</span><span>\uFEFF</span></p>';
-    const insert = vi.fn((text: string | null) => { contentEditableElement.textContent = text; });
+    const insert = vi.fn((text: string | null) => {
+      // Model the caret after the editor renders the requested insertion.
+      contentEditableElement.textContent = text;
+      document.getSelection()!.collapse(contentEditableElement, contentEditableElement.childNodes.length);
+    });
 
     beforeEach(() => {
       document.execCommand = vi.fn(() => true);
       const field = contentEditableElement;
       field.setAttribute(`data-${editor}-editor`, 'true');
       field.innerHTML = empty;
+      field.tabIndex = 0;
+      field.focus();
       field.addEventListener('beforeinput', event => insert(event.data));
       service.start();
       service.send({ type: 'saypi:startDictation', targetElement: field });
