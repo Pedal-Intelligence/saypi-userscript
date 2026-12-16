@@ -456,6 +456,18 @@
     "description": "Texto de espaço reservado exibido no campo de entrada quando a ditado encontra um erro.",
     "message": "Erro de ditado - toque para tentar novamente"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "A frase inteira não coube no campo. Seu rascunho continua igual.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Copiar a frase inteira",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Não foi possível copiar a frase. Tente novamente.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Texto de espaço reservado exibido no campo de entrada quando a ditado está ouvindo a fala.",
     "message": "Ouvindo..."

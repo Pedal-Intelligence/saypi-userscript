@@ -456,6 +456,18 @@
     "description": "যখন ডিকটেশন একটি ত্রুটির সম্মুখীন হয় তখন ইনপুট ফিল্ডে প্রদর্শিত প্লেসহোল্ডার টেক্সট।",
     "message": "ডিকটেশন ত্রুটি - পুনরায় চেষ্টা করতে ট্যাপ করুন"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "পুরো বাক্যাংশটি লেখার জায়গা ছিল না। আপনার খসড়া অপরিবর্তিত আছে।",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "পুরো বাক্যাংশ কপি করুন",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "বাক্যাংশটি কপি করা যায়নি। আবার চেষ্টা করুন।",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "যখন ডিকটেশন বক্তৃতার জন্য শোনা হচ্ছে তখন ইনপুট ফিল্ডে প্রদর্শিত প্লেসহোল্ডার টেক্সট।",
     "message": "শুনছে..."

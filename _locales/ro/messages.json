@@ -456,6 +456,18 @@
     "description": "Textul placeholder afișat în câmpul de introducere atunci când dictarea întâmpină o eroare.",
     "message": "Eroare la dictare - apasă pentru a reîncerca"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Nu a încăput toată fraza. Ciorna a rămas neschimbată.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Copiază toată fraza",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Fraza nu a putut fi copiată. Încearcă din nou.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Textul placeholder afișat în câmpul de introducere atunci când dictarea ascultă pentru vorbire.",
     "message": "Ascultare..."

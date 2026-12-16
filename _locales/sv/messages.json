@@ -456,6 +456,18 @@
     "description": "Platshållartabben som visas i inmatningsfältet när diktering stöter på ett fel.",
     "message": "Dikteringsfel - tryck för att prova igen"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Hela frasen fick inte plats. Ditt utkast är oförändrat.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Kopiera hela frasen",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Det gick inte att kopiera frasen. Försök igen.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Platshållartabben som visas i inmatningsfältet när diktering lyssnar efter tal.",
     "message": "Lyssnar..."

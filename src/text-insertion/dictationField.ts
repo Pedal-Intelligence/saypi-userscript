@@ -37,6 +37,23 @@ export function canDictateInto(element: HTMLElement): boolean {
   return element instanceof HTMLTextAreaElement || isEditingHost(element);
 }
 
+// Native value setters bypass maxlength. Measure the complete replacement in
+// UTF-16 code units, after the same newline normalization as the field.
+export function exceedsCharacterLimit(field: HTMLElement, value: string): boolean {
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return false;
+  const limit = field.maxLength;
+  if (limit < 0 || value.length <= limit) return false;
+  if (field instanceof HTMLTextAreaElement) return value.replace(/\r\n/g, "\n").length > limit;
+
+  // Single-line inputs strip line breaks. Email and URL inputs also sanitize
+  // whitespace. Let the browser apply these rules without touching the draft.
+  const probe = field.ownerDocument.createElement("input");
+  probe.type = field.type;
+  probe.multiple = field.multiple;
+  probe.value = value;
+  return probe.value.length > limit;
+}
+
 function isParagraph(node: Node): boolean {
   return node.nodeName === "P" || node.nodeName === "DIV";
 }

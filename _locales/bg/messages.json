@@ -456,6 +456,18 @@
     "description": "Текст за показване в поле за въвеждане, когато диктовката срещне грешка.",
     "message": "Грешка в диктовката - натисни, за да опиташ отново"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Няма място за цялата фраза. Черновата ви не е променена.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Копиране на цялата фраза",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Фразата не можа да бъде копирана. Опитайте отново.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Текст за показване в поле за въвеждане, когато диктовката слуша за реч.",
     "message": "Слушам..."

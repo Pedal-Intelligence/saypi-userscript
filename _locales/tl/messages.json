@@ -456,6 +456,18 @@
     "description": "Teksto ng placeholder na ipinapakita sa input field kapag may error sa pagsasalita.",
     "message": "Error sa pagsasalita - tapikin upang subukan muli"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Hindi nagkasya ang buong parirala. Walang nabago sa draft mo.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Kopyahin ang buong parirala",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Hindi makopya ang parirala. Subukan ulit.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Teksto ng placeholder na ipinapakita sa input field kapag nakikinig ang pagsasalita.",
     "message": "Nakikinig..."

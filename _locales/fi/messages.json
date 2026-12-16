@@ -456,6 +456,18 @@
     "description": "Paikkamerkkiteksti, joka näkyy syöttökentässä, kun äänen tallennuksessa on virhe.",
     "message": "Äänen tallennusvirhe - napauta yrittääksesi uudelleen"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Koko ilmaus ei mahtunut kenttään. Luonnoksesi säilyi ennallaan.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Kopioi koko ilmaus",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Ilmauksen kopiointi ei onnistunut. Yritä uudelleen.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Paikkamerkkiteksti, joka näkyy syöttökentässä, kun äänen tallennus kuuntelee puhetta.",
     "message": "Kuunnellaan..."

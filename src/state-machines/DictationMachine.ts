@@ -10,7 +10,7 @@ import TranscriptionErrorManager from "../error-management/TranscriptionErrorMan
 import { TranscriptMergeService } from "../TranscriptMergeService";
 import { convertToWavBlob } from "../audio/AudioEncoder";
 import { persistAudioSegment } from "../audio/AudioSegmentPersistence";
-import { canDictateInto, isEditingHost, readDictationField, readInitialDraft } from "../text-insertion/dictationField";
+import { canDictateInto, exceedsCharacterLimit, isEditingHost, readDictationField, readInitialDraft } from "../text-insertion/dictationField";
 import { captureTextRun, lockedWidgetSelector, unsafeSelection } from "../text-insertion/captureTextRun";
 import { ContentEditableStrategy, ProseMirrorEditorStrategy, QuillEditorStrategy } from "../text-insertion/TextInsertionStrategy";
 import { TextInsertionManager } from "../text-insertion/TextInsertionManager";
@@ -86,6 +86,7 @@ type DictationEvent =
   | DictationStartEvent
   | { type: "saypi:stopDictation" }
   | { type: "saypi:staleDraft"; targetElement: HTMLElement }
+  | { type: "saypi:limitReached"; targetElement: HTMLElement }
   | { type: "saypi:retireTarget"; targetElement: HTMLElement }
   | { type: "saypi:switchTarget"; targetElement: HTMLElement }
   | { type: "saypi:callReady" }
@@ -532,7 +533,13 @@ function handleRefinementComplete(
     spoken
   );
 
-  if (!setTextInTarget(context, finalText, targetElement, caretOffset, caretRange)) {
+  const result = setTextInTarget(context, finalText, targetElement, caretOffset, caretRange);
+  if (result === "too-long") {
+    // A refinement is optional. Leave the live transcript and recording alone.
+    EventBus.emit("dictation:phraseTooLong", { targetElement, phrase: transcription });
+    return;
+  }
+  if (result === "stale") {
     self.send({ type: "saypi:staleDraft", targetElement });
     return;
   }
@@ -810,15 +817,17 @@ const textInsertionManager = TextInsertionManager.getInstance();
 // A delayed result belongs to the field that recorded it, even after focus moves.
 function setTextInTarget(
   context: DictationContext, text: string, target: HTMLElement, caretOffset?: number, caretRange?: CaretRange
-) {
-  if (!canDictateInto(target)) return false;
+): "written" | "stale" | "too-long" {
+  if (!canDictateInto(target)) return "stale";
   // A rich run verifies its own contents. All other writes replace the
   // whole draft, including beforeinput events sent to Lexical and Slate.
   const id = context.targetKey(target);
   if (!caretRange?.replaceRun) {
     const expected = context.lastWrittenByTarget[id]?.text ?? context.initialTextByTarget[id];
-    if (expected !== undefined && readInitialDraft(target) !== expected) return false;
+    if (expected !== undefined && readInitialDraft(target) !== expected) return "stale";
   }
+  if (exceedsCharacterLimit(target, text)) return "too-long";
+
   // Single-line inputs strip newlines and plain editors can normalize
   // adjacent breaks. Read back the write before host input listeners run.
   const rememberWrite = () => {
@@ -833,7 +842,7 @@ function setTextInTarget(
   if (protectedChild) {
     const strategy = textInsertionManager.getStrategyForTarget(target);
     if (strategy instanceof ContentEditableStrategy || strategy instanceof ProseMirrorEditorStrategy ||
-        strategy instanceof QuillEditorStrategy) return false;
+        strategy instanceof QuillEditorStrategy) return "stale";
   }
 
   // Managed editors can render asynchronously. Expect the requested text,
@@ -851,10 +860,10 @@ function setTextInTarget(
 
   try {
     if (caretRange?.replaceRun) {
-      if (!caretRange.replaceRun(text)) return false;
+      if (!caretRange.replaceRun(text)) return "stale";
       context.lastWrittenByTarget[id] = { text, caretOffset };
     } else if (!textInsertionManager.insertText(target, text, true, caretOffset, rememberWrite)) {
-      if (protectedChild) return false;
+      if (protectedChild) return "stale";
       // Last resort for editors with no strategy.
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
         target.value = text;
@@ -867,7 +876,7 @@ function setTextInTarget(
       rememberWrite();
     }
     EventBus.emit("dictation:contentUpdated", { targetElement: target, content: text, source: "dictation" });
-    return true;
+    return "written";
   } finally {
     setTimeout(() => {
       delete (target as any).__dictationUpdateInProgress;
@@ -1210,11 +1219,14 @@ export const machine = setup({
           );
           const caretRange = context.caretRangeByTarget[targetId];
           const { text: finalText, caretOffset } = composeFinalTextAtCaret(original ?? "", caretRange, spoken);
-          console.debug(
-            `Merged text for target ${targetId}: ${finalText}`
-          );
-
-          if (!setTextInTarget(context, finalText, originatingTarget, caretOffset, caretRange)) {
+          const result = setTextInTarget(context, finalText, originatingTarget, caretOffset, caretRange);
+          if (result === "too-long") {
+            // Recover only the spoken phrase, never any of the user's draft.
+            self.send({ type: "saypi:limitReached", targetElement: originatingTarget });
+            EventBus.emit("dictation:phraseTooLong", { targetElement: originatingTarget, phrase: transcription });
+            return;
+          }
+          if (result === "stale") {
             self.send({ type: "saypi:staleDraft", targetElement: originatingTarget });
             return;
           }
@@ -2089,6 +2101,16 @@ export const machine = setup({
       "saypi:switchTarget": {
         actions: "switchTargetElement",
       },
+      // At capacity, release the current mic instead of continuing to record
+      // words the field cannot accept. A late reply must not stop another field.
+      "saypi:limitReached": [
+        {
+          guard: ({ context, event }) => event.targetElement === context.targetElement,
+          target: "#dictation.idle",
+          actions: "stopRecording",
+        },
+        { actions: ({ context, event }) => retireTarget(context, event.targetElement) },
+      ],
       // Treat a changed draft like a manual edit. A stale result for a
       // previous field must leave the current recording alone.
       "saypi:staleDraft": [

@@ -456,6 +456,18 @@
     "description": "Tekst placeholdera prikazan u unosnom polju kada dođe do pogreške tijekom diktiranja.",
     "message": "Pogreška u diktiranju - dodirni za ponovni pokušaj"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Cijela fraza nije stala u polje. Vaša skica nije promijenjena.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Kopiraj cijelu frazu",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Kopiranje fraze nije uspjelo. Pokušajte ponovno.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Tekst placeholdera prikazan u unosnom polju kada diktiranje sluša govor.",
     "message": "Slušam..."

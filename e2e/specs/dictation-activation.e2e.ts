@@ -1,3 +1,4 @@
+import { DEFAULT_TRANSCRIPT } from "../support/transcribe-response";
 import { test, expect } from "../fixtures/extension";
 import { hasOffscreenDocument } from "../support/lifecycle";
 
@@ -262,4 +263,41 @@ test("context menu cannot start with a hidden Stop button and works after resize
   await expect(button).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
   await button.click();
   await expect(button).toHaveAttribute("aria-label", "Start dictation");
+});
+
+test("a full field keeps its selection and offers the phrase without posting it to the page", async ({ page, serviceWorker }) => {
+  await page.setViewportSize({ width: 320, height: 460 });
+  const field = page.getByRole("textbox");
+  await field.evaluate((input: HTMLInputElement) => {
+    input.style.cssText = "position:fixed; bottom:12px; left:12px; width:270px; height:42px";
+    input.maxLength = 10;
+    input.value = "On Friday.";
+    input.setSelectionRange(3, 9);
+  });
+  const button = page.locator(".saypi-dictation-button");
+  await button.click();
+  const copy = page.getByRole("button", { name: "Copy full phrase" });
+  await expect(copy).toBeVisible({ timeout: 30000 });
+  await expect(field).toHaveValue("On Friday.");
+  await expect(field).toBeFocused();
+  expect(await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([3, 9]);
+  await expect(button).toHaveAttribute("aria-label", "Start dictation");
+  await expect.poll(() => hasOffscreenDocument(serviceWorker), { timeout: 8000 }).toBe(false);
+  expect(await page.locator("body").innerHTML()).not.toContain(DEFAULT_TRANSCRIPT);
+  const uncovered = () => button.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  });
+  await expect.poll(uncovered).toBe(true);
+  await field.evaluate(el => { el.style.bottom = "380px"; });
+  await expect.poll(() => button.evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(110);
+  await expect.poll(uncovered).toBe(true);
+  await copy.evaluate(el => (el as HTMLButtonElement).click());
+  const dismiss = page.getByRole("button", { name: "Dismiss" });
+  await dismiss.focus();
+  await page.keyboard.press("Enter");
+  await expect(copy).toHaveCount(0);
+  await expect(field).toBeFocused();
+  expect(await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([3, 9]);
+  await expect(field).toHaveValue("On Friday.");
 });

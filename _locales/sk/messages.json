@@ -456,6 +456,18 @@
     "description": "Text zástupcu zobrazený v poli na zadávanie, keď diktovanie narazí na chybu.",
     "message": "Chyba diktovania - ťukni na opakovanie"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Celá fráza sa nezmestila. Koncept zostal nezmenený.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Kopírovať celú frázu",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Frázu sa nepodarilo skopírovať. Skúste to znova.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Text zástupcu zobrazený v poli na zadávanie, keď diktovanie počúva reč.",
     "message": "Počúvam..."

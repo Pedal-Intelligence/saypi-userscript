@@ -456,6 +456,18 @@
     "description": "Tekst zastępczy wyświetlany w polu wejściowym, gdy dyktowanie napotyka błąd.",
     "message": "Błąd dyktowania - dotknij, aby spróbować ponownie"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Cała fraza nie zmieściła się w polu. Wersja robocza pozostała bez zmian.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Kopiuj całą frazę",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Nie udało się skopiować frazy. Spróbuj ponownie.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Tekst zastępczy wyświetlany w polu wejściowym, gdy dyktowanie nasłuchuje mowy.",
     "message": "Nasłuchuję..."

@@ -456,6 +456,18 @@
     "description": "எழுத்துக்களைச் செய்யும்போது தோல்வி ஏற்படும்போது உள்ளிடும் வயிற்றில் காட்டப்படும் இடத்தைச் செய்யும் உரை.",
     "message": "உரை எழுதுவதில் தோல்வி - மீள் முயற்சிக்க கிளிக்கவும்"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "முழுச் சொற்றொடருக்கும் இடம் இல்லை. உங்கள் வரைவில் மாற்றம் இல்லை.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "முழுச் சொற்றொடரையும் நகலெடு",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "சொற்றொடரை நகலெடுக்க முடியவில்லை. மீண்டும் முயலவும்.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "பேச்சை கேட்டடிக்கும் போது உள்ளிடும் வயிற்றில் காட்டப்படும் இடத்தைச் செய்யும் உரை.",
     "message": "கேட்கிறது..."

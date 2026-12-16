@@ -456,6 +456,18 @@
     "description": "音声入力でエラーが発生したときに入力フィールドに表示されるプレースホルダーテキスト。",
     "message": "音声入力エラー - リトライをタップ"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "フレーズ全体が入力欄に収まりませんでした。下書きは変更されていません。",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "フレーズ全体をコピー",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "フレーズをコピーできませんでした。もう一度お試しください。",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "音声入力が音声を聴いているときに入力フィールドに表示されるプレースホルダーテキスト。",
     "message": "聴いています..."

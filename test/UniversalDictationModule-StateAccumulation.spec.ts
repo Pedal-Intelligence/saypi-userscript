@@ -112,6 +112,113 @@ describe('Universal Dictation State Accumulation Bug', () => {
     document.body.innerHTML = '';
   });
 
+  describe('Native character limits (#855)', () => {
+    const start = (field: HTMLInputElement | HTMLTextAreaElement) => {
+      service.start();
+      service.send({ type: 'saypi:startDictation', targetElement: field });
+      service.send({ type: 'saypi:callReady' });
+    };
+
+    const speak = (text: string, sequenceNumber = 1) => {
+      driveSpeechTurn(service, new Float32Array(10));
+      service.send({ type: 'saypi:transcribed', text, sequenceNumber });
+    };
+
+    it.each([
+      ['textarea', 'Arrive ', 7, 7, 12, 'Saturday'],
+      ['input', 'On Friday.', 3, 9, 10, 'Saturday.'],
+      ['input', 'Go now', 3, 3, 11, 'there'], // The extra space counts.
+      ['input', '', 0, 0, 0, 'Hello'],
+      ['textarea', 'Go ', 3, 3, 4, '🚲'], // Two UTF-16 code units.
+    ] as const)('leaves %s "%s" and its selection untouched and offers the full phrase', (tag, draft, from, to, limit, text) => {
+      const field = document.body.appendChild(document.createElement(tag));
+      field.maxLength = limit;
+      field.value = draft;
+      field.setSelectionRange(from, to, 'backward');
+      const input = vi.fn();
+      field.addEventListener('input', input);
+      start(field);
+      speak(text);
+      expect(field.value).toBe(draft);
+      expect(EventBus.emit).toHaveBeenCalledWith('audio:tearDownRecording');
+      expect(EventBus.emit).not.toHaveBeenCalledWith('dictation:complete', expect.anything());
+      expect([field.selectionStart, field.selectionEnd, field.selectionDirection]).toEqual([from, to, 'backward']);
+      expect(input).not.toHaveBeenCalled();
+      expect(EventBus.emit).not.toHaveBeenCalledWith('dictation:contentUpdated', expect.anything());
+      expect(EventBus.emit).toHaveBeenCalledWith('dictation:phraseTooLong', { targetElement: field, phrase: text });
+    });
+
+    it.each([
+      ['input', 'On Friday.', 3, 9, 12, 'Saturday.', 'On Saturday.'],
+      ['input', '', 0, 0, 2, 'A\nB', 'AB'],
+      ['textarea', '', 0, 0, 3, 'A\r\nB', 'A\nB'],
+      ['textarea', '', 0, 0, 2, '🚲', '🚲'],
+    ] as const)('accepts an exact fit in %s after native normalization (%s)', (tag, draft, from, to, limit, text, expected) => {
+      const field = document.body.appendChild(document.createElement(tag));
+      field.value = draft;
+      field.maxLength = limit;
+      field.setSelectionRange(from, to);
+      start(field);
+      speak(text);
+      expect(field.value).toBe(expected);
+      expect(EventBus.emit).not.toHaveBeenCalledWith('dictation:phraseTooLong', expect.anything());
+    });
+
+    it('rechecks the limit when a late reply reaches an earlier field without stopping the current one', () => {
+      const field = chatInputElement;
+      const next = document.body.appendChild(document.createElement('textarea'));
+      start(field);
+      driveSpeechTurn(service);
+      service.send({ type: 'saypi:switchTarget', targetElement: next });
+      field.maxLength = 3;
+      service.send({ type: 'saypi:transcribed', text: 'Saturday', sequenceNumber: 1 });
+      expect(field.value).toBe('');
+      expect(EventBus.emit).toHaveBeenCalledWith('dictation:phraseTooLong', { targetElement: field, phrase: 'Saturday' });
+      speak('Sunday', 2);
+      expect(next.value).toBe('Sunday');
+    });
+
+    it('skips an obsolete reply rather than offering speech for a changed draft', () => {
+      const field = chatInputElement;
+      field.maxLength = 3;
+      start(field);
+      driveSpeechTurn(service);
+      field.value = 'new';
+      service.send({ type: 'saypi:transcribed', text: 'Saturday', sequenceNumber: 1 });
+      expect(field.value).toBe('new');
+      expect(EventBus.emit).not.toHaveBeenCalledWith('dictation:phraseTooLong', expect.anything());
+    });
+
+    it('keeps accepted words in the field and offers just the uninserted phrase', () => {
+      const field = chatInputElement;
+      field.maxLength = 8;
+      start(field);
+      speak('Arrive');
+      speak('Saturday morning.', 2);
+      expect(field.value).toBe('Arrive');
+      expect(EventBus.emit).toHaveBeenCalledWith('dictation:phraseTooLong', { targetElement: field, phrase: 'Saturday morning.' });
+    });
+
+    it('leaves a fitting transcript intact if an optional correction is longer', async () => {
+      const field = chatInputElement;
+      field.maxLength = 9;
+      start(field);
+      speak('At');
+      speak('six', 2);
+      vi.mocked(TranscriptionModule.uploadAudioForRefinement).mockResolvedValueOnce('At six in the morning.');
+      service.send({ type: 'saypi:refineTranscription', targetElement: field });
+      expect(TranscriptionModule.uploadAudioForRefinement).toHaveBeenCalledOnce();
+      await Promise.resolve();
+      expect(field.value).toBe('At six');
+      expect(EventBus.emit).not.toHaveBeenCalledWith('dictation:refined', expect.anything());
+      expect(EventBus.emit).toHaveBeenCalledWith('dictation:phraseTooLong', {
+        targetElement: field, phrase: 'At six in the morning.',
+      });
+      speak('am', 3);
+      expect(field.value).toBe('At six am');
+    });
+  });
+
   it('should demonstrate the state accumulation bug', async () => {
     // Start the dictation machine
     service.start();

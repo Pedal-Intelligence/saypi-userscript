@@ -1,3 +1,4 @@
+import { options } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import EventBus from "../src/events/EventBus.js";
 import { UniversalDictationModule } from "../src/UniversalDictationModule";
@@ -50,6 +51,59 @@ describe("Dictation session ownership", () => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
     document.body.innerHTML = "";
+  });
+
+  it.each([
+    [false, "dismissNotice"], [true, "dismissNotice"],
+    [false, "dictationCopyFullPhrase"], [true, "dictationCopyFullPhrase"],
+  ] as const)("keeps the active mic after a late notice (form %s, %s)", async (inForm, action) => {
+    if (inForm) {
+      toggle();
+      const form = document.body.appendChild(document.createElement("form"));
+      form.append(a, b);
+      await Promise.resolve();
+      a.focus();
+      toggle();
+    }
+    EventBus.emit("saypi:callReady");
+    b.focus();
+    expect(module.getCurrentTarget()).toBe(b);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    EventBus.emit("dictation:phraseTooLong", { targetElement: a, phrase: "Saturday" });
+    const button = Array.from(document.querySelectorAll<HTMLButtonElement>(".saypi-dictation-copy-notice button"))
+      .find(button => button.textContent === action)!;
+    const original = options.event;
+    try {
+      button.focus();
+      expect(module.getCurrentTarget()).toBe(b);
+      options.event = event => ({
+        isTrusted: true, button: 0, target: event.target, currentTarget: event.currentTarget,
+      });
+      button.click();
+      await Promise.resolve();
+      expect(document.activeElement).toBe(b);
+      expect(module.getCurrentTarget()).toBe(b);
+      expect(writeText).toHaveBeenCalledTimes(action === "dismissNotice" ? 0 : 1);
+    } finally {
+      options.event = original;
+      window.dispatchEvent(new Event("pagehide"));
+    }
+  });
+
+  it("removes an idle mic from the tab order while leaving an offer for another field", () => {
+    EventBus.emit("saypi:callReady");
+    EventBus.emit("dictation:phraseTooLong", { targetElement: a, phrase: "Saturday" });
+    toggle();
+    const [first, second] = document.querySelectorAll<HTMLButtonElement>(".saypi-dictation-button");
+    document.querySelector<HTMLButtonElement>(".saypi-dictation-copy-notice button")!.focus();
+    b.focus();
+    vi.advanceTimersByTime(200);
+    expect(first.style.display).toBe("none");
+    expect(first.tabIndex).toBe(-1);
+    expect(second.style.display).toBe("flex");
+    expect(second.tabIndex).toBe(0);
+    window.dispatchEvent(new Event("pagehide"));
   });
 
   it("follows a same-form field focused before the mutation observer runs", async () => {

@@ -456,6 +456,18 @@
     "description": "जब उच्चारण में त्रुटि होती है तो इनपुट फ़ील्ड में दिखाया गया प्लेसहोल्डर पाठ।",
     "message": "उच्चारण त्रुटि - पुनः प्रयास करने के लिए टैप करें"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "पूरे वाक्यांश के लिए जगह नहीं थी। आपका ड्राफ़्ट बदला नहीं गया है।",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "पूरा वाक्यांश कॉपी करें",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "वाक्यांश कॉपी नहीं हो सका। फिर से कोशिश करें।",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "जब उच्चारण भाषण सुन रहा होता है तो इनपुट फ़ील्ड में दिखाया गया प्लेसहोल्डर पाठ।",
     "message": "सुन रहा है..."

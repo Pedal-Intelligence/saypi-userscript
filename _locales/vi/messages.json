@@ -456,6 +456,18 @@
     "description": "Văn bản placeholder hiển thị trong trường nhập khi nhập liệu bằng giọng nói gặp lỗi.",
     "message": "Lỗi nhập liệu - chạm để thử lại"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Không đủ chỗ cho cả cụm từ. Bản nháp của bạn vẫn nguyên vẹn.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Sao chép cả cụm từ",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Không thể sao chép cụm từ. Vui lòng thử lại.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Văn bản placeholder hiển thị trong trường nhập khi nhập liệu bằng giọng nói đang lắng nghe.",
     "message": "Đang lắng nghe..."

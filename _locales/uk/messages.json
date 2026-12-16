@@ -456,6 +456,18 @@
     "description": "Текст-плейсхолдер, що відображається в полі введення, коли при диктуванні сталася помилка.",
     "message": "Помилка диктування - натисніть, щоб спробувати ще раз"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Фраза не вмістилася повністю. Чернетка залишилася без змін.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Скопіювати всю фразу",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Не вдалося скопіювати фразу. Спробуйте ще раз.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Текст-плейсхолдер, що відображається в полі введення, коли диктування слухає мовлення.",
     "message": "Слухаю..."

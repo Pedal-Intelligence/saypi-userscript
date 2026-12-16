@@ -456,6 +456,18 @@
     "description": "Текст-заместитель, отображаемый в поле ввода, когда диктовка столкнулась с ошибкой.",
     "message": "Ошибка диктовки - нажмите, чтобы повторить"
   },
+  "dictationPhraseDidNotFit": {
+    "message": "Фраза не поместилась целиком. Черновик остался без изменений.",
+    "description": "Notice when dictated speech exceeds a field’s character limit and the draft was preserved."
+  },
+  "dictationCopyFullPhrase": {
+    "message": "Скопировать всю фразу",
+    "description": "Copy the complete phrase that could not be inserted."
+  },
+  "dictationCopyFailed": {
+    "message": "Не удалось скопировать фразу. Попробуйте ещё раз.",
+    "description": "The clipboard write failed. The user can retry."
+  },
   "dictationPlaceholderListening": {
     "description": "Текст-заместитель, отображаемый в поле ввода, когда диктовка слушает речь.",
     "message": "Слушаю..."
