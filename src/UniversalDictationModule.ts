@@ -34,6 +34,14 @@ interface DictationTarget {
   originalPlaceholder?: string; // Store original placeholder text
 }
 
+// Both the field and the out-of-form Stop button must survive a handoff.
+// A detached input has already forgotten its previous form owner.
+function canKeepRecording({ element, button }: DictationTarget): boolean {
+  return element.isConnected && canDictateInto(element) &&
+    !!button?.isConnected && button.parentNode === document.body &&
+    !button.matches(':disabled, [inert], [hidden], [aria-disabled="true" i]');
+}
+
 export class UniversalDictationModule {
   private static instance: UniversalDictationModule;
   private components = new Map<ShadowRoot, MutationObserver>();
@@ -107,6 +115,9 @@ export class UniversalDictationModule {
         if (mutation.type === "attributes") {
           const field = mutation.target;
           if (!(field instanceof HTMLElement) || !field.isConnected) return;
+          if (field === this.currentActiveTarget?.button && !canKeepRecording(this.currentActiveTarget)) {
+            this.stopDictation();
+          }
           // A disabled fieldset locks its descendants except the first legend.
           // Let the browser resolve that inheritance via :disabled.
           if (mutation.attributeName === "inert") {
@@ -141,7 +152,7 @@ export class UniversalDictationModule {
       subtree: true,
       // Also react when a node BECOMES contenteditable in place (#502).
       attributes: true,
-      attributeFilter: ["contenteditable", "type", "readonly", "disabled", "aria-readonly", "aria-disabled", "inert"],
+      attributeFilter: ["contenteditable", "type", "readonly", "disabled", "aria-readonly", "aria-disabled", "inert", "hidden"],
     });
   }
 
@@ -153,7 +164,14 @@ export class UniversalDictationModule {
     while (field?.shadowRoot) {
       const root: ShadowRoot = field.shadowRoot;
       if (!this.components.has(root)) {
-        const observer = new MutationObserver(() => this.reconcileComponent(root));
+        const observer = new MutationObserver(records => {
+          // A lock in this tree also affects fields inside nested components.
+          if (records.some(record => record.attributeName === "inert")) {
+            for (const component of this.components.keys()) this.reconcileComponent(component);
+          } else {
+            this.reconcileComponent(root);
+          }
+        });
         observer.observe(root, {
           subtree: true, childList: true, attributes: true,
           attributeFilter: ["type", "readonly", "disabled", "aria-readonly", "aria-disabled", "inert"],
@@ -587,8 +605,8 @@ export class UniversalDictationModule {
 
     // The context menu can request a start without clicking the button.
     // A clipped field must have a reachable Stop control before acquisition.
-    if (!element.isConnected || !button?.isConnected || button.style.display === "none" || button.style.visibility === "hidden" ||
-        !canDictateInto(element)) return;
+    if (!canKeepRecording(target) || button?.style.display === "none" ||
+        button?.style.visibility === "hidden") return;
 
     console.log("Starting dictation for element:", element);
 
@@ -628,7 +646,7 @@ export class UniversalDictationModule {
 
     // The target's focus listener fires before the document focusin
     // listener. Check ownership while we still know the original form.
-    if (!this.currentActiveTarget.button?.isConnected || !newTarget.button?.isConnected ||
+    if (!canKeepRecording(this.currentActiveTarget) || !canKeepRecording(newTarget) ||
         !this.isWithinSameForm(newTarget.element, this.currentActiveTarget.element)) {
       this.stopDictation();
       return;
@@ -711,7 +729,8 @@ export class UniversalDictationModule {
     // The host can remove our body-level button without removing the field.
     // Retire that target too. Recreate it only on a later focus gesture.
     this.decoratedElements.forEach(({ button }, element) => {
-      if (!button?.isConnected || !element.isConnected || removedElement.contains(element)) {
+      if (!button?.isConnected || button.parentNode !== document.body ||
+          !element.isConnected || removedElement.contains(element)) {
         this.cleanupElement(element);
       }
     });

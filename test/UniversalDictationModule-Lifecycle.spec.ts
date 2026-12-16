@@ -116,6 +116,56 @@ describe("Dictation session ownership", () => {
     expect(module.isDictationActive()).toBe(false);
   });
 
+  it.each(["removed", "inert"])("does not follow a new field after the first field is %s", async change => {
+    toggle();
+    const form = document.createElement("form");
+    document.body.append(form);
+    const first = document.createElement("input");
+    form.append(first);
+    await Promise.resolve();
+    first.focus();
+    toggle();
+    EventBus.emit("saypi:callReady");
+    expect(module.getCurrentTarget()).toBe(first);
+    if (change === "removed") first.remove();
+    else first.setAttribute("inert", "");
+    const next = document.createElement("textarea");
+    (change === "removed" ? document.body : form).append(next);
+    next.focus();
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+  });
+
+  it.each(["disabled", "inert", "hidden"])("stops if the site makes Stop %s", async attribute => {
+    EventBus.emit("saypi:callReady");
+    const button = document.querySelector(".saypi-dictation-button")!;
+    button.setAttribute(attribute, "");
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+    toggle();
+    expect(module.isDictationActive()).toBe(false);
+    button.removeAttribute(attribute);
+    toggle();
+    expect(module.getCurrentTarget()).toBe(a);
+  });
+
+  it("respects an inert wrapper outside the active component's own shadow root", async () => {
+    toggle();
+    const host = document.createElement("section");
+    const inner = document.createElement("section");
+    const field = document.createElement("textarea");
+    document.body.append(host);
+    host.attachShadow({ mode: "open" }).append(inner);
+    inner.attachShadow({ mode: "open" }).append(field);
+    field.focus();
+    toggle();
+    EventBus.emit("saypi:callReady");
+    expect(module.getCurrentTarget()).toBe(field);
+    inner.setAttribute("inert", "");
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+  });
+
   it("does not start via the context menu if the Stop control cannot fit", () => {
     toggle();
     const button = document.querySelector<HTMLElement>(".saypi-dictation-button")!;
