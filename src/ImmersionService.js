@@ -122,10 +122,11 @@ export function keyboardDialog() {
     if (dialog.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return dialog;
   }
 
-  // The soft sign-in prompt appears without moving focus or trapping Tab.
-  const soft = document.querySelector('.saypi-auth-modal-soft.visible[aria-modal="true"]');
-  return soft && !soft.closest(hidden) && soft.getClientRects().length &&
-    getComputedStyle(soft).visibility === "visible" ? soft : null;
+  // The soft prompt opens without moving focus. The full prompt can also
+  // lose it when the host reclaims the editor or someone clicks modal text.
+  const prompt = document.querySelector('.saypi-auth-modal.visible[aria-modal="true"]');
+  return prompt && !prompt.closest(hidden) && prompt.getClientRects().length &&
+    getComputedStyle(prompt).visibility === "visible" ? prompt : null;
 }
 
 function activateEmergencyEscape() {

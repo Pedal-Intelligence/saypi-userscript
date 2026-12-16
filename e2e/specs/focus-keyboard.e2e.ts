@@ -109,6 +109,45 @@ test("A foreground alert keeps its keys and dismissing it does not count towards
   await expect(exit).toBeVisible();
 });
 
+test("The full sign-in prompt keeps Tab and Escape after losing focus (#831)", async ({ context }) => {
+  const { page, exit } = await openFocus(context);
+  const call = page.locator("#saypi-callButton");
+  await call.focus();
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML("beforeend", `
+      <div class="saypi-auth-overlay visible"></div>
+      <div class="saypi-auth-prompt saypi-auth-modal visible" role="dialog" aria-modal="true">
+        <p>Sign in to track usage</p><button>Dismiss</button><button>Later</button>
+      </div>`);
+    const modal = document.querySelector<HTMLElement>(".saypi-auth-modal")!;
+    const [first, last] = modal.querySelectorAll("button");
+    // AuthPromptUI owns Tab at the edges once focus is inside the full prompt.
+    modal.onkeydown = event => {
+      if (event.key === "Tab" && event.shiftKey && document.activeElement === first) {
+        modal.dataset.trapped = String(!event.defaultPrevented);
+        event.preventDefault();
+        last.focus();
+      }
+    };
+    first.focus();
+  });
+  const modal = page.locator(".saypi-auth-modal");
+  const dismiss = modal.getByRole("button", { name: "Dismiss" });
+  await page.locator("#host-search").focus();
+  await expect.soft(dismiss).toBeFocused({ timeout: 1000 });
+  await modal.locator("p").click();
+  await page.keyboard.press("Tab");
+  await expect.soft(dismiss).toBeFocused({ timeout: 1000 });
+  await dismiss.press("Shift+Tab");
+  await expect(modal.getByRole("button", { name: "Later" })).toBeFocused();
+  await expect(modal).toHaveAttribute("data-trapped", "true");
+  await modal.locator("p").click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(exit).toBeVisible();
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+});
+
 test("The soft sign-in prompt owns Tab without moving focus on mount (#831)", async ({ context }) => {
   const { page, exit } = await openFocus(context);
   await page.evaluate(() => {

@@ -48,7 +48,8 @@ function cycleControls(event: KeyboardEvent, controls: HTMLElement[]) {
   controls[(index + 1) % controls.length].focus({preventScroll: true});
 }
 
-function focusControls() {
+function focusControls(dialog: Element | null) {
+  if (dialog) return Array.from(dialog.querySelectorAll<HTMLElement>("button:enabled")).filter(visible);
   const unlock = document.getElementById("saypi-unlockButton");
   return visible(unlock) ? [unlock] : [
     document.getElementById("saypi-exit-button"),
@@ -68,8 +69,9 @@ function keepFocusOnControls() {
   let previous: HTMLElement | undefined;
   let timer: ReturnType<typeof setTimeout>;
   function restore() {
-    if (keyboardDialog()) return;
-    const controls = focusControls();
+    const dialog = keyboardDialog();
+    if (dialog?.contains(document.activeElement)) return;
+    const controls = focusControls(dialog);
     if (controls.some(control => control === document.activeElement)) return;
     const target = previous && controls.includes(previous) ? previous : controls[0];
     target?.focus({preventScroll: true});
@@ -77,7 +79,9 @@ function keepFocusOnControls() {
   function onFocus(event: FocusEvent) {
     if (!(event.target instanceof HTMLElement)) return;
     clearTimeout(timer);
-    if (focusControls().includes(event.target)) {
+    const dialog = keyboardDialog();
+    if (dialog?.contains(event.target)) return;
+    if (!dialog && focusControls(dialog).includes(event.target)) {
       previous = event.target;
       return;
     }
@@ -88,18 +92,16 @@ function keepFocusOnControls() {
   function onKey(event: KeyboardEvent) {
     if (!event.isTrusted || event.key === "Escape") return;
     const dialog = keyboardDialog();
-    if (dialog && !dialog.classList.contains("saypi-auth-modal-soft")) return;
-    const controls = dialog
-      ? Array.from(dialog.querySelectorAll<HTMLElement>("button:enabled")).filter(visible)
-      : focusControls();
+    // Only the soft prompt needs us to loop Tab once the dialog has focus.
+    if (dialog?.contains(document.activeElement) && !dialog.classList.contains("saypi-auth-modal-soft")) return;
+    const controls = focusControls(dialog);
     if (event.key === "Tab") return cycleControls(event, controls);
     if (controls.some(control => control === event.target)) return;
     // Never let a real keystroke reach a hidden composer during the handoff.
     if (!event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault();
       event.stopPropagation();
-      if (dialog) controls[0]?.focus({preventScroll: true});
-      else restore();
+      restore();
     }
   }
   document.addEventListener("focusin", onFocus);
