@@ -16,6 +16,12 @@ import { ImmersionStateChecker } from "./ImmersionServiceLite.ts";
 import { openSettings } from "./popup/popupopener.ts";
 import { initializeCallButton, getCallButtonInstance } from "./buttons/CallButton.ts";
 import StateMachineService from "./StateMachineService.js";
+import { bindUnlockHold } from "./buttons/screenUnlock.ts";
+
+// Enter auto-repeat otherwise activates the button that just received focus.
+function preventLockRepeat(event) {
+  if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+}
 
 class ButtonModule {
   /**
@@ -321,7 +327,11 @@ class ButtonModule {
       className:
         "lock-button saypi-control-button rounded-full bg-cream-550 enabled:hover:bg-cream-650 tooltip",
       "aria-label": label,
-      onclick: () => this.screenLockActor.send({ type: "lock" }),
+      onkeydown: preventLockRepeat,
+      onclick: () => {
+        this.screenLockActor.send({ type: "lock" });
+        document.getElementById("saypi-unlockButton")?.focus({ preventScroll: true });
+      },
     });
 
     const svgElement = createSVGElement(lockIconSVG);
@@ -355,32 +365,15 @@ class ButtonModule {
 
     if (container) {
       container.appendChild(button);
-      let pressTimer;
-      const originalMessage = getMessage("unlockInstruction");
-      const continueUnlockingMessage = getMessage("continueUnlocking");
-
-      // Keyboard and assistive activation have no pointer press to hold.
-      button.onclick = (event) => {
-        if (event.detail === 0) this.screenLockActor.send({ type: "unlock" });
+      const unlock = () => {
+        this.screenLockActor.send({ type: "unlock" });
+        document.getElementById("saypi-lockButton")?.focus({ preventScroll: true });
       };
-
-      button.onmousedown = button.ontouchstart = () => {
-        const instruction = document.getElementById("saypi-unlock-instruction");
-        if (instruction) {
-          instruction.textContent = continueUnlockingMessage;
-        }
-        pressTimer = setTimeout(() => {
-          this.screenLockActor.send({ type: "unlock" });
-        }, 1500);
+      button.onkeydown = preventLockRepeat;
+      button.onclick = event => {
+        if (event.detail === 0) unlock(); // Keyboard or assistive activation.
       };
-
-      button.onmouseup = button.ontouchend = () => {
-        const instruction = document.getElementById("saypi-unlock-instruction");
-        if (instruction) {
-          instruction.textContent = originalMessage;
-        }
-        clearTimeout(pressTimer);
-      };
+      bindUnlockHold(button, this.screenLockActor, unlock);
     }
     return button;
   }
