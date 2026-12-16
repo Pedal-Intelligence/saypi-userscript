@@ -13,8 +13,8 @@ must itself pass store review.
 
 1. **Characterize blast radius first** (minutes, not hours). Which hosts/features
    break, for whom (all users? one host? one browser/manifest?), and since which
-   published version (the store dashboards / `gh release list` give the baseline —
-   remember the store version may lag `main` by weeks). A Layer-4 CDP run against
+   published version? Check each store dashboard. A GitHub release can exist
+   while a store still serves an earlier build. A Layer-4 CDP run against
    the **store** build (not the dev build) reproduces what users actually see.
    Don't start a patch until the defect fits in one sentence.
 2. **Server-side mitigation beats store review — check it first.** The extension
@@ -46,7 +46,9 @@ must itself pass store review.
   squarely inside the escalation list ("anything risking customer trust"); never
   batch it into a session handoff.
   The [2026-12-15 delegation](../../AGENTS.md) covers running the approved
-  incident uploads without a second handoff.
-- **Founder:** approve the release and its intended stores, decide whether to
-  unpublish and separately authorize any close-out. Only the founder runs the
-  current finalize command.
+  incident uploads without a second handoff. Under the 2026-12-16 grant,
+  [tag and close out](README.md#6-close-out-after-all-three-submissions)
+  once all three stores accept that build for review. No further approval
+  is needed. Keep tracking whether the fix has reached users.
+- **Founder:** approve the release and its intended stores and decide whether
+  to unpublish.

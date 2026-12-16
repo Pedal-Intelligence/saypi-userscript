@@ -28,11 +28,13 @@
 Agents may prepare notes, run read-only checks and generate packets at any time.
 For an approved release they may prepare the version PR, build and verify the
 production packages, and submit to the authorized stores. A build-only request
-stops after verification. Tagging and finalization require separate close-out
-approval. The same upload authority applies to explicitly approved incident
-releases. The 2026-12-15 grant also covers [replacing an older pending submission](README.md#replacing-a-pending-submission)
+stops after verification. Under the 2026-12-16 grant, release approval includes
+[tagging and close-out](README.md#6-close-out-after-all-three-submissions)
+once Chrome, Edge and Firefox accept the same verified release for review.
+Proceed without a second approval or waiting for publication. This applies
+to explicitly approved incident releases too. The 2026-12-15 grant also covers [replacing an older pending submission](README.md#replacing-a-pending-submission)
 on any store with a verified, approved release that supersedes it on the same listing.
-The founder handles unpublishing and the current finalize command.
+Only the founder can unpublish. Agents push only the verified tag, never `main`.
 The local grant leaves the evidence required for unattended releases and new CI
 infrastructure unchanged.
 
@@ -117,4 +119,4 @@ stay Stage 2 (explicit founder click) indefinitely.
 
 ## Decision history
 
-The founder accepted the staged criteria in [#538](https://github.com/Pedal-Intelligence/saypi-userscript/pull/538) on 2026-07-07, delegated local production builds on 2026-12-13 and delegated approved store uploads on 2026-12-15. See [AGENTS.md](../../AGENTS.md) for the operative grant.
+The founder accepted the staged criteria in [#538](https://github.com/Pedal-Intelligence/saypi-userscript/pull/538) on 2026-07-07, delegated local production builds on 2026-12-13, store uploads on 2026-12-15 and close-out on 2026-12-16. See [AGENTS.md](../../AGENTS.md) for the operative grant.

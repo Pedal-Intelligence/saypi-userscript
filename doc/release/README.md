@@ -10,8 +10,8 @@ Design rationale: [`doc/specs/2026-06-20-release-extension-skill-design.md`](../
 
 ## Who can run a release
 
-The founder [delegated production builds on 2026-12-13 and store uploads on
-2026-12-15](../../AGENTS.md). These instructions supersede older local copies of
+The founder [delegated production builds on 2026-12-13, store uploads on
+2026-12-15 and close-out on 2026-12-16](../../AGENTS.md). These instructions supersede older local copies of
 the release skill that require Ross to run those commands.
 
 - **Preparation** includes read-only checks, draft notes and a submission packet.
@@ -27,8 +27,9 @@ the release skill that require Ross to run those commands.
   version, including during an incident. No second delegation is needed. A
   build-only request ends with the verified packages. Only the founder can
   unpublish an extension.
-- **Close-out** still requires a separate go-ahead for tagging and finalization.
-  All changes reach `main` through reviewed PRs. Never push directly to `main`.
+- **Close-out** comes with release approval. Once all three stores accept the
+  same version and build for review, [tag and finalize](#6-close-out-after-all-three-submissions)
+  without another approval or waiting for publication. Never push directly to `main`.
 - **Shipped something bad?** The reverse path is
   [`doc/release/incident-response.md`](incident-response.md) — server-side kill-switch
   first, expedited patch second; escalate to the founder immediately.
@@ -61,8 +62,8 @@ node scripts/release.mjs plan [--save]          # read-only: derive version + ch
 node scripts/release.mjs packet [--version X]   # write dist/submission-packet-v<x>.md
 node scripts/release.mjs bump [version] --yes   # approved version in a PR (no tag)
 node scripts/release.mjs build --yes            # approved production build and verification
-node scripts/release.mjs tag [version] --yes    # separate close-out approval (local, main only)
-node scripts/release.mjs finalize [version] --yes  # founder close-out only, see step 6
+node scripts/release.mjs tag <version> --yes    # verify all three receipts and tag the submitted commit
+node scripts/release.mjs finalize <version> --yes  # publish only that tag and the GitHub release
 ```
 
 Every command has a first-class npm alias (`npm run release:<cmd>`) for discoverability —
@@ -85,7 +86,7 @@ npm run release:status                       # read-only: review/publish status 
 npm run release:freshness                    # read-only: publishing-credential health per store (#534)
 ```
 
-Run preflight, packaging and submission from the **main checkout on `main`**.
+Run preflight, packaging, submission and close-out from the **main checkout on `main`**.
 Use an isolated worktree for the version PR. Keep production files out of worktrees.
 
 ## Runbook
@@ -100,7 +101,7 @@ Some checks only warn. Independently confirm the branch, clean tree, remote pari
 and green CI for the intended revision. Record `git rev-parse HEAD` before building.
 
 ### 1. Decide the version ⛔
-`node scripts/release.mjs plan`. Derives the version from the **published baseline + the
+`node scripts/release.mjs plan`. Derives the version from the **release tag + the
 payload** (never trusting `package.json` blindly — see `version-policy.md`) and prints the
 changelog digest. **Present the version + reasoning to the founder; get a yes** (or override).
 Prepare notes as described in step 3. For an approved version, run `npm run release:bump -- <version> --yes` in the
@@ -217,14 +218,46 @@ node --env-file=.env.publish.edge scripts/release.mjs submit edge --dry-run
 For an approved Edge submission replace `--dry-run` with `--yes` after verification.
 If a store times out after upload, check its status before trying again.
 
-### 6. Finalize with separate founder approval
-After all stores are submitted and the founder authorizes close-out, verify the
-recorded build commit. The `tag` command prefers a matching version-bump commit
-and can fall back to `HEAD` with the same package version. Later changes can make
-either choice wrong. Check the target against the recorded commit before tagging,
-then verify the local tag resolves to it before publication. Stop on a mismatch.
-Only the founder runs the existing `finalize` command because it pushes `main`
-along with the tag and can publish a GitHub release from the English notes.
+### 6. Close out after all three submissions
+
+The founder's approval of this release covers the steps below, including for
+incident fixes. Proceed as soon as the three stores accept the same verified
+build. Reviews can finish days apart. Record which versions are live separately.
+
+1. Check the listing, version and response for each submission. Chrome must
+   accept it for public review or publication, Edge must accept it for
+   certification, and Firefox must accept the listed submission with its
+   matching source. A dry run, upload, draft, pending operation or test-only
+   publication is insufficient. Resolve any rejection, withdrawal, conflicting
+   result or timeout before close-out. Check the store before retrying an upload.
+2. Keep the packages and `source-code.zip` in place. Each successful submission
+   saves a local `dist/submission-<store>.json` with the version, commit,
+   acceptance state and combined SHA-256 fingerprint of the four archives.
+   The CLI refuses a second upload with an existing receipt. Firefox signs
+   a separate, verified copy under `dist/firefox-signing-*` so its local
+   upload ID stays outside the verified package directory.
+   These records guard against mixing builds. Keep the store confirmations,
+   commit and checksums in the release issue too. A rebuild clears `dist`.
+   Never resubmit just to regenerate a missing receipt.
+3. In the primary checkout on `main`, use the approved version for both commands.
+   The agent supplies `--yes` under the existing release approval.
+
+   ```sh
+   npm run release:tag -- <version> --yes
+   npm run release:finalize -- <version> --yes
+   ```
+
+   Both commands check all three receipts against the archives, the source
+   commit and its package version. Even if `main` advances, the tag and English
+   notes come from the submitted commit. Finalization uses GitHub CLI to
+   create only that tag in `Pedal-Intelligence/saypi-userscript`, check its
+   remote target and verify the published GitHub release. Git push URLs
+   are never used.
+   Never force a tag, push `main` or use an older finalizer that pushes a branch.
+4. If a command fails, reconcile the local and remote tags and GitHub release
+   with the recorded build. Retry only the incomplete step. Stop on any
+   mismatch. Once verified, record the tag, commit and release link, close
+   the tracking issue and report store reviews separately from availability.
 
 ## Checking review status (read-only, any time) — #529
 

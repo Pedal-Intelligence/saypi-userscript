@@ -214,7 +214,7 @@ describe("decideVersion — the derived-not-assumed rule", () => {
     expect(d.version).toBe("2.0.0");
   });
 
-  it("never proposes a version <= the published baseline", () => {
+  it("never proposes a version <= the tagged baseline", () => {
     const commits = categorizeCommits(log("fix(x): y (#1)"));
     const d = decideVersion({ baseline: "1.10.7", pkgVersion: "1.10.5", commits });
     expect(compareSemver(d.version, "1.10.7")).toBe(1);
@@ -225,7 +225,7 @@ describe("decideVersion — the derived-not-assumed rule", () => {
     const commits = categorizeCommits(log("feat(ui): thing (#1)"));
     const d = decideVersion({ baseline: null, pkgVersion: "1.10.8", commits });
     expect(d.version).toBe("1.11.0");
-    expect(d.warnings.join(" ")).toMatch(/no published baseline/i);
+    expect(d.warnings.join(" ")).toMatch(/no release tag found/i);
   });
 });
 
@@ -321,7 +321,10 @@ describe("renderPacket", () => {
     expect(md).toContain("Confirm withdrawal before submitting");
     expect(md).toContain("Never unpublish the live version");
     expect(md).toContain("Unpublishing stays with the founder");
-    expect(md).toContain("Tagging and finalization require separate approval");
+    expect(md).toContain("Chrome, Edge and Firefox accept the same approved build for review");
+    expect(md).toContain("without another approval");
+    expect(md).toContain("Push only the verified tag");
+    expect(md).not.toContain("require separate approval");
     expect(md).not.toContain("Incident submissions and unpublishing remain with the founder");
     expect(md).not.toContain("not an agent's");
     expect(md).toContain("We made voice chat more reliable.");
@@ -461,20 +464,35 @@ describe("checkSourceEntries", () => {
 });
 
 describe("chooseReleaseCommit", () => {
-  const candidates = [
-    { sha: "aaaaaaa", version: "1.11.1" }, // a later bump commit
-    { sha: "de64dc4", version: "1.11.0" }, // the v1.11.0 release commit
-  ];
-  it("picks the commit whose package.json matches the version (not just the newest)", () => {
-    expect(chooseReleaseCommit(candidates, "1.11.0")).toBe("de64dc4");
-    expect(chooseReleaseCommit(candidates, "1.11.1")).toBe("aaaaaaa");
+  const sha = "a".repeat(40);
+  const receipts = ["chrome", "edge", "firefox"].map(store => ({
+    store, version: "1.11.0", sha, build: "b".repeat(64), state: "IN_REVIEW",
+  }));
+
+  it("uses the same submitted commit only once all three stores accept it", () => {
+    expect(chooseReleaseCommit(receipts, "1.11.0")).toBe(sha);
+    expect(chooseReleaseCommit([{ ...receipts[0], state: "PENDING_REVIEW" }, ...receipts.slice(1)], "v1.11.0")).toBe(sha);
+    expect(chooseReleaseCommit(receipts.map(r => ({ ...r, state: "PUBLISHED" })), "1.11.0")).toBe(sha);
+    expect(chooseReleaseCommit(receipts, "1.11.1")).toBeNull();
+    expect(chooseReleaseCommit([], "1.11.0")).toBeNull();
   });
-  it("is v-prefix tolerant on both sides", () => {
-    expect(chooseReleaseCommit([{ sha: "abc1234", version: "v2.0.0" }], "2.0.0")).toBe("abc1234");
+
+  it.each(["chrome", "edge", "firefox"])("requires an unambiguous %s receipt for this build", store => {
+    const rest = receipts.filter(r => r.store !== store);
+    expect(chooseReleaseCommit(rest, "1.11.0")).toBeNull();
+    for (const change of [
+      { store: rest[0].store }, { version: "1.11.1" }, { sha: "c".repeat(40) }, { build: "d".repeat(64) },
+      ...["DRAFT", "UPLOADED", "REJECTED", "STAGED", "PUBLISHED_TO_TESTERS", "UNKNOWN"].map(state => ({ state })),
+    ]) {
+      const bad = { ...receipts[0], store, ...change };
+      expect(chooseReleaseCommit([...rest, bad], "1.11.0")).toBeNull();
+    }
   });
-  it("returns null when no candidate matches (so the CLI refuses to tag the wrong commit)", () => {
-    expect(chooseReleaseCommit(candidates, "1.12.0")).toBe(null);
-    expect(chooseReleaseCommit([], "1.11.0")).toBe(null);
+
+  it("rejects a branch, a shortened SHA and missing package fingerprints", () => {
+    for (const change of [{ sha: "main" }, { sha: "123abcd" }, { build: undefined }]) {
+      expect(chooseReleaseCommit(receipts.map(r => ({ ...r, ...change })), "1.11.0")).toBeNull();
+    }
   });
 });
 

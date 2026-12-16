@@ -1,12 +1,12 @@
 # Version policy — derive, never assume
 
-The release version is **computed from the published baseline + the actual payload**, then
+The release version is **computed from the release tag + the actual payload**, then
 reconciled against whatever `package.json` currently holds. A developer may have bumped
 `package.json` (or not, or for the wrong level) — it is an input to sanity-check, **not**
 the source of truth. Implemented + unit-tested in `scripts/release-lib.mjs` (`decideVersion`).
 
 ## Inputs
-- **baseline** — the highest published version tag (`vX.Y.Z`); the real "what users have."
+- **baseline** — the highest verified release tag (`vX.Y.Z`). Tagging follows acceptance by all three stores. A review may still be pending. Check each listing separately for the live version.
 - **package.json version** — may equal the baseline (never bumped) or exceed it (staged).
 - **payload** — commits since the baseline tag, categorized by conventional-commit type.
 
