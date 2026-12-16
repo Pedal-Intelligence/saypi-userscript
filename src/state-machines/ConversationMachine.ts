@@ -1,3 +1,4 @@
+import { callLeftPiThread, clearPiCall, startPiCall } from "../chatbots/pi/CallRoute";
 import { callLeftChatGPTThread, clearMessagesPresentAtCallStart, startChatGPTCall } from "../chatbots/chatgpt/readAloudGating";
 import { callLeftClaudeThread, clearClaudeCall, startClaudeCall } from "../chatbots/claude/CallRoute";
 import { getDecoratedPrompt } from "../chatbots/PromptElement";
@@ -244,7 +245,8 @@ const endListening = ["stopRecording", "callHasEnded", "releaseWakeLock"] as con
 // before treating the next phrase as input and before uploading any audio.
 function leftCallThread() {
   const host = chatbot?.getID?.();
-  return (host === "claude" && callLeftClaudeThread()) ||
+  return (host === "pi" && callLeftPiThread()) ||
+    (host === "claude" && callLeftClaudeThread()) ||
     (host === "chatgpt" && callLeftChatGPTThread());
 }
 
@@ -576,6 +578,7 @@ const machine = setup({
     callIsStarting: () => {
       // Bind before awaiting the microphone. The page can navigate during startup.
       const host = chatbot?.getID?.();
+      if (host === "pi") startPiCall();
       if (host === "claude") startClaudeCall();
       if (host === "chatgpt") startChatGPTCall();
     },
@@ -583,6 +586,7 @@ const machine = setup({
       audibleNotifications.callFailed();
     },
     callNotStarted: () => {
+      clearPiCall();
       clearClaudeCall();
       clearMessagesPresentAtCallStart();
     },

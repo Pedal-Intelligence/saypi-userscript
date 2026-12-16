@@ -1,3 +1,4 @@
+import { callLeftPiThread } from "./pi/CallRoute";
 import { callLeftClaudeThread } from "./claude/CallRoute";
 import { callLeftChatGPTThread } from "./chatgpt/readAloudGating";
 import { guestPromptSelector, trailingControlsSelector } from "./chatgpt/ComposerSelectors";
@@ -64,7 +65,8 @@ export class DOMObserver {
   // before decorating a different thread, even if React reused the composer.
   private checkCallRoute(): void {
     const host = this.chatbot.getID?.();
-    if ((host === "chatgpt" && callLeftChatGPTThread()) ||
+    if ((host === "pi" && callLeftPiThread()) ||
+        (host === "chatgpt" && callLeftChatGPTThread()) ||
         (host === "claude" && callLeftClaudeThread())) {
       EventBus.emit("saypi:hangup");
       ImmersionService.onRouteChange(true);

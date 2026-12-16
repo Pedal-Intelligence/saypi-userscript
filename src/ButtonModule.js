@@ -1,3 +1,4 @@
+import { trackPiSubmit } from "./chatbots/pi/CallRoute";
 import { ImmersionService } from "./ImmersionService.js";
 import { addChild, createElement, createSVGElement } from "./dom/DOMModule.ts";
 import EventBus from "./events/EventBus.js";
@@ -66,6 +67,7 @@ class ButtonModule {
       return;
     }
 
+    const sent = this.chatbot?.getID?.() === "pi" ? trackPiSubmit() : undefined;
     const submitButton = document.getElementById("saypi-submitButton");
 
     if (submitButton) {
@@ -78,6 +80,7 @@ class ButtonModule {
       } else {
         this.submissionsWithoutAnError++;
         submitButton.click();
+        sent?.();
       }
       console.debug("Sending message via SayPi button at", Date.now());
       return;
@@ -85,6 +88,7 @@ class ButtonModule {
 
     // Use chatbot-specific submit logic
     if (this.chatbot && this.chatbot.simulateFormSubmit()) {
+      sent?.();
       this.submissionsWithoutAnError++;
       return;
     }

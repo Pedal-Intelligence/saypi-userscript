@@ -12,7 +12,7 @@ A horizontal handset on red ends the call in either view. As you speak, a thin r
 
 The ribbon opens as you speak and gathers while the assistant thinks. A line below it tells you whose turn it is, even with reduced motion. The sun or moon changes the Focus theme without changing the chat page. Until you pick a theme, Focus follows your system colours.
 
-Use **×** or press **Escape** twice to return to the conversation. The call stays on. Use the handset to hang up. With manual sending, leave Focus to review and send the draft. Changing to a different Claude or ChatGPT conversation ends the old call. The first message in a new chat can still get a thread URL without interrupting the call.
+Use **×** or press **Escape** twice to return to the conversation. The call stays on. Use the handset to hang up. With manual sending, leave Focus to review and send the draft. Changing conversations ends the old call on Pi, Claude and ChatGPT. The first message in a new chat can still get a thread URL without interrupting the call.
 
 ## Claude
 
