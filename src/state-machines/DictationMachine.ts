@@ -457,14 +457,33 @@ function getTranscriptionsForTarget(context: DictationContext, targetElement: HT
 }
 
 // An optional correction must leave a newer user selection alone.
-function selectionMoved(field: HTMLElement, caretOffset?: number): boolean {
+function selectionMoved(field: HTMLElement, caretRange?: CaretRange, caretOffset?: number): boolean {
   if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
     return field.selectionStart !== field.selectionEnd ||
       (caretOffset !== undefined && field.selectionStart !== null && field.selectionStart !== caretOffset);
   }
-  const selection = field.ownerDocument.getSelection();
-  return !!selection && !selection.isCollapsed &&
-    (field.contains(selection.anchorNode) || field.contains(selection.focusNode));
+
+  const doc = field.ownerDocument;
+  // A managed editor's whole-document strategy calls focus() and selects
+  // everything. An anchored text run can safely update in the background.
+  const selectsAll = !caretRange?.replaceRun &&
+    !(textInsertionManager.getStrategyForTarget(field) instanceof ContentEditableStrategy);
+  if (selectsAll && doc.activeElement !== field) return true;
+  const selection = doc.getSelection();
+  if (!selection || !(field.contains(selection.anchorNode) || field.contains(selection.focusNode))) return false;
+  if (!selection.isCollapsed) return true;
+
+  if (selectsAll) {
+    // Managed editors can render asynchronously. After replacing the
+    // document the caret belongs at the end, even if nodes were recreated.
+    const tail = doc.createRange();
+    tail.selectNodeContents(field);
+    tail.setStart(selection.anchorNode!, selection.anchorOffset);
+    return tail.toString().length > 0;
+  }
+  // Use the same offset mapping as the initial insertion, including line
+  // breaks, rich text runs and Quill's paragraph separators.
+  return caretOffset !== undefined && captureCaretRange(field)?.start !== caretOffset;
 }
 
 function handleRefinementComplete(
@@ -483,8 +502,9 @@ function handleRefinementComplete(
   }
 
   transcription = normalizeTranscriptionText(transcription);
+  const caretRange = context.caretRangeByTarget[targetId];
   if (!/[\p{L}\p{N}]/u.test(transcription) ||
-      selectionMoved(targetElement, context.lastWrittenByTarget[targetId]?.caretOffset)) return;
+      selectionMoved(targetElement, caretRange, context.lastWrittenByTarget[targetId]?.caretOffset)) return;
 
   // A pause may end before the correction comes back. Keep any later live
   // phrases and retire only the sequences actually sent in this request.
@@ -509,7 +529,6 @@ function handleRefinementComplete(
   const refinementKey = -last;
   const updated = { [refinementKey]: combinedRefinement, ...live };
   const spoken = smartJoinTranscriptions(updated);
-  const caretRange = context.caretRangeByTarget[targetId];
   const { text: finalText, caretOffset } = composeFinalTextAtCaret(
     context.initialTextByTarget[targetId] || "",
     caretRange,
@@ -832,6 +851,7 @@ function setTextInTarget(
   try {
     if (caretRange?.replaceRun) {
       if (!caretRange.replaceRun(text)) return false;
+      context.lastWrittenByTarget[id] = { text, caretOffset };
     } else if (!textInsertionManager.insertText(target, text, true, caretOffset, rememberWrite)) {
       if (protectedChild) return false;
       // Last resort for editors with no strategy.

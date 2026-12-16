@@ -573,6 +573,85 @@ describe('DictationMachine - Dual-Phase Refinement', () => {
       expect(inputElement.value).toBe('');
     });
 
+    describe('Caret and focus in editable drafts', () => {
+      let field: HTMLDivElement;
+      let other: HTMLTextAreaElement;
+      const originalExec = document.execCommand;
+      const selection = window.getSelection()!;
+      const render = (event: InputEvent) => {
+        field.textContent = event.data;
+        selection.collapse(field.firstChild!, field.textContent!.length);
+      };
+
+      beforeEach(() => {
+        vi.stubGlobal('HTMLSelectElement', window.HTMLSelectElement);
+        document.execCommand = vi.fn(() => true);
+        field = document.createElement('div');
+        other = document.createElement('textarea');
+        document.body.append(field, other);
+        field.contentEditable = 'true';
+        field.tabIndex = 0;
+        field.focus();
+      });
+
+      afterEach(() => {
+        field.removeEventListener('beforeinput', render);
+        field.remove();
+        other.remove();
+        document.execCommand = originalExec;
+        vi.unstubAllGlobals();
+      });
+
+      const dictate = (editor: string) => {
+        if (editor === 'formatted') {
+          field.innerHTML = '<p><b>Draft</b></p>';
+          selection.collapse(field.querySelector('b')!.firstChild!, 5);
+        } else {
+          if (editor !== 'flat') {
+            field.setAttribute(`data-${editor}-editor`, 'true');
+            field.addEventListener('beforeinput', render);
+          }
+          selection.collapse(field, 0);
+        }
+        start(field);
+        speak(1, 'first');
+        speak(2, 'second');
+        expect(field.textContent).toBe(editor === 'formatted' ? 'Draft first second' : 'first second');
+        return holdCorrection(field);
+      };
+
+      it.each(['flat', 'formatted', 'slate', 'lexical'])('respects a moved caret in a %s editor', async editor => {
+        const finish = dictate(editor);
+        const node = selection.anchorNode!;
+        const original = selection.anchorOffset;
+        const moved = editor === 'formatted' ? 8 : 2;
+        selection.collapse(node, moved);
+        await finish('First, second.');
+        expect(selection.anchorOffset).toBe(moved);
+        expect(selection.anchorNode).toBe(node);
+        expect(field.textContent).toContain('first second');
+
+        // Skipping one correction must not end dictation or consume its clips.
+        selection.collapse(node, original);
+        speak(3, 'third');
+        expect(field.textContent).toContain('first second third');
+        await holdCorrection(field)('First, second, third.');
+        expect(field.textContent).toContain('First, second, third.');
+      });
+
+      it.each(['flat', 'formatted', 'slate', 'lexical'])('keeps keyboard focus in another field after a %s correction', async editor => {
+        const finish = dictate(editor);
+        other.focus();
+        other.value = 'draft';
+        other.setSelectionRange(2, 2);
+        await finish('First, second.');
+        expect(document.activeElement).toBe(other);
+        expect(other.selectionStart).toBe(2);
+        const corrected = editor === 'flat' || editor === 'formatted';
+        expect(field.textContent).toContain(corrected ? 'First, second.' : 'first second');
+      });
+    });
+
     it('keeps an active selection in an editable draft', async () => {
       const field = document.createElement('div');
       field.setAttribute('contenteditable', 'true');

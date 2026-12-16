@@ -65,9 +65,12 @@ reply and leaves the new text in place.
 
 If a second request includes clips still waiting for a correction, only
 the newer response can apply. A reply with no letters or numbers leaves
-the live words intact and the clips available for a later pass. Selecting
-text, ending dictation or clearing a submitted message also protects the
-draft from a delayed correction.
+the live words intact and the clips available for a later pass. Moving the
+caret, selecting text, ending dictation or clearing a submitted message also
+protects the draft from a delayed correction. After a field switch, a
+correction can update the original field if it can do so without taking
+keyboard focus. Editors such as Slate and Lexical select the whole document
+to replace it, so corrections wait for another pause in that editor.
 
 ### Audio Buffering
 - Audio segments are buffered per target in `context.audioSegmentsByTarget`
