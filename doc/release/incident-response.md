@@ -46,7 +46,9 @@ must itself pass store review.
   squarely inside the escalation list ("anything risking customer trust"); never
   batch it into a session handoff.
   The [2026-12-15 delegation](../../AGENTS.md) covers running the approved
-  incident uploads without a second handoff.
-- **Founder:** approve the release and its intended stores, decide whether to
-  unpublish and separately authorize any close-out. Only the founder runs the
-  current finalize command.
+  incident uploads without a second handoff. Under the 2026-12-16 grant,
+  [tag and close out](README.md#6-close-out-after-all-three-submissions)
+  once all three stores accept that build for review. No further approval
+  is needed. Keep tracking whether the fix has reached users.
+- **Founder:** approve the release and its intended stores and decide whether
+  to unpublish.

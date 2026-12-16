@@ -39,7 +39,9 @@ describe("chromeSubmit (CWS V2 orchestration)", () => {
       { json: { publishedItemRevisionStatus: { distributionChannels: [{ crxVersion: "1.10.7" }] } } },
     ]);
     vi.stubGlobal("fetch", fetch);
-    const r = await chromeSubmit({ zipPath: "x.zip", env: CWS_ENV, dryRun: true, log: noop });
+    const onAccepted = vi.fn();
+    const r = await chromeSubmit({ zipPath: "x.zip", env: CWS_ENV, dryRun: true, log: noop, onAccepted });
+    expect(onAccepted).not.toHaveBeenCalled();
     expect(r).toMatch(/dry-run OK/i);
     expect(fetch).toHaveBeenCalledTimes(2); // token + status only
   });
@@ -51,6 +53,16 @@ describe("chromeSubmit (CWS V2 orchestration)", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["PUBLISHED_TO_TESTERS", "STAGED"])("does not count %s as public acceptance", async state => {
+    const onAccepted = vi.fn();
+    vi.stubGlobal("fetch", fetchSequence([
+      { json: { access_token: "tok" } }, { json: {} },
+      { json: { uploadState: "SUCCEEDED" } }, { json: { state } },
+    ]));
+    await chromeSubmit({ zipPath: "x.zip", env: CWS_ENV, log: noop, onAccepted });
+    expect(onAccepted).not.toHaveBeenCalled();
+  });
+
   it("full flow: token → status → upload(SUCCEEDED) → publish(PENDING_REVIEW)", async () => {
     const fetch = fetchSequence([
       { json: { access_token: "tok" } },
@@ -59,7 +71,9 @@ describe("chromeSubmit (CWS V2 orchestration)", () => {
       { json: { state: "PENDING_REVIEW" } },
     ]);
     vi.stubGlobal("fetch", fetch);
-    const r = await chromeSubmit({ zipPath: "x.zip", env: CWS_ENV, dryRun: false, log: noop });
+    const onAccepted = vi.fn();
+    const r = await chromeSubmit({ zipPath: "x.zip", env: CWS_ENV, dryRun: false, log: noop, onAccepted });
+    expect(onAccepted).toHaveBeenCalledWith("PENDING_REVIEW");
     expect(r).toMatch(/PENDING_REVIEW/);
     expect(fetch).toHaveBeenCalledTimes(4);
     // publish was a POST with a JSON body
@@ -102,12 +116,26 @@ describe("edgeSubmit (Edge v1.1 orchestration)", () => {
       { json: { status: "Succeeded" } },
     ]);
     vi.stubGlobal("fetch", fetch);
-    const r = await edgeSubmit({ zipPath: "x.zip", notes: "notes", env: EDGE_ENV, dryRun: false, log: noop });
+    const onAccepted = vi.fn();
+    const r = await edgeSubmit({ zipPath: "x.zip", notes: "notes", env: EDGE_ENV, dryRun: false, log: noop, onAccepted });
+    expect(onAccepted).toHaveBeenCalledWith("IN_REVIEW");
     expect(r).toMatch(/submitted to certification/i);
     // the publish call body is the raw notes string (NOT JSON)
     const publishCall = fetch.mock.calls[2];
     expect(publishCall[1].body).toBe("notes");
     expect(publishCall[1].headers["Content-Type"]).toBeUndefined();
+  });
+
+  it("does not count a successful Edge upload if certification is blocked", async () => {
+    const onAccepted = vi.fn();
+    vi.stubGlobal("fetch", fetchSequence([
+      { status: 202, headers: { location: "op-upload" } }, { json: { status: "Succeeded" } },
+      { status: 202, headers: { location: "op-pub" } },
+      { json: { status: "Failed", errorCode: "InProgressSubmission" } },
+    ]));
+    await expect(edgeSubmit({ zipPath: "x.zip", env: EDGE_ENV, log: noop, onAccepted }))
+      .rejects.toThrow(/InProgressSubmission/);
+    expect(onAccepted).not.toHaveBeenCalled();
   });
 
   it("#628: a transient `fetch failed` on the publish poll is retried, not reported as a failure", async () => {
@@ -167,6 +195,15 @@ describe("firefoxSubmit (web-ext) + dispatcher", () => {
   it("dry-run validates env + web-ext without submitting", () => {
     const r = firefoxSubmit({ sourceDir: ".output/firefox-mv2", sourceCode: "source-code.zip", env: AMO_ENV, dryRun: true, log: noop });
     expect(r).toMatch(/dry-run OK/i);
+  });
+
+  it("counts AMO review submission and never a dry run", () => {
+    const onAccepted = vi.fn();
+    const opts = { sourceDir: "extension", sourceCode: "source.zip", env: AMO_ENV, log: noop, onAccepted };
+    firefoxSubmit({ ...opts, dryRun: true });
+    expect(onAccepted).not.toHaveBeenCalled();
+    firefoxSubmit(opts);
+    expect(onAccepted).toHaveBeenCalledExactlyOnceWith("IN_REVIEW");
   });
 
   it("submitToStore rejects an unknown store", () => {

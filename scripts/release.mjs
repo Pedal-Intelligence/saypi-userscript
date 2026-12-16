@@ -10,16 +10,17 @@
  *   node scripts/release.mjs packet [--version X]  # write dist/submission-packet-v<x>.md
  *   node scripts/release.mjs bump [version] --yes  # set package.json version (no git tag)
  *   node scripts/release.mjs build --yes           # approved build + packaging for all stores
- *   node scripts/release.mjs tag [version] --yes   # separate approval: create the release tag
- *   node scripts/release.mjs finalize [version] --yes  # founder-only: push commit + tag
+ *   node scripts/release.mjs tag <version> --yes   # after three confirmed submissions
+ *   node scripts/release.mjs finalize <version> --yes  # push only the verified tag and publish notes
  *
- * See AGENTS.md for build, submission and close-out approvals. The compiler
+ * See AGENTS.md for the scope of release approval. The compiler
  * consumes public inputs only. Only submit may load publishing credentials.
  */
 import {
   cpSync, existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync,
   writeFileSync, mkdirSync, rmSync, statSync, symlinkSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -74,7 +75,7 @@ function pkgVersion() {
   return JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")).version;
 }
 
-/** Highest published version tag (vX.Y.Z), or null if there are none. */
+/** Highest submitted version tag (vX.Y.Z), or null if there are none. */
 function baselineTag() {
   const tags = git(["tag", "-l", "v*"], { allowFail: true }).split("\n").filter(Boolean);
   const semvers = tags.map((t) => parseSemver(t)).filter(Boolean).map(formatSemver);
@@ -182,7 +183,7 @@ async function cmdPreflight() {
 
   const { baseline, pkg, decision } = gather();
   log(`\n${C.bold}Version state${C.reset}`);
-  log(`  published baseline: ${baseline ? "v" + baseline : "(none)"}`);
+  log(`  release tag baseline: ${baseline ? "v" + baseline : "(none)"}`);
   log(`  package.json:       ${pkg}`);
   log(`  → would release:    ${C.bold}${decision.version}${C.reset} (${decision.level}, ${decision.source})`);
   decision.warnings.forEach(warn);
@@ -198,7 +199,7 @@ async function cmdPreflight() {
 function cmdPlan({ save }) {
   const { baseline, pkg, commits, decision, summary } = gather();
   log(`${C.bold}Release plan${C.reset}\n`);
-  log(`  published baseline: ${baseline ? "v" + baseline : "(none)"}`);
+  log(`  release tag baseline: ${baseline ? "v" + baseline : "(none)"}`);
   log(`  package.json:       ${pkg}`);
   log(`  payload:            ${summary.total} commits — ${summary.userFacing.length} user-facing, ${summary.internalCount} internal`);
   log(`  ${C.bold}proposed version:   ${decision.version}${C.reset} (${decision.level} bump, source: ${decision.source})`);
@@ -276,7 +277,6 @@ function cmdBump({ version, yes }) {
   ok(`Bumped package.json to ${v} (no git tag created). Commit this with the release.`);
 }
 
-/** Releases are cut from main; tag/finalize refuse to run anywhere else. */
 /**
  * Refuse to run from a linked git worktree (`.worktrees/<task>/`): the release artifacts,
  * `.env.publish`, and the bump commit all live in the MAIN checkout, and a worktree's
@@ -401,6 +401,10 @@ function cmdBuild({ yes, version }) {
 
 // ── Artifact verification ─────────────────────────────────────────────────────────
 
+function sourceCommit() {
+  return execFileSync("unzip", ["-z", join(repoRoot, "source-code.zip")], { encoding: "utf8" }).trim().split("\n").at(-1);
+}
+
 /** Parse manifest.json out of a zip/xpi (without extracting). */
 function manifestFromZip(zipPath) {
   const raw = execFileSync("unzip", ["-p", zipPath, "manifest.json"], { cwd: repoRoot, encoding: "utf8" });
@@ -464,8 +468,7 @@ function verifyArtifacts(version) {
     }
   }
   try {
-    const commit = execFileSync("unzip", ["-z", sourceZip], { encoding: "utf8" }).trim().split("\n").at(-1);
-    if (commit !== git(["rev-parse", "HEAD"])) allIssues.push("Source archive does not match HEAD.");
+    if (sourceCommit() !== git(["rev-parse", "HEAD"])) allIssues.push("Source archive does not match HEAD.");
   } catch {
     allIssues.push("Could not verify the source revision.");
   }
@@ -503,79 +506,79 @@ function cmdVerify({ version }) {
   ok(`Release candidates verified.`);
 }
 
-function versionAtCommit(ref) {
+// Keep confirmations next to this build, outside the bundles and the source archive.
+// Hash the four verified archives, not web-ext's working directory (AMO adds a local receipt).
+function buildFingerprint() {
+  const hash = createHash("sha256");
+  for (const name of ["dist/saypi.chrome.zip", "dist/saypi.edge.zip", "dist/saypi.firefox.xpi", "source-code.zip"]) {
+    hash.update(createHash("sha256").update(readFileSync(join(repoRoot, name))).digest());
+  }
+  return hash.digest("hex");
+}
+
+const receiptPath = store => join(DIST, `submission-${store}.json`);
+
+function closeoutTarget(command, { version, yes, dryRun }) {
+  requireYes(command, { yes });
+  assertMainCheckout(command);
+  assertOnMain(command);
+  if (!version || dryRun) throw new Error("Specify the approved release version. Close-out has no dry run.");
+  const receipts = PUBLISH_STORES.map(store => {
+    const file = receiptPath(store);
+    if (!existsSync(file)) throw new Error(`Missing ${store} acceptance. Check the store before retrying.`);
+    const receipt = JSON.parse(readFileSync(file, "utf8"));
+    if (receipt?.store !== store) throw new Error(`Mismatched ${store} receipt.`);
+    return receipt;
+  });
+  const sha = chooseReleaseCommit(receipts, version);
+  if (!sha || sha !== sourceCommit() || receipts[0].build !== buildFingerprint()) {
+    throw new Error("All three stores must have accepted the same verified release artifacts.");
+  }
+  git(["merge-base", "--is-ancestor", sha, "refs/remotes/origin/main"]);
+  if (JSON.parse(git(["show", `${sha}:package.json`])).version !== version) {
+    throw new Error("Version does not match the submitted commit.");
+  }
+  const notes = git(["show", `${sha}:_locales/en/release_notes.txt`]);
+  if (!notes) throw new Error("Missing release notes at the submitted commit.");
+  const tag = `v${version}`;
+  const ref = `refs/tags/${tag}`;
+  const local = git(["tag", "--list", tag]);
+  if (local && git(["rev-parse", ref]) !== sha) throw new Error(`Conflicting local tag ${tag}.`);
+  const remote = git(["ls-remote", "--refs", "origin", ref]);
+  if (remote && remote !== `${sha}\t${ref}`) throw new Error(`Conflicting remote tag ${tag}.`);
+  return { tag, ref, sha, notes, local, remote };
+}
+
+function cmdTag(flags) {
+  const { tag, ref, sha, local } = closeoutTarget("tag", flags);
+  if (!local) git(["tag", tag, sha]);
+  if (git(["rev-parse", ref]) !== sha) throw new Error(`Unexpected local tag target for ${tag}.`);
+  ok(`Verified ${tag} → ${sha}. Run finalize for the same version.`);
+}
+
+function cmdFinalize(flags) {
+  const { tag, ref, sha, local, remote, notes } = closeoutTarget("finalize", flags);
+  if (!local) throw new Error(`Create and check ${tag} with the tag command first.`);
+  // Pin the source SHA too. A concurrent checkout or ref change must never push a branch.
+  if (!remote) git(["push", "--no-follow-tags", "origin", `${sha}:${ref}`]);
+  if (git(["ls-remote", "--refs", "origin", ref]) !== `${sha}\t${ref}`) {
+    throw new Error(`Could not verify ${tag} on origin.`);
+  }
+  ok(`Verified remote tag ${tag} → ${sha}.`);
+  if (!flags.ghRelease) return;
+
+  const gh = (args, input) => execFileSync("gh", ["release", ...args, "--repo", "Pedal-Intelligence/saypi-userscript"],
+    { cwd: repoRoot, encoding: "utf8", input, stdio: "pipe" });
+  // A retry can find the release already published. Never overwrite another release.
   try {
-    return JSON.parse(execFileSync("git", ["show", `${ref}:package.json`], { cwd: repoRoot, encoding: "utf8" })).version;
+    gh(["create", tag, "--title", tag, "--notes-file", "-", "--verify-tag"], notes);
   } catch {
-    return null;
+    warn(`Checking whether ${tag} was already published.`);
   }
-}
-
-/**
- * Resolve the EXACT commit a release was built from — the version-bump commit (matched by message)
- * whose package.json equals the version. Falls back to HEAD only if HEAD's package.json matches.
- * Returns null if nothing matches, so we never tag the wrong commit after concurrent merges move main.
- */
-function resolveReleaseCommit(version) {
-  const shas = git(["log", "--grep", `Version bump to v${version}`, "--format=%H", "-n", "30"], { allowFail: true })
-    .split("\n")
-    .filter(Boolean);
-  const candidates = shas.map((sha) => ({ sha, version: versionAtCommit(sha) })).filter((c) => c.version);
-  const chosen = chooseReleaseCommit(candidates, version);
-  if (chosen) return chosen;
-  const head = git(["rev-parse", "HEAD"], { allowFail: true });
-  if (head && versionAtCommit("HEAD") === version) return head;
-  return null;
-}
-
-function cmdTag({ version, yes }) {
-  requireYes("tag", { yes });
-  assertOnMain("tag");
-  const v = version || pkgVersion();
-  const tag = `v${v}`;
-  const commit = resolveReleaseCommit(v);
-  if (!commit) {
-    bad(`Could not find the v${v} release commit (no "Version bump to v${v}" commit and HEAD's package.json isn't ${v}). Bump + commit the release first.`);
-    process.exit(2);
-  }
-  // Tag the resolved release commit explicitly (NOT HEAD — concurrent merges may have moved main).
-  // `git tag` (no -f) refuses to clobber an existing tag, so re-tagging a released version fails loudly.
-  execFileSync("git", ["tag", tag, commit], { cwd: repoRoot, stdio: "inherit" });
-  ok(`Created tag ${tag} → ${commit.slice(0, 7)} (the v${v} release commit). Push with \`finalize\`.`);
-}
-
-function cmdFinalize({ version, yes, ghRelease }) {
-  requireYes("finalize", { yes });
-  assertOnMain("finalize");
-  const v = version || pkgVersion();
-  const tag = `v${v}`;
-  if (!git(["tag", "-l", tag], { allowFail: true })) {
-    bad(`Tag ${tag} does not exist locally — run \`tag ${v} --yes\` first.`);
-    process.exit(2);
-  }
-  // Push the release commit and tag together, explicitly to origin/main (not the default remote).
-  execFileSync("git", ["push", "origin", "main", tag], { cwd: repoRoot, stdio: "inherit" });
-  ok(`Pushed origin/main and tag ${tag}.`);
-  if (ghRelease) createGhRelease(v, tag);
-  else log(`${C.dim}  (skipped GitHub release; create with \`gh release create ${tag} --notes-file _locales/en/release_notes.txt\`)${C.reset}`);
-}
-
-/** Cut a GitHub release from the voiced notes (best-effort; --no-gh-release opts out). */
-function createGhRelease(v, tag) {
-  const notes = existsSync(RELEASE_NOTES_PATH) ? RELEASE_NOTES_PATH : join(DIST, `release-notes-draft-v${v}.md`);
-  if (!existsSync(notes)) {
-    warn(`No release notes found (${RELEASE_NOTES_PATH} or dist draft) — skipping GitHub release.`);
-    return;
-  }
-  try {
-    execFileSync("gh", ["release", "create", tag, "--title", tag, "--notes-file", notes, "--verify-tag", "--latest"], {
-      cwd: repoRoot,
-      stdio: "inherit",
-    });
-    ok(`Created GitHub release ${tag} (you can refine its title/body on GitHub).`);
-  } catch (e) {
-    warn(`Could not create the GitHub release (${e.message}); create it manually if wanted.`);
-  }
+  const release = JSON.parse(gh(["view", tag, "--json", "tagName,isDraft,isPrerelease,body"]));
+  if (release.tagName !== tag || release.isDraft !== false || release.isPrerelease !== false ||
+      release.body?.trim() !== notes) throw new Error(`GitHub release ${tag} does not match the approved release.`);
+  ok(`Verified published GitHub release ${tag}.`);
 }
 
 /**
@@ -624,6 +627,7 @@ async function cmdSubmit({ store, version, yes, dryRun }) {
     bad(`aborting ${store} submission — dist/ artifacts don't verify for v${v} (run \`build\` first).`);
     process.exit(1);
   }
+  const candidate = dryRun ? null : { store, version: v, sha: sourceCommit(), build: buildFingerprint() };
   if (await checkListingUrls()) {
     bad(`aborting ${store} ${dryRun ? "dry-run" : "submission"} before upload — listing URLs must answer 200.`);
     process.exit(1);
@@ -633,6 +637,10 @@ async function cmdSubmit({ store, version, yes, dryRun }) {
     "Build with Node 22, npm 10 and Python 3.11. Run npm ci && npm run setup:python && npm run build:firefox. " +
     "No private configuration is needed. Source in source-code.zip " +
     "(pre-minification). The onnxruntime eval() is in the WASM-unused fallback path and is never executed.";
+  if (candidate && (candidate.build !== buildFingerprint() || candidate.sha !== git(["rev-parse", "HEAD"]))) {
+    throw new Error("Release changed during listing checks. Verify the packages again.");
+  }
+  let accepted;
   try {
     loadPublishEnv();
     const result = await submitToStore(store, {
@@ -642,11 +650,21 @@ async function cmdSubmit({ store, version, yes, dryRun }) {
       notes: `Automated release of v${v}.`,
       releaseNotes,
       approvalNotes,
+      onAccepted: state => { accepted = state; },
     });
     ok(result);
   } catch (e) {
     bad(`${store} submission failed: ${e.message}`);
     process.exit(1);
+  }
+  if (candidate) {
+    if (!accepted) throw new Error(`Check ${store} before retrying. No confirmed public review submission.`);
+    try {
+      if (candidate.build !== buildFingerprint()) throw new Error("Packages changed during submission.");
+      writeFileSync(receiptPath(store), JSON.stringify({ ...candidate, state: accepted }) + "\n");
+    } catch (error) {
+      throw new Error(`${store} accepted the submission but recording it failed. Do not resubmit. ${error.message}`);
+    }
   }
 }
 

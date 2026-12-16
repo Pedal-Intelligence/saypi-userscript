@@ -181,7 +181,7 @@ export function bumpSemver(v, level) {
 }
 
 /**
- * Decide the release version from the published baseline + the payload, reconciling
+ * Decide the release version from the release tag baseline + the payload, reconciling
  * against whatever package.json currently holds (which may be wrong for this payload).
  *
  * @param {object} args
@@ -210,12 +210,12 @@ export function decideVersion({ baseline, pkgVersion, commits = [] }) {
 
   const pkgVsBase = compareSemver(pkg, effectiveBaseline);
   if (pkgVsBase <= 0) {
-    // package.json is at or behind the published baseline → it was never bumped for this release.
+    // package.json is at or behind the release tag baseline → it was never bumped for this release.
     version = candidate;
     source = "candidate";
     if (pkgVsBase < 0) {
       warnings.push(
-        `package.json (${pkg}) is BEHIND the published baseline (${effectiveBaseline}) — unusual; ignoring it and using the derived version.`,
+        `package.json (${pkg}) is BEHIND the release tag baseline (${effectiveBaseline}) — unusual; ignoring it and using the derived version.`,
       );
     }
   } else {
@@ -239,7 +239,7 @@ export function decideVersion({ baseline, pkgVersion, commits = [] }) {
   }
 
   const reasoning =
-    `Baseline (last published) ${effectiveBaseline}; payload of ${summary.total} commit(s) ` +
+    `Baseline (last release tag) ${effectiveBaseline}; payload of ${summary.total} commit(s) ` +
     `(${summary.userFacing.length} user-facing, ${summary.internalCount} internal) warrants a ${level} bump ` +
     `→ candidate ${candidate}. ` +
     (source === "staged"
@@ -342,7 +342,7 @@ export function renderReleaseDigest({ version, dateISO, commits = [] }) {
 export function renderPacket({ version, dateISO, baseline, stores, releaseNotes, digest, summary }) {
   const out = [];
   out.push(`# Say, Pi — submission packet v${version}`, "");
-  out.push(`**Date:** ${dateISO}  ·  **Previous release:** v${baseline}`, "");
+  out.push(`**Date:** ${dateISO}  ·  **Previous release tag:** v${baseline}`, "");
   if (summary) {
     out.push(
       `**Payload:** ${summary.total} commits — ${summary.userFacing.length} user-facing, ` +
@@ -354,7 +354,9 @@ export function renderPacket({ version, dateISO, baseline, stores, releaseNotes,
     "> Use the same verified build for the approved stores in order (Chrome → Edge → Firefox). Review rollback risks before submission.",
     "> Agents can upload routine and incident releases with explicit founder approval for this version and the intended stores.",
     "> Store submissions are **irreversible once users auto-update**. Record each receipt and check publication separately.",
-    "> A build request alone stops at verification. Unpublishing stays with the founder. Tagging and finalization require separate approval.",
+    "> A build request alone stops at verification. Unpublishing stays with the founder.",
+    "> Once Chrome, Edge and Firefox accept the same approved build for review, close out without another approval or waiting for publication.",
+    "> Hold if any receipt is missing, unclear or inconsistent. Push only the verified tag and publish the reviewed GitHub release. Never push main.",
     "",
     "**Pre-submission checks (release-level):**",
     "- [ ] Agents may withdraw an older pending submission for the same listing only when a " +
@@ -559,22 +561,21 @@ export function checkSourceEntries(entries = []) {
 }
 
 /**
- * Pick the release commit for a version from a list of candidates. The CLI gathers candidates
- * (commits whose message is the version bump) and reads each one's package.json version; this
- * returns the SHA of the first candidate whose version matches — so we tag the EXACT commit a
- * release was built from, not whatever HEAD happens to be after later merges moved main.
- *
- * @param {{sha: string, version: string}[]} candidates
- * @param {string} version
- * @returns {string|null}
+ * A version number can span several commits or builds. Require one acceptance
+ * from each store for the same verified artifacts, even when main has moved.
  */
-export function chooseReleaseCommit(candidates = [], version) {
-  const target = parseSemver(version) ? formatSemver(parseSemver(version)) : version;
-  const match = candidates.find((c) => {
-    const v = parseSemver(c.version) ? formatSemver(parseSemver(c.version)) : c.version;
-    return v === target;
-  });
-  return match ? match.sha : null;
+export function chooseReleaseCommit(receipts, version) {
+  const target = String(version).replace(/^v/, "");
+  const first = receipts[0];
+  if (!/^\d+\.\d+\.\d+$/.test(target) || receipts.length !== PUBLISH_STORES.length ||
+      !/^[a-f0-9]{40}$/.test(first?.sha) || !/^[a-f0-9]{64}$/.test(first?.build)) return null;
+
+  const accepted = PUBLISH_STORES.every(store => receipts.some(r =>
+    r?.store === store && String(r.version).replace(/^v/, "") === target &&
+    r.sha === first.sha && r.build === first.build &&
+    ["PENDING_REVIEW", "IN_REVIEW", "PUBLISHED"].includes(r.state)
+  ));
+  return accepted ? first.sha : null;
 }
 
 // ── Publishing-API helpers (pure) — for #412 store-submission automation ──────────

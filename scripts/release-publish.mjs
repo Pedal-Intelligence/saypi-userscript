@@ -42,12 +42,13 @@ import {
 } from "./release-lib.mjs";
 
 const repoRoot = resolvePath(dirname(fileURLToPath(import.meta.url)), "..");
+const ignoreAcceptance = (_state) => {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const POLL_INTERVAL_MS = 5000;
 const POLL_MAX = 60; // ~5 min
 
 // ── Chrome Web Store (API V2) ─────────────────────────────────────────────────────
-export async function chromeSubmit({ zipPath, env = process.env, dryRun = false, log = console.log }) {
+export async function chromeSubmit({ zipPath, env = process.env, dryRun = false, log = console.log, onAccepted = ignoreAcceptance }) {
   const e = requireEnv(CWS_ENV, env);
   const tokRes = await fetch(CWS_TOKEN_URL, {
     method: "POST",
@@ -92,6 +93,7 @@ export async function chromeSubmit({ zipPath, env = process.env, dryRun = false,
   const pub = interpretCwsPublish(pubJson);
   if (!pub.ok) throw new Error(`Chrome publish returned unexpected state: ${pub.state}`);
   if (pub.warnings.length) log(`  ⚠ ${pub.warnings.length} publish warning(s) — review on the dashboard`);
+  if (pub.state === "PENDING_REVIEW" || pub.state === "PUBLISHED") onAccepted(pub.state);
   return `Chrome submitted — state: ${pub.state}`;
 }
 
@@ -134,7 +136,7 @@ async function pollEdge(url, headers, label, log) {
   throw new Error(`Edge ${label} polling timed out.`);
 }
 
-export async function edgeSubmit({ zipPath, notes = "", env = process.env, dryRun = false, log = console.log }) {
+export async function edgeSubmit({ zipPath, notes = "", env = process.env, dryRun = false, log = console.log, onAccepted = ignoreAcceptance }) {
   const e = requireEnv(EDGE_ENV, env);
   const headers = edgeHeaders({ apiKey: e.EDGE_API_KEY, clientId: e.EDGE_CLIENT_ID });
   if (dryRun) {
@@ -164,15 +166,16 @@ export async function edgeSubmit({ zipPath, notes = "", env = process.env, dryRu
   const pubOp = operationIdFromLocation(pubRes.headers.get("location"));
   log(`  publishing (op ${pubOp})…`);
   await pollEdge(edgePublishPollUrl(e.EDGE_PRODUCT_ID, pubOp), headers, "publish", log);
+  onAccepted("IN_REVIEW");
   return "Edge submitted to certification";
 }
 
 // ── Firefox AMO (via web-ext sign) ────────────────────────────────────────────────
 /**
  * @param {{sourceDir?: string, sourceCode?: string, releaseNotes?: string, approvalNotes?: string,
- *   env?: Record<string,string|undefined>, dryRun?: boolean, log?: Function}} opts
+ *   env?: Record<string,string|undefined>, dryRun?: boolean, log?: Function, onAccepted?: Function}} opts
  */
-export function firefoxSubmit({ sourceDir, sourceCode, releaseNotes, approvalNotes, env = process.env, dryRun = false, log = console.log }) {
+export function firefoxSubmit({ sourceDir, sourceCode, releaseNotes, approvalNotes, env = process.env, dryRun = false, log = console.log, onAccepted = ignoreAcceptance }) {
   requireEnv(AMO_ENV, env);
   const bin = join(repoRoot, "node_modules", ".bin", "web-ext");
   const webExt = existsSync(bin) ? bin : "web-ext";
@@ -201,6 +204,7 @@ export function firefoxSubmit({ sourceDir, sourceCode, releaseNotes, approvalNot
   log(`  running: web-ext ${argv.slice(1).join(" ")}`);
   const res = spawnSync(webExt, argv.slice(1), { cwd: repoRoot, stdio: "inherit", env });
   if (res.status !== 0) throw new Error(`web-ext sign failed (exit ${res.status}).`);
+  onAccepted("IN_REVIEW");
   return "Firefox submitted to AMO review queue";
 }
 
