@@ -57,6 +57,17 @@ for (const [name, url, composer, paper] of [
     await expect(scene).toHaveAttribute("data-phase", "idle");
     await expect(close).toBeFocused();
     await expect(page.locator("#saypi-panel")).toHaveCSS("background-color", paper);
+    const checkClaudeStart = async () => {
+      if (name !== "Claude") return;
+      await expect(call).toHaveAccessibleName(/Start a hands-free conversation/);
+      const disc = call.locator("svg");
+      await expect(disc).toHaveCSS("border-top-style", "solid");
+      await expect(disc).toHaveCSS("border-top-color", await call.locator(".phone-receiver").evaluate(
+        el => getComputedStyle(el).fill,
+      ));
+      expect(await disc.boundingBox()).toEqual(await call.boundingBox());
+    };
+    await checkClaudeStart();
     await expect(call).toBeInViewport();
     await call.click({ trial: true });
     await page.keyboard.press("Tab");
@@ -64,6 +75,7 @@ for (const [name, url, composer, paper] of [
     await theme.press("Space");
     await expect(page.locator("html")).toHaveAttribute("data-saypi-theme", "light");
     await expect(page.locator("body")).toHaveClass(/\bdark\b/);
+    await checkClaudeStart();
     await page.keyboard.press("Tab");
     await expect(page.locator("#saypi-lockButton")).toBeFocused();
     await page.keyboard.press("Tab");
@@ -92,6 +104,11 @@ for (const [name, url, composer, paper] of [
     await expect(scene).toHaveAttribute("data-phase", /^(listening|user)$/, {timeout: 15000});
     await expect(scene.getByRole("status")).toContainText(name.split(" ")[0]);
     await expect(call).toHaveCSS("box-shadow", "none");
+    if (name === "Claude") {
+      await expect(call).toHaveAccessibleName(/End hands-free conversation/);
+      await expect(call.locator("svg")).toHaveCSS("border-top-width", "0px");
+      await expect(call.locator(".background")).toHaveCSS("fill", "rgb(183, 73, 57)");
+    }
     const badge = page.locator(".saypi-vad-status-indicator");
     if (await badge.isVisible()) {
       const area = (await badge.boundingBox())!;
@@ -106,6 +123,7 @@ for (const [name, url, composer, paper] of [
     await expect(scene).not.toHaveAttribute("data-phase", "idle");
     await call.click();
     await expect(scene).toHaveAttribute("data-phase", "idle");
+    await checkClaudeStart();
     await close.click();
     await expect(launch).toHaveCount(1);
     await expect(page.locator("body")).not.toHaveAttribute("data-sent", "yes");

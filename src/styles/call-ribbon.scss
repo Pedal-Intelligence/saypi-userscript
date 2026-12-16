@@ -39,7 +39,7 @@ html:not(.immersive-view) #saypi-callButton.call-button:is(.glow, .glow-fade-out
   // arc around its edge and the motion outside it. Pi retains its own focus.
   &:is(.chatgpt-call-button, .claude-call-button):focus-visible {
     border-radius: 50%;
-    outline: 2px solid white;
+    outline: var(--saypi-ribbon-focus-width, 2px) solid white;
     outline-offset: var(--saypi-ribbon-focus-offset, -4px);
   }
 

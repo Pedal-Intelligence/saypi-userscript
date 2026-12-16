@@ -100,7 +100,14 @@ test("Claude keeps its own controls alongside a keyboard-operated Say, Pi call (
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await expect(page.locator("fieldset")).toHaveCSS("padding-right", "8px", { timeout: 1_000 });
-    if (width <= 360) expect((await voice.boundingBox())!.width).toBe(28);
+    // Claude's Voice mode uses 20px artwork inside a 28px button (#819).
+    const target = (await call.boundingBox())!;
+    const icon = (await call.locator("svg").boundingBox())!;
+    const picker = (await voice.boundingBox())!;
+    expect(target).toMatchObject({ width: 28, height: 28 });
+    expect(icon).toEqual({ x: target.x + 4, y: target.y + 4, width: 20, height: 20 });
+    expect(target.y + target.height / 2).toBe(picker.y + picker.height / 2);
+    if (width <= 360) expect(picker.width).toBe(28);
     await voice.press("Enter");
     await expect(page.getByRole("menu")).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("menuitem").first()).toBeFocused();

@@ -4,6 +4,10 @@ Open **Focus** from Pi’s sidebar or the Focus icon in the Claude or ChatGPT co
 
 ![ChatGPT in graphite and silver above Claude in terracotta and apricot. The light views are ready to start. The dark views show an active call.](host-focus.png)
 
+In Claude Focus, the tilted handset in an outlined circle starts a call. Once Claude is listening, the button fills in and the handset turns sideways.
+
+![The Claude toolbar after leaving Focus. The green handset starts a call. The horizontal handset with a ribbon ends it.](claude-toolbar.png)
+
 The ribbon opens as you speak and gathers while the assistant thinks. A line below it tells you whose turn it is, even with reduced motion. The sun or moon changes the Focus theme without changing the chat page. Until you pick a theme, Focus follows your system colours.
 
 Use **×** or press **Escape** twice to return to the conversation. The call stays on. Use the handset to hang up. With manual sending, leave Focus to review and send the draft. Changing to a different Claude or ChatGPT conversation ends the old call. The first message in a new chat can still get a thread URL without interrupting the call.

@@ -66,12 +66,15 @@ for (const [name, url, composer] of [
       const disc = button.querySelector("svg")!.getBoundingClientRect().width;
       return {
         visible: button.matches(":focus-visible") && css.outlineStyle !== "none",
+        innerEdge: width / 2 + parseFloat(css.outlineOffset),
+        handset: button.querySelector(".phone-receiver")!.getBoundingClientRect().width / 2,
         outerEdge: width / 2 + parseFloat(css.outlineOffset) + parseFloat(css.outlineWidth),
         arc: disc * 28 / 64,
       };
     });
     expect(focus.visible).toBe(true);
     expect(focus.outerEdge).toBeLessThanOrEqual(focus.arc);
+    expect(focus.innerEdge).toBeGreaterThan(focus.handset);
     expect(await call.boundingBox()).toEqual(idle);
     await page.evaluate(claude => {
       if (claude) document.documentElement.dataset.mode = "dark";

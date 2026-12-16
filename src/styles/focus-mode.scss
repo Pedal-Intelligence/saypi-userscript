@@ -242,13 +242,21 @@ html.immersive-view body.claude {
   --focus-paper: #fbf5eb;
   --focus-air: #ffcc984f;
   --focus-ink: #612e1c;
-  --focus-action: #a6422e;
+  --focus-action-ink: #a6422e;
+  --focus-action: color-mix(in srgb, var(--focus-paper), var(--focus-action-ink) 9%);
+
+  // The terracotta accent is close to the hang-up red. Outline only Start.
+  #saypi-callButton[data-call-state="inactive"] > svg {
+    box-sizing: border-box;
+    border: 2px solid var(--focus-action-ink);
+    border-radius: 50%;
+  }
 }
 html.immersive-view[data-saypi-theme="dark"] body.claude {
   --focus-paper: #211917;
   --focus-air: #aa482926;
   --focus-ink: #ffe8d9;
-  --focus-action: #ffab7c;
+  --focus-action-ink: #ffab7c;
 }
 
 html.immersive-view body.chatgpt {
