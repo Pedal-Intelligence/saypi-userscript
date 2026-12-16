@@ -284,3 +284,33 @@ for (const mode of ["existing", "history", "Enter", "click", "voice"]) {
     await page.close();
   });
 }
+
+test("keyboard history on Claude cannot use a pending first Send (#816)", async ({ context }) => {
+  const page = await context.newPage();
+  const url = "https://claude.ai/new";
+  await page.route(url, route => route.fulfill({
+    contentType: "text/html", body: `<!doctype html><style>${layout}</style>${composer}`,
+  }));
+  await page.goto(url);
+  const call = page.locator("#saypi-callButton");
+  const editor = page.getByTestId("chat-input");
+  await call.click();
+  await expect(call).toHaveAttribute("data-call-state", "active", { timeout: 15_000 });
+  await editor.evaluate(field => {
+    field.addEventListener("keydown", event => {
+      if ((event as KeyboardEvent).key !== "Enter") return;
+      event.preventDefault();
+      field.replaceChildren();
+    });
+    const older = document.createElement("button");
+    older.textContent = "Earlier conversation";
+    older.onclick = () => history.pushState(null, "", "/chat/earlier");
+    document.body.append(older);
+  });
+  await editor.fill("A new idea");
+  await editor.press("Enter");
+  await expect(editor).toHaveText("");
+  await page.getByText("Earlier conversation").press("Enter");
+  await expect(page).toHaveURL(/\/chat\/earlier$/);
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+});

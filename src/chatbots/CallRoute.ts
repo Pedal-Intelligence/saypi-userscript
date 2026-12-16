@@ -38,15 +38,29 @@ export function watchCallRoute(
     else pendingSend = undefined;
   }
 
-  function observeManualSend(event: MouseEvent | KeyboardEvent): void {
+  // A cleared draft can still be waiting for its first URL. Hosts also
+  // open history from buttons, sometimes on keydown or pointerdown, before
+  // the normal click. A new navigation must not inherit that pending Send.
+  function observeGesture(event: MouseEvent | KeyboardEvent): void {
     if (!event.isTrusted || threadId || !(event.target instanceof Element)) return;
     settleSend(event);
-    if (event instanceof MouseEvent && event.target.closest("a[href]")) {
-      if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.target.closest('a[target="_blank"]')) {
+    if (event instanceof KeyboardEvent && event.key !== "Enter" && event.key !== " ") return;
+    if (event instanceof MouseEvent && event.button !== 0) return;
+    const target = event.target;
+    if (target.closest("a[href]") && !(event instanceof KeyboardEvent && event.key === " ")) {
+      if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !target.closest('a[target="_blank"]')) {
         pendingSend = undefined;
       }
       return;
     }
+    if (pendingSend && target.closest('button, [role="button"], [role="link"], [role="menuitem"]') &&
+        !target.closest('#saypi-panel, #saypi-lock-panel, .saypi-focus-entry, #saypi-callButton, ' +
+          '.saypi-tts-controls, .saypi-vad-status-indicator, #saypi-notification, ' +
+          '#claude-voice-selector, [data-testid="voice-play-turn-action-button"]') &&
+        !getDecoratedPrompt()?.closest("form")?.contains(target)) {
+      pendingSend = undefined;
+    }
+    if (event.type === "pointerdown") return;
     if (event instanceof KeyboardEvent && (event.key !== "Enter" || event.isComposing ||
         event.keyCode === 229 || event.repeat || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey)) return;
     const prompt = getDecoratedPrompt();
@@ -78,9 +92,9 @@ export function watchCallRoute(
 
   if (!threadId) {
     const options = { capture: true, signal };
-    document.addEventListener("pointerdown", settleSend, options);
-    document.addEventListener("click", observeManualSend, options);
-    document.addEventListener("keydown", observeManualSend, options);
+    document.addEventListener("pointerdown", observeGesture, options);
+    document.addEventListener("click", observeGesture, options);
+    document.addEventListener("keydown", observeGesture, options);
     // Browser history traversal is never the result of a first Send.
     window.addEventListener("popstate", event => {
       if (event.isTrusted) pendingSend = undefined;

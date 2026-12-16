@@ -235,7 +235,7 @@ for (const gesture of ["Enter", "click"]) {
   }
 }
 
-test("starting the next draft keeps the first confirmed Send (#801)", async ({ context }) => {
+async function awaitingGuestThread(context: BrowserContext) {
   const { page, field, call } = await manualGuest(context);
   await page.evaluate(() => {
     const form = document.querySelector("form")!;
@@ -244,6 +244,30 @@ test("starting the next draft keeps the first confirmed Send (#801)", async ({ c
   await field.fill("Send this");
   await field.press("Enter");
   await expect(field).toHaveValue("");
+  return { page, field, call };
+}
+
+test("an earlier ChatGPT conversation button cannot use the pending Send (#816)", async ({ context }) => {
+  const { page, call } = await awaitingGuestThread(context);
+  await page.evaluate(() => {
+    const older = document.createElement("button");
+    older.textContent = "Earlier conversation";
+    older.onclick = () => history.pushState(null, "", "/uc/earlier");
+    document.body.append(older);
+  });
+  await page.getByText("Earlier conversation").click();
+  await expect(page).toHaveURL(/\/uc\/earlier$/);
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+});
+
+test("starting the next draft keeps the first confirmed Send (#801)", async ({ context }) => {
+  const { page, field, call } = await awaitingGuestThread(context);
+  // Using playback controls should not revoke the pending Send.
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML("beforeend",
+      '<div class="saypi-tts-controls"><button>Sound</button></div>');
+  });
+  await page.getByText("Sound", { exact: true }).press("Enter");
   await field.pressSequentially("Next");
   await field.press("Shift+Enter");
   await page.evaluate(() => {
