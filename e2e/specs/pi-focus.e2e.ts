@@ -199,3 +199,46 @@ test("Focus reacts to Pi playback and the existing fake microphone, and releases
   await expect(scene).toHaveCount(0);
   await expect(page.locator("#saypi-prompt-controls-container #saypi-callButton")).toBeVisible();
 });
+
+for (const view of ["Focus", "the composer"]) {
+  test(`Hanging up from ${view} stops Pi mid-reply (#841)`, async ({ context }) => {
+    const page = await context.newPage();
+    await page.addInitScript(() => localStorage.setItem("userViewPreference", "immersive"));
+    await page.route("https://pi.ai/api/chat/voice*", route => route.fulfill({
+      path: resolve(import.meta.dirname, "../fixtures/voices/onyx.mp3"), contentType: "audio/mpeg",
+    }));
+    await page.goto("https://pi.ai/talk");
+    const scene = page.locator(".saypi-focus");
+    const call = page.locator("#saypi-callButton");
+    const audio = page.locator("audio#saypi-audio-main");
+    await expect(scene).toHaveAttribute("data-phase", "idle", { timeout: 15000 });
+    // Give the VAD one voice turn, then silence so it cannot interrupt Pi.
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("saypi:dev-feed-speech", { detail: { loop: false } })));
+    await page.locator("#saypi-prompt").evaluate((editor: HTMLTextAreaElement) => {
+      editor.addEventListener("keydown", event => {
+        if (event.key === "Enter" && editor.value.trim()) {
+          editor.value = "";
+          editor.dataset.sent = "true";
+        }
+      });
+    });
+    await call.click();
+    await expect(page.locator("#saypi-prompt")).toHaveAttribute("data-sent", "true", { timeout: 30000 });
+    await audio.evaluate(async (a: HTMLAudioElement) => {
+      a.src = "https://pi.ai/api/chat/voice?voice=voice4&messageSid=reply";
+      a.muted = false;
+      a.loop = true;
+      await a.play();
+    });
+    await expect(scene).toHaveAttribute("data-phase", "pi");
+    if (view === "the composer") {
+      await page.locator("#saypi-exit-button").click();
+      await expect(scene).toHaveCount(0);
+    }
+    await expect(audio).toHaveJSProperty("paused", false);
+    await call.click();
+    await expect(call).toHaveAttribute("data-call-state", "inactive");
+    await expect(audio).toHaveJSProperty("paused", true, { timeout: 1500 });
+    await page.close();
+  });
+}

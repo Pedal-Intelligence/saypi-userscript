@@ -6,7 +6,7 @@ Open **Focus** from Pi’s sidebar or the Focus icon in the Claude or ChatGPT co
 
 The tilted handset starts a call. Look for an outline in terracotta or apricot on Claude, graphite or pearl on ChatGPT, and a green button on Pi. The button grows when you open Focus, but the action stays the same.
 
-A horizontal handset on red ends the call in either view. As you speak, a thin ring around it shows transcription progress. You can still hang up while the assistant replies.
+A horizontal handset on red ends the call in either view. As you speak, a thin ring around it shows transcription progress. You can still hang up while the assistant replies. On Pi, hanging up stops the current spoken reply, even if it is still buffering.
 
 ![Start and end controls beside the prompt and in Focus on Pi, Claude and ChatGPT in light and dark themes.](call-controls.png)
 

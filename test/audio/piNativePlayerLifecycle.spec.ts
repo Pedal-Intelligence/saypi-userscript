@@ -63,6 +63,79 @@ describe("Pi native player lifecycle", () => {
     actor.stop(); EventBus.removeAllListeners(); vi.restoreAllMocks();
   });
 
+  it("ends Pi speech on hangup without silencing other page audio (#841)", () => {
+    const native = audio.audioElement;
+    const music = player("https://pi.ai/attachments/music.mp3");
+    document.body.append(music);
+    Object.defineProperty(native, "paused", { value: false });
+    Object.defineProperty(music, "paused", { value: false });
+    EventBus.emit("session:ended");
+    expect(native.pause).not.toHaveBeenCalled();
+    EventBus.emit("session:started");
+    EventBus.emit("session:ended");
+    expect(native.pause).toHaveBeenCalledOnce();
+    expect(music.pause).not.toHaveBeenCalled();
+    expect(audio.offscreenBridge.stopAudio).not.toHaveBeenCalled();
+    expect(actor.state.context.callActive).toBe(false);
+  });
+
+  it.each([true, false])("stops a custom Pi reply on hangup (offscreen=%s) (#841)", offscreen => {
+    audio.useOffscreenAudio = offscreen;
+    audio.offscreenBridge.loadAudio = vi.fn().mockResolvedValue(undefined);
+    audio.playWhenBuffered = vi.fn().mockResolvedValue(undefined);
+    audio.registerOfflineAudioCommands();
+    audio.registerOffscreenAudioEvents(actor);
+    const source = "https://api.saypi.ai/speak/new/stream?voice_id=shimmer";
+    EventBus.emit("session:started");
+    EventBus.emit("audio:load", { url: source });
+    const shared = audio.audioElement;
+    for (const event of ["loadstart", "loadedmetadata", "playing"]) {
+      if (offscreen) EventBus.emit(`audio:offscreen:${event}`, { source });
+      else shared.dispatchEvent(new Event(event));
+    }
+    vi.mocked(shared.pause).mockClear();
+    expect(actor.state.matches({ loaded: "playing" })).toBe(true);
+    EventBus.emit("session:ended");
+    expect(offscreen ? audio.offscreenBridge.stopAudio : shared.pause).toHaveBeenCalledOnce();
+    expect(actor.state.context.callActive).toBe(false);
+  });
+
+  it.each(["requested", "loading", "ready"])("cancels a %s offscreen reply on hangup and ignores late playback (#841)", phase => {
+    audio.offscreenBridge.loadAudio = vi.fn().mockResolvedValue(true);
+    audio.registerOfflineAudioCommands();
+    audio.registerOffscreenAudioEvents(actor);
+    const source = "https://api.saypi.ai/speak/new/stream?voice_id=shimmer";
+    EventBus.emit("session:started");
+    EventBus.emit("audio:load", { url: source });
+    if (phase !== "requested") EventBus.emit("audio:offscreen:loadstart", { source });
+    if (phase === "ready") EventBus.emit("audio:offscreen:loadedmetadata", {});
+    EventBus.emit("session:ended");
+    expect(audio.offscreenBridge.stopAudio).toHaveBeenCalledOnce();
+    const speak = () => {
+      for (const event of ["loadstart", "loadedmetadata", "playing"]) {
+        EventBus.emit(`audio:offscreen:${event}`, { source });
+      }
+    };
+    speak();
+    expect(actor.state.matches("idle")).toBe(true);
+    EventBus.emit("session:started");
+    EventBus.emit("audio:load", { url: source });
+    speak();
+    expect(actor.state.matches({ loaded: "playing" })).toBe(true);
+    EventBus.emit("audio:offscreen:ended", {});
+    EventBus.emit("session:ended");
+    expect(audio.offscreenBridge.stopAudio).toHaveBeenCalledOnce();
+  });
+
+  it("leaves a voice sample alone at hangup (#841)", () => {
+    audio.offscreenBridge.loadAudio = vi.fn().mockResolvedValue(true);
+    audio.registerOfflineAudioCommands();
+    EventBus.emit("audio:load", { url: "https://api.saypi.ai/voices/shimmer/sample" });
+    EventBus.emit("session:started");
+    EventBus.emit("session:ended");
+    expect(audio.offscreenBridge.stopAudio).not.toHaveBeenCalled();
+  });
+
   it.each([true, false])("explicit native return restores a previously muted, paused player (offscreen=%s)", async offscreen => {
     audio.useOffscreenAudio = offscreen;
     audio.applyAudioSelection({ provider: audioProviders.SayPi, voice: null });
