@@ -457,6 +457,83 @@ describe('DictationMachine - Dual-Phase Refinement', () => {
       expect(inputElement.value).toBe('First, second, third.');
     });
 
+    it('does not duplicate a correction when the next live upload merges the same clips', async () => {
+      start();
+      speak(1, 'first');
+      speak(2, 'second');
+      const finish = holdCorrection();
+      speak(3);
+      await finish('First, second.');
+      service.send('saypi:transcribed', {
+        sequenceNumber: 3, text: 'First, second, third.', merged: [1, 2],
+      });
+      expect(inputElement.value).toBe('First, second, third.');
+      expect(service.state.context.pendingRefinements.size).toBe(0);
+      speak(4, 'fourth');
+      expect(inputElement.value).toBe('First, second, third. fourth');
+    });
+
+    it('keeps both new clips when the second reply arrives first after submission', async () => {
+      start();
+      speak(1, 'old');
+      speak(2, 'message');
+      inputElement.value = '';
+      speak(3);
+      speak(4, 'second');
+      service.send('saypi:transcribed', { sequenceNumber: 3, text: 'first' });
+      expect(inputElement.value).toBe('first second');
+      expect(service.state.context.audioSegmentsByTarget[inputElement.id]).toHaveLength(2);
+      await holdCorrection()('First, second.');
+      expect(inputElement.value).toBe('First, second.');
+    });
+
+    it('drops old audio, context and correction before uploading any part of the next draft', async () => {
+      start();
+      speak(1, 'old');
+      speak(2, 'message');
+      const finish = holdCorrection();
+      inputElement.value = '';
+      speak(3);
+      await finish('Old message.');
+      service.send('saypi:transcribed', { sequenceNumber: 3, text: 'new' });
+      expect(inputElement.value).toBe('new');
+      expect(vi.mocked(TranscriptionModule.uploadAudioWithRetry).mock.calls.at(-1)?.[2]).toEqual({});
+    });
+
+    it('keeps a correction if the outstanding live reply covers only new speech', async () => {
+      start();
+      speak(1, 'first');
+      speak(2, 'second');
+      const finish = holdCorrection();
+      speak(3);
+      await finish('First, second.');
+      service.send('saypi:transcribed', { sequenceNumber: 3, text: 'Third.' });
+      expect(inputElement.value).toBe('First, second. Third.');
+      expect(service.state.context.pendingRefinements.size).toBe(0);
+    });
+
+    it('allows the next correction to cover a missing live reply', async () => {
+      start();
+      speak(1, 'first');
+      speak(2, 'second');
+      const finish = holdCorrection();
+      speak(3);
+      await finish('First, second.');
+      speak(4, 'fourth');
+      await holdCorrection()('First, second, third, fourth.');
+      expect(inputElement.value).toBe('First, second, third, fourth.');
+      expect(service.state.context.pendingRefinements.size).toBe(0);
+    });
+
+    it('does not reinsert the previous message if the site clears the draft during upload', () => {
+      start();
+      speak(1, 'old');
+      speak(2);
+      inputElement.value = '';
+      service.send('saypi:transcribed', { sequenceNumber: 2, text: 'old message', merged: [1] });
+      expect(inputElement.value).toBe('');
+    });
+
     it('keeps an active selection in an editable draft', async () => {
       const field = document.createElement('div');
       field.setAttribute('contenteditable', 'true');

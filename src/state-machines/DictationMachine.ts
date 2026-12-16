@@ -158,6 +158,7 @@ interface DictationContext {
     targetId: string;
     targetElement: HTMLElement;
     segments: AudioSegment[];
+    waitingText?: string;
   }>;
   // Accumulated refined text per target for incremental refinement (O(n) optimization)
   // Used as initial_prompt context when refining only new segments
@@ -489,6 +490,14 @@ function handleRefinementComplete(
   const covered = new Set(segments.map(segment => segment.sequenceNumber));
   const live = { ...context.transcriptionsByTarget[targetId] };
   const last = segments[segments.length - 1].sequenceNumber;
+  // A later upload may have sent these same clips as merge context.
+  // Wait for that reply before replacing their sequence numbers. A new
+  // correction covers the outstanding audio and supersedes this one.
+  if (Object.entries(context.transcriptionTargets).some(([seq, field]) =>
+      field === targetElement && Number(seq) > last && !(seq in live))) {
+    context.pendingRefinements.set(requestId, { ...meta, waitingText: transcription });
+    return;
+  }
   for (const seq of Object.keys(live).map(Number)) {
     if (seq < 0 || covered.has(seq)) delete live[seq];
     // The audio buffer can trim an uncorrected phrase. An incomplete
@@ -879,6 +888,7 @@ function removeMergedSequencesFromContext(
     if (mergedTarget) {
       const mergedTargetId = context.targetKey(mergedTarget);
       delete context.transcriptionsByTarget[mergedTargetId]?.[seq];
+      delete context.transcriptionTargets[seq];
     }
   });
 
@@ -1091,9 +1101,18 @@ export const machine = setup({
         // We use +1 because the transcription request hasn't been sent yet
         const provisionalSequenceNum = getCurrentSequenceNumber() + 1;
         if (context.targetElement) {
-          // Focus precedes a drag or Shift+Arrow selection. Once speech starts,
-          // keep this anchor for all its segments, even if the caret moves (#795).
-          if (context.refreshSelectionOnSpeech) captureDraft(context, context.targetElement, true);
+          // A chat app can silently clear the editor after sending a message.
+          // Start a new draft only on new speech. A delayed reply must never
+          // treat a replacement paragraph as permission to write into it.
+          const field = context.targetElement;
+          const previous = context.transcriptionsByTarget[context.targetKey(field)];
+          if (previous && Object.keys(previous).length && !readDictationField(field).trim()) {
+            retireTarget(context, field);
+            captureDraft(context, field);
+          } else if (context.refreshSelectionOnSpeech) {
+            // Focus precedes a drag or Shift+Arrow selection (#795).
+            captureDraft(context, field, true);
+          }
           context.provisionalTranscriptionTarget = {
             sequenceNumber: provisionalSequenceNum,
             element: context.targetElement
@@ -1151,52 +1170,6 @@ export const machine = setup({
           }
           const targetId = context.targetKey(originatingTarget);
           
-          // CRITICAL FIX: Check if field was externally cleared BEFORE adding new transcription
-          // This detects when chat platforms clear fields programmatically
-          const currentFieldContent = readDictationField(originatingTarget);
-          const existingTargetTranscriptions = context.transcriptionsByTarget[targetId];
-          
-          if (existingTargetTranscriptions && Object.keys(existingTargetTranscriptions).length > 0) {
-            // We have previous transcriptions for this target
-            const previousMergedContent = smartJoinTranscriptions(existingTargetTranscriptions);
-            
-            // Check if field content is empty or doesn't match what we expect
-            // This indicates external clearing (e.g., chat platform clearing after submission)
-            if (currentFieldContent.trim() === "" && previousMergedContent.trim() !== "") {
-              if (context.caretRangeByTarget[targetId]?.replaceRun) {
-                self.send({ type: "saypi:staleDraft", targetElement: originatingTarget });
-                return;
-              }
-              console.debug(`Detected external field clearing for target ${targetId}, resetting transcription state`);
-              
-              // The site submitted the previous draft. Keep only the clips
-              // for this new message, including any still awaiting a reply.
-              const fresh = context.audioSegmentsByTarget[targetId]?.filter(s => s.sequenceNumber >= sequenceNumber);
-              clearAudioForTarget(context, targetId);
-              if (fresh?.length) {
-                context.audioSegmentsByTarget[targetId] = fresh;
-                context.refinementPendingForTargets.add(targetId);
-              }
-              for (const [seq, target] of Object.entries(context.transcriptionTargets)) {
-                if (target === originatingTarget && Number(seq) < sequenceNumber) {
-                  delete context.transcriptions[Number(seq)];
-                  delete context.transcriptionTargets[Number(seq)];
-                }
-              }
-              delete context.refinedTextByTarget[targetId];
-              delete context.transcriptionsByTarget[targetId];
-              // A new, empty editor can still contain a placeholder break.
-              context.lastWrittenByTarget[targetId] = { text: currentFieldContent };
-              context.initialTextByTarget[targetId] = "";
-              delete context.caretRangeByTarget[targetId];
-
-              // Reset accumulated text if this is the current target
-              if (originatingTarget === context.targetElement) {
-                context.accumulatedText = "";
-              }
-            }
-          }
-
           // Initialize target-specific transcriptions if not exists
           const targetTranscriptions = getOrCreateTargetBucket(context, targetId);
 
@@ -1208,7 +1181,7 @@ export const machine = setup({
           // Only a draft read back from the field can contain earlier speech.
           const original = context.initialTextByTarget[targetId];
           const spoken = computeFinalText(
-            targetTranscriptions, mergedSequences, transcription, original === undefined ? currentFieldContent : ""
+            targetTranscriptions, mergedSequences, transcription, original === undefined ? readDictationField(originatingTarget) : ""
           );
           const caretRange = context.caretRangeByTarget[targetId];
           const { text: finalText, caretOffset } = composeFinalTextAtCaret(original ?? "", caretRange, spoken);
@@ -1225,6 +1198,14 @@ export const machine = setup({
           if (mergedSequences.length > 0) {
             removeMergedSequencesFromContext(context, mergedSequences, sequenceNumber);
             console.debug(`Removed server-merged sequences [${mergedSequences.join(', ')}] from context`);
+          }
+
+          // A server merge invalidated any overlapping correction above.
+          // Otherwise it is safe to reconsider a correction for earlier clips.
+          for (const [requestId, request] of context.pendingRefinements) {
+            if (request.targetElement === originatingTarget && request.waitingText) {
+              self.send({ type: "saypi:refinementReady", requestId, text: request.waitingText });
+            }
           }
 
           // Update accumulated text only if this is the current target
@@ -1843,15 +1824,14 @@ export const machine = setup({
               userSpeaking: {
                 description: "User is speaking and being recorded by the microphone.",
                 entry: [
+                  // Retire any previous draft before marking this speech's owner.
+                  "recordProvisionalTranscriptionTarget",
                   assign({
                     userIsSpeaking: true,
                     timeUserStoppedSpeaking: 0,
                     timeUserStartedSpeaking: () => Date.now(),
                     speechStartTarget: ({ context }) => context.targetElement,
                   }),
-                  {
-                    type: "recordProvisionalTranscriptionTarget",
-                  },
                 ],
                 exit: [
                   assign({ userIsSpeaking: false }),
