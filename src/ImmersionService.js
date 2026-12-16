@@ -106,6 +106,29 @@ function removeEmergencyExitButton() {
   emergencyExitButtonOwned = false;
 }
 
+// Hosts leave dialog portals mounted underneath Focus. Only the dialog
+// receiving keys above the scene should suspend its keyboard guards.
+export function keyboardDialog() {
+  const hidden = '[inert], [hidden], [aria-hidden="true"]';
+  const focused = document.activeElement;
+  const dialog = focused?.closest('dialog[open], [role="dialog"], [role="alertdialog"]');
+  if (dialog && !focused.closest(hidden)) {
+    // Native modals are in the top layer. The full auth prompt takes focus
+    // before its entrance transition, when the overlay can still hit-test.
+    if (dialog.matches('.saypi-auth-prompt[aria-modal="true"]') ||
+        (dialog.tagName === "DIALOG" && dialog.matches(":modal"))) return dialog;
+
+    const box = focused.getBoundingClientRect();
+    if (dialog.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return dialog;
+  }
+
+  // The soft prompt opens without moving focus. The full prompt can also
+  // lose it when the host reclaims the editor or someone clicks modal text.
+  const prompt = document.querySelector('.saypi-auth-modal.visible[aria-modal="true"]');
+  return prompt && !prompt.closest(hidden) && prompt.getClientRects().length &&
+    getComputedStyle(prompt).visibility === "visible" ? prompt : null;
+}
+
 function activateEmergencyEscape() {
   ensureEmergencyExitButton();
   if (emergencyExitListener) {
@@ -115,6 +138,12 @@ function activateEmergencyEscape() {
     if (event.key !== "Escape") {
       return;
     }
+
+    if (event.defaultPrevented || keyboardDialog()) {
+      lastEscapeTimestamp = 0;
+      return;
+    }
+    if (event.repeat) return;
 
     if (document.fullscreenElement) {
       exitFullscreen();
