@@ -1,3 +1,5 @@
-When you’re signed in to ChatGPT, the Say, Pi call button now sits beside the voice or send button. It stays in place as you type, even on a narrow screen.
+Focus mode is now available on Claude and ChatGPT. Select the Focus icon near the message box to put the conversation front and centre. You can switch views mid-call without hanging up or losing your draft.
 
-If you use Read aloud during a call, Say, Pi now finds the controls for ChatGPT’s answer even when they take a moment to appear. You can keep typing without a hidden menu taking keyboard focus.
+The ribbon follows your voice in both views. Look for the tilted handset to start a call and the horizontal handset on red to end it. Switching to a different Claude or ChatGPT conversation in the same tab ends the call.
+
+On ChatGPT, if you start a call with the keyboard and review your words before sending, Space still hangs up when your draft appears. On Claude, the controls now leave room for the note below the reply box.
