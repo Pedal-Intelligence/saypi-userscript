@@ -1,6 +1,8 @@
 import { watchCallRoute } from "../CallRoute";
 import { getDecoratedPrompt } from "../PromptElement";
 
+export const piSendSelector = "#saypi-prompt-controls-container button.rounded-full.transition-colors.duration-300";
+
 let call: ReturnType<typeof watchCallRoute> | undefined;
 
 export function startPiCall() {
@@ -8,8 +10,11 @@ export function startPiCall() {
   call = watchCallRoute(
     window.location.pathname,
     path => path.match(/^\/talk\/([^/]+)\/?$/)?.[1] ?? null,
-    (_editor, clicked, sent) => {
-      if (!clicked || clicked.matches("#saypi-submitButton:enabled")) sent();
+    (editor, clicked, sent) => {
+      // Pi can mount Send after decorating the rest of the controls.
+      if (!clicked || (clicked.matches(":enabled:not(#saypi-callButton)") &&
+          editor.closest("#saypi-prompt-controls-container")?.contains(clicked) &&
+          clicked.matches(`#saypi-submitButton, ${piSendSelector}`))) sent();
     },
   );
 }

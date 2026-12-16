@@ -71,6 +71,8 @@ class ButtonModule {
     const submitButton = document.getElementById("saypi-submitButton");
 
     if (submitButton) {
+      // A disabled button ignores click(), so it cannot claim a first thread.
+      if (sent && submitButton.matches(":disabled")) return;
       if (submitErrorHandler.detectSubmitError()) {
         console.error(
           `Autosubmit failed after ${this.submissionsWithoutAnError} turns.`

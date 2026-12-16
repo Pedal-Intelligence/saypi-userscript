@@ -3,6 +3,7 @@ import { SpeechSynthesisVoiceRemote } from "../tts/SpeechModel";
 import { PiSpeechSourceParser } from "../tts/SpeechSourceParsers";
 import { UserPrompt, SidebarConfig } from "./Chatbot";
 import { AbstractChatbot, AbstractUserPrompt } from "./AbstractChatbots";
+import { piSendSelector } from "./pi/CallRoute";
 import { PiResponse } from "./pi/PiResponse";
 import { guardVoiceSubmit } from "./guardVoiceSubmit";
 
@@ -51,7 +52,7 @@ class PiAIChatbot extends AbstractChatbot {
   }
 
   getPromptSubmitButtonSelector(): string {
-    return "#saypi-prompt-controls-container button.rounded-full.transition-colors.duration-300"; // falls back to use JS instead if unsuccessful (see bootstrap.ts)
+    return piSendSelector; // falls back to use JS instead if unsuccessful (see bootstrap.ts)
   }
 
   getAudioControls(searchRoot: Element): HTMLElement {

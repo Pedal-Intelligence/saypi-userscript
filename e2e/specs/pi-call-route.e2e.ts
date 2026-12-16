@@ -61,3 +61,37 @@ test("Pi Focus keeps listening when its own first voice turn gets a thread URL (
   await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(false);
   await page.close();
 });
+
+for (const action of ["Send", "History"]) {
+  test(`Pi first thread assignment by a late ${action} button (#833)`, async ({ context }) => {
+    const page = await context.newPage();
+    await page.goto("https://pi.ai/talk");
+    const call = page.locator("#saypi-callButton");
+    await call.click();
+    await expect(call).toHaveAttribute("data-call-state", "active", { timeout: 15000 });
+    await page.locator("#saypi-prompt").fill("Shall we take the train?");
+    await page.evaluate(action => {
+      const button = document.createElement("button");
+      button.textContent = action;
+      if (action === "Send") button.className = "rounded-full transition-colors duration-300";
+      button.onclick = () => {
+        (document.getElementById("saypi-prompt") as HTMLTextAreaElement).value = "";
+        history.pushState(null, "", "/talk/first");
+        button.remove();
+      };
+      document.getElementById("saypi-prompt-controls-container")!.append(button);
+    }, action);
+    const button = page.getByRole("button", { name: action, exact: true });
+    await expect(button).not.toHaveAttribute("id", "saypi-submitButton");
+    await button.press("Enter");
+    await expect(page).toHaveURL(/\/talk\/first$/);
+    if (action === "Send") {
+      // The DOM mutation and the route poll can each end the previous call.
+      await page.waitForTimeout(500);
+      await expect(call).toHaveAttribute("data-call-state", "active");
+      await call.click();
+    }
+    await expect(call).toHaveAttribute("data-call-state", "inactive");
+    await page.close();
+  });
+}
