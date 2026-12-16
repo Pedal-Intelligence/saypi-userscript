@@ -1,5 +1,6 @@
 import { drawBloom } from "./drawBloom";
 import { initialMotion, advance, type Phase } from "./motion";
+import type { FocusHost } from "./palette";
 import { watchReply } from "./replyLevel";
 import { subscribeFocusLevel } from "../vad/focusLevel";
 
@@ -19,6 +20,7 @@ export function startScene(
     draw: drawBloom,
     reduce: window.matchMedia("(prefers-reduced-motion: reduce)"),
   },
+  host: FocusHost = "pi",
 ) {
   const root = document.documentElement;
   const canvas = ctx.canvas;
@@ -31,7 +33,7 @@ export function startScene(
   let reply: ReturnType<typeof watchReply> | undefined;
 
   function paint() {
-    if (!document.hidden) draw(ctx, m, root.dataset.saypiTheme === "dark");
+    if (!document.hidden) draw(ctx, m, root.dataset.saypiTheme === "dark", 0, false, host);
   }
 
   function tick(now: number) {
@@ -72,7 +74,9 @@ export function startScene(
       stopMic = undefined;
       mic = null;
     }
-    if (phase === "pi") {
+    // Only Pi exposes its player to this meter. Other hosts follow the
+    // duration of the reply using the unmetered swell in advance().
+    if (phase === "pi" && host === "pi") {
       reply ??= startReply();
     } else {
       reply?.dispose();

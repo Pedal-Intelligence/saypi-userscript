@@ -1,19 +1,27 @@
-# Focus on Pi
+# Focus on Pi, Claude and ChatGPT
 
-When you're talking hands-free, a glance should tell you whose turn it is. The ribbon rests between turns, turns amber and opens as you speak, then gathers into a tighter loop while Pi thinks. A reply shifts it back towards green. The words below the ribbon track the same call state, including interruptions. They stay useful when motion is reduced.
+Open **Focus** from Pi’s sidebar or the Focus icon in the Claude or ChatGPT composer. On Claude and ChatGPT the conversation fills the tab. Opening Focus leaves your draft in place, keeps your send preference and waits for you to start the call. If you’re already talking, you can switch views mid-sentence.
+
+![ChatGPT in graphite and silver above Claude in terracotta and apricot. The light views are ready to start. The dark views show an active call.](host-focus.png)
+
+The ribbon opens as you speak and gathers while the assistant thinks. A line below it tells you whose turn it is, even with reduced motion. The sun or moon changes the Focus theme without changing the chat page. Until you pick a theme, Focus follows your system colours.
+
+Use **×** or press **Escape** twice to return to the conversation. The call stays on. Use the handset to hang up. With manual sending, leave Focus to review and send the draft. Changing to a different Claude or ChatGPT conversation ends the old call. The first message in a new chat can still get a thread URL without interrupting the call.
+
+## Pi
+
+Pi keeps its full-screen view, the mint and gold ribbon and its existing hands-free behaviour.
 
 | Night | Day |
 | --- | --- |
-| ![Focus at night](focus-dark.jpg) | ![Focus by day](focus-light.jpg) |
-
-Open **Focus** from Pi’s sidebar. The first visit follows the system colour scheme. The sun or moon saves a personal choice across tabs without changing the Pi page. The phone button still starts and ends a call. Closing Focus returns to the conversation and keeps a call in progress.
+| ![Pi at night](focus-dark.jpg) | ![Pi by day](focus-light.jpg) |
 
 ## Where the pulse comes from
 
 The microphone path samples a level from frames the speech detector is already processing. Focus never requests its own microphone. Chrome sends a number over the existing extension channel to the tab that owns the call. Firefox reads the level in the same document. See [the VAD lifecycle](../../src/vad/README.md) for what happens if a tab disappears.
 
-During native Pi speech, a browser with `captureStream` can analyse a local copy of Pi's voice audio. Nothing is connected back to the speakers. Pauses can be silent even while the player is still running. If the browser cannot provide samples, or a custom voice plays offscreen, the ribbon follows the turn with a gentle swell. A hidden tab, reduced motion or leaving Focus stops sampling and drawing continuous frames.
+During native Pi speech, a browser with `captureStream` can analyse a local copy of Pi's voice audio. Nothing is connected back to the speakers. Pauses can be silent even while the player is still running. On Claude and ChatGPT, and whenever Pi audio samples are unavailable, the ribbon gently swells for the duration of the reply. A hidden tab, reduced motion or leaving Focus stops sampling and drawing continuous frames.
 
 ## Checking it locally
 
-The [Chromium tests](../../e2e/specs/pi-focus.e2e.ts) use a mock Pi conversation, a local audio clip and the real speech detector. After the [development build](../../e2e/README.md), run `npm run test:e2e -- pi-focus`. The two screenshots above come from the mock conversation at 1320 × 880. No real chat or audio from a user is needed.
+After the [development build](../../e2e/README.md), run `npm run test:e2e -- specs/host-focus.e2e specs/pi-focus.e2e specs/chatgpt-signed-in-composer.e2e`. These checks use local pages, a recorded audio fixture and the real speech detector. They cover keyboard controls, call continuity, draft protection, screen lock, ChatGPT’s Read Aloud menu and Claude’s offscreen playback in Chromium. Firefox supports voice input on Claude, with the same playback limits as the standard view. All screenshots here use test conversations.

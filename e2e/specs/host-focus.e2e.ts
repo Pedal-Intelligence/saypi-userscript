@@ -1,0 +1,283 @@
+import { readFileSync } from "node:fs";
+import { test, expect } from "../fixtures/extension";
+import { hasOffscreenDocument } from "../support/lifecycle";
+import { waitForVoiceDefaults } from "../support/voices";
+import { MOCK_VOICE_CATALOG, MOCK_VOICE_IDS } from "../support/voice-catalog";
+import { DEFAULT_TRANSCRIPT } from "../support/transcribe-response";
+
+const fixture = (name: string) =>
+  readFileSync(new URL(`../../test/fixtures/${name}.html`, import.meta.url), "utf8");
+
+const signedIn = `<main><form data-chatgpt-composer data-thread-find-composer="true">
+  <div id="prompt-textarea" contenteditable="true" class="ProseMirror"><p><br></p></div>
+  <div data-composer-trailing-controls="true"><div class="flex">
+    <button type="button" aria-label="Dictate">Mic</button>
+    <button type="button" aria-label="Start Voice">Voice</button>
+  </div></div>
+</form></main>`;
+
+for (const [name, url, composer, paper] of [
+  ["ChatGPT", "https://chatgpt.com/", signedIn, "rgb(17, 19, 22)"],
+  ["ChatGPT guest", "https://chatgpt.com/", fixture("chatgpt-guest-composer"), "rgb(17, 19, 22)"],
+  ["Claude", "https://claude.ai/new", fixture("claude-composer"), "rgb(33, 25, 23)"],
+]) {
+  test(`${name} Focus keeps the draft, call and keyboard route through a round trip (#815)`, async ({
+    context, serviceWorker,
+  }) => {
+    await serviceWorker.evaluate(() => chrome.storage.local.set({ autoSubmit: false }));
+    const page = await context.newPage();
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    await page.setViewportSize({width: 320, height: 800});
+    await page.route(url, route => route.fulfill({
+      contentType: "text/html",
+      body: `<!doctype html><style>
+        [contenteditable] { min-height: 36px }
+        .actions, .mock-footer, .flex { display: flex; align-items: center }
+      </style><body class="dark">${composer}
+      <script>document.addEventListener("submit", e => {
+        e.preventDefault(); document.body.dataset.sent = "yes";
+      })</script>`,
+    }));
+    await page.goto(url);
+
+    const launch = page.locator(".saypi-focus-entry");
+    const close = page.locator("#saypi-exit-button");
+    const theme = page.locator("#saypi-themeToggleButton");
+    const call = page.locator("#saypi-callButton");
+    const scene = page.locator(".saypi-focus");
+    const editor = page.locator("textarea, [contenteditable=true]").first();
+    await expect(call).toBeVisible();
+    await expect(launch).toHaveAccessibleName(/Focus/);
+    await editor.fill("A half-written thought");
+    const readDraft = () => editor.evaluate(el => el instanceof HTMLTextAreaElement ? el.value : el.textContent);
+    const original = await call.elementHandle();
+    const parent = await call.evaluateHandle(el => el.parentElement);
+    await launch.press("Enter");
+    await expect(scene.locator("canvas")).toBeVisible();
+    await expect(scene).toHaveAttribute("data-phase", "idle");
+    await expect(close).toBeFocused();
+    await expect(page.locator("#saypi-panel")).toHaveCSS("background-color", paper);
+    await expect(call).toBeInViewport();
+    await call.click({ trial: true });
+    await page.keyboard.press("Tab");
+    await expect(theme).toBeFocused();
+    await theme.press("Space");
+    await expect(page.locator("html")).toHaveAttribute("data-saypi-theme", "light");
+    await expect(page.locator("body")).toHaveClass(/\bdark\b/);
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#saypi-lockButton")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(call).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    await call.click();
+    const notice = page.locator("#saypi-notification");
+    await expect(notice).toContainText("draft");
+    await expect(notice).toBeInViewport();
+    expect(await notice.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    })).toBe(true);
+    await notice.click();
+    await close.press("Space");
+    await expect(scene).toHaveCount(0);
+    await expect(launch).toBeFocused();
+    expect(await readDraft()).toBe("A half-written thought");
+    expect(await original.evaluate((el, host) => el.parentElement === host, parent)).toBe(true);
+    await expect(call).toHaveAttribute("data-call-state", "inactive");
+    await editor.fill("");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await launch.click();
+    await call.click();
+    await expect(scene).toHaveAttribute("data-phase", /^(listening|user)$/, {timeout: 15000});
+    await expect(scene.getByRole("status")).toContainText(name.split(" ")[0]);
+    await expect(call).toHaveCSS("box-shadow", "none");
+    const badge = page.locator(".saypi-vad-status-indicator");
+    if (await badge.isVisible()) {
+      const area = (await badge.boundingBox())!;
+      expect(area.y + area.height).toBeLessThan((await call.boundingBox())!.y);
+    }
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(scene).toHaveCount(0);
+    await expect(launch).toBeFocused();
+    await expect(call).toHaveAttribute("data-call-state", "active");
+    await launch.click();
+    await expect(scene).not.toHaveAttribute("data-phase", "idle");
+    await call.click();
+    await expect(scene).toHaveAttribute("data-phase", "idle");
+    await close.click();
+    await expect(launch).toHaveCount(1);
+    await expect(page.locator("body")).not.toHaveAttribute("data-sent", "yes");
+    await page.close();
+  });
+}
+
+for (const scenario of ["lock", "escape", "notice", "remount", "host reset", "idle navigation"]) {
+  test("Focus recovery on a phone — " + scenario + " (#815)", async ({ context }) => {
+    const page = await context.newPage();
+    await page.setViewportSize({width: 390, height: 800});
+    await page.route("https://chatgpt.com/", route => route.fulfill({
+      contentType: "text/html", body: "<!doctype html>" + signedIn,
+    }));
+    await page.goto("https://chatgpt.com/");
+    const launch = page.locator(".saypi-focus-entry");
+    const lock = page.locator("#saypi-lockButton");
+    const call = page.locator("#saypi-callButton");
+    const close = page.locator("#saypi-exit-button");
+    await launch.click();
+    await expect(close).toBeFocused();
+    if (scenario === "lock" || scenario === "escape") {
+      await lock.press("Enter");
+      const unlock = page.locator("#saypi-unlockButton");
+      await expect(unlock).toBeVisible();
+      if (scenario === "lock") {
+        await unlock.press("Space");
+        await close.click();
+        await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+      } else {
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+        await expect(launch).toBeVisible();
+        await launch.click();
+        await expect(lock).toBeVisible();
+      }
+    } else if (scenario === "host reset") {
+      await call.click();
+      await expect(call).toHaveAttribute("data-call-state", "active", { timeout: 15000 });
+      await page.evaluate(() => { document.documentElement.className = "dark"; });
+      await expect(page.locator(".saypi-focus")).toHaveCount(0);
+      await expect(page.locator("[data-composer-trailing-controls] > #saypi-callButton")).toBeVisible();
+      await expect(call).toHaveAttribute("data-call-state", "active");
+      await expect(launch).toBeFocused();
+      await call.click();
+      await expect(call).toHaveAttribute("data-call-state", "inactive");
+      await launch.click();
+      await expect(lock).toBeVisible();
+      await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    } else if (scenario === "idle navigation") {
+      await page.evaluate(() => history.pushState(null, "", "/c/another"));
+      await expect(page.locator(".saypi-focus")).toHaveCount(0);
+      await expect(launch).toBeFocused();
+    } else if (scenario === "notice") {
+      await page.evaluate(() => {
+        document.body.insertAdjacentHTML("beforeend", '<div id="saypi-notification" class="active"><button>Still here</button></div>');
+      });
+      await call.focus();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Still here" })).toBeFocused();
+    } else {
+      await page.locator("[data-composer-trailing-controls]").evaluate(row => {
+        row.outerHTML = '<div data-composer-trailing-controls="true"><div><button>New row</button></div></div>';
+      });
+      await close.click();
+      await expect(page.locator("[data-composer-trailing-controls] > #saypi-callButton")).toBeVisible();
+      await expect(launch).toBeFocused();
+      await expect(launch).toHaveCount(1);
+    }
+    await page.close();
+  });
+}
+
+test("A manual ChatGPT voice draft keeps Space on Hang Up in Focus (#815)", async ({ context, serviceWorker }) => {
+  await serviceWorker.evaluate(() => chrome.storage.local.set({ autoSubmit: false }));
+  const page = await context.newPage();
+  const url = "https://chatgpt.com/c/work";
+  await page.route(url, route => route.fulfill({ contentType: "text/html", body: "<!doctype html>" + signedIn }));
+  await page.goto(url);
+  const call = page.locator("#saypi-callButton");
+  const editor = page.locator(".ProseMirror");
+  await page.locator(".saypi-focus-entry").click();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("saypi:dev-feed-speech")));
+  await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
+  await call.click();
+  await expect(editor).toContainText(DEFAULT_TRANSCRIPT, {timeout: 30000});
+  const draft = await editor.textContent();
+  await expect(call).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  await page.locator("#saypi-exit-button").click();
+  expect(await editor.textContent()).toBe(draft);
+  await page.close();
+});
+
+for (const [url, next, composer] of [
+  ["https://claude.ai/chat/a", "/chat/b", fixture("claude-composer")],
+  ["https://claude.ai/new", "/settings", fixture("claude-composer")],
+  ["https://chatgpt.com/c/a", "/c/b", signedIn],
+]) {
+  test(`Leaving a thread in Focus ends the call even with the same editor (${next})`, async ({ context }) => {
+    const page = await context.newPage();
+    await page.route(url, route => route.fulfill({ contentType: "text/html", body: "<!doctype html>" + composer }));
+    await page.goto(url);
+    const call = page.locator("#saypi-callButton");
+    await page.locator(".saypi-focus-entry").click();
+    await call.click();
+    await expect(call).toHaveAttribute("data-call-state", "active", { timeout: 15000 });
+    await page.evaluate(path => history.pushState(null, "", path), next);
+    await expect(page.locator(".saypi-focus")).toHaveCount(0);
+    await expect(call).toHaveAttribute("data-call-state", "inactive");
+    await expect(page.locator(".ProseMirror")).toHaveText("");
+    await page.close();
+  });
+}
+
+test("Claude can assign a first thread after sending a voice turn in Focus", async ({ context, serviceWorker }) => {
+  await waitForVoiceDefaults(serviceWorker);
+  await serviceWorker.evaluate(async claude => {
+    const expiresAt = Date.now() + 3_600_000;
+    const claims = btoa(JSON.stringify({ sub: "focus-test", exp: expiresAt / 1000 }));
+    await chrome.storage.local.set({
+      jwtToken: `e30.${claims}.hermetic`, tokenExpiresAt: expiresAt,
+      prefs_migration_completed: true, shareData: false, autoSubmit: true,
+      saypi_voice_default_pending_hosts: [], voicePreferences: { claude },
+    });
+  }, MOCK_VOICE_IDS.onyx);
+  const page = await context.newPage();
+  const url = "https://claude.ai/new";
+  await page.route(url, route => route.fulfill({
+    contentType: "text/html", body: "<!doctype html>" + fixture("claude-composer"),
+  }));
+  await page.goto(url);
+  const call = page.locator("#saypi-callButton");
+  await page.locator(".ProseMirror").evaluate(editor => {
+    editor.addEventListener("keydown", event => {
+      if ((event as KeyboardEvent).key !== "Enter" || !editor.textContent?.trim()) return;
+      editor.replaceChildren();
+      editor.setAttribute("data-sent", "yes");
+    });
+  });
+  await page.locator(".saypi-focus-entry").click();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("saypi:dev-feed-speech")));
+  await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
+  await call.click();
+  await expect(page.locator(".ProseMirror")).toHaveAttribute("data-sent", "yes", { timeout: 30000 });
+  // Claude may clear the editor before the new conversation has a URL.
+  // Changing views or theme while waiting is not a switch to an older thread.
+  await page.locator("#saypi-exit-button").click();
+  await page.locator(".saypi-focus-entry").press("Enter");
+  await page.locator("#saypi-themeToggleButton").press("Space");
+  await page.evaluate(() => history.pushState(null, "", "/chat/first"));
+  await expect(page).toHaveURL(/\/chat\/first$/);
+  await expect(page.locator(".saypi-focus")).toHaveAttribute("data-phase", /thinking|waiting|listening/);
+  await expect(call).toHaveAttribute("data-call-state", "active");
+
+  // Use the extension's real offscreen player with a local clip. The mock
+  // host has no Claude account and does not request speech synthesis.
+  const clip = MOCK_VOICE_CATALOG.find(voice => voice.id === MOCK_VOICE_IDS.onyx)!.sample_url!;
+  await serviceWorker.evaluate(async url => {
+    const [tab] = await chrome.tabs.query({ url: "https://claude.ai/*" });
+    await chrome.runtime.sendMessage({
+      type: "AUDIO_LOAD_REQUEST", origin: "background", proxiedByBackground: true,
+      sourceTabId: tab.id, tabId: tab.id, url,
+    });
+  }, `${clip}&voice_id=${MOCK_VOICE_IDS.onyx}`);
+  const scene = page.locator(".saypi-focus");
+  await expect(scene).toHaveAttribute("data-phase", "pi");
+  await expect(scene.getByRole("status")).toContainText("Claude");
+  await expect(scene).toHaveAttribute("data-phase", "listening", { timeout: 15000 });
+  await page.evaluate(() => history.pushState(null, "", "/chat/other"));
+  await expect(page.locator(".saypi-focus")).toHaveCount(0);
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  await page.close();
+});

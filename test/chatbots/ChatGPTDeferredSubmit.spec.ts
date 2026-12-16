@@ -65,6 +65,19 @@ describe("ChatGPT's pending voice submit (#770)", () => {
     expect(EventBus.listenerCount("session:ended")).toBe(listeners);
   }
 
+  it("does not turn manual review into automatic Send in Focus", async () => {
+    document.documentElement.classList.add("immersive-view");
+    const prefs = UserPreferenceModule.getInstance();
+    vi.spyOn(prefs, "getCachedAutoSubmit").mockReturnValue(false);
+    vi.spyOn(prefs, "getAutoSubmit").mockResolvedValue(false);
+    // The conversation writes a draft before offering a final transcript.
+    bot.getPrompt(field).setDraft("Saturday.");
+    await bot.getPrompt(field).setFinal("Saturday.");
+    await settle();
+    expect(field.textContent?.trim()).toBe("Saturday.");
+    expect(sent).toEqual([]);
+  });
+
   it("recognizes its own draft and sends a multi-sentence turn once", async () => {
     const prompt = bot.getPrompt(field);
     expect(prompt.setDraft("Saturday.")).toBe("Saturday. ");

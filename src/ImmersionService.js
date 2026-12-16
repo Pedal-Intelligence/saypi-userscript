@@ -6,20 +6,31 @@ import { ImmersionStateChecker } from "./ImmersionServiceLite.ts";
 import getMessage from "./i18n.ts";
 import exitIconSVG from "./icons/exit.svg?raw";
 
+// Keep the actual handset, including its call state, handlers and countdown.
+// A guest form has no controls ID, and a signed-in composer can change rows.
+let home = null;
+
 function attachCallButton() {
-  // move the call button back into the text prompt container for desktop view
-  const container = document.getElementById("saypi-prompt-controls-container");
-  const callButton = document.getElementById("saypi-callButton");
-  if (container && callButton) {
-    addChild(container, callButton, -1);
+  const button = document.getElementById("saypi-callButton");
+  if (home?.isConnected && button) {
+    home.replaceWith(button);
+  } else if (button?.parentElement === document.body) {
+    const container = document.getElementById("saypi-prompt-controls-container");
+    if (container && document.body.classList.contains("pi")) addChild(container, button, -1);
+    // If the host replaced the composer, let the existing observer mount
+    // the handset in the new composer from the live actor.
+    else button.remove();
   }
+  home?.remove();
+  home = null;
 }
 
 function detachCallButton() {
-  // remove the call button from the text prompt container while in mobile view
-  const callButton = document.getElementById("saypi-callButton");
-  if (callButton) {
-    addChild(document.body, callButton);
+  const button = document.getElementById("saypi-callButton");
+  if (button && button.parentElement !== document.body) {
+    home = document.createComment("Say, Pi handset");
+    button.replaceWith(home);
+    document.body.append(button);
   }
 }
 
@@ -47,7 +58,7 @@ function isChatGPTHost() {
 }
 
 function ensureEmergencyExitButton() {
-  if (!isChatGPTHost()) {
+  if (!isChatGPTHost() || document.getElementById("saypi-panel")) {
     return null;
   }
   if (emergencyExitButton && emergencyExitButton.isConnected) {
@@ -147,24 +158,13 @@ export class ImmersionService {
    */
   initMode() {
     return this.userPreferences.getPrefersImmersiveView().then((immersive) => {
-      if (isChatGPTHost()) {
-        if (immersive) {
-          ImmersionService.exitImmersiveMode();
-          if (typeof this.userPreferences.setPrefersImmersiveView === "function") {
-            this.userPreferences.setPrefersImmersiveView(false);
-          }
-          return;
-        }
-        if (ImmersionStateChecker.isViewImmersive()) {
-          ImmersionService.exitImmersiveMode();
-        }
-      }
-
-      if (immersive) {
+      if (immersive && this.chatbot.getID() === "pi") {
         this.enterImmersiveMode();
-      } else {
-        ImmersionService.exitImmersiveMode();
+        return;
       }
+      // A legacy full-screen preference must never open over another host.
+      if (immersive) this.userPreferences.setPrefersImmersiveView(false);
+      ImmersionService.exitImmersiveMode();
     });
   }
 
@@ -172,6 +172,15 @@ export class ImmersionService {
   //@deprecated use ImmersionStateChecker.isViewImmersive() instead
   static isViewImmersive() {
     return ImmersionStateChecker.isViewImmersive();
+  }
+
+  // A new conversation can acquire its first URL during a call. The call
+  // tracker handles that case. When idle, any navigation leaves Focus.
+  static onRouteChange(leftThread) {
+    if (!ImmersionStateChecker.isViewImmersive() || ImmersionStateChecker.isPiFocus()) return;
+    if (leftThread || document.getElementById("saypi-callButton")?.dataset.callState === "inactive") {
+      ImmersionService.exitImmersiveMode();
+    }
   }
 
   static exitImmersiveMode() {
@@ -192,16 +201,19 @@ export class ImmersionService {
     deactivateEmergencyEscape();
 
     attachCallButton();
-    exitFullscreen();
+    if (document.body?.classList.contains("pi")) exitFullscreen();
   }
 
   enterImmersiveMode() {
-    localStorage.setItem("userViewPreference", "immersive"); // Save preference
+    // Pi offers a persistent full-screen mode. Other hosts open Focus
+    // only on explicit request, without redirecting the current thread.
+    const pi = this.chatbot.getID() === "pi";
+    if (pi) localStorage.setItem("userViewPreference", "immersive");
 
     // if not already on the talk page, navigate to it
     // this is to ensure the user is not stuck in the immersive view on a non-chat page
     const currentPath = window.location.pathname;
-    if (!this.chatbot.isChatablePath(currentPath)) {
+    if (pi && !this.chatbot.isChatablePath(currentPath)) {
       const path = this.chatbot.getChatPath();
       if (window.location.pathname !== path) {
         // Get the current redirect count
@@ -230,13 +242,7 @@ export class ImmersionService {
 
     detachCallButton();
     activateEmergencyEscape();
-    enterFullscreen();
-    // The theme actor already resolved any saved choice or OS preference.
-    // Re-reading raw storage here would replace the live theme on re-entry.
-    if (this.chatbot.getID?.() === "pi") {
-      this.themeManager.refreshTheme?.();
-    } else {
-      this.userPreferences.getTheme().then(theme => this.themeManager.applyTheme(theme));
-    }
+    if (pi) enterFullscreen();
+    this.themeManager.refreshTheme?.();
   }
 }

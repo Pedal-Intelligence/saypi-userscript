@@ -79,7 +79,7 @@ export function guardVoiceSubmit(
         getDecoratedPrompt() !== composer ||
         composer.closest("fieldset.opacity-0") ||
         draft === null || readDraft() !== draft ||
-        (!preferences.getCachedAutoSubmit() && !ImmersionStateChecker.isViewImmersive())
+        (!preferences.getCachedAutoSubmit() && !ImmersionStateChecker.isPiFocus())
       ) cancel();
       return !signal.aborted;
     },

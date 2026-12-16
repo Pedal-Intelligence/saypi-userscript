@@ -6,11 +6,11 @@ import { ImmersionService } from "./ImmersionService.js";
 import { submitErrorHandler } from "./SubmitErrorHandler";
 import getMessage from "./i18n";
 import { DOMObserver } from "./chatbots/bootstrap";
-import { addChild } from "./dom/DOMModule";
 import { ChatbotService } from "./chatbots/ChatbotService";
 import { logger } from "./LoggingModule";
 import StateMachineService from "./StateMachineService";
-import { bindPiFocus } from "./focus/FocusView";
+import type { FocusHost } from "./focus/palette";
+import { bindFocus } from "./focus/FocusView";
 import { ThemeManager } from "./themes/ThemeManagerModule";
 
 export class AIChatModule {
@@ -42,11 +42,11 @@ export class AIChatModule {
       }
       // arguably these two functions are part of the content loading phase,
       // but they need to be called after other content has been loaded
-      const pi = chatbot.getID() === "pi";
-      this.addVisualisations(pi);
-      const controlPanel = document.querySelector("#saypi-control-panel-main");
-      const lockPosition = 4; // position of the lock buttons - just before the div.grow separator
-      this.addLockButtons(pi ? null : controlPanel, lockPosition);
+      const host = chatbot.getID();
+      if (host === "pi" || host === "chatgpt" || host === "claude") {
+        this.addVisualisations(host, chatbot.getName());
+        this.addLockButtons();
+      }
 
       submitErrorHandler.initAudioOutputListener();
       submitErrorHandler.checkForRestorePoint();
@@ -61,7 +61,7 @@ export class AIChatModule {
     new DOMObserver(chatbot).observeDOM();
   }
 
-  private addVisualisations(pi: boolean): void {
+  private addVisualisations(host: FocusHost, name: string): void {
     const panel = document.createElement("div");
     panel.id = "saypi-panel";
     document.body.appendChild(panel);
@@ -71,38 +71,24 @@ export class AIChatModule {
     button.id = "saypi-talkButton";
     panel.appendChild(button);
 
-    if (pi) {
-      this.releaseFocus = bindPiFocus(button, {
-        actor: StateMachineService.conversationActor,
-        exit: () => ImmersionService.exitImmersiveMode(),
-        createThemeButton: slot => ThemeManager.getInstance().createThemeToggleButton(slot),
-      });
-      return;
-    }
-
-    const classNames =
-      "relative flex mt-1 mb-1 rounded-full px-2 py-3 text-center bg-cream-550 hover:bg-cream-650 hover:text-brand-green-700 text-muted";
-    button.classList.add(...classNames.split(" "));
-
-    buttonModule.addTalkIcon(button);
+    this.releaseFocus = bindFocus(button, {
+      host, name,
+      actor: StateMachineService.conversationActor,
+      exit: () => ImmersionService.exitImmersiveMode(),
+      unlock: () => StateMachineService.screenLockActor.send({ type: "unlock" }),
+      createThemeButton: slot => ThemeManager.getInstance().createThemeToggleButton(slot),
+    });
   }
 
-  private addLockButtons(container: Element | null, position = 0): void {
-    // Create a containing div
+  private addLockButtons(): void {
     var lockPanel = document.createElement("div");
     lockPanel.id = "saypi-lock-panel";
     lockPanel.classList.add("unlocked");
     document.body.classList.add("unlocked");
 
-    if (container) {
-      addChild(container, lockPanel, position);
-    } else {
-      document.body.appendChild(lockPanel);
-    }
-
-    const buttonContainer = lockPanel;
-    buttonModule.createLockButton(buttonContainer);
-    buttonModule.createUnlockButton(buttonContainer);
+    document.body.appendChild(lockPanel);
+    buttonModule.createLockButton(lockPanel);
+    buttonModule.createUnlockButton(lockPanel);
     var touchAbsorber = document.createElement("div");
     touchAbsorber.id = "saypi-touch-absorber";
     lockPanel.appendChild(touchAbsorber);

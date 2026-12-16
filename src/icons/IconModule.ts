@@ -1,7 +1,3 @@
-import darkModeIconSVG from "./mode-night.svg?raw";
-import lightModeIconSVG from "./mode-day.svg?raw";
-import rectanglesSVG from "./rectangles.svg?raw";
-import rectanglesDarkModeSVG from "./rectangles-moonlight.svg?raw";
 import stopwatchSVG from "./stopwatch.svg?raw";
 import brainSVG from "./brain.svg?raw";
 import steerSVG from "./steer.svg?raw";
@@ -15,8 +11,6 @@ import { createSVGElement } from "../dom/DOMModule";
 
 export class IconModule {
   // Lazily loaded SVG elements
-  private static _darkMode: SVGElement | null = null;
-  private static _lightMode: SVGElement | null = null;
   private static _stopwatch: SVGElement | null = null;
   private static _brain: SVGElement | null = null;
   private static _steer: SVGElement | null = null;
@@ -34,30 +28,6 @@ export class IconModule {
   }
   
   // Getters for lazily loaded SVG elements
-  static get darkMode(): SVGElement {
-    if (!this._darkMode) {
-      try {
-        this._darkMode = createSVGElement(darkModeIconSVG);
-      } catch (e) {
-        console.warn('Failed to load dark mode icon', e);
-        this._darkMode = this.createEmptySVG();
-      }
-    }
-    return this._darkMode;
-  }
-  
-  static get lightMode(): SVGElement {
-    if (!this._lightMode) {
-      try {
-        this._lightMode = createSVGElement(lightModeIconSVG);
-      } catch (e) {
-        console.warn('Failed to load light mode icon', e);
-        this._lightMode = this.createEmptySVG();
-      }
-    }
-    return this._lightMode;
-  }
-  
   static get stopwatch(): SVGElement {
     if (!this._stopwatch) {
       try {
@@ -160,18 +130,4 @@ export class IconModule {
   static get bubbleRed(): SVGElement {
     return this.bubble('#FF0000');
   }
-
-  rectangles(theme = "light"): SVGElement {
-    try {
-      if (theme === "dark") {
-        return createSVGElement(rectanglesDarkModeSVG);
-      } else {
-        return createSVGElement(rectanglesSVG);
-      }
-    } catch (e) {
-      console.warn(`Failed to load rectangles icon (${theme})`, e);
-      return IconModule.createEmptySVG();
-    }
-  }
-
 }

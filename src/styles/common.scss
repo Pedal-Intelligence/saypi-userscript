@@ -5,11 +5,7 @@
   fill: var(--saypi-cream); /* bg-cream-550 */
 }
 
-#saypi-enter-button {
-  margin-left: 6px; /* create some space between the discover button and the focus button */
-}
-.saypi-exit-button,
-.settings-button.mini {
+.saypi-exit-button {
   width: 3rem;
   height: 3rem;
   padding: 6px;

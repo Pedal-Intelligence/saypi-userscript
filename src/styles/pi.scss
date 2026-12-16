@@ -30,69 +30,6 @@ html body.pi {
         stroke: var(--color-text-secondary, rgb(101, 94, 85));
       }
     }
-
-    /* Hide outer circle ring on settings icon to match Pi's flat button style */
-    #saypi-settingsButton svg .outer-circle {
-      display: none;
-    }
-
-    /* Focus + Voice-settings: match Pi's standalone icon buttons — transparent
-       with a hover/tap fill (Pi's tokens, so it tracks light/dark), Pi's icon
-       size, and Pi's icon-button radius. Replaces the old cream circle so the two
-       buttons read as one consistent, native-looking pair. */
-    #saypi-enter-button,
-    #saypi-settingsButton {
-      background-color: transparent;
-      border-radius: 10px; /* Pi's icon-button radius (rounded-[10px]) */
-      /* Center the icon regardless of its size — the icons are intentionally
-         sized differently (and can exceed the padding box), so rely on flex
-         centering, not the default top-left block flow. */
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
-        color 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-
-      &:hover {
-        background-color: var(--color-button-fill-hover, rgb(233, 221, 205));
-      }
-
-      &:active {
-        background-color: var(--color-button-fill-tap, rgb(228, 215, 198));
-      }
-
-    }
-
-    /* Optical sizing — match the *visible* glyph to Pi's ~16px native icons, not
-       raw px. The source SVGs fill their viewBox very differently: the focus icon
-       fills ~75%, but the settings sliders fill only ~48% (its outer ring, hidden
-       on Pi, sets the 768 viewBox), so a uniform size makes settings look tiny.
-       Hence the deliberately different per-icon sizes. */
-    #saypi-enter-button svg {
-      width: 21px;
-      height: 21px;
-    }
-    #saypi-settingsButton svg {
-      width: 32px;
-      height: 32px;
-
-      /* The settings source SVG uses a light stroke relative to its large 768
-         viewBox; thicken the slider lines to match Pi's icon line weight. */
-      g {
-        stroke-width: 42;
-      }
-    }
-
-    /* Consistent spacing between SayPi buttons */
-    #saypi-enter-button {
-      margin-right: 8px;
-    }
-  }
-
-  /* Enter focus mode button sizing (icon colour/size handled above) */
-  #saypi-enter-button {
-    width: 36px;
-    height: 36px;
   }
 
   /* Message-action controls: make SayPi's injected buttons visually identical to
@@ -321,13 +258,6 @@ html body.pi {
       height: 2.5rem;
       flex-shrink: 0; /* Prevent button from shrinking in flex container */
     }
-
-    /* Give SayPi toolbar buttons a visible resting background on mobile to match
-       native neighbours — via Pi's fill token so it tracks light/dark. */
-    #saypi-enter-button,
-    #saypi-settingsButton {
-      background-color: var(--color-fill-default, rgb(236, 225, 210));
-    }
   }
 
   /* Sidebar menu button styling to match Pi's native buttons */
@@ -341,7 +271,7 @@ html body.pi {
       transition: background-color 0.15s ease;
 
       &:hover {
-        background-color: var(--color-secondary-hover, #e9ddcd);
+        background-color: var(--color-secondary-hover, var(--color-button-fill-hover, #e9ddcd));
       }
 
       &:active {

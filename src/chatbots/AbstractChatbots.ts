@@ -90,7 +90,7 @@ export abstract class AbstractChatbot implements Chatbot {
     abstract getSidebarConfig(sidebar: HTMLElement): SidebarConfig | null;
 
     supportsFocusMode(): boolean {
-      return false;
+      return true;
     }
 
     /** See {@link Chatbot.mountsChatHistoryMidTurn}. Only pi.ai overrides this. */

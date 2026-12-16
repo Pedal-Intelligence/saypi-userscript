@@ -3,7 +3,6 @@ import { addChild, createElement, createSVGElement } from "./dom/DOMModule.ts";
 import EventBus from "./events/EventBus.js";
 import { submitErrorHandler } from "./SubmitErrorHandler.ts";
 import exitIconSVG from "./icons/exit.svg?raw";
-import maximizeIconSVG from "./icons/focus.svg?raw";
 import immersiveIconSVG from "./icons/focus.svg?raw";
 import settingsIconSVG from "./icons/settings.svg?raw";
 import piVoiceSettingsSVG from "./icons/pi-voice-settings.svg?raw";
@@ -24,7 +23,6 @@ class ButtonModule {
    * @param {import("./chatbots/Chatbot.ts").Chatbot} chatbot - The chatbot instance (dependency injection)
    */
   constructor(chatbot) {
-    this.icons = new IconModule();
     this.userPreferences = UserPreferenceModule.getInstance();
     this.chatbot = chatbot;
     this.immersionService = new ImmersionService(chatbot);
@@ -58,46 +56,6 @@ class ButtonModule {
         button.style[key] = styles[key];
       }
     }
-  }
-
-  addTalkIcon(container) {
-    this.updateIconContent(container);
-
-    window.matchMedia("(max-width: 768px)").addListener(() => {
-      this.updateIconContent(container);
-    });
-    this.setupViewObserver(container);
-  }
-
-  updateIconContent(iconContainer) {
-    if (ImmersionStateChecker.isViewImmersive()) {
-      iconContainer.appendChild(this.icons.rectangles());
-    }
-    iconContainer.classList.add("saypi-icon");
-  }
-
-  setupViewObserver(container) {
-    const targetNode = document.documentElement;
-
-    const config = { attributes: true, attributeFilter: ["class"] };
-
-    const callback = (mutationsList, observer) => {
-      for (let mutation of mutationsList) {
-        if (mutation.type === "attributes") {
-          if (mutation.attributeName === "class") {
-            if (document.documentElement.classList.contains("immersive-view")) {
-              this.updateIconContent(container);
-            } else {
-              this.updateIconContent(container);
-            }
-          }
-        }
-      }
-    };
-
-    const observer = new MutationObserver(callback);
-
-    observer.observe(targetNode, config);
   }
 
   simulateFormSubmit() {
@@ -139,7 +97,7 @@ class ButtonModule {
       const autoSubmitEnabled = await this.userPreferences.getAutoSubmit();
       // The call or draft may have changed during the preference lookup.
       if (pending && !pending.isCurrent()) return;
-      if (autoSubmitEnabled || ImmersionStateChecker.isViewImmersive()) {
+      if (autoSubmitEnabled || ImmersionStateChecker.isPiFocus()) {
         this.simulateFormSubmit();
       } else {
         console.debug("Autosubmit is off");
@@ -178,19 +136,6 @@ class ButtonModule {
       icon: exitIconSVG,
       onClick: () => ImmersionService.exitImmersiveMode(),
       className: 'saypi-exit-button'
-    });
-
-    addChild(container, button, position);
-    return button;
-  }
-
-  createEnterButton(container, position = 0) {
-    const button = this.createIconButton({
-      id: 'saypi-enter-button', 
-      label: getMessage("enterImmersiveModeLong"),
-      icon: maximizeIconSVG,
-      onClick: () => this.immersionService.enterImmersiveMode(),
-      className: 'saypi-enter-button rounded-full bg-neutral-300 h-9 w-9 items-center justify-center flex p-1.5'
     });
 
     addChild(container, button, position);
@@ -247,16 +192,20 @@ class ButtonModule {
     return button;
   }
 
-  createMiniSettingsButton(container, position = 0) {
-    const button = this.createIconButton({
-      id: 'saypi-settingsButton',
-      label: getMessage("voiceSettings"),
-      icon: settingsIconSVG,
-      onClick: () => openSettings(),
-      className: 'settings-button'
-    });
-
-    addChild(container, button, position);
+  createEnterButton(container) {
+    const button = document.createElement("button");
+    button.type = "button";
+    // Keep host forms and their default submit control unchanged.
+    button.setAttribute("form", "");
+    button.className = "saypi-focus-entry tooltip";
+    button.setAttribute("aria-label", getMessage("enterImmersiveModeLong"));
+    button.setAttribute("aria-controls", "saypi-panel");
+    const icon = createSVGElement(immersiveIconSVG);
+    icon.setAttribute("aria-hidden", "true");
+    button.append(icon);
+    button.onclick = () => this.immersionService.enterImmersiveMode();
+    if (container.matches('[data-composer-trailing-controls="true"]')) container.prepend(button);
+    else container.append(button);
     return button;
   }
 

@@ -23,6 +23,21 @@ html.immersive-view {
     }
   }
 
+  #saypi-callButton {
+    position: fixed;
+    bottom: 4rem;
+    left: 0;
+    right: 0;
+    margin: auto;
+    width: 4.5rem;
+    height: 4.5rem;
+    border: 0;
+    z-index: 80;
+  }
+}
+
+// Keep Claude and ChatGPT editors and send controls rendered under Focus.
+html.immersive-view body.pi {
   /* Pi controls: ellipsis, experiences */
   #__next > main > div > div > div.fixed.top-4.right-6 > button,
   #saypi-experiences-button {
@@ -64,10 +79,6 @@ html.immersive-view {
     padding-top: 0;
   }
 
-  .saypi-enter-button {
-    display: none;
-  }
-
   #saypi-prompt-ancestor {
     /* hides the row containing the text area control */
     /* important: hides virtual keyboard on android */
@@ -77,18 +88,6 @@ html.immersive-view {
 
   #saypi-submitButton {
     display: none;
-  }
-
-  #saypi-callButton {
-    position: fixed;
-    bottom: 4rem;
-    left: 0;
-    right: 0;
-    margin: auto;
-    width: 4.5rem;
-    height: 4.5rem;
-    border: 0;
-    z-index: 80;
   }
 
   /* hide the scrollbar */
@@ -164,9 +163,8 @@ html.mobile-device body.pi .chat-message .message-action-bar {
 // touch-device ::after rule needed.
 
 @include meta.load-css("./dark-mode.scss");
-@include meta.load-css("./focus-mode.scss");
 @include meta.load-css("./lock.scss");
-@include meta.load-css("./pi-focus.scss");
+@include meta.load-css("./focus-mode.scss");
 
 /* Improve tappability of maintenance messages on mobile */
 html.mobile-device .assistant-message.maintenance-message {

@@ -1,9 +1,264 @@
-// Pi dims just its two corner controls. Keep dialogs and reminders readable.
-html.immersive-view:not(.mobile-device) body.focus:not(.pi) button {
-    opacity: 0; 
-    transition: opacity 0.5s ease-out;
+// The launcher lives in the composer, including on pages with no sidebar.
+body:is(.claude, .chatgpt) button.saypi-focus-entry {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+
+  svg { display: block; width: 20px; height: 20px; stroke-width: 1.65; }
+  &:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+  &:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 }
-html.immersive-view button.settings-button.mini svg circle.outer-circle-bg {
-    /* make the settings button transparent in focus mode */
+body.claude button.saypi-focus-entry {
+  width: 28px;
+  height: 28px;
+  svg { width: 17px; height: 17px; }
+}
+body.chatgpt form[data-logged-out] button.saypi-focus-entry { width: 44px; height: 44px; }
+
+html.immersive-view body:is(.pi, .chatgpt, .claude) {
+  --focus-paper: #faf6eb;
+  --focus-ink: var(--saypi-ink, #0d3c26);
+  --focus-air: rgba(159, 207, 159, 0.18);
+  --focus-rim: rgba(53, 89, 59, 0.19);
+  --focus-action: #127653;
+  --focus-action-ink: #fffaf0;
+  --focus-call-size: clamp(52px, 8dvh, 68px);
+  --focus-foot: max(env(safe-area-inset-bottom), clamp(14px, 5dvh, 60px));
+  --focus-gap: clamp(14px, 3vmin, 36px);
+  overflow: hidden;
+
+  &.pi :is(#saypi-sidebar, #saypi-side-panel, nav[data-testid="side-navbar"]) {
     display: none;
+  }
+
+  .saypi-focus-entry { display: none; }
+
+  // At phone widths the optional speech status can cover Hang Up.
+  @media (max-width: 760px) {
+    .saypi-vad-status-indicator {
+      top: calc(max(env(safe-area-inset-top), var(--focus-gap)) + 56px) !important;
+      bottom: auto !important;
+      box-sizing: border-box;
+      max-width: min(280px, 85vw) !important;
+    }
+  }
+
+  #saypi-panel {
+    inset: 0;
+    height: 100dvh;
+    z-index: 65;
+    overflow: hidden;
+    background: var(--focus-paper);
+  }
+
+  #saypi-talkButton {
+    position: absolute;
+    inset: 0;
+    color: var(--focus-ink);
+    padding: 0;
+    background: radial-gradient(ellipse at 50% 43%, var(--focus-air), transparent 66%);
+  }
+
+  .saypi-focus {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    justify-items: center;
+    align-items: center;
+    grid-template-rows: minmax(0, 1fr) auto;
+    box-sizing: border-box;
+    padding: max(env(safe-area-inset-top), 3dvh) 0
+      calc(var(--focus-foot) + var(--focus-call-size) + 44px);
+  }
+
+  .saypi-focus canvas {
+    display: block;
+    height: auto;
+    width: min(98vw, 78dvh, calc(100dvh - var(--focus-foot) - var(--focus-call-size) - 70px));
+    aspect-ratio: 1;
+    max-width: none;
+    pointer-events: none;
+  }
+
+  .saypi-focus-status {
+    padding: 0 1.5rem;
+    color: var(--focus-ink);
+    font: 400 clamp(17px, 2.55vmin, 26px) / 1.22 Georgia, "Times New Roman", serif;
+    letter-spacing: -0.02em;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .saypi-focus-corner {
+    position: absolute;
+    top: max(env(safe-area-inset-top), var(--focus-gap));
+    left: max(env(safe-area-inset-left), var(--focus-gap));
+    z-index: 1;
+  }
+  .saypi-focus-theme {
+    left: auto;
+    right: max(env(safe-area-inset-right), var(--focus-gap));
+  }
+  .saypi-focus-corner button, #saypi-lock-panel .lock-button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    padding: 0;
+    margin: 0;
+    border: 1px solid var(--focus-rim);
+    background: transparent;
+    color: var(--focus-ink);
+    cursor: pointer;
+    opacity: 1;
+    &:hover { background: var(--focus-air); }
+  }
+  #saypi-themeToggleButton svg {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+  }
+  #saypi-exit-button {
+    svg { display: none; }
+    &::before, &::after {
+      content: "";
+      grid-area: 1 / 1;
+      width: 19px;
+      height: 1.65px;
+      border-radius: 2px;
+      background: currentColor;
+      transform: rotate(45deg);
+    }
+    &::after { transform: rotate(-45deg); }
+  }
+
+  #saypi-lock-panel {
+    position: fixed;
+    top: max(env(safe-area-inset-top), var(--focus-gap));
+    right: calc(max(env(safe-area-inset-right), var(--focus-gap)) + 54px);
+    z-index: 85;
+
+    .lock-button svg path { fill: currentColor; }
+    #saypi-touch-absorber {
+      inset: 0;
+      height: auto;
+      background-color: var(--focus-paper);
+      opacity: 0.8;
+    }
+    #saypi-unlockButton {
+      background-color: var(--focus-paper);
+      animation: none;
+      box-shadow: 0 0 0 2px var(--focus-ink);
+    }
+    #saypi-locked-text {
+      color: var(--focus-ink);
+      z-index: 101;
+      height: auto;
+      pointer-events: none;
+    }
+  }
+
+  button#saypi-callButton.call-button {
+    position: fixed;
+    bottom: var(--focus-foot);
+    height: var(--focus-call-size);
+    width: var(--focus-call-size);
+    padding: 0;
+    opacity: 1;
+    background: transparent;
+    animation: none;
+    box-shadow: none;
+    border-radius: 50%;
+    svg { width: 100%; height: 100%; }
+    // The enabled disc otherwise inherits the composer hover colour from pi.scss.
+    &:not(.active) svg path.background { fill: var(--focus-action); }
+    &:enabled:hover { filter: brightness(1.09); }
+    &:not(.active) svg path.phone-receiver { fill: var(--focus-action-ink); }
+    &:disabled { opacity: 0.68; cursor: default; }
+    &.active svg path.background { fill: #b74939; }
+    &.active svg path.phone-receiver { fill: #fffaf0; }
+  }
+
+  .saypi-focus-corner button:focus-visible, .lock-button:focus-visible, #saypi-callButton:focus-visible {
+    outline: 2px solid var(--focus-ink);
+    outline-offset: 4px;
+  }
+  &.focus .saypi-focus-corner button:not(:hover, :focus-visible) {
+    opacity: 0.65;
+  }
+
+  @media (max-height: 480px) {
+    .saypi-focus canvas { width: min(94vw, 61dvh); }
+    .saypi-focus-status { font-size: 15px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #saypi-callButton, .saypi-focus-corner button, #saypi-lock-panel #saypi-locked-text {
+      animation: none;
+      transition: none;
+    }
+  }
+}
+
+html.immersive-view[data-saypi-theme="dark"] body.pi {
+  --focus-paper: #0c1717;
+  --focus-ink: #f3f5e8;
+  --focus-air: rgba(38, 114, 94, 0.16);
+  --focus-rim: rgba(202, 244, 224, 0.23);
+  --focus-action: #99e5bd;
+  --focus-action-ink: #0b3427;
+}
+
+// Keep the host editor measurable behind the scene. The native send and
+// Read Aloud controls rely on it. Auth dialogs still sit above Focus.
+html.immersive-view body:is(.claude, .chatgpt) {
+  #saypi-panel { z-index: 9900; }
+  #saypi-notification.active {
+    z-index: 9903;
+    box-sizing: border-box;
+    background: var(--focus-paper);
+    color: var(--focus-ink);
+    box-shadow: 0 0 0 1px var(--focus-rim), 0 8px 32px rgb(0 0 0 / 10%);
+    animation: none;
+    span { color: inherit; font-size: clamp(16px, 2.5vmin, 22px); }
+  }
+  button#saypi-callButton.call-button { z-index: 9901; }
+  #saypi-lock-panel { z-index: 9902; }
+  --focus-rim: color-mix(in srgb, var(--focus-ink) 20%, transparent);
+  --focus-action: var(--focus-ink);
+  --focus-action-ink: var(--focus-paper);
+}
+
+html.immersive-view body.claude {
+  --focus-paper: #fbf5eb;
+  --focus-air: #ffcc984f;
+  --focus-ink: #612e1c;
+  --focus-action: #a6422e;
+}
+html.immersive-view[data-saypi-theme="dark"] body.claude {
+  --focus-paper: #211917;
+  --focus-air: #aa482926;
+  --focus-ink: #ffe8d9;
+  --focus-action: #ffab7c;
+}
+
+html.immersive-view body.chatgpt {
+  --focus-paper: #f7f8fa;
+  --focus-air: #cbd6e54d;
+  --focus-ink: #26323d;
+  .saypi-focus-status { font-family: system-ui, sans-serif; }
+}
+html.immersive-view[data-saypi-theme="dark"] body.chatgpt {
+  --focus-paper: #111316;
+  --focus-air: #788ca523;
+  --focus-ink: #eff4fc;
 }
