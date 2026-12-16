@@ -1,17 +1,19 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures/extension";
 
-async function openFocus(page: Page) {
-  await page.setViewportSize({ width: 390, height: 800 });
-  await page.route("https://chatgpt.com/", route => route.fulfill({
-    contentType: "text/html",
-    body: `<!doctype html><main><form data-chatgpt-composer data-thread-find-composer="true">
+const composer = `<main><form data-chatgpt-composer data-thread-find-composer="true">
       <div id="prompt-textarea" contenteditable="true" class="ProseMirror"><p><br></p></div>
       <div data-composer-trailing-controls="true"><div class="flex">
         <button type="button" aria-label="Dictate">Mic</button>
         <button type="button" aria-label="Start Voice">Voice</button>
       </div></div>
-    </form></main>`,
+    </form></main>`;
+
+async function openFocus(page: Page) {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.route("https://chatgpt.com/", route => route.fulfill({
+    contentType: "text/html",
+    body: `<!doctype html>${composer}`,
   }));
   await page.goto("https://chatgpt.com/");
   await page.bringToFront();
@@ -112,5 +114,40 @@ test("Focus ignores a tap and stays unlocked after lifting a full touch hold (#8
   await expect(lock).toBeVisible();
   await lift();
   await expect(lock).toBeVisible();
+  await session.detach();
+});
+
+test("Lock removes the covered controls from the accessibility tree until unlock or exit (#845)", async ({ context }) => {
+  const page = await context.newPage();
+  const { lock, unlock } = await openFocus(page);
+  const handset = page.locator("#saypi-callButton");
+  const controls = [handset, page.locator("#saypi-exit-button"), page.locator("#saypi-themeToggleButton")];
+  const session = await context.newCDPSession(page);
+  const availableButtons = async () => {
+    const { nodes } = await session.send("Accessibility.getFullAXTree");
+    return nodes.filter(n => n.role?.value === "button" && !n.ignored).map(n => n.name?.value);
+  };
+  const names = await Promise.all(controls.map(c => c.getAttribute("aria-label")));
+  const unlockName = await unlock.getAttribute("aria-label");
+  await expect.poll(availableButtons).toContain(unlockName);
+  for (const name of names) expect(await availableButtons()).not.toContain(name);
+  await unlock.press("Space");
+  await expect.poll(availableButtons).toEqual(expect.arrayContaining(names));
+
+  await handset.press("Enter");
+  await expect(handset).toHaveAttribute("data-call-state", "active", { timeout: 15000 });
+  const active = await handset.getAttribute("aria-label");
+  await lock.press("Enter");
+  await expect.poll(availableButtons).not.toContain(active);
+  // A new composer must inherit a usable handset on exit, even if the
+  // original form disappeared behind the lock during an active call.
+  await page.locator("main").evaluate((root, html) => { root.outerHTML = html; }, composer);
+  await expect(unlock).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".saypi-focus")).toHaveCount(0);
+  await expect.poll(availableButtons).toContain(active);
+  await handset.press("Space");
+  await expect(handset).toHaveAttribute("data-call-state", "inactive");
   await session.detach();
 });
