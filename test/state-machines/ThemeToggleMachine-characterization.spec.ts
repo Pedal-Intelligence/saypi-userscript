@@ -47,8 +47,8 @@ describe("Focus theme (#685)", () => {
     scheme.dispatchEvent(new window.Event("change"));
   };
 
-  async function start(host = "pi.ai") {
-    const manager = new ThemeManager(host);
+  async function start() {
+    const manager = new ThemeManager();
     actor = createTestActor(createThemeToggleMachine(manager)).start();
     await new Promise((resolve) => setTimeout(resolve, 0));
     return manager;
@@ -110,18 +110,19 @@ describe("Focus theme (#685)", () => {
     expect(prefs.setTheme).not.toHaveBeenCalled();
   });
 
-  it("keeps the previous light default and body class on other chat hosts", async () => {
-    const manager = await start("claude.ai");
-    expect(current()).toBeUndefined();
-    expect(document.body.classList.contains("dark")).toBe(false);
-    manager.createThemeToggleButton(document.body).click();
-    expect(document.body.classList.contains("dark")).toBe(true);
-    // The legacy immersion service refreshes the icons when re-entering.
-    // Only the theme actor owns changes to the body class.
+  it.each(["claude.ai", "chatgpt.com"])("keeps Focus independent of %s colour classes", async host => {
+    document.body.className = "dark " + host;
+    const manager = await start();
+    expect(current()).toBe("dark");
+    const button = manager.createThemeToggleButton(document.body);
+    button.click();
+    expect(current()).toBe("light");
+    expect(document.body.className).toBe("dark " + host);
+    expect(button.getAttribute("aria-label")).toBe("toggleThemeToDarkMode");
     document.body.classList.remove("dark");
-    manager.applyTheme("dark");
-    expect(document.body.classList.contains("dark")).toBe(false);
-    expect(current()).toBeUndefined();
-    expect(window.matchMedia).not.toHaveBeenCalled();
+    button.click();
+    expect(current()).toBe("dark");
+    expect(document.body.className).toBe(host);
+    expect(document.getElementById("focus-visual")).not.toBeNull();
   });
 });

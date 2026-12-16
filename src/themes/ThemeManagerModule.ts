@@ -1,7 +1,6 @@
 import { addChild, createSVGElement } from "../dom/DOMModule";
 import EventBus from "../events/EventBus";
 import getMessage from "../i18n";
-import { IconModule } from "../icons/IconModule";
 
 export type Theme = "dark" | "light";
 
@@ -16,9 +15,7 @@ function focusThemeIcon(dark: boolean): SVGElement {
 }
 
 export class ThemeManager {
-  private icons = new IconModule();
   private theme: Theme = "light";
-  readonly isPi: boolean;
 
   // singleton
   private static instance: ThemeManager;
@@ -29,26 +26,15 @@ export class ThemeManager {
     return ThemeManager.instance;
   }
 
-  constructor(hostname = globalThis.location?.hostname) {
-    this.isPi = hostname === "pi.ai";
-  }
-
   private renderButton(button: HTMLElement) {
     const dark = this.theme === "dark";
-    const icon = this.isPi
-      ? focusThemeIcon(dark)
-      : (dark ? IconModule.darkMode : IconModule.lightMode).cloneNode(true) as SVGElement;
+    const icon = focusThemeIcon(dark);
     icon.setAttribute("aria-hidden", "true");
     button.replaceChildren(icon);
     button.setAttribute("aria-label", getMessage(dark ? "toggleThemeToLightMode" : "toggleThemeToDarkMode"));
   }
 
   setMode(theme: Theme) {
-    if (!this.isPi) document.body.classList.toggle("dark", theme === "dark");
-    this.applyTheme(theme);
-  }
-
-  applyTheme(theme: Theme) {
     this.theme = theme;
     this.refreshTheme();
   }
@@ -56,13 +42,8 @@ export class ThemeManager {
   refreshTheme() {
     const button = document.getElementById("saypi-themeToggleButton");
     if (button) this.renderButton(button);
-    if (this.isPi) {
-      // Focus owns its own visual. Leave Pi's color classes and the live
-      // microphone display alone, including when the OS changes theme.
-      document.documentElement.dataset.saypiTheme = this.theme;
-    } else {
-      document.querySelector(".saypi-icon")?.replaceChildren(this.icons.rectangles(this.theme));
-    }
+    // Focus has its own theme. Never change the host's colour classes.
+    document.documentElement.dataset.saypiTheme = this.theme;
   }
 
   createThemeToggleButton(

@@ -46,6 +46,7 @@ describe("Pi's pending voice submit (#761)", () => {
     vi.restoreAllMocks();
     history.replaceState(null, "", "/");
     document.documentElement.classList.remove("immersive-view");
+    document.body.classList.remove("pi");
     document.body.replaceChildren();
   });
 
@@ -134,6 +135,7 @@ describe("Pi's pending voice submit (#761)", () => {
   });
 
   it("keeps the Enter fallback in Focus with ordinary auto-send off", async () => {
+    document.body.classList.add("pi");
     document.documentElement.classList.add("immersive-view");
     const prefs = UserPreferenceModule.getInstance();
     vi.spyOn(prefs, "getCachedAutoSubmit").mockReturnValue(false);

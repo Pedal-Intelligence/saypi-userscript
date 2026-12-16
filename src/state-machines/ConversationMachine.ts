@@ -409,7 +409,7 @@ const machine = setup({
     acquireMicrophone: () => {
       // warmup the microphone on idle in mobile view,
       // since there's no mouseover event to trigger it
-      if (ImmersionStateChecker.isViewImmersive()) {
+      if (ImmersionStateChecker.isPiFocus()) {
         EventBus.emit("audio:setupRecording");
       }
     },

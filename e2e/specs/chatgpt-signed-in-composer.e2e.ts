@@ -1,4 +1,7 @@
+import { resolve } from "node:path";
 import { test, expect } from "../fixtures/extension";
+import { hasOffscreenDocument } from "../support/lifecycle";
+import { DEFAULT_TRANSCRIPT } from "../support/transcribe-response";
 
 // Signed-in ChatGPT, 15 Dec 2026. A block in the composer's grid contains
 // one flex row for all the native controls. Drafts can start with Send
@@ -114,3 +117,96 @@ for (const layout of ["home", "draft", "late controls"]) {
     await expect(native).toBeFocused();
   });
 }
+
+test("ChatGPT Focus follows native Read Aloud through More actions (#815)", async ({ context, serviceWorker }) => {
+  await serviceWorker.evaluate(() => chrome.storage.local.set({
+    allowInterruptions: false, autoSubmit: true, conversationPause: "short", autoReadAloudChatGPT: true,
+  }));
+  const page = await context.newPage();
+  const url = "https://chatgpt.com/c/focus";
+  await page.route(url, route => route.fulfill({
+    contentType: "text/html",
+    body: `<!doctype html><main style="width: 650px; margin: 35vh auto">
+      <div data-thread-find-target="conversation"></div>
+      <form data-chatgpt-composer data-thread-find-composer="true">
+        <div id="prompt-textarea" contenteditable="true" class="ProseMirror"><p><br></p></div>
+        <div data-composer-trailing-controls="true"><div class="flex">
+          <button type="button" aria-label="Dictate">Mic</button>
+          <button type="submit" aria-label="Send">Send</button>
+        </div></div>
+      </form>
+      <audio data-reply loop></audio>
+      <output></output>
+      <script>
+        document.querySelector("form").onsubmit = event => {
+          event.preventDefault();
+          const prompt = document.querySelector(".ProseMirror");
+          document.querySelector("output").textContent = prompt.textContent;
+          prompt.textContent = "";
+        };
+      </script>
+    </main>`,
+  }));
+  await page.route("https://chatgpt.com/reply.mp3", route => route.fulfill({
+    path: resolve(import.meta.dirname, "../fixtures/voices/onyx.mp3"), contentType: "audio/mpeg",
+  }));
+  await page.goto(url);
+  const scene = page.locator(".saypi-focus");
+  const call = page.locator("#saypi-callButton");
+  await expect(page.locator(".saypi-focus-entry")).toBeVisible();
+  await page.locator(".saypi-focus-entry").click();
+  await expect(scene).toHaveAttribute("data-phase", "idle");
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("saypi:dev-feed-speech")));
+  await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
+  await call.click();
+  await expect(call).toHaveAttribute("data-call-state", "active", { timeout: 15_000 });
+
+  await expect(page.locator("output")).toHaveText(DEFAULT_TRANSCRIPT, { timeout: 30_000 });
+
+  // The host portals the menu into body. Only Say, Pi can open it and
+  // activate Read Aloud here. The test never clicks the host controls.
+  await page.locator('[data-thread-find-target="conversation"]').evaluate(list => {
+    const turn = document.createElement("div");
+    turn.dataset.turnKey = "morning";
+    turn.innerHTML = `<div data-talvt-turn-state="complete">
+      <div data-turn-response="answer"><div data-chatgpt-assistant-response>
+        <div data-response-body>We could walk down to the harbour.</div>
+      </div></div>
+      <div class="turn-action-controls">
+        <button aria-haspopup="menu" aria-label="More actions" aria-expanded="false"></button>
+      </div>
+    </div>`;
+    const trigger = turn.querySelector("button")!;
+    trigger.onclick = () => {
+      const menu = document.createElement("div");
+      menu.id = "answer-menu";
+      menu.setAttribute("role", "menu");
+      trigger.setAttribute("aria-controls", menu.id);
+      trigger.setAttribute("aria-expanded", "true");
+      menu.innerHTML = '<div role="menuitem" tabindex="-1" data-testid="voice-play-turn-action-button">Read aloud</div>';
+      menu.querySelector("div")!.onclick = () => {
+        menu.remove();
+        trigger.setAttribute("aria-expanded", "false");
+        const audio = document.querySelector<HTMLAudioElement>("audio[data-reply]")!;
+        audio.src = "/reply.mp3";
+        void audio.play();
+      };
+      document.body.append(menu);
+    };
+    list.append(turn);
+  });
+  const reply = page.locator("audio[data-reply]");
+  await expect(scene).toHaveAttribute("data-phase", "pi");
+  await expect(call).toBeFocused();
+  expect(await reply.evaluate((a: HTMLAudioElement) => !a.paused && !a.muted)).toBe(true);
+  await reply.evaluate((a: HTMLAudioElement) => {
+    a.loop = false;
+    a.currentTime = a.duration - 0.1;
+  });
+  await expect(reply).toHaveJSProperty("ended", true);
+  await expect(scene).toHaveAttribute("data-phase", "listening");
+  await page.locator("#saypi-exit-button").click();
+  await expect(call).toHaveAttribute("data-call-state", "active");
+  await call.click();
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+});

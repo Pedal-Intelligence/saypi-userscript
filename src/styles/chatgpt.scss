@@ -1,5 +1,5 @@
 /* ChatGPT host-specific UI polish */
-html.immersive-view body.chatgpt #saypi-exit-button {
+html.immersive-view body.chatgpt #saypi-exit-button:not(.saypi-focus *) {
   display: inline-flex !important;
   position: fixed;
   top: 16px;
@@ -8,11 +8,9 @@ html.immersive-view body.chatgpt #saypi-exit-button {
 }
 
 body.chatgpt {
-  /* Hide control panel buttons that aren't needed until Phase 3/4 */
-  /* this is part of a guard against enter focus mode before it's implemented */
+  /* Keep the old control panel hidden outside Focus. */
   .immersive-mode-button,
-  #saypi-enter-button,
-  #saypi-exit-button,
+  #saypi-exit-button:not(.saypi-focus *),
   #saypi-control-panel-main {
     display: none !important;
   }

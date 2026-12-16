@@ -240,10 +240,6 @@ class PiAIChatbot extends AbstractChatbot {
     return false;
   }
 
-  supportsFocusMode(): boolean {
-    return true;
-  }
-
   getSidebarConfig(sidebar: HTMLElement): SidebarConfig | null {
     // Pi.ai's sidebar structure (Oct 2025):
     // div.sidebar (root, found by getSidebarSelector)

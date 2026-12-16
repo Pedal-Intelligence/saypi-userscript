@@ -3,6 +3,7 @@ import { callLeftChatGPTThread } from "./chatgpt/readAloudGating";
 import { guestPromptSelector, trailingControlsSelector } from "./chatgpt/ComposerSelectors";
 import { getDecoratedPrompt, markPrompt } from "./PromptElement";
 import { Chatbot } from "./Chatbot";
+import { ImmersionService } from "../ImmersionService.js";
 import { buttonModule } from "../ButtonModule.js";
 import EventBus from "../events/EventBus.js";
 import { ChatHistorySpeechManager } from "../tts/ChatHistoryManager";
@@ -66,6 +67,7 @@ export class DOMObserver {
     if ((host === "chatgpt" && callLeftChatGPTThread()) ||
         (host === "claude" && callLeftClaudeThread())) {
       EventBus.emit("saypi:hangup");
+      ImmersionService.onRouteChange(true);
     }
   }
 
@@ -167,6 +169,7 @@ export class DOMObserver {
         lastUrl = currentUrl;
         // The URL may also change after the last DOM mutation.
         this.checkCallRoute();
+        if (new URL(prevUrl).pathname !== window.location.pathname) ImmersionService.onRouteChange(false);
 
         // Navigating AWAY from the current conversation (new chat or a different
         // thread) = no active voice turn for the incoming view, so clear the
@@ -457,8 +460,21 @@ export class DOMObserver {
             logger.error("Call button creation failed", error);
           });
         }
+        this.ensureFocusEntry(controlsContainer);
       }
     }
+  }
+
+  // Keep the entry available on guest pages and when the sidebar is
+  // collapsed. ChatGPT's signed-in Voice/Send stays adjacent to the call.
+  private focusEntry?: HTMLButtonElement;
+
+  private ensureFocusEntry(container: HTMLElement): void {
+    if (container === document.body || this.focusEntry?.parentElement === container) return;
+    const id = this.chatbot.getID?.();
+    if (id === "pi" || !this.chatbot.supportsFocusMode?.()) return;
+    this.focusEntry?.remove();
+    this.focusEntry = buttonModule.createEnterButton(container);
   }
 
   /**
@@ -478,8 +494,9 @@ export class DOMObserver {
     if (call) {
       // ChatGPT can append or replace its native row without removing
       // our button. Move only the unfocused sibling to preserve focus.
+      if (call.parentElement) this.ensureFocusEntry(call.parentElement);
       const row = call.nextElementSibling;
-      if (row && !call.previousElementSibling && this.chatbot.getID?.() === "chatgpt" &&
+      if (row && this.chatbot.getID?.() === "chatgpt" &&
           call.parentElement?.matches(trailingControlsSelector) && row.matches("div:has(button)")) {
         if (document.activeElement === call) call.before(row);
         else row.after(call);
@@ -540,28 +557,14 @@ export class DOMObserver {
     controlPanel.id = id;
     controlPanel.classList.add("saypi-control-panel");
 
-    // Skip decorating control panel buttons for ChatGPT (Phase 1/2)
-    const chatbotId = (this.chatbot as any).getID?.();
-    if (chatbotId === 'chatgpt') {
-      return;
+    // Only Pi has a toolbar. Focus borrows the exit and theme buttons,
+    // so a toolbar remount must not create duplicates behind it.
+    if (this.chatbot.getID?.() !== "pi") return;
+    if (!document.getElementById("saypi-exit-button")) {
+      buttonModule.createExitButton(controlPanel, 1);
     }
-
-    // Pi's standard controls are in the sidebar. Focus borrows the exit and
-    // theme buttons, so a toolbar remount must not create duplicates behind it.
-    const sidebarOwnsStandardControls = chatbotId === 'pi';
-
-    const toggleModeBtnPos = 1;
-    if (!sidebarOwnsStandardControls) {
-      buttonModule.createEnterButton(controlPanel, toggleModeBtnPos);
-    }
-    if (!sidebarOwnsStandardControls || !document.getElementById("saypi-exit-button")) {
-      buttonModule.createExitButton(controlPanel, toggleModeBtnPos);
-    }
-    if (!sidebarOwnsStandardControls || !document.getElementById("saypi-themeToggleButton")) {
-      ThemeManager.getInstance().createThemeToggleButton(controlPanel, toggleModeBtnPos + 2);
-    }
-    if (!sidebarOwnsStandardControls) {
-      buttonModule.createMiniSettingsButton(controlPanel, toggleModeBtnPos + 3);
+    if (!document.getElementById("saypi-themeToggleButton")) {
+      ThemeManager.getInstance().createThemeToggleButton(controlPanel, 3);
     }
   }
 
@@ -617,7 +620,7 @@ export class DOMObserver {
     const { buttonContainer, buttonStyle, insertPosition = 0, createButton } = config;
 
     // Create buttons using the appropriate style
-    const supportsFocus = this.chatbot.supportsFocusMode?.() ?? false;
+    const sidebarFocus = this.chatbot.getID?.() === "pi";
 
     // If chatbot provides custom button creator, use it
     if (createButton) {
@@ -629,7 +632,7 @@ export class DOMObserver {
       addChild(buttonContainer, settingsButton, insertPosition);
     } else if (buttonStyle === "menu") {
       // Menu-style buttons for compact sidebars (e.g., Pi.ai)
-      if (supportsFocus) {
+      if (sidebarFocus) {
         buttonModule.createImmersiveModeMenuButton(
           buttonContainer,
           insertPosition
@@ -637,11 +640,11 @@ export class DOMObserver {
       }
       buttonModule.createSettingsMenuButton(
         buttonContainer,
-        supportsFocus ? insertPosition + 1 : insertPosition
+        sidebarFocus ? insertPosition + 1 : insertPosition
       );
     } else {
       // Control-style buttons for larger panels
-      if (supportsFocus) {
+      if (sidebarFocus) {
         buttonModule.createImmersiveModeButton(
           buttonContainer,
           insertPosition
@@ -649,7 +652,7 @@ export class DOMObserver {
       }
       buttonModule.createSettingsButton(
         buttonContainer,
-        supportsFocus ? insertPosition + 1 : insertPosition
+        sidebarFocus ? insertPosition + 1 : insertPosition
       );
     }
   }

@@ -22,7 +22,6 @@ vi.mock("../../src/ButtonModule.js", () => ({
   buttonModule: {
     createEnterButton: vi.fn(),
     createExitButton: vi.fn(),
-    createMiniSettingsButton: vi.fn(),
     createImmersiveModeButton: vi.fn(),
     createSettingsButton: vi.fn(),
     createCallButton: vi.fn(),
@@ -85,7 +84,8 @@ describe('DOMObserver Path-based Decoration', () => {
     // Focus (enter) and Voice settings (mini settings) live in Pi's sidebar menu,
     // so they must NOT be duplicated onto the main content control panel.
     expect(buttonModule.createEnterButton).not.toHaveBeenCalled();
-    expect(buttonModule.createMiniSettingsButton).not.toHaveBeenCalled();
+    expect(buttonModule.createSettingsButton).not.toHaveBeenCalled();
+    expect(controlPanel.querySelector(".settings-button, .saypi-focus-entry, #saypi-settingsButton")).toBeNull();
 
     // Exit + theme toggle MUST stay: in immersive mode the sidebar is hidden and the
     // main control panel is the only visible SayPi surface, so the exit button is Pi's

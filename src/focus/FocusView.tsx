@@ -2,14 +2,18 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { mountInto, unmountFrom } from "../ui/preact/mount";
 import getMessage from "../i18n";
 import { type ConversationSnapshot, type Phase, phaseFor } from "./motion";
+import type { FocusHost } from "./palette";
 import { startScene } from "./scene";
 
 interface FocusOptions {
+  host: FocusHost;
+  name: string;
   actor: {
     getSnapshot(): ConversationSnapshot;
     subscribe(listener: (state: ConversationSnapshot) => void): {unsubscribe(): void};
   };
   exit: () => void;
+  unlock: () => void;
   createThemeButton: (container: HTMLElement) => HTMLButtonElement;
 }
 
@@ -42,14 +46,7 @@ function dialogOpen() {
 // Tab off the obscured chat while leaving dialogs their own keyboard handling.
 function cycleControls(event: KeyboardEvent) {
   if (event.key !== "Tab" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || dialogOpen()) return;
-  const unlock = document.getElementById("saypi-unlockButton");
-  const controls = visible(unlock) ? [unlock] : [
-    document.getElementById("saypi-exit-button"),
-    document.getElementById("saypi-themeToggleButton"),
-    document.getElementById("saypi-lockButton"),
-    document.getElementById("saypi-callButton"),
-    ...document.querySelectorAll<HTMLElement>(".saypi-auth-toast button"),
-  ].filter(visible).filter(button => !button.matches(":disabled"));
+  const controls = focusControls();
   if (!controls.length) return;
   if (event.shiftKey) controls.reverse();
   const index = controls.findIndex(button => button === document.activeElement);
@@ -57,7 +54,64 @@ function cycleControls(event: KeyboardEvent) {
   controls[(index + 1) % controls.length].focus({preventScroll: true});
 }
 
-function FocusView({actor, exit, createThemeButton}: FocusOptions) {
+function focusControls() {
+  const unlock = document.getElementById("saypi-unlockButton");
+  return visible(unlock) ? [unlock] : [
+    document.getElementById("saypi-exit-button"),
+    document.getElementById("saypi-themeToggleButton"),
+    document.getElementById("saypi-lockButton"),
+    document.getElementById("saypi-callButton"),
+    ...document.querySelectorAll<HTMLElement>(
+      ".saypi-auth-toast button, #saypi-notification.active button, .saypi-vad-status-indicator button"
+    ),
+  ].filter(visible).filter(button => !button.matches(":disabled"));
+}
+
+// ProseMirror needs to focus the real editor to insert a voice draft.
+// ChatGPT also opens a portal to activate Read Aloud. Let those operations
+// finish, then move the keyboard back to the control the speaker was using.
+function keepFocusOnControls() {
+  let previous: HTMLElement | undefined;
+  let timer: ReturnType<typeof setTimeout>;
+  function restore() {
+    if (dialogOpen()) return;
+    const controls = focusControls();
+    if (controls.some(control => control === document.activeElement)) return;
+    const target = previous && controls.includes(previous) ? previous : controls[0];
+    target?.focus({preventScroll: true});
+  }
+  function onFocus(event: FocusEvent) {
+    if (!(event.target instanceof HTMLElement)) return;
+    clearTimeout(timer);
+    if (focusControls().includes(event.target)) {
+      previous = event.target;
+      return;
+    }
+    // Allow the native menu to open and resolve before moving focus away.
+    const menu = event.target.closest('[aria-haspopup="menu"], [role="menu"]');
+    timer = setTimeout(restore, menu ? 400 : 0);
+  }
+  function onKey(event: KeyboardEvent) {
+    if (event.key === "Tab") return cycleControls(event);
+    if (!event.isTrusted || event.key === "Escape" || dialogOpen()) return;
+    if (focusControls().some(control => control === event.target)) return;
+    // Never let a real keystroke reach a hidden composer during the handoff.
+    if (!event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      restore();
+    }
+  }
+  document.addEventListener("focusin", onFocus);
+  document.addEventListener("keydown", onKey, true);
+  return () => {
+    clearTimeout(timer);
+    document.removeEventListener("focusin", onFocus);
+    document.removeEventListener("keydown", onKey, true);
+  };
+}
+
+function FocusView({actor, exit, unlock, createThemeButton, host, name}: FocusOptions) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const closeSlot = useRef<HTMLDivElement>(null);
   const themeSlot = useRef<HTMLDivElement>(null);
@@ -70,11 +124,11 @@ function FocusView({actor, exit, createThemeButton}: FocusOptions) {
     const returnClose = hasExit && close && borrow(close, closeSlot.current!);
     const returnTheme = theme && borrow(theme, themeSlot.current!);
     if (!theme) createThemeButton(themeSlot.current!);
+    const releaseKeyboard = keepFocusOnControls();
     if (!dialogOpen()) close?.focus({preventScroll: true});
-    document.addEventListener("keydown", cycleControls);
 
     const ctx = canvas.current?.getContext("2d");
-    const scene = ctx && startScene(ctx, phase);
+    const scene = ctx && startScene(ctx, phase, undefined, host);
     const subscription = actor.subscribe(state => {
       const current = phaseFor(state);
       scene?.change(current);
@@ -82,12 +136,16 @@ function FocusView({actor, exit, createThemeButton}: FocusOptions) {
     });
 
     return () => {
-      document.removeEventListener("keydown", cycleControls);
+      releaseKeyboard();
+      unlock();
       subscription.unsubscribe();
       scene?.dispose();
       if (returnClose) returnClose();
       returnTheme?.();
-      if (!dialogOpen()) document.querySelector<HTMLElement>(".immersive-mode-button")?.focus({preventScroll: true});
+      if (!dialogOpen()) {
+        const launcher = host === "pi" ? ".immersive-mode-button" : ".saypi-focus-entry";
+        document.querySelector<HTMLElement>(launcher)?.focus({preventScroll: true});
+      }
     };
   }, []);
 
@@ -98,20 +156,30 @@ function FocusView({actor, exit, createThemeButton}: FocusOptions) {
       </div>
       <div class="saypi-focus-corner saypi-focus-theme" ref={themeSlot} />
       <canvas aria-hidden="true" ref={canvas} />
-      <div role="status" class="saypi-focus-status">{getMessage(messages[phase], "Pi")}</div>
+      <div role="status" class="saypi-focus-status">{getMessage(messages[phase], name)}</div>
     </div>
   );
 }
 
-export function bindPiFocus(container: HTMLElement, options: FocusOptions) {
+export function bindFocus(container: HTMLElement, options: FocusOptions) {
   const root = document.documentElement;
   let active = false;
+  // The host can replace its root classes before or during Focus. Keep the
+  // initial device flag since resizing a desktop window must not add Lock.
+  const mobile = root.classList.contains("mobile-device");
   function sync() {
     const show = root.classList.contains("immersive-view");
     if (show === active) return;
     active = show;
-    if (show) mountInto(container, <FocusView {...options} />);
-    else unmountFrom(container);
+    if (mobile) root.classList.add("mobile-device");
+    if (show) {
+      mountInto(container, <FocusView {...options} />);
+    } else {
+      // A host theme reset can replace the entire root class list. Return
+      // the handset and remove Escape handling just as Close would.
+      if (!root.classList.contains("desktop-view")) options.exit();
+      unmountFrom(container);
+    }
   }
   const observer = new MutationObserver(sync);
   observer.observe(root, { attributes: true, attributeFilter: ["class"] });

@@ -34,7 +34,8 @@ export const machine = setup({
       console.log("Screen unlocked");
     },
     fullscreen: () => {
-      enterFullscreen();
+      // Only Pi owns browser fullscreen. The other hosts use a tab overlay.
+      if (document.body.classList.contains("pi")) enterFullscreen();
     },
   },
 }).createMachine({

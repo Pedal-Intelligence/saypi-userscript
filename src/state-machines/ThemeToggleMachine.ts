@@ -17,7 +17,7 @@ function savedTheme(value: unknown): Theme | null {
 export function createThemeToggleMachine(themeManager: ThemeManager) {
   const audible = AudibleNotificationsModule.getInstance();
   const userPreferences = UserPreferenceModule.getInstance();
-  const scheme = themeManager.isPi ? window.matchMedia?.("(prefers-color-scheme: dark)") : undefined;
+  const scheme = window.matchMedia?.("(prefers-color-scheme: dark)");
   const effectiveTheme = ({ choice }: ThemeContext): Theme => choice ?? (scheme?.matches ? "dark" : "light");
 
   return setup({
@@ -26,10 +26,8 @@ export function createThemeToggleMachine(themeManager: ThemeManager) {
       events: {} as ThemeEvent,
     },
     actors: {
-      readTheme: fromPromise(() => userPreferences.getTheme(themeManager.isPi ? "system" : "light")),
+      readTheme: fromPromise(() => userPreferences.getTheme("system")),
       watchTheme: fromCallback(({ sendBack }) => {
-        if (!themeManager.isPi) return;
-
         const onScheme = () => sendBack({ type: "schemeChanged" });
         const onPreference = (update: { theme?: unknown }) => {
           if ("theme" in update) sendBack({ type: "preferenceChanged", theme: update.theme });

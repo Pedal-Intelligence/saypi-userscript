@@ -1,11 +1,20 @@
 import type { Motion } from "./motion";
+import { focusPalettes, type FocusHost } from "./palette";
 
 const turn = 2 * Math.PI;
 const { sin, cos } = Math;
 
 // A closed ribbon seen through its folds. Each strand runs all the way
 // around the opening. The colour gathers naturally where the folds cross.
-export function drawBloom(ctx: CanvasRenderingContext2D, m: Motion, dark: boolean, variant = 0, miniature = false) {
+export function drawBloom(
+  ctx: CanvasRenderingContext2D,
+  m: Motion,
+  dark: boolean,
+  variant = 0,
+  miniature = false,
+  host: FocusHost = "pi",
+) {
+  const palette = focusPalettes[host][dark ? "dark" : "light"];
   const size = ctx.canvas.width;
   const { time: t, energy, warmth, curl } = m;
   ctx.clearRect(0, 0, size, size);
@@ -19,19 +28,19 @@ export function drawBloom(ctx: CanvasRenderingContext2D, m: Motion, dark: boolea
 
   const halo = ctx.createRadialGradient(0, 0, 58, 0, 0, 430);
   halo.addColorStop(0, "transparent");
-  halo.addColorStop(0.54, dark ? "rgba(60,201,158,0.12)" : "rgba(78,180,126,0.13)");
+  halo.addColorStop(0.54, palette.halo);
   halo.addColorStop(1, "transparent");
   ctx.fillStyle = halo;
   if (!miniature) ctx.fillRect(-440, -440, 880, 880);
 
-  // The warm lobe travels across the weave as the speaker changes.
+  // The highlight travels across the weave as the speaker changes.
   const bias = 0.64 - 0.35 * warmth;
   const sheen = ctx.createLinearGradient(-230, -210, 220, 210);
-  sheen.addColorStop(0, dark ? "#56bca1" : "#128378");
-  sheen.addColorStop(bias * 0.65, dark ? "#95ffdd" : "#13825f");
-  sheen.addColorStop(bias, dark ? "#e1ffbd" : "#76a846");
-  sheen.addColorStop(bias + 0.14, dark ? "#ffd697" : "#da9331");
-  sheen.addColorStop(1, dark ? "#f78757" : "#bd5e31");
+  sheen.addColorStop(0, palette.stops[0]);
+  sheen.addColorStop(bias * 0.65, palette.stops[1]);
+  sheen.addColorStop(bias, palette.stops[2]);
+  sheen.addColorStop(bias + 0.14, palette.stops[3]);
+  sheen.addColorStop(1, palette.stops[4]);
   ctx.strokeStyle = sheen;
   ctx.globalCompositeOperation = dark ? "lighter" : "multiply";
 

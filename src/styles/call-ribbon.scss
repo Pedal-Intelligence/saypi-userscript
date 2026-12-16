@@ -9,15 +9,31 @@
   to { opacity: 0; }
 }
 
+// Match the five Focus stops in focus/palette.ts.
+#saypi-callButton {
+  --saypi-ribbon: linear-gradient(120deg, #128378, #13825f 38%, #76a846 58%, #da9331, #bd5e31);
+  &.claude-call-button {
+    --saypi-ribbon: linear-gradient(120deg, #a6422e, #c85931 38%, #e08044 58%, #d69936, #9f473b);
+  }
+  &.chatgpt-call-button {
+    --saypi-ribbon: linear-gradient(120deg, #253542, #4d616e 38%, #95a3ab 58%, #75848b, #3e5257);
+  }
+}
+
 html:is(.dark, [data-mode="dark"]) #saypi-callButton {
-  --saypi-dark-ribbon: linear-gradient(120deg, #56bca1, #95ffdd 38%, #e1ffbd 58%, #ffd697, #f78757);
+  --saypi-ribbon: linear-gradient(120deg, #56bca1, #95ffdd 38%, #e1ffbd 58%, #ffd697, #f78757);
+  &.claude-call-button {
+    --saypi-ribbon: linear-gradient(120deg, #d96650, #ff9263 38%, #ffcc92 58%, #ffe4b2, #eb7963);
+  }
+  &.chatgpt-call-button {
+    --saypi-ribbon: linear-gradient(120deg, #8093a7, #c5d3e2 38%, #f7f8f6 58%, #eae6dd, #94a6ad);
+  }
 }
 
 html:not(.immersive-view) #saypi-callButton.call-button:is(.glow, .glow-fade-out) {
   animation-name: none;
   box-shadow: none;
   overflow: visible;
-  --saypi-ribbon: linear-gradient(120deg, #128378, #13825f 38%, #76a846 58%, #da9331, #bd5e31);
 
   // Keep the keyboard indicator inside the disc, clear of the countdown
   // arc around its edge and the motion outside it. Pi retains its own focus.
@@ -32,7 +48,7 @@ html:not(.immersive-view) #saypi-callButton.call-button:is(.glow, .glow-fade-out
     position: absolute;
     pointer-events: none;
     inset: var(--saypi-ribbon-inset, -20%);
-    background: var(--saypi-dark-ribbon, var(--saypi-ribbon));
+    background: var(--saypi-ribbon);
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56' fill='none' stroke='black' stroke-width='.8'%3E%3Cpath d='M28 5C42 0 55 15 50 28S43 55 28 50S0 43 5 28S14 10 28 5Z'/%3E%3Cpath opacity='.7' d='M28 3C42 3 52 15 52 28S41 52 28 52S3 41 3 28S14 3 28 3Z'/%3E%3Cpath d='M28 3C42 7 49 14 53 28S41 48 28 52S7 42 3 28S14 -1 28 3Z'/%3E%3C/svg%3E") center / contain no-repeat;
     scale: calc(.95 + .08 * var(--saypi-speech, 0));
     opacity: calc(.65 + .35 * var(--saypi-speech, 0));
