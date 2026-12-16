@@ -113,6 +113,26 @@ for (const [name, url, composer, paper] of [
   });
 }
 
+for (const [url, composer] of [
+  ["https://chatgpt.com/", signedIn],
+  ["https://claude.ai/new", fixture("claude-composer")],
+]) {
+  test(`Focus keeps Lock after a phone theme reset before entry on ${url} (#815)`, async ({ context }) => {
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.route(url, route => route.fulfill({ contentType: "text/html", body: "<!doctype html>" + composer }));
+    await page.goto(url);
+    const launch = page.locator(".saypi-focus-entry");
+    await expect(launch).toBeVisible();
+    await expect(page.locator("html")).toHaveClass(/\bmobile-device\b/);
+    await page.evaluate(() => { document.documentElement.className = "dark"; });
+    await launch.press("Enter");
+    await expect(page.locator("#saypi-lockButton")).toBeVisible();
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await page.close();
+  });
+}
+
 for (const scenario of ["lock", "escape", "notice", "remount", "host reset", "idle navigation"]) {
   test("Focus recovery on a phone — " + scenario + " (#815)", async ({ context }) => {
     const page = await context.newPage();

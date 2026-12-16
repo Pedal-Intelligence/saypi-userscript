@@ -164,19 +164,19 @@ function FocusView({actor, exit, unlock, createThemeButton, host, name}: FocusOp
 export function bindFocus(container: HTMLElement, options: FocusOptions) {
   const root = document.documentElement;
   let active = false;
-  let enteredOnMobile = false;
+  // The host can replace its root classes before or during Focus. Keep the
+  // initial device flag since resizing a desktop window must not add Lock.
+  const mobile = root.classList.contains("mobile-device");
   function sync() {
     const show = root.classList.contains("immersive-view");
     if (show === active) return;
     active = show;
+    if (mobile) root.classList.add("mobile-device");
     if (show) {
-      enteredOnMobile = root.classList.contains("mobile-device");
       mountInto(container, <FocusView {...options} />);
     } else {
       // A host theme reset can replace the entire root class list. Return
       // the handset and remove Escape handling just as Close would.
-      // Pi fullscreen can temporarily widen the viewport beyond the phone breakpoint.
-      if (enteredOnMobile) root.classList.add("mobile-device");
       if (!root.classList.contains("desktop-view")) options.exit();
       unmountFrom(container);
     }
