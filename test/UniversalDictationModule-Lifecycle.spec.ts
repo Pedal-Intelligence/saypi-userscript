@@ -52,6 +52,70 @@ describe("Dictation session ownership", () => {
     document.body.innerHTML = "";
   });
 
+  it("follows a same-form field focused before the mutation observer runs", async () => {
+    EventBus.emit("saypi:callReady");
+    const fresh = document.createElement("textarea");
+    a.after(fresh);
+    fresh.focus();
+    expect(module.getCurrentTarget()).toBe(fresh);
+    await Promise.resolve();
+    expect(a.placeholder).toBe("A");
+    expect(fresh.placeholder).toBe("dictationPlaceholderListening");
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(3);
+  });
+
+  it.each(["starting", "listening"])("releases the mic if its button disappears while %s", async phase => {
+    if (phase === "listening") EventBus.emit("saypi:callReady");
+    const emit = vi.spyOn(EventBus, "emit");
+    const old = document.querySelector(".saypi-dictation-button")!;
+    old.remove();
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+    expect(emit).toHaveBeenCalledWith("audio:tearDownRecording");
+    expect(a.placeholder).toBe("A");
+    a.blur();
+    a.focus();
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(2);
+    expect(module.isDictationActive()).toBe(false);
+    toggle();
+    expect(module.getCurrentTarget()).toBe(a);
+  });
+
+  it("does not start from a disconnected button before removal is observed", () => {
+    toggle();
+    document.querySelector(".saypi-dictation-button")!.remove();
+    toggle();
+    expect(module.isDictationActive()).toBe(false);
+  });
+
+  it("ends dictation when the form becomes inert and allows a deliberate restart", async () => {
+    EventBus.emit("saypi:callReady");
+    document.body.setAttribute("inert", "");
+    await Promise.resolve();
+    const active = module.isDictationActive();
+    document.body.removeAttribute("inert");
+    await Promise.resolve();
+    expect(active).toBe(false);
+    a.blur();
+    a.focus();
+    toggle();
+    expect(module.getCurrentTarget()).toBe(a);
+  });
+
+  it("stops on attempted navigation but stays usable if the user remains", () => {
+    EventBus.emit("saypi:callReady");
+    const exit = new Event("beforeunload", { cancelable: true });
+    exit.preventDefault();
+    window.dispatchEvent(exit);
+    expect(module.isDictationActive()).toBe(false);
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(2);
+    b.focus();
+    toggle();
+    expect(module.getCurrentTarget()).toBe(b);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(module.isDictationActive()).toBe(false);
+  });
+
   it("does not start via the context menu if the Stop control cannot fit", () => {
     toggle();
     const button = document.querySelector<HTMLElement>(".saypi-dictation-button")!;

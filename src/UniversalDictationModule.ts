@@ -44,6 +44,11 @@ export class UniversalDictationModule {
   private focusinHandler: ((event: Event) => void) | null = null;
   private messageListener: ((message: any, sender: chrome.runtime.MessageSender, sendResponse: (response?: any) => void) => void) | null = null;
 
+  private readonly stopForNavigation = () => this.stopDictation();
+  private readonly stopWhenHidden = () => {
+    if (document.hidden) this.stopDictation();
+  };
+
   private constructor() {
     this.setupEventListeners();
   }
@@ -59,7 +64,7 @@ export class UniversalDictationModule {
     console.log("Initializing Universal Dictation Module");
     this.startObserving();
     this.decorateExistingElements();
-    this.trackComponentField();
+    this.trackFocusedField();
     
     // Emit event to signal that dictation capabilities are needed
     // This will trigger audio module startup for non-chatbot pages
@@ -73,6 +78,9 @@ export class UniversalDictationModule {
     }
     
     this.releaseDetachedComponents(true);
+    window.removeEventListener("beforeunload", this.stopForNavigation);
+    window.removeEventListener("pagehide", this.stopForNavigation);
+    document.removeEventListener("visibilitychange", this.stopWhenHidden);
     // Remove global event listeners
     if (this.mousedownHandler) {
       document.removeEventListener("mousedown", this.mousedownHandler, true);
@@ -101,7 +109,10 @@ export class UniversalDictationModule {
           if (!(field instanceof HTMLElement) || !field.isConnected) return;
           // A disabled fieldset locks its descendants except the first legend.
           // Let the browser resolve that inheritance via :disabled.
-          if (field.tagName === "FIELDSET" && mutation.attributeName === "disabled") {
+          if (mutation.attributeName === "inert") {
+            this.findAndDecorateInputs(field);
+            for (const root of this.components.keys()) this.reconcileComponent(root);
+          } else if (field.tagName === "FIELDSET" && mutation.attributeName === "disabled") {
             this.findAndDecorateInputs(field);
           } else if (!this.isExcludedSite() && (this.decoratedElements.has(field) || field.matches(dictationFieldSelector))) {
             this.reconcileField(field);
@@ -125,35 +136,37 @@ export class UniversalDictationModule {
       });
     });
 
-    this.observer.observe(document.body, {
+    this.observer.observe(document.documentElement, {
       childList: true,
       subtree: true,
       // Also react when a node BECOMES contenteditable in place (#502).
       attributes: true,
-      attributeFilter: ["contenteditable", "type", "readonly", "disabled", "aria-readonly", "aria-disabled"],
+      attributeFilter: ["contenteditable", "type", "readonly", "disabled", "aria-readonly", "aria-disabled", "inert"],
     });
   }
 
   // Document focus stops at the host. Discover only open components a
   // user actually enters, without scanning or patching any custom elements.
-  private trackComponentField(): void {
+  private trackFocusedField(): void {
     let field = document.activeElement;
-    if (!field?.shadowRoot || this.isExcludedSite()) return;
+    if (this.isExcludedSite()) return;
     while (field?.shadowRoot) {
       const root: ShadowRoot = field.shadowRoot;
       if (!this.components.has(root)) {
         const observer = new MutationObserver(() => this.reconcileComponent(root));
         observer.observe(root, {
           subtree: true, childList: true, attributes: true,
-          attributeFilter: ["type", "readonly", "disabled", "aria-readonly", "aria-disabled"],
+          attributeFilter: ["type", "readonly", "disabled", "aria-readonly", "aria-disabled", "inert"],
         });
         this.components.set(root, observer);
         if (this.focusinHandler) root.addEventListener("focusin", this.focusinHandler, true);
       }
       field = root.activeElement;
     }
-    if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
-    if (!canDictateInto(field)) return;
+    // A framework can append a field and focus it before the observer runs.
+    // Only the focus event can route a live session. Decoration alone cannot.
+    if (!(field instanceof HTMLElement) || unsupportedComponentEditor(field) ||
+        !field.matches(dictationFieldSelector) || !canDictateInto(field)) return;
     this.reconcileField(field);
     const target = this.decoratedElements.get(field);
     if (target && this.currentActiveTarget && this.currentActiveTarget !== target) {
@@ -574,7 +587,7 @@ export class UniversalDictationModule {
 
     // The context menu can request a start without clicking the button.
     // A clipped field must have a reachable Stop control before acquisition.
-    if (!button || button.style.display === "none" || button.style.visibility === "hidden" ||
+    if (!element.isConnected || !button?.isConnected || button.style.display === "none" || button.style.visibility === "hidden" ||
         !canDictateInto(element)) return;
 
     console.log("Starting dictation for element:", element);
@@ -615,7 +628,8 @@ export class UniversalDictationModule {
 
     // The target's focus listener fires before the document focusin
     // listener. Check ownership while we still know the original form.
-    if (!this.isWithinSameForm(newTarget.element, this.currentActiveTarget.element)) {
+    if (!this.currentActiveTarget.button?.isConnected || !newTarget.button?.isConnected ||
+        !this.isWithinSameForm(newTarget.element, this.currentActiveTarget.element)) {
       this.stopDictation();
       return;
     }
@@ -694,9 +708,10 @@ export class UniversalDictationModule {
 
   private cleanupRemovedElements(removedElement: HTMLElement): void {
     this.releaseDetachedComponents();
-    // Check if any of our decorated elements were removed
-    this.decoratedElements.forEach((_, element) => {
-      if (!element.isConnected || removedElement.contains(element)) {
+    // The host can remove our body-level button without removing the field.
+    // Retire that target too. Recreate it only on a later focus gesture.
+    this.decoratedElements.forEach(({ button }, element) => {
+      if (!button?.isConnected || !element.isConnected || removedElement.contains(element)) {
         this.cleanupElement(element);
       }
     });
@@ -943,18 +958,11 @@ export class UniversalDictationModule {
   }
 
   private setupEventListeners(): void {
-    // Listen for page visibility changes
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden && this.currentActiveTarget) {
-        // Stop dictation when page loses focus
-        this.stopDictation();
-      }
-    });
-
-    // Listen for beforeunload
-    window.addEventListener("beforeunload", () => {
-      this.destroy();
-    });
+    // Navigation can be cancelled, and a cached page can be restored.
+    // Release audio immediately but leave idle controls usable in both cases.
+    document.addEventListener("visibilitychange", this.stopWhenHidden);
+    window.addEventListener("beforeunload", this.stopForNavigation);
+    window.addEventListener("pagehide", this.stopForNavigation);
 
     // Stop dictation when user clicks outside of form inputs
     this.mousedownHandler = (event: Event) => {
@@ -969,7 +977,7 @@ export class UniversalDictationModule {
       const path = event.composedPath();
       if (event.currentTarget !== document && path.includes(document)) return;
       this.handleInteractionOutsideInputs(event);
-      this.trackComponentField();
+      this.trackFocusedField();
     };
     document.addEventListener("focusin", this.focusinHandler, true);
 

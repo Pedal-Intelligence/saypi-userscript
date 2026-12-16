@@ -1,4 +1,5 @@
 import { test, expect } from "../fixtures/extension";
+import { hasOffscreenDocument } from "../support/lifecycle";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://hey.pi.ai/", route => route.fulfill({
@@ -95,6 +96,44 @@ test("switching fields moves speech feedback with the microphone", async ({ page
   await mics.last().click();
   await expect(fields.last()).toHaveAttribute("placeholder", "To");
   await expect(fields.first()).toHaveAttribute("placeholder", "From");
+});
+
+test("a field added and focused in one step gets the next phrase", async ({ page }) => {
+  const mic = page.locator(".saypi-dictation-button:visible");
+  // Switch as soon as the microphone starts. Waiting for a Playwright poll
+  // can let the looping WAV start its first phrase in the original field.
+  await mic.evaluate(button => {
+    const observer = new MutationObserver(() => {
+      if (!button.getAttribute("aria-label")?.includes("Stop dictation")) return;
+      observer.disconnect();
+      const next = document.createElement("textarea");
+      next.style.cssText = "display:block;width:360px;height:60px";
+      document.querySelector("input")!.after(next);
+      next.focus();
+    });
+    observer.observe(button, { attributes: true, attributeFilter: ["aria-label"] });
+  });
+  await mic.click();
+  await expect(page.locator("textarea")).toBeFocused({ timeout: 15000 });
+  await expect(mic).toHaveCount(1);
+  await expect(page.locator("textarea")).toHaveValue(/.+/, { timeout: 20000 });
+  await expect(page.locator("input")).toHaveValue("");
+  await page.keyboard.press("F2");
+  await expect(mic).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(mic).toHaveAttribute("aria-label", "Start dictation");
+});
+
+test("losing the Stop button closes the audio document", async ({ page, serviceWorker }) => {
+  const mic = page.locator(".saypi-dictation-button");
+  await mic.click();
+  await expect(mic).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+  await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
+  await mic.evaluate(button => button.remove());
+  await expect.poll(() => hasOffscreenDocument(serviceWorker), { timeout: 8000 }).toBe(false);
+  await page.locator("input").blur();
+  await page.locator("input").focus();
+  await expect(mic).toHaveAttribute("aria-label", "Start dictation");
 });
 
 for (const change of ["inner scroll", "layout shift"] as const) {

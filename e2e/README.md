@@ -366,6 +366,11 @@ start and stop. F2 moves between the current field and its microphone, and
 Shift+Tab from the microphone returns to that field. Tab between fields should
 keep working as usual. Keep the existing field selection when clicking with a mouse.
 
+Also append and focus a second input in one step as listening starts. Only
+the new field should receive speech. If the site removes the Stop button
+or makes the form inert, the offscreen audio document must close. Refocusing
+a usable field after a cancelled navigation should offer Start again.
+
 When switching fields during dictation, wait for the next speech result before
 checking both placeholders. The original field must keep its own hint after
 later speech events. Also test stopping during microphone setup with a fake
