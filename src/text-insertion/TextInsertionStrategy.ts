@@ -308,11 +308,7 @@ export class QuillEditorStrategy implements TextInsertionStrategy {
       !!el.closest('.ql-editor') ||
       !!el.closest('.ql-container') ||
       // Check for common Quill wrapper patterns used by platforms like LinkedIn
-      !!el.closest('[class*="quill"]') ||
-      // LinkedIn uses Quill with specific patterns
-      (el.getAttribute("role") === "textbox" && 
-       el.contentEditable === "true" && 
-       el.hasAttribute("data-placeholder"))
+      !!el.closest('[class*="quill"]')
     );
   }
 

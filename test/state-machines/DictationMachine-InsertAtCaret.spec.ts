@@ -649,14 +649,23 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     },
   );
 
-  it.each([["", "p"], ["ProseMirror", "p"], ["", "div"]])("fills just the blank line between formatted lines (%s, %s, #850)", (className, tag) => {
+  it.each([
+    ["", "p", false], ["ProseMirror", "p", false], ["", "div", false],
+    ["", "p", true], ["ProseMirror", "p", true], ["custom-quill", "p", true],
+  ] as const)("fills the blank line between formatted lines (%s, %s, textbox=%s, #850)", (className, tag, textbox) => {
     const field = document.createElement("div");
     field.contentEditable = "true";
     field.className = className;
     field.tabIndex = 0;
+    if (textbox) {
+      field.setAttribute("role", "textbox");
+      field.dataset.placeholder = "Message";
+    }
     const html = `<${tag}>Contact <a href="#">Sasha</a>.</${tag}><${tag}><br></${tag}><${tag}>Keep this.</${tag}>`;
     field.innerHTML = html;
     document.body.append(field);
+    const previous = document.execCommand;
+    document.execCommand = vi.fn(() => false);
     try {
       const link = field.querySelector("a");
       const paragraph = field.children[1];
@@ -671,6 +680,30 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
       expect(field.querySelector("a")).toBe(link);
       expect(selection.anchorNode).toBe(paragraph.firstChild);
       expect(selection.anchorOffset).toBe("Saturday. At noon.".length);
+      if (textbox) expect(field.dataset.placeholder).toBe("Message");
+      expect(document.execCommand).not.toHaveBeenCalled();
+    } finally {
+      document.execCommand = previous;
+      field.remove();
+    }
+  });
+
+  it.each(["", "custom-quill"])("does not rewrite a textbox when its selection is gone (%s, #850)", (className) => {
+    const field = document.createElement("div");
+    field.className = className;
+    field.contentEditable = "true";
+    field.setAttribute("role", "textbox");
+    field.dataset.placeholder = "Message";
+    field.innerHTML = '<p><a href="#">Draft</a></p>';
+    document.body.append(field);
+    try {
+      const link = field.querySelector("a");
+      window.getSelection()!.removeAllRanges();
+      startOn(field);
+      transcribe(field, "Late");
+      expect(field.querySelector("a")).toBe(link);
+      expect(field.textContent).toBe("Draft");
+      expect(field.dataset.placeholder).toBe("Message");
     } finally {
       field.remove();
     }

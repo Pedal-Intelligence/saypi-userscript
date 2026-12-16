@@ -299,27 +299,19 @@ describe('PRD Requirements - Dictation Text Merging', () => {
       service.send({ type: 'saypi:startDictation', targetElement: inputElement });
       service.send({ type: 'saypi:callReady' });
       
-      // First message
-      service.state.context.transcriptionTargets[1] = inputElement;
-      service.send({
-        type: 'saypi:transcribed',
-        text: 'First message to chat',
-        sequenceNumber: 1,
-      });
-      
+      // A new speech turn distinguishes a fresh message from a delayed
+      // reply about the previous draft.
+      const speak = (text: string) => {
+        service.send({ type: 'saypi:userSpeaking' });
+        service.send({ type: 'saypi:userStoppedSpeaking', duration: 1000, blob: new Blob(['x']) });
+        service.send({ type: 'saypi:transcribed', text, sequenceNumber: sequenceCounter });
+      };
+      speak('First message to chat');
       expect(inputElement.value).toBe('First message to chat');
-      
-      // Simulate chat platform clearing the field (external clear)
+
       inputElement.value = '';
-      
-      // Second message should detect the clearing and start fresh
-      service.state.context.transcriptionTargets[2] = inputElement;
-      service.send({
-        type: 'saypi:transcribed',
-        text: 'Second message to chat',
-        sequenceNumber: 2,
-      });
-      
+      speak('Second message to chat');
+
       // Should only contain the second message, not accumulated
       expect(inputElement.value).toBe('Second message to chat');
       

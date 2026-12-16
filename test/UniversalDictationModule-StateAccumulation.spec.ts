@@ -416,6 +416,52 @@ describe('Universal Dictation State Accumulation Bug - ContentEditable Elements'
     expect(contentEditableElement.innerHTML).toBe('<p>Fresh start today</p>');
   });
 
+  it('starts fresh in each new blank paragraph and ignores the previous message in flight (#850)', () => {
+    const field = contentEditableElement;
+    field.innerHTML = '<p><br></p>';
+    service.start();
+    service.send({ type: 'saypi:startDictation', targetElement: field });
+    service.send({ type: 'saypi:callReady' });
+    driveSpeechTurn(service);
+    service.send({ type: 'saypi:transcribed', text: 'First message', sequenceNumber: 1 });
+    expect(field.innerHTML).toBe('<p>First message</p>');
+    driveSpeechTurn(service);
+
+    field.innerHTML = '<p><br></p>';
+    const next = field.firstChild;
+    driveSpeechTurn(service);
+    service.send({ type: 'saypi:transcribed', text: 'Old reply', sequenceNumber: 2 });
+    expect(field.innerHTML).toBe('<p><br></p>');
+    driveSpeechTurn(service);
+    service.send({ type: 'saypi:transcribed', text: 'message', sequenceNumber: 4 });
+    expect(field.innerHTML).toBe('<p>message</p>');
+    service.send({ type: 'saypi:transcribed', text: 'New', sequenceNumber: 3 });
+    expect(field.innerHTML).toBe('<p>New message</p>');
+    expect(field.firstChild).toBe(next);
+
+    field.innerHTML = '<p><br></p>';
+    driveSpeechTurn(service);
+    service.send({ type: 'saypi:transcribed', text: 'Third message', sequenceNumber: 5 });
+    expect(field.innerHTML).toBe('<p>Third message</p>');
+  });
+
+  it.each(['', '<p><br></p>'])('never writes speech captured before the paragraph reset (initial %s, #850)', (initial) => {
+    const field = contentEditableElement;
+    field.innerHTML = initial;
+    service.start();
+    service.send({ type: 'saypi:startDictation', targetElement: field });
+    service.send({ type: 'saypi:callReady' });
+    driveSpeechTurn(service);
+    service.send({ type: 'saypi:transcribed', text: 'First message', sequenceNumber: 1 });
+    driveSpeechTurn(service);
+    field.innerHTML = '<p><br></p>';
+    const input = vi.fn();
+    field.addEventListener('input', input);
+    service.send({ type: 'saypi:transcribed', text: 'Late phrase', sequenceNumber: 2 });
+    expect(field.innerHTML).toBe('<p><br></p>');
+    expect(input).not.toHaveBeenCalled();
+  });
+
   it('should work with mixed input and contentEditable elements', async () => {
     console.log('Testing mixed element types...');
     

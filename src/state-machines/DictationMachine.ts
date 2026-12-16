@@ -215,14 +215,11 @@ function captureCaretRange(element?: HTMLElement): CaretRange | undefined {
       const initialText = readDictationField(element);
       return strategy.captureSelection(element, initialText) ?? captureTextRun(element, initialText);
     }
-    // Quill observes edits to the live text node. Its replace-all strategy
-    // would select the entire document, even after focus moved elsewhere.
-    // Scope this to the real editing surface, not the strategy's heuristics.
-    if (strategy instanceof QuillEditorStrategy && element.classList.contains("ql-editor")) {
-      return captureTextRun(element, readDictationField(element)) ?? unsafeSelection;
-    }
-    if (strategy instanceof ProseMirrorEditorStrategy) {
-      return captureTextRun(element, readDictationField(element));
+    // A wrapper can select Quill's strategy even without a .ql-editor.
+    // Anchor either strategy to the live text so it cannot select all.
+    if (strategy instanceof QuillEditorStrategy || strategy instanceof ProseMirrorEditorStrategy) {
+      const range = captureTextRun(element, readDictationField(element));
+      return range ?? (element.classList.contains("ql-editor") ? unsafeSelection : undefined);
     }
   }
   return undefined;
@@ -851,7 +848,8 @@ function setTextInTarget(
   const protectedChild = !caretRange?.replaceRun && target.querySelector(`:not(br), ${lockedWidgetSelector}`);
   if (protectedChild) {
     const strategy = textInsertionManager.getStrategyForTarget(target);
-    if (strategy instanceof ContentEditableStrategy || strategy instanceof ProseMirrorEditorStrategy) return false;
+    if (strategy instanceof ContentEditableStrategy || strategy instanceof ProseMirrorEditorStrategy ||
+        strategy instanceof QuillEditorStrategy) return false;
   }
 
   // Mark this element as being updated programmatically by dictation.
@@ -1124,9 +1122,18 @@ export const machine = setup({
         // We use +1 because the transcription request hasn't been sent yet
         const provisionalSequenceNum = getCurrentSequenceNumber() + 1;
         if (context.targetElement) {
-          // Focus precedes a drag or Shift+Arrow selection. Once speech starts,
-          // keep this anchor for all its segments, even if the caret moves (#795).
-          if (context.refreshSelectionOnSpeech) captureDraft(context, context.targetElement, true);
+          // A chat app can silently clear the editor after sending a message.
+          // Start a new draft only on new speech. A delayed reply must never
+          // treat a replacement paragraph as permission to write into it.
+          const field = context.targetElement;
+          const previous = context.transcriptionsByTarget[context.targetKey(field)];
+          if (previous && Object.keys(previous).length && !readDictationField(field).trim()) {
+            retireTarget(context, field);
+            captureDraft(context, field);
+          } else if (context.refreshSelectionOnSpeech) {
+            // Focus precedes a drag or Shift+Arrow selection (#795).
+            captureDraft(context, field, true);
+          }
           context.provisionalTranscriptionTarget = {
             sequenceNumber: provisionalSequenceNum,
             element: context.targetElement
@@ -1184,43 +1191,6 @@ export const machine = setup({
           }
           const targetId = context.targetKey(originatingTarget);
           
-          // CRITICAL FIX: Check if field was externally cleared BEFORE adding new transcription
-          // This detects when chat platforms clear fields programmatically
-          const currentFieldContent = readDictationField(originatingTarget);
-          const existingTargetTranscriptions = context.transcriptionsByTarget[targetId];
-          
-          if (existingTargetTranscriptions && Object.keys(existingTargetTranscriptions).length > 0) {
-            // We have previous transcriptions for this target
-            const previousMergedContent = smartJoinTranscriptions(existingTargetTranscriptions);
-            
-            // Check if field content is empty or doesn't match what we expect
-            // This indicates external clearing (e.g., chat platform clearing after submission)
-            if (currentFieldContent.trim() === "" && previousMergedContent.trim() !== "") {
-              if (context.caretRangeByTarget[targetId]?.replaceRun) {
-                self.send({ type: "saypi:staleDraft", targetElement: originatingTarget });
-                return;
-              }
-              console.debug(`Detected external field clearing for target ${targetId}, resetting transcription state`);
-              
-              // Clear all previous transcriptions for this target
-              Object.keys(existingTargetTranscriptions).forEach(key => {
-                const seq = parseInt(key, 10);
-                delete context.transcriptions[seq];
-              });
-              delete context.transcriptionsByTarget[targetId];
-              
-              // A chat app can reset the editor to a new empty paragraph.
-              // Anchor the next message in that paragraph, including later phrases.
-              delete context.lastWrittenByTarget[targetId];
-              captureDraft(context, originatingTarget);
-
-              // Reset accumulated text if this is the current target
-              if (originatingTarget === context.targetElement) {
-                context.accumulatedText = "";
-              }
-            }
-          }
-
           // Initialize target-specific transcriptions if not exists
           const targetTranscriptions = getOrCreateTargetBucket(context, targetId);
 
@@ -1233,7 +1203,7 @@ export const machine = setup({
           // This prevents text duplication when there's pre-existing text, while maintaining 
           // existing behavior for fields that started empty
           const storedInitialText = context.initialTextByTarget[targetId];
-          const initialText = storedInitialText !== undefined ? storedInitialText : currentFieldContent;
+          const initialText = storedInitialText ?? readDictationField(originatingTarget);
           const isUsingStoredInitialText = storedInitialText !== undefined;
 
           // Insert the dictated text at the caret captured at dictation start (#178),
@@ -1896,15 +1866,14 @@ export const machine = setup({
               userSpeaking: {
                 description: "User is speaking and being recorded by the microphone.",
                 entry: [
+                  // Retire any previous draft before marking this speech's owner.
+                  "recordProvisionalTranscriptionTarget",
                   assign({
                     userIsSpeaking: true,
                     timeUserStoppedSpeaking: 0,
                     timeUserStartedSpeaking: () => Date.now(),
                     speechStartTarget: ({ context }) => context.targetElement,
                   }),
-                  {
-                    type: "recordProvisionalTranscriptionTarget",
-                  },
                 ],
                 exit: [
                   assign({ userIsSpeaking: false }),
