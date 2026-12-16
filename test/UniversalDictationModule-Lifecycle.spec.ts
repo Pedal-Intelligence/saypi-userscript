@@ -166,6 +166,55 @@ describe("Dictation session ownership", () => {
     expect(module.isDictationActive()).toBe(false);
   });
 
+  it.each(["move", "form attribute"])("keeps a recording in its original form on a %s", async change => {
+    toggle();
+    const first = document.createElement("form");
+    const second = document.createElement("form");
+    second.id = "new-form";
+    const field = document.createElement("input");
+    first.append(field);
+    document.body.append(first, second);
+    await Promise.resolve();
+    field.focus();
+    toggle();
+    EventBus.emit("saypi:callReady");
+    expect(module.getCurrentTarget()).toBe(field);
+    if (change === "move") second.append(field);
+    else field.setAttribute("form", second.id);
+    const next = document.createElement("textarea");
+    second.append(next);
+    next.focus();
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+  });
+
+  it("stops if a site hides the new field's Stop button with an inline style", async () => {
+    EventBus.emit("saypi:callReady");
+    b.focus();
+    const button = document.querySelectorAll<HTMLElement>(".saypi-dictation-button")[1];
+    expect(module.getCurrentTarget()).toBe(b);
+    button.style.display = "none";
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+  });
+
+  it("stops if an external form loses the id binding its recording field", async () => {
+    toggle();
+    const owner = document.createElement("form");
+    owner.id = "compose";
+    document.body.append(owner);
+    a.setAttribute("form", "compose");
+    await Promise.resolve();
+    toggle();
+    EventBus.emit("saypi:callReady");
+    expect(module.getCurrentTarget()).toBe(a);
+    // Deliver the button mutations from startup before the isolated rename.
+    await Promise.resolve();
+    owner.id = "submitted";
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+  });
+
   it("does not start via the context menu if the Stop control cannot fit", () => {
     toggle();
     const button = document.querySelector<HTMLElement>(".saypi-dictation-button")!;

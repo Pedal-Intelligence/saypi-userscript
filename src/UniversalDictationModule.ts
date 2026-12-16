@@ -26,20 +26,32 @@ function unsupportedComponentEditor(element: HTMLElement): boolean {
 
 interface DictationTarget {
   element: HTMLElement;
-  button: HTMLElement | null;
-  decorated: boolean;
+  button: HTMLElement;
   component?: ShadowRoot;
   stopPositioning?: () => void;
   machine?: any;
   originalPlaceholder?: string; // Store original placeholder text
 }
 
+function formOwner(element: HTMLElement): HTMLFormElement | null {
+  // The form attribute can associate a field with a non-ancestor form.
+  if ("form" in element && (element.form instanceof window.HTMLFormElement || element.hasAttribute("form"))) {
+    return element.form as HTMLFormElement | null;
+  }
+  const form = element.closest("form");
+  const root = element.getRootNode();
+  return !form && root instanceof window.ShadowRoot && root.host instanceof HTMLElement
+    ? formOwner(root.host) : form;
+}
+
 // Both the field and the out-of-form Stop button must survive a handoff.
 // A detached input has already forgotten its previous form owner.
 function canKeepRecording({ element, button }: DictationTarget): boolean {
   return element.isConnected && canDictateInto(element) &&
-    !!button?.isConnected && button.parentNode === document.body &&
-    !button.matches(':disabled, [inert], [hidden], [aria-disabled="true" i]');
+    button.isConnected && button.parentNode === document.body &&
+    !button.matches(':disabled, [inert], [hidden], [aria-disabled="true" i]') &&
+    button.style.display !== "none" && button.style.visibility !== "hidden" &&
+    button.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false;
 }
 
 export class UniversalDictationModule {
@@ -48,6 +60,8 @@ export class UniversalDictationModule {
   private observer: MutationObserver | null = null;
   private decoratedElements = new Map<HTMLElement, DictationTarget>();
   private currentActiveTarget: DictationTarget | null = null;
+  private recordingForm: HTMLFormElement | null = null;
+  private controlObserver: MutationObserver | null = null;
   private mousedownHandler: ((event: Event) => void) | null = null;
   private focusinHandler: ((event: Event) => void) | null = null;
   private messageListener: ((message: any, sender: chrome.runtime.MessageSender, sendResponse: (response?: any) => void) => void) | null = null;
@@ -109,15 +123,19 @@ export class UniversalDictationModule {
     this.cleanupAllElements();
   }
 
+  private stopIfFormChanged(): void {
+    if (this.currentActiveTarget && formOwner(this.currentActiveTarget.element) !== this.recordingForm) {
+      this.stopDictation();
+    }
+  }
+
   private startObserving(): void {
     this.observer = new MutationObserver((mutations) => {
+      this.stopIfFormChanged();
       mutations.forEach((mutation) => {
         if (mutation.type === "attributes") {
           const field = mutation.target;
           if (!(field instanceof HTMLElement) || !field.isConnected) return;
-          if (field === this.currentActiveTarget?.button && !canKeepRecording(this.currentActiveTarget)) {
-            this.stopDictation();
-          }
           // A disabled fieldset locks its descendants except the first legend.
           // Let the browser resolve that inheritance via :disabled.
           if (mutation.attributeName === "inert") {
@@ -152,7 +170,7 @@ export class UniversalDictationModule {
       subtree: true,
       // Also react when a node BECOMES contenteditable in place (#502).
       attributes: true,
-      attributeFilter: ["contenteditable", "type", "readonly", "disabled", "aria-readonly", "aria-disabled", "inert", "hidden"],
+      attributeFilter: ["contenteditable", "type", "readonly", "disabled", "aria-readonly", "aria-disabled", "inert", "form"],
     });
   }
 
@@ -165,6 +183,7 @@ export class UniversalDictationModule {
       const root: ShadowRoot = field.shadowRoot;
       if (!this.components.has(root)) {
         const observer = new MutationObserver(records => {
+          this.stopIfFormChanged();
           // A lock in this tree also affects fields inside nested components.
           if (records.some(record => record.attributeName === "inert")) {
             for (const component of this.components.keys()) this.reconcileComponent(component);
@@ -174,7 +193,7 @@ export class UniversalDictationModule {
         });
         observer.observe(root, {
           subtree: true, childList: true, attributes: true,
-          attributeFilter: ["type", "readonly", "disabled", "aria-readonly", "aria-disabled", "inert"],
+          attributeFilter: ["type", "readonly", "disabled", "aria-readonly", "aria-disabled", "inert", "form"],
         });
         this.components.set(root, observer);
         if (this.focusinHandler) root.addEventListener("focusin", this.focusinHandler, true);
@@ -261,7 +280,6 @@ export class UniversalDictationModule {
         component: root instanceof window.ShadowRoot ? root : undefined,
         element: inputElement,
         button: dictationButton,
-        decorated: true,
       };
 
       this.decoratedElements.set(inputElement, target);
@@ -333,7 +351,7 @@ export class UniversalDictationModule {
 
   private showMicrophone(target: DictationTarget): void {
     const { element, button } = target;
-    if (!button || target.stopPositioning) return;
+    if (target.stopPositioning) return;
     button.style.display = "flex";
 
     // Only the shown field needs tracking. A layout shift can move it
@@ -390,7 +408,7 @@ export class UniversalDictationModule {
   private hideMicrophone(target: DictationTarget): void {
     target.stopPositioning?.();
     target.stopPositioning = undefined;
-    if (target.button) target.button.style.display = "none";
+    target.button.style.display = "none";
   }
 
   private positionButton(element: HTMLElement, button: HTMLElement, rect: DOMRectReadOnly): boolean {
@@ -421,8 +439,6 @@ export class UniversalDictationModule {
 
   private setupInputEventListeners(target: DictationTarget): void {
     const { element, button } = target;
-
-    if (!button) return;
 
     // Show/hide button on focus/blur with dictation switching support
     const showButton = () => {
@@ -600,13 +616,30 @@ export class UniversalDictationModule {
     }
   }
 
+  private watchControl(target: DictationTarget): void {
+    // Limit style observation to one button during recording. Hosts can
+    // change the control without changing the field or its geometry.
+    this.controlObserver?.disconnect();
+    this.controlObserver = new MutationObserver(() => {
+      this.stopIfFormChanged();
+      if (this.currentActiveTarget === target && !canKeepRecording(target)) this.stopDictation();
+    });
+    // A field associated via form="..." loses its owner if that ID changes.
+    if (this.recordingForm) {
+      this.controlObserver.observe(this.recordingForm, { attributes: true, attributeFilter: ["id"] });
+    }
+    this.controlObserver.observe(target.button, {
+      attributes: true,
+      attributeFilter: ["disabled", "inert", "hidden", "aria-disabled", "style", "class"],
+    });
+  }
+
   private startDictation(target: DictationTarget): void {
-    const { element, button } = target;
+    const { element } = target;
 
     // The context menu can request a start without clicking the button.
     // A clipped field must have a reachable Stop control before acquisition.
-    if (!canKeepRecording(target) || button?.style.display === "none" ||
-        button?.style.visibility === "hidden") return;
+    if (!canKeepRecording(target)) return;
 
     console.log("Starting dictation for element:", element);
 
@@ -616,6 +649,8 @@ export class UniversalDictationModule {
     logStateTransitions(service, `Dictation Machine [${element.tagName}]`);
     target.machine = service;
     this.currentActiveTarget = target;
+    this.recordingForm = formOwner(element);
+    this.watchControl(target);
 
     // Register dictation events with the machine
     this.registerDictationEvents(service);
@@ -646,8 +681,10 @@ export class UniversalDictationModule {
 
     // The target's focus listener fires before the document focusin
     // listener. Check ownership while we still know the original form.
+    this.showMicrophone(newTarget);
     if (!canKeepRecording(this.currentActiveTarget) || !canKeepRecording(newTarget) ||
-        !this.isWithinSameForm(newTarget.element, this.currentActiveTarget.element)) {
+        formOwner(this.currentActiveTarget.element) !== this.recordingForm ||
+        formOwner(newTarget.element) !== this.recordingForm) {
       this.stopDictation();
       return;
     }
@@ -670,26 +707,16 @@ export class UniversalDictationModule {
     // Transfer the machine to the new target
     newTarget.machine = machine;
     this.currentActiveTarget = newTarget;
+    this.watchControl(newTarget);
 
     // Remove machine from previous target
     previousTarget.machine = null;
 
-    // Update button appearances - hide all buttons except the new target
-    this.decoratedElements.forEach((target) => {
-      if (target.button) {
-        if (target === newTarget) {
-          // Show and update the new target button with current state
-          this.showMicrophone(target);
-          this.updateButtonForState(target, currentState);
-          this.updatePlaceholderForState(target, currentState);
-        } else {
-          // Hide all other buttons and set them to idle state
-          this.hideMicrophone(target);
-          this.updateButtonForIdleState(target);
-          this.restoreOriginalPlaceholder(target);
-        }
-      }
-    });
+    this.updateButtonForState(newTarget, currentState);
+    this.updatePlaceholderForState(newTarget, currentState);
+    this.hideMicrophone(previousTarget);
+    this.updateButtonForIdleState(previousTarget);
+    this.restoreOriginalPlaceholder(previousTarget);
 
     console.log("Dictation target switched successfully");
   }
@@ -702,6 +729,9 @@ export class UniversalDictationModule {
 
     // Detach first. Sending stop synchronously delivers the idle snapshot.
     this.currentActiveTarget = null;
+    this.recordingForm = null;
+    this.controlObserver?.disconnect();
+    this.controlObserver = null;
     currentTarget.machine = null;
     if (machine) {
       if (!machine.getSnapshot().matches("idle")) machine.send({ type: "saypi:stopDictation" });
@@ -729,7 +759,7 @@ export class UniversalDictationModule {
     // The host can remove our body-level button without removing the field.
     // Retire that target too. Recreate it only on a later focus gesture.
     this.decoratedElements.forEach(({ button }, element) => {
-      if (!button?.isConnected || button.parentNode !== document.body ||
+      if (!button.isConnected || button.parentNode !== document.body ||
           !element.isConnected || removedElement.contains(element)) {
         this.cleanupElement(element);
       }
@@ -757,9 +787,7 @@ export class UniversalDictationModule {
     this.restoreOriginalPlaceholder(target);
 
     // Remove button
-    if (target.button && target.button.parentNode) {
-      target.button.parentNode.removeChild(target.button);
-    }
+    target.button.remove();
 
     this.decoratedElements.delete(element);
     console.debug("Cleaned up dictation for element:", element);
@@ -773,8 +801,6 @@ export class UniversalDictationModule {
 
   private updateButtonForState(target: DictationTarget, state: any): void {
     const { button } = target;
-    if (!button) return;
-
     // Extract the current state value for color mapping
     const stateValue = state.value?.errors ? "errors" : state.value;
     let color = '#bdbdbd'; // Default grey
@@ -870,8 +896,6 @@ export class UniversalDictationModule {
 
   private updateButtonForIdleState(target: DictationTarget): void {
     const { button } = target;
-    if (!button) return;
-
     // Set button to idle state (grey/black & white)
     button.innerHTML = "";
     
@@ -1110,7 +1134,7 @@ export class UniversalDictationModule {
       return;
     }
     const isFormElement = this.isFormElement(target);
-    const isWithinSameForm = this.isWithinSameForm(target, this.currentActiveTarget.element);
+    const isWithinSameForm = formOwner(target) === formOwner(this.currentActiveTarget.element);
     
     // If the user interacted with a form element within the same form, don't stop
     if (isFormElement && isWithinSameForm) {
@@ -1125,21 +1149,6 @@ export class UniversalDictationModule {
 
   private isFormElement(element: HTMLElement): boolean {
     return element.matches("input, textarea, select, button, fieldset, legend, label") || isEditingHost(element);
-  }
-
-  private isWithinSameForm(targetElement: HTMLElement, currentElement: HTMLElement): boolean {
-    const owner = (element: HTMLElement): HTMLFormElement | null => {
-      // The form attribute can associate a field with a non-ancestor form.
-      if ("form" in element && (element.form instanceof window.HTMLFormElement || element.hasAttribute("form"))) {
-        return element.form as HTMLFormElement | null;
-      }
-      const form = element.closest("form");
-      const root = element.getRootNode();
-      return !form && root instanceof window.ShadowRoot && root.host instanceof HTMLElement
-        ? owner(root.host) : form;
-    };
-    // Two unowned fields share a virtual form, as before.
-    return owner(targetElement) === owner(currentElement);
   }
 
   private registerDictationEvents(dictationService: any): void {
