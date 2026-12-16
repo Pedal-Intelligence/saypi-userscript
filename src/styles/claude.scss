@@ -39,11 +39,14 @@ html body.claude {
     }
 
     #saypi-callButton {
-      // Allow for the narrow gap between the voice picker and the handset.
-      --saypi-ribbon-inset: -18%;
+      // Match Claude's Voice mode icon inside the full 28px target.
+      // The ribbon fills the target. Keyboard focus sits inside the countdown.
+      --saypi-ribbon-inset: 0px;
+      --saypi-ribbon-focus-offset: -7px;
+      --saypi-ribbon-focus-width: 1px;
       width: 28px;
       border-radius: 50%;
-      svg { width: 100%; height: 100%; }
+      > svg { width: 20px; height: 20px; }
     }
 
     #claude-voice-selector > button {
