@@ -94,7 +94,8 @@ type DictationEvent =
   | DictationAudioConnectedEvent
   | DictationSessionAssignedEvent
   | DictationManualEditEvent
-  | DictationRefineTranscriptionEvent;
+  | DictationRefineTranscriptionEvent
+  | { type: "saypi:refinementReady"; requestId: string; text: string };
 
 interface AudioSegment {
   blob: Blob;
@@ -123,7 +124,7 @@ interface DictationContext {
   transcriptions: Record<number, string>; // Global transcriptions for backwards compatibility
   transcriptionsByTarget: Record<string, Record<number, string>>; // Transcriptions grouped by target element ID
   initialTextByTarget: Record<string, string>; // Pre-existing text in each target when dictation started
-  lastWrittenByTarget: Record<string, string>;
+  lastWrittenByTarget: Record<string, { text: string; caretOffset?: number }>;
   refreshSelectionOnSpeech?: boolean;
   caretRangeByTarget: Record<string, CaretRange>; // Caret/selection offset in each target when dictation started (#178)
   isTranscribing: boolean;
@@ -152,12 +153,13 @@ interface DictationContext {
 
   // Phase 2 (Refinement) - See doc/DUAL_PHASE_TRANSCRIPTION.md
   audioSegmentsByTarget: Record<string, AudioSegment[]>;
+  unrefinedClipCountByTarget: Record<string, number>;
   refinementPendingForTargets: Set<string>;
   pendingRefinements: Map<string, {
     targetId: string;
     targetElement: HTMLElement;
-    segmentCount: number;
-    timestamp: number;
+    segments: AudioSegment[];
+    waitingText?: string;
   }>;
   // Accumulated refined text per target for incremental refinement (O(n) optimization)
   // Used as initial_prompt context when refining only new segments
@@ -260,29 +262,14 @@ function fitWordReplacement(before: string, selected: string, after: string, spo
   return spoken.slice(0, -1);
 }
 
-/**
- * Compose the final field text while honoring the caret captured at dictation start
- * (#178). The initial text is split at the caret into `before` and `after`; the
- * dictated text is composed independently for interior edits, then the two
- * untouched slices are joined to it.
- *
- * Returns the composed text and the caret offset to restore (the position just after
- * the newly inserted text). When there is no caret to honor (`caretRange` undefined,
- * e.g. a managed rich editor), it composes against the full initial text and returns no
- * caret offset — preserving the previous append-at-end behavior.
- *
- * Note the regression-safety property: when the caret sits at the end of the initial
- * text (`after === ""`), the result is identical to composing against the full
- * initial text, so existing end-of-field behavior is unchanged.
- */
+// A stored draft is independent of speech, even at the end of the field.
+// Deduplicating "an " against "Orange." used to delete the article (#851).
 function composeFinalTextAtCaret(
   initialText: string,
   caretRange: CaretRange | undefined,
-  compose: (before: string) => string
+  spoken: string
 ): { text: string; caretOffset?: number } {
-  if (!caretRange) {
-    return { text: compose(initialText) };
-  }
+  if (!caretRange) return { text: smartJoinTwoTexts(initialText, spoken) };
 
   const len = initialText.length;
   const start = Math.max(0, Math.min(caretRange.start, len));
@@ -290,20 +277,10 @@ function composeFinalTextAtCaret(
   const before = initialText.slice(0, start);
   const after = initialText.slice(end);
 
-  // For a replacement or interior caret the prefix belongs to the field.
-  // Never run transcript deduplication on it ("a " also occurs in "cat").
-  // A whitespace-only prefix is user input too. Trimming it during duplicate
-  // detection would match the empty string in every transcript.
-  let composed: string;
-  if (start < len || !before.trim()) {
-    const spoken = compose("");
-    const insertion = start < end
-      ? fitWordReplacement(before, initialText.slice(start, end), after, spoken)
-      : spoken;
-    composed = smartJoinTwoTexts(before, insertion);
-  } else {
-    composed = compose(before);
-  }
+  const insertion = start < end
+    ? fitWordReplacement(before, initialText.slice(start, end), after, spoken)
+    : spoken;
+  const composed = smartJoinTwoTexts(before, insertion);
   if (after === "") {
     return { text: composed, caretOffset: composed.length };
   }
@@ -476,11 +453,36 @@ function getTranscriptionsForTarget(context: DictationContext, targetElement: HT
   return context.transcriptionsByTarget[targetId] || {};
 }
 
-/**
- * Handle completion of a refinement request (Phase 2).
- * For O(n) incremental refinement, APPENDS new refinement to accumulated refined text.
- * Note: Multiple passes may occur per target (false-positive EOS detection).
- */
+// An optional correction must leave a newer user selection alone.
+function selectionMoved(field: HTMLElement, caretRange?: CaretRange, caretOffset?: number): boolean {
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+    return field.selectionStart !== field.selectionEnd ||
+      (caretOffset !== undefined && field.selectionStart !== null && field.selectionStart !== caretOffset);
+  }
+
+  const doc = field.ownerDocument;
+  // A managed editor's whole-document strategy calls focus() and selects
+  // everything. An anchored text run can safely update in the background.
+  const selectsAll = !caretRange?.replaceRun &&
+    !(textInsertionManager.getStrategyForTarget(field) instanceof ContentEditableStrategy);
+  if (selectsAll && doc.activeElement !== field) return true;
+  const selection = doc.getSelection();
+  if (!selection || !(field.contains(selection.anchorNode) || field.contains(selection.focusNode))) return false;
+  if (!selection.isCollapsed) return true;
+
+  if (selectsAll) {
+    // Managed editors can render asynchronously. After replacing the
+    // document the caret belongs at the end, even if nodes were recreated.
+    const tail = doc.createRange();
+    tail.selectNodeContents(field);
+    tail.setStart(selection.anchorNode!, selection.anchorOffset);
+    return tail.toString().length > 0;
+  }
+  // Use the same offset mapping as the initial insertion, including line
+  // breaks, rich text runs and Quill's paragraph separators.
+  return caretOffset !== undefined && captureCaretRange(field)?.start !== caretOffset;
+}
+
 function handleRefinementComplete(
   context: DictationContext,
   self: Actor,
@@ -488,71 +490,46 @@ function handleRefinementComplete(
   transcription: string
 ): void {
   const meta = context.pendingRefinements.get(requestId);
-  if (!meta) {
-    console.warn(`[DictationMachine] No metadata found for refinement ${requestId} - already cleaned up?`);
-    return;
-  }
-
-  const { targetId, targetElement, segmentCount } = meta;
+  if (!meta) return;
+  context.pendingRefinements.delete(requestId);
+  const { targetId, targetElement, segments } = meta;
   if (!canDictateInto(targetElement)) {
     retireTarget(context, targetElement);
     return;
   }
 
-  console.debug(
-    `[DictationMachine] Received refinement transcription [${requestId}] for target ${targetId}: ${transcription}`
-  );
-
-  // Normalize the refined transcription
   transcription = normalizeTranscriptionText(transcription);
-
-  // Get Phase 1 sequences for this target
-  const oldTranscriptions = context.transcriptionsByTarget[targetId] || {};
-  const phase1Sequences = Object.keys(oldTranscriptions)
-    .map(k => parseInt(k, 10))
-    .filter(seq => seq > 0); // Only clear Phase 1 (positive sequences), not previous refinements (negative keys)
-
-  // Clear Phase 1 transcriptions from global storage
-  phase1Sequences.forEach(seq => {
-    delete context.transcriptions[seq];
-    delete context.transcriptionTargets[seq];
-  });
-
-  console.debug(
-    `[DictationMachine] Cleared ${phase1Sequences.length} Phase 1 transcriptions: [${phase1Sequences.join(', ')}]`
-  );
-
-  // O(n) OPTIMIZATION: Get existing refined text and APPEND new refinement
-  // This accumulates all refined text for use as initial_prompt context in future refinements
-  const existingRefinement = context.refinedTextByTarget[targetId] || "";
-  const combinedRefinement = existingRefinement
-    ? smartJoinTwoTexts(existingRefinement, transcription)
-    : transcription;
-
-  // Store accumulated refined text for future initial_prompt context
-  context.refinedTextByTarget[targetId] = combinedRefinement;
-
-  console.debug(
-    `[DictationMachine] Accumulated refined text for target ${targetId}: ` +
-    `${existingRefinement.length} chars (existing) + ${transcription.length} chars (new) = ${combinedRefinement.length} chars (total)`
-  );
-
-  // Store refinement result using negative timestamp as key (avoids collision with Phase 1 sequences)
-  const refinementKey = -(Date.now());
-  context.transcriptionsByTarget[targetId] = {
-    [refinementKey]: combinedRefinement  // Use combined refinement, not just new transcription
-  };
-  context.transcriptions[refinementKey] = combinedRefinement;
-  context.transcriptionTargets[refinementKey] = targetElement;
-
-  // Calculate final text, inserting the refined dictation at the caret captured at
-  // dictation start (#178) rather than appending it at the end of the field.
-  const initialText = context.initialTextByTarget[targetId] || "";
   const caretRange = context.caretRangeByTarget[targetId];
+  if (!/[\p{L}\p{N}]/u.test(transcription) ||
+      selectionMoved(targetElement, caretRange, context.lastWrittenByTarget[targetId]?.caretOffset)) return;
+
+  // A pause may end before the correction comes back. Keep any later live
+  // phrases and retire only the sequences actually sent in this request.
+  const covered = new Set(segments.map(segment => segment.sequenceNumber));
+  const live = { ...context.transcriptionsByTarget[targetId] };
+  const last = segments[segments.length - 1].sequenceNumber;
+  // A later upload may have sent these same clips as merge context.
+  // Wait for that reply before replacing their sequence numbers. A new
+  // correction covers the outstanding audio and supersedes this one.
+  if (Object.entries(context.transcriptionTargets).some(([seq, field]) =>
+      field === targetElement && Number(seq) > last && !(seq in live))) {
+    context.pendingRefinements.set(requestId, { ...meta, waitingText: transcription });
+    return;
+  }
+  for (const seq of Object.keys(live).map(Number)) {
+    if (seq < 0 || covered.has(seq)) delete live[seq];
+    // Never overwrite an earlier live reply routed outside this request.
+    else if (seq < last) return;
+  }
+
+  const combinedRefinement = smartJoinTwoTexts(context.refinedTextByTarget[targetId] || "", transcription);
+  const refinementKey = -last;
+  const updated = { [refinementKey]: combinedRefinement, ...live };
+  const spoken = smartJoinTranscriptions(updated);
   const { text: finalText, caretOffset } = composeFinalTextAtCaret(
-    initialText,
+    context.initialTextByTarget[targetId] || "",
     caretRange,
-    (before) => smartJoinTwoTexts(before, combinedRefinement)
+    spoken
   );
 
   if (!setTextInTarget(context, finalText, targetElement, caretOffset, caretRange)) {
@@ -560,13 +537,17 @@ function handleRefinementComplete(
     return;
   }
 
-  // Update accumulated text if this is the current target
-  if (targetElement === context.targetElement) {
-    context.accumulatedText = finalText;
+  for (const segment of segments) {
+    segment.refined = true;
+    delete context.transcriptions[segment.sequenceNumber];
+    delete context.transcriptionTargets[segment.sequenceNumber];
   }
-
-  // Clean up refinement metadata
-  context.pendingRefinements.delete(requestId);
+  context.unrefinedClipCountByTarget[targetId] -= segments.length;
+  context.refinedTextByTarget[targetId] = combinedRefinement;
+  context.transcriptionsByTarget[targetId] = updated;
+  context.transcriptions[refinementKey] = combinedRefinement;
+  context.transcriptionTargets[refinementKey] = targetElement;
+  if (targetElement === context.targetElement) context.accumulatedText = finalText;
 
   // Emit refinement complete event
   EventBus.emit("dictation:refined", {
@@ -576,7 +557,7 @@ function handleRefinementComplete(
     refinedText: transcription,
     combinedRefinement,  // Include combined refinement for visibility
     finalText,
-    segmentCount
+    segmentCount: segments.length
   });
 
   console.debug(
@@ -628,12 +609,16 @@ function storeAudioSegment(
   context: DictationContext,
   targetElement: HTMLElement,
   blob: Blob,
-  frames: Float32Array,
+  frames: Float32Array | undefined,
   duration: number,
   sequenceNumber: number,
   captureTimestamp?: number
 ): void {
   const targetId = context.targetKey(targetElement);
+  // A single live reply can contain several clips. Count them at capture,
+  // even when we have no frames or later evict audio from the buffer.
+  context.unrefinedClipCountByTarget[targetId] = (context.unrefinedClipCountByTarget[targetId] ?? 0) + 1;
+  if (!frames?.length) return;
 
   // Initialize array for this target if it doesn't exist
   if (!context.audioSegmentsByTarget[targetId]) {
@@ -719,6 +704,7 @@ function retireTarget(context: DictationContext, element: HTMLElement) {
  */
 function clearAudioForTarget(context: DictationContext, targetId: string): void {
   delete context.audioSegmentsByTarget[targetId];
+  delete context.unrefinedClipCountByTarget[targetId];
   context.refinementPendingForTargets.delete(targetId);
 
   // Clear any pending refinements for this target (UUID-based tracking)
@@ -738,6 +724,7 @@ function clearAudioForTarget(context: DictationContext, targetId: string): void 
  */
 function clearAllAudioBuffers(context: DictationContext): void {
   context.audioSegmentsByTarget = {};
+  context.unrefinedClipCountByTarget = {};
   context.refinementPendingForTargets.clear();
   context.pendingRefinements.clear();
   console.debug('Cleared all audio buffers');
@@ -778,18 +765,15 @@ function uploadAudioSegment(
   const { inputType, inputLabel } = getInputContext(finalTarget);
   console.debug(`Input context for transcription: type="${inputType}", label="${inputLabel}"`);
 
-  // Store audio segment for Phase 2 refinement if frames are available
-  if (frames) {
-    storeAudioSegment(
-      context,
-      finalTarget,
-      audioBlob,
-      frames,
-      duration,
-      expectedSequenceNumber,
-      captureTimestamp
-    );
-  }
+  storeAudioSegment(
+    context,
+    finalTarget,
+    audioBlob,
+    frames,
+    duration,
+    expectedSequenceNumber,
+    captureTimestamp
+  );
 
   uploadAudioWithRetry(
     audioBlob,
@@ -832,12 +816,15 @@ function setTextInTarget(
   // whole draft, including beforeinput events sent to Lexical and Slate.
   const id = context.targetKey(target);
   if (!caretRange?.replaceRun) {
-    const expected = context.lastWrittenByTarget[id] ?? context.initialTextByTarget[id];
+    const expected = context.lastWrittenByTarget[id]?.text ?? context.initialTextByTarget[id];
     if (expected !== undefined && readInitialDraft(target) !== expected) return false;
   }
   // Single-line inputs strip newlines and plain editors can normalize
   // adjacent breaks. Read back the write before host input listeners run.
-  const rememberWrite = () => { context.lastWrittenByTarget[id] = readInitialDraft(target); };
+  const rememberWrite = () => {
+    const value = readInitialDraft(target);
+    context.lastWrittenByTarget[id] = { text: value, caretOffset: Math.min(caretOffset ?? value.length, value.length) };
+  };
 
   // Only a flat field can be rebuilt from text and line breaks. A selection
   // can disappear, or the host can add formatting while STT is in flight.
@@ -852,7 +839,7 @@ function setTextInTarget(
   // Managed editors can render asynchronously. Expect the requested text,
   // never whatever draft happens to be visible just after beforeinput.
   // Native fields update this expectation with their normalized value.
-  if (!caretRange?.replaceRun) context.lastWrittenByTarget[id] = text;
+  if (!caretRange?.replaceRun) context.lastWrittenByTarget[id] = { text, caretOffset: caretOffset ?? text.length };
 
   // Mark this element as being updated programmatically by dictation.
   // Input listeners can use this to avoid treating these changes as manual edits.
@@ -865,6 +852,7 @@ function setTextInTarget(
   try {
     if (caretRange?.replaceRun) {
       if (!caretRange.replaceRun(text)) return false;
+      context.lastWrittenByTarget[id] = { text, caretOffset };
     } else if (!textInsertionManager.insertText(target, text, true, caretOffset, rememberWrite)) {
       if (protectedChild) return false;
       // Last resort for editors with no strategy.
@@ -905,9 +893,19 @@ function getOrCreateTargetBucket(
  */
 function removeMergedSequencesFromContext(
   context: DictationContext,
-  mergedSequences: number[]
+  mergedSequences: number[],
+  sequenceNumber: number
 ) {
   if (mergedSequences.length === 0) return;
+
+  // A later server merge can already include the speech being corrected.
+  // They now share one live entry, so the earlier correction cannot apply.
+  for (const [id, request] of context.pendingRefinements) {
+    if (!request.segments.some(segment => segment.sequenceNumber === sequenceNumber) &&
+        request.segments.some(segment => mergedSequences.includes(segment.sequenceNumber))) {
+      context.pendingRefinements.delete(id);
+    }
+  }
 
   mergedSequences.forEach((seq) => {
     delete context.transcriptions[seq];
@@ -915,6 +913,7 @@ function removeMergedSequencesFromContext(
     if (mergedTarget) {
       const mergedTargetId = context.targetKey(mergedTarget);
       delete context.transcriptionsByTarget[mergedTargetId]?.[seq];
+      delete context.transcriptionTargets[seq];
     }
   });
 
@@ -1090,7 +1089,10 @@ export function computeFinalText(
   );
 }
 
-type Actor = { send: (event: DictationEvent) => void };
+type Actor = {
+  send: (event: DictationEvent) => void;
+  getSnapshot: () => { status: string };
+};
 type ActionArgs = { context: DictationContext; event: DictationEvent; self: Actor };
 type GuardArgs = { context: DictationContext; event: DictationEvent };
 type DelayArgs = { context: DictationContext; event: DictationEvent };
@@ -1201,30 +1203,13 @@ export const machine = setup({
           targetTranscriptions[sequenceNumber] = transcription;
           TranscriptionErrorManager.recordAttempt(true);
 
-          // Use stored initial text if it exists and is non-empty, otherwise get current field content
-          // This prevents text duplication when there's pre-existing text, while maintaining 
-          // existing behavior for fields that started empty
-          const storedInitialText = context.initialTextByTarget[targetId];
-          const initialText = storedInitialText ?? readDictationField(originatingTarget);
-          const isUsingStoredInitialText = storedInitialText !== undefined;
-
-          // Insert the dictated text at the caret captured at dictation start (#178),
-          // composing it after the text before the caret and re-attaching the text
-          // after the caret. When no caret was captured (e.g. a managed rich editor) this
-          // composes against the full initial text — the previous append-at-end path.
-          const caretRange = context.caretRangeByTarget[targetId];
-          const { text: finalText, caretOffset } = composeFinalTextAtCaret(
-            initialText,
-            caretRange,
-            (before) =>
-              computeFinalText(
-                targetTranscriptions,
-                mergedSequences,
-                transcription,
-                before,
-                isUsingStoredInitialText
-              )
+          // Only a draft read back from the field can contain earlier speech.
+          const original = context.initialTextByTarget[targetId];
+          const spoken = computeFinalText(
+            targetTranscriptions, mergedSequences, transcription, original === undefined ? readDictationField(originatingTarget) : ""
           );
+          const caretRange = context.caretRangeByTarget[targetId];
+          const { text: finalText, caretOffset } = composeFinalTextAtCaret(original ?? "", caretRange, spoken);
           console.debug(
             `Merged text for target ${targetId}: ${finalText}`
           );
@@ -1236,8 +1221,16 @@ export const machine = setup({
 
           // Finally, handle server-side merging if present, after those sequences have been referenced in composing the final text
           if (mergedSequences.length > 0) {
-            removeMergedSequencesFromContext(context, mergedSequences);
+            removeMergedSequencesFromContext(context, mergedSequences, sequenceNumber);
             console.debug(`Removed server-merged sequences [${mergedSequences.join(', ')}] from context`);
+          }
+
+          // A server merge invalidated any overlapping correction above.
+          // Otherwise it is safe to reconsider a correction for earlier clips.
+          for (const [requestId, request] of context.pendingRefinements) {
+            if (request.targetElement === originatingTarget && request.waitingText) {
+              self.send({ type: "saypi:refinementReady", requestId, text: request.waitingText });
+            }
           }
 
           // Update accumulated text only if this is the current target
@@ -1283,6 +1276,7 @@ export const machine = setup({
         targetSwitchesDuringSpeech: () => undefined,
         speechStartTarget: () => undefined,
         audioSegmentsByTarget: () => ({}),
+        unrefinedClipCountByTarget: () => ({}),
         refinementPendingForTargets: () => new Set<string>(),
         pendingRefinements: () => new Map(),
         refinedTextByTarget: () => ({}),
@@ -1536,8 +1530,9 @@ export const machine = setup({
           // This avoids re-uploading already-refined audio, reducing upload from O(n²) to O(n)
           const unrefinedSegments = segments.filter(seg => !seg.refined);
 
-          if (unrefinedSegments.length === 0) {
-            console.debug(`[DictationMachine] No new segments to refine for target ${targetId}, all ${segments.length} segments already refined`);
+          // A partial pass could erase words merged into a later live reply.
+          // Skip it before encoding and leave any complete request in flight.
+          if (!unrefinedSegments.length || unrefinedSegments.length !== context.unrefinedClipCountByTarget[targetId]) {
             context.refinementPendingForTargets.delete(targetId);
             continue;
           }
@@ -1594,21 +1589,12 @@ export const machine = setup({
           // Generate UUID for this refinement request (separate from Phase 1 sequence tracking)
           const requestId = crypto.randomUUID();
 
-          // Capture reference to unrefined segments for marking after upload
-          // (closure captures array reference to mark segments as refined on success)
-          const segmentsToMark = unrefinedSegments;
-
-          // Track refinement metadata independently
-          context.pendingRefinements.set(requestId, {
-            targetId,
-            targetElement,
-            segmentCount: unrefinedSegments.length,
-            timestamp: refinementStartTimestamp
-          });
-
-          console.debug(
-            `[DictationMachine] Refinement ${requestId} initiated for target ${targetId}`
-          );
+          // A second pass on the same field includes the pending clips.
+          // Only the most recent request can apply that audio once.
+          for (const [id, pending] of context.pendingRefinements) {
+            if (pending.targetId === targetId) context.pendingRefinements.delete(id);
+          }
+          context.pendingRefinements.set(requestId, { targetId, targetElement, segments: unrefinedSegments });
 
           // Upload using bare-bones refinement function with initial_prompt for context
           uploadAudioForRefinement(
@@ -1619,14 +1605,11 @@ export const machine = setup({
             3, // max retries
             initialPrompt // Pass preceding refined text as context
           ).then((transcriptionText) => {
-            // Mark segments as refined BEFORE handling completion (they've been sent)
-            segmentsToMark.forEach(seg => {
-              seg.refined = true;
-            });
-            console.debug(`[DictationMachine] Marked ${segmentsToMark.length} segments as refined for target ${targetId}`);
-
-            // Handle response inline (no event bus routing needed)
-            handleRefinementComplete(context, self, requestId, transcriptionText);
+            // The actor may have stopped or entered a new session. Resolve
+            // against its current state, never the closure's old draft.
+            if (self.getSnapshot().status === "active") {
+              self.send({ type: "saypi:refinementReady", requestId, text: transcriptionText });
+            }
           }).catch((error) => {
             console.error(`[DictationMachine] Refinement ${requestId} failed:`, error);
             // Clean up metadata on failure
@@ -1740,6 +1723,7 @@ export const machine = setup({
       targetSwitchesDuringSpeech: undefined,
       speechStartTarget: undefined,
       audioSegmentsByTarget: {},
+      unrefinedClipCountByTarget: {},
       refinementPendingForTargets: new Set<string>(),
       pendingRefinements: new Map(),
       refinedTextByTarget: {},
@@ -2042,6 +2026,10 @@ export const machine = setup({
           },
         },
         on: {
+          "saypi:refinementReady": {
+            actions: ({ context, self, event }) =>
+              handleRefinementComplete(context, self, event.requestId, event.text),
+          },
           "saypi:stopDictation": {
             target: "idle",
             actions: [

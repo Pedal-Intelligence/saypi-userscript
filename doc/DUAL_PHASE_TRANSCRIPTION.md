@@ -39,36 +39,19 @@ See [DictationMachine.ts:1246-1303](../src/state-machines/DictationMachine.ts#L1
 ### Purpose
 Re-transcribe accumulated audio with maximum context to achieve significantly higher accuracy.
 
-### Characteristics
-- **Speed**: Higher latency (3-10 seconds depending on accumulated audio length)
-- **Accuracy**: Significantly higher accuracy due to full audio context
-- **Audio**: All unrefined audio captured for this target since last refinement
-- **Context Sent**:
-  - **Complete audio only** (no text transcripts, no sequence numbers)
-  - This is a standalone transcription request to the stateless `/transcribe` API
-  - The audio itself contains all necessary context
+### When a correction can update the draft (#851)
 
-### Request Tracking
-Refinement requests use **UUID-based tracking** (not sequence numbers):
-- Each refinement gets a unique `requestId` (UUID v4)
-- Tracked separately via `context.pendingRefinements` Map
-- No global sequence counter involvement
-- Responses are handled synchronously in Promise callbacks (not via event bus)
+After a pause or a field switch, dictation can send two or more clips from
+one field for a correction. After the first successful pass, one new clip
+is enough. Each request has its own UUID. The listening session keeps the
+exact clips that went with it and sends up to 500 characters of previously
+corrected speech as context.
 
-### Refinement Triggers
-A refinement request is sent when **ALL** of the following conditions are met:
-
-1. **Minimum segments**: Two or more unrefined live segments have accumulated in the target field's buffer, AND
-2. **Endpoint detection**: One of these events occurs:
-   - **EOS (End-of-Speech)**: The app and transcription API implicitly determine the user has probably finished speaking
-   - **Field Switch**: User tabs or clicks to a different target field
-   - **Session End**: User ends the dictation session ("hang up")
-
-### Refinement Targets
-The refinement response:
-- **Replaces** all previously transcribed text from live segments in that target field
-- **Preserves** any pre-existing text that was in the field before the dictation session started
-- Only affects the specific target field that was active when the refined audio was captured
+For example, say “first” and “second”, pause, then say “third”. If the first
+correction comes back as “First, second.”, “third” stays in the draft. A
+later live response for an already corrected clip cannot add it a second
+time. Typed text also stays separate from speech, so a typed “an ” survives
+even when the recognizer returns “Orange.”
 
 When you switch fields between phrases, you can select the words to replace
 after focusing the new field. Dictation takes that selection when you start
@@ -79,36 +62,22 @@ If the site silently changes the previous draft, dictation drops the delayed
 reply and leaves the new text in place.
 
 ### Multiple Refinement Passes
-**Important**: A given dictation target may receive **multiple refinement passes** before field switch or session end.
 
-**Why?** Because EOS is an implicit prediction:
-- If EOS is detected but the user resumes speaking (false positive), another EOS event will eventually occur
-- Each EOS event triggers a refinement request (if ≥2 unrefined segments exist)
-- Each successive refinement includes **more audio** than the previous one
-- Each refinement still **replaces all prior live segment transcripts** (and may also replace a previous refinement)
-
-**Example Timeline:**
-```
-User dictates → EOS detected → Refinement #1 (segments 1-3)
-User resumes → EOS detected → Refinement #2 (segments 1-6, includes previous + new)
-User switches field → End of refinements for this target
-```
+If a second request includes clips still waiting for a correction, only
+the newer response can apply. A reply with no letters or numbers leaves
+the live words intact and the clips available for a later pass. Moving the
+caret, selecting text, ending dictation or clearing a submitted message also
+protects the draft from a delayed correction. After a field switch, a
+correction can update the original field if it can do so without taking
+keyboard focus. Editors such as Slate and Lexical select the whole document
+to replace it, so corrections wait for another pause in that editor.
 
 ### Audio Buffering
 - Audio segments are buffered per target in `context.audioSegmentsByTarget`
 - Maximum buffer size: **120 seconds** (2 minutes) per target to prevent unbounded memory growth
-- When limit is reached, oldest segments are automatically trimmed
+- When the limit is reached, the oldest clips are trimmed. If a clip still needs correction and its audio was trimmed or missing, Say, Pi skips the partial upload. This preserves words that may already be part of a merged live reply. Trimming a clip that was already corrected does not prevent later corrections.
 - Buffers persist across multiple EOS events (enabling multiple refinement passes)
-- Buffers are cleared when:
-  - User switches to a different target field
-  - Dictation session ends
-  - Manual edit is detected (triggers session termination)
-
-### Implementation
-See:
-- [DictationMachine.ts:1943-2063](../src/state-machines/DictationMachine.ts#L1943-L2063) for `performContextualRefinement` action
-- [DictationMachine.ts:375-450](../src/state-machines/DictationMachine.ts#L375-L450) for `handleRefinementComplete` function
-- [TranscriptionModule.ts:329-403](../src/TranscriptionModule.ts#L329-L403) for `uploadAudioForRefinement` function
+- Switching fields keeps each field’s buffer separate. Stopping dictation or manually editing the current field clears the buffers.
 
 ---
 
@@ -151,8 +120,7 @@ refinementPendingForTargets: Set<string>               // Target IDs awaiting re
 pendingRefinements: Map<string, {                      // UUID → metadata
   targetId: string;
   targetElement: HTMLElement;
-  segmentCount: number;
-  timestamp: number;
+  segments: AudioSegment[];
 }>
 ```
 
@@ -175,11 +143,11 @@ interface AudioSegment {
 |--------|---------------|---------------------|
 | **Purpose** | Real-time feedback | High accuracy |
 | **Audio Length** | 1-3 seconds | Up to 120 seconds |
-| **Context** | Preceding transcripts + field metadata | Audio only |
+| **Context** | Preceding transcripts + field metadata | Previously corrected speech if available |
 | **Tracking** | Sequence numbers (integers) | Request IDs (UUIDs) |
-| **API Fields** | `sequenceNumber`, `messages`, `inputType`, `inputLabel` | `requestId` only |
-| **Response Route** | Event bus → state machine | Promise callback → direct handler |
-| **Frequency** | After each VAD segment | After EOS/field switch/session end |
+| **API Fields** | `sequenceNumber`, `messages`, `inputType`, `inputLabel` | `requestId`, optional `initial_prompt` |
+| **Response Route** | Event bus → state machine | Promise callback → listening session |
+| **Frequency** | After each VAD segment | After EOS or field switch |
 | **Multiple Passes** | One per segment | Potentially multiple per target |
 
 ---
@@ -217,8 +185,8 @@ interface AudioSegment {
    → [Phase 1] Segment 4 → "you" (seq 4)
 
 4. Another pause (EOS detected)
-   → [Phase 2] Refinement #2 (segments 1-4) → "Hello, world! How are you?"
-   → Replaces entire field text
+   → [Phase 2] Refinement #2 (segments 3-4) → "How are you?"
+   → Draft reads "Hello, world! How are you?"
 
 5. User tabs to Field B
    → Final refinement for Field A completes (if needed)
@@ -299,8 +267,7 @@ When testing dual-phase transcription:
 
 Potential improvements to the dual-phase system:
 
-1. **Incremental Refinement**: Only re-transcribe new segments since last refinement
-2. **Adaptive Buffering**: Adjust 120s limit based on available memory
-3. **Confidence Scoring**: Display visual indicators for Phase 1 vs Phase 2 text
-4. **Smart EOS**: Improve endpoint detection using linguistic features
-5. **Batch Refinement**: Refine multiple targets in a single request
+1. **Adaptive Buffering**: Adjust 120s limit based on available memory
+2. **Confidence Scoring**: Display visual indicators for Phase 1 vs Phase 2 text
+3. **Smart EOS**: Improve endpoint detection using linguistic features
+4. **Batch Refinement**: Refine multiple targets in a single request
