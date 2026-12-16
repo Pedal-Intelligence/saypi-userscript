@@ -474,7 +474,8 @@ export class UniversalDictationModule {
     };
 
     const hideButton = (event: FocusEvent) => {
-      if (event.relatedTarget === button || isCopyAction(event.relatedTarget)) return;
+      if (event.relatedTarget === button) return;
+      if (this.currentActiveTarget === target && isCopyAction(event.relatedTarget)) return;
       // Trigger refinement if dictation is active for this element
       if (target.machine) {
         const state = target.machine.getSnapshot();

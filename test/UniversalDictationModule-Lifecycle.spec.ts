@@ -91,6 +91,21 @@ describe("Dictation session ownership", () => {
     }
   });
 
+  it("removes an idle mic from the tab order while leaving an offer for another field", () => {
+    EventBus.emit("saypi:callReady");
+    EventBus.emit("dictation:phraseTooLong", { targetElement: a, phrase: "Saturday" });
+    toggle();
+    const [first, second] = document.querySelectorAll<HTMLButtonElement>(".saypi-dictation-button");
+    document.querySelector<HTMLButtonElement>(".saypi-dictation-copy-notice button")!.focus();
+    b.focus();
+    vi.advanceTimersByTime(200);
+    expect(first.style.display).toBe("none");
+    expect(first.tabIndex).toBe(-1);
+    expect(second.style.display).toBe("flex");
+    expect(second.tabIndex).toBe(0);
+    window.dispatchEvent(new Event("pagehide"));
+  });
+
   it("follows a same-form field focused before the mutation observer runs", async () => {
     EventBus.emit("saypi:callReady");
     const fresh = document.createElement("textarea");
