@@ -5,7 +5,7 @@ import StateMachineService from "../StateMachineService";
 import EventBus from "../events/EventBus";
 import AnimationModule from "../AnimationModule";
 import { CallRibbon } from "./CallRibbon";
-import { addChild, createSVGElement } from "../dom/DOMModule"; // Assuming createSVGElement is okay for full SVGs now, or stick to createElementNS
+import { addChild, createSVGElement } from "../dom/DOMModule";
 import getMessage from "../i18n";
 import { computeGeometry, computeSegmentPaths, type SegmentStatus } from "./callButtonGeometry";
 import callIconSVG from "../icons/call.svg?raw";
@@ -13,7 +13,6 @@ import callStartingIconSVG from "../icons/call-starting.svg?raw";
 import hangupIconSVG from "../icons/hangup.svg?raw";
 import interruptIconSVG from "../icons/interrupt.svg?raw";
 import { logger } from "../LoggingModule";
-// import hangupMincedIconSVG from "../icons/hangup-minced.svg"; // Not used anymore
 
 interface Segment {
     seqNum: number;
@@ -127,15 +126,6 @@ export class CallButton {
         // don't reset currentSeqNum, as it's used to track the current transcription sequence number and continues to increment in TranscriptionModule.js
         this.currentSegment = null;
         this.updateButtonSegments();
-        
-        // Extra safeguard: ensure background is restored when segments are reset
-        if (this.element) {
-            const svgElement = this.element.querySelector('svg');
-            if (svgElement) {
-                const originalBackground = svgElement.querySelector('path.background');
-                this.ensureBackgroundVisible(originalBackground);
-            }
-        }
     }
 
     handleUserSpeaking() {
@@ -222,87 +212,29 @@ export class CallButton {
          }
      }
 
-    // --- Helper Methods ---
-    private ensureBackgroundVisible(originalBackground: Element | null): void {
-        if (!originalBackground) return;
-        
-        // Aggressively restore background visibility as the default state
-        // Remove any inline style overrides that might hide the background
-        (originalBackground as SVGElement).style.removeProperty('fill-opacity');
-        (originalBackground as SVGElement).style.removeProperty('fill');
-        
-        // Ensure the attribute is set to full opacity
-        originalBackground.setAttribute('fill-opacity', '1');
-        
-        // Remove any hidden attributes that might interfere
-        originalBackground.removeAttribute('style');
-    }
-
     // --- SVG Drawing ---
-     updateButtonSegments() {
-        if (!this.element) return;
-        const callButton = this.element;
+    updateButtonSegments() {
+        const svg = this.element?.querySelector("svg");
+        const segmentsGroup = svg?.querySelector("#saypi-segments-group");
+        if (!svg || !segmentsGroup) return;
 
-        let segmentsGroup = callButton.querySelector("#saypi-segments-group") as SVGGElement | null;
-        const svg = callButton.querySelector("svg");
-
-        if (!svg) {
-            console.error("SVG element not found within the call button.");
-            return;
-        }
-
-        // Get the original background element
-        const originalBackground = svg.querySelector('path.background') || svg.querySelector('path:first-of-type');
-
-        if (!segmentsGroup) {
-            segmentsGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-            segmentsGroup.setAttribute('id', 'saypi-segments-group');
-            svg.insertBefore(segmentsGroup, svg.firstChild);
-        }
-
-        // Clear existing drawn segments from the segmentsGroup first
-        while (segmentsGroup.firstChild) {
-            segmentsGroup.removeChild(segmentsGroup.firstChild);
-        }
-
-        const allSegmentsData = [...this.segments];
-        if (this.currentSegment) {
-            allSegmentsData.push(this.currentSegment);
-        }
-
-        const totalSegments = allSegmentsData.length;
-
-        // Always ensure background is visible by default, then hide only if needed
-        this.ensureBackgroundVisible(originalBackground);
-
-        if (totalSegments === 0) {
-            // No segments to draw, background should already be visible
-            return; // Exit early
-        }
-
-        // If we have segments, hide the original background
-        // Use fill-opacity to hide while preserving the fill color
-        if (originalBackground) {
-            (originalBackground as SVGElement).style.fillOpacity = '0';
-        }
+        // Only the hang-up icon owns speech progress. Late events must
+        // never repaint pickup or replace the separate countdown circle.
+        segmentsGroup.replaceChildren();
+        const statuses = this.segments.map(segment => segment.status);
+        if (this.currentSegment) statuses.push(this.currentSegment.status);
+        if (!statuses.length) return;
 
         const viewBox = svg.getAttribute('viewBox')?.split(' ').map(Number);
         const svgWidth = viewBox ? viewBox[2] : 80; // Default guess
         const svgHeight = viewBox ? viewBox[3] : 80; // Default guess
 
-        // Pure angle/arc geometry lives in callButtonGeometry; this method keeps
-        // the DOM application + the #progress-ring/background preservation above.
-        const geometry = computeGeometry(svgWidth, svgHeight);
-        const segmentPaths = computeSegmentPaths(
-            allSegmentsData.map((segmentData) => segmentData.status),
-            geometry,
-        );
-
+        const segmentPaths = computeSegmentPaths(statuses, computeGeometry(svgWidth, svgHeight));
         segmentPaths.forEach((spec) => {
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             path.setAttribute('d', spec.d);
             path.setAttribute('fill', spec.fill);
-            segmentsGroup!.appendChild(path);
+            segmentsGroup.appendChild(path);
         });
     }
 
@@ -362,47 +294,6 @@ export class CallButton {
         return baseLabel;
     }
 
-    private applyChatGPTTheming(svgElement: SVGElement, button: HTMLButtonElement): void {
-        // Only apply ChatGPT theming if this button has the chatgpt class
-        if (!button.classList.contains('chatgpt-call-button')) {
-            return;
-        }
-
-        // Both call.svg and hangup.svg now use standardized class names
-        const backgroundPath = svgElement.querySelector('path.background');
-        const phoneReceiverPath = svgElement.querySelector('path.phone-receiver');
-        
-        if (!backgroundPath || !phoneReceiverPath) {
-            // This SVG doesn't have the expected phone icon structure, return early (no-op)
-            return;
-        }
-
-        // Determine which icon this is based on the fill color
-        const backgroundFill = backgroundPath.getAttribute('fill');
-        const isHangupIcon = backgroundFill === '#776d6d';
-
-        // Remove inline fill attributes to allow CSS control
-        const paths = svgElement.querySelectorAll('path');
-        paths.forEach(path => {
-            // Store original fill as a data attribute for reference
-            const originalFill = path.getAttribute('fill');
-            if (originalFill) {
-                path.setAttribute('data-original-fill', originalFill);
-                path.removeAttribute('fill');
-            }
-        });
-
-        // Add CSS classes for theming
-        backgroundPath.classList.add('saypi-call-bg');
-        phoneReceiverPath.classList.add('saypi-call-icon');
-
-        // Clear previous state classes and set appropriate class
-        button.classList.remove('call-starting', 'call-hangup');
-        if (isHangupIcon) {
-            button.classList.add('call-hangup');
-        }
-    }
-
     private updateCallButton(button: HTMLButtonElement | null, svgIconString: string, label: string, onClick: (() => void) | null, isActiveState: boolean, stateKey: string) {
         const callButton = button || this.element;
         if (!callButton) return;
@@ -418,46 +309,20 @@ export class CallButton {
             !!callButton.querySelector("svg") && callButton.dataset.callState === stateKey;
 
         if (!alreadyRendered) {
-            // 1. Clear ALL previous children from the button.
-            while (callButton.firstChild) {
-                callButton.removeChild(callButton.firstChild);
-            }
-
-            // 2. Create the new SVG element from the icon string.
-            const newSvgElement = createSVGElement(svgIconString);
-            if (!newSvgElement || !(newSvgElement instanceof SVGElement)) {
-                console.error("Failed to create SVG element from string or invalid type:", svgIconString);
-                callButton.textContent = label; // Fallback: just show the label as text
-                delete callButton.dataset.callState;
-                return;
-            }
-
-            // 3. Create the segments group (first child) that segments draw into.
-            //    Original background is left in place; updateButtonSegments manages it.
-            const segmentsGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-            segmentsGroup.setAttribute('id', 'saypi-segments-group');
-            newSvgElement.insertBefore(segmentsGroup, newSvgElement.firstChild);
-
-            // 4. Append the complete new SVG element directly to the button.
-            callButton.appendChild(newSvgElement);
+            callButton.replaceChildren(createSVGElement(svgIconString));
             callButton.dataset.callState = stateKey;
         }
 
-        // 5. Set attributes and event listeners on the button itself. Idempotent, so
-        //    run on every call to keep the label/handler/active-state current even
-        //    when the SVG rebuild was skipped.
+        // Refresh the label and action even when the SVG can be reused.
         const finalLabel = this.overrideLabelForHost(label, isActiveState, callButton);
         callButton.setAttribute("aria-label", finalLabel);
         callButton.onclick = onClick;
         callButton.classList.toggle("active", isActiveState);
 
-        // 6. Update internal state.
         this.callIsActive = isActiveState;
 
-        // 7. Draw/update the segments into the segmentsGroup (reuses the existing group).
         this.updateButtonSegments();
 
-        // 8. Handle glow animation (primarily managed by state machine subscription).
         if (!this.callIsActive) {
             AnimationModule.stopAnimation("glow");
         }
@@ -479,18 +344,6 @@ export class CallButton {
              true,
              "active"
         );
-        
-        // Apply ChatGPT theming specifically for the active hangup.svg icon
-        const callButton = button || this.element;
-        if (callButton) {
-            const svgElement = callButton.querySelector('svg');
-            if (svgElement) {
-                this.applyChatGPTTheming(svgElement, callButton);
-                // Ensure background is visible after theming
-                const originalBackground = svgElement.querySelector('path.background');
-                this.ensureBackgroundVisible(originalBackground);
-            }
-        }
     }
 
     callInterruptible(button: HTMLButtonElement | null = this.element) {
@@ -519,12 +372,6 @@ export class CallButton {
                 false,
                 "inactive"
         );
-        
-        const svgElement = button.querySelector('svg');
-        if (svgElement) {
-            this.applyChatGPTTheming(svgElement, button);
-            this.ensureBackgroundVisible(svgElement.querySelector('path.background'));
-        }
 
         // Storage can return after the user has started a call. Only refine
         // the idle label, never reinstall a stale click handler.

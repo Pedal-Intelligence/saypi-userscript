@@ -83,6 +83,22 @@ for (const [name, url, composer] of [
     expect((await layers())[0].gradient).not.toBe(light[0].gradient);
     await expect.poll(() => call.evaluate(b => Number(b.style.getPropertyValue("--saypi-speech"))),
       { timeout: 15_000 }).toBeGreaterThan(0);
+    // Speech progress must remain visible without replacing the red handset
+    // with an entirely grey, blue or green button mid-call (#821).
+    await expect(call.locator("#saypi-segments-group path").first()).toBeAttached();
+    const progress = await call.evaluate(b => {
+      const disc = b.querySelector("path.background")!;
+      return {
+        opacity: getComputedStyle(disc).fillOpacity,
+        fill: getComputedStyle(disc).fill,
+        disc: disc.getBoundingClientRect().width,
+        receiver: b.querySelector(".phone-receiver")!.getBoundingClientRect().width,
+        progress: b.querySelector("#saypi-segments-group")!.getBoundingClientRect().width,
+      };
+    });
+    expect(progress).toMatchObject({ opacity: "1", fill: "rgb(183, 73, 57)" });
+    expect(progress.disc).toBeGreaterThan(progress.receiver);
+    expect(progress.progress).toBeGreaterThan(progress.disc);
     await expect(call).toHaveClass(/glow-fade-out/, { timeout: 12_000 });
     expect((await layers()).map(s => s.motion)).toEqual(["saypi-ribbon-fade", "saypi-ribbon-fade"]);
     await page.emulateMedia({ reducedMotion: "reduce" });

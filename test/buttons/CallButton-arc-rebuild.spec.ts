@@ -51,6 +51,22 @@ describe("CallButton — arc rebuild churn (#203)", () => {
     expect((ring2 as any).dataset.marker).toBe("m1");
   });
 
+  it("keeps ChatGPT transcription feedback visible across repeat hang-up renders (#821)", () => {
+    btn.classList.add("chatgpt-call-button");
+    cb.callActive(btn);
+    cb.handleUserSpeaking();
+    const segment = () => btn.querySelector("#saypi-segments-group path")?.getAttribute("fill");
+    const capturing = segment();
+    expect(capturing).toBeTruthy();
+    cb.callActive(btn);
+    expect(segment()).toBe(capturing);
+    const background = btn.querySelector<SVGPathElement>("path.background")!;
+    expect(background.style.fillOpacity).toBe("");
+    cb.resetSegments();
+    expect(segment()).toBeUndefined();
+    expect(btn.querySelector("path.background")).toBe(background);
+  });
+
   it("still rebuilds the SVG on a genuine state change (active -> inactive)", async () => {
     cb.callActive(btn);
     expect(btn.querySelector("#progress-ring")).toBeTruthy();
@@ -61,5 +77,6 @@ describe("CallButton — arc rebuild churn (#203)", () => {
     expect(btn.dataset.callState).toBe("inactive");
     // call.svg (inactive icon) has no progress ring.
     expect(btn.querySelector("#progress-ring")).toBeFalsy();
+    expect(btn.querySelector("#saypi-segments-group")).toBeNull();
   });
 });

@@ -1,0 +1,55 @@
+// The same button moves between the composer and Focus. Follow the host
+// theme in the composer and the user's independent theme inside Focus.
+body.claude {
+  --saypi-call-paper: #fbf5eb;
+  --saypi-call-ink: #a6422e;
+  --saypi-call-stroke: 1px;
+}
+html:not(.immersive-view)[data-mode="dark"] body.claude,
+html.immersive-view[data-saypi-theme="dark"] body.claude {
+  --saypi-call-paper: #211917;
+  --saypi-call-ink: #ffab7c;
+}
+
+body.chatgpt {
+  --saypi-call-paper: #f7f8fa;
+  --saypi-call-ink: #26323d;
+  --saypi-call-stroke: 1.5px;
+}
+html:not(.immersive-view).dark body.chatgpt,
+html.immersive-view[data-saypi-theme="dark"] body.chatgpt {
+  --saypi-call-paper: #111316;
+  --saypi-call-ink: #eff4fc;
+}
+
+// Outline only pickup. Keep the border inside the icon so the host's
+// target and the ribbon don't move when the receiver changes position.
+body:is(.claude, .chatgpt) #saypi-callButton[data-call-state="inactive"] {
+  > svg {
+    display: block;
+    box-sizing: border-box;
+    border: var(--saypi-call-stroke) solid var(--saypi-call-ink);
+    border-radius: 50%;
+  }
+  path.background { fill: color-mix(in srgb, var(--saypi-call-paper), var(--saypi-call-ink) 9%); }
+  path.phone-receiver { fill: var(--saypi-call-ink); }
+  &:disabled { opacity: 0.68; cursor: default; }
+}
+
+@media (hover: hover) {
+  html:not(.immersive-view) body:is(.claude, .chatgpt) #saypi-callButton[data-call-state="inactive"]:enabled:hover path.background {
+    fill: color-mix(in srgb, var(--saypi-call-paper), var(--saypi-call-ink) 18%);
+  }
+}
+
+// Hang-up has its own colours in hangup.svg. Draw status wedges around
+// the red centre, below the countdown arc, so even a green success state
+// cannot look like pickup. Wedges span 90% of the viewBox before scaling.
+#saypi-callButton #saypi-segments-group:not(:empty) {
+  transform-origin: center;
+  transform: scale(1.11);
+  ~ path.background {
+    transform-origin: center;
+    transform: scale(0.75);
+  }
+}
