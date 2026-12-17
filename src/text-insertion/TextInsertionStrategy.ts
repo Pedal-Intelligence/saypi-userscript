@@ -619,7 +619,7 @@ export class ContentEditableStrategy implements TextInsertionStrategy {
       if (child.nodeType !== Node.TEXT_NODE && child.nodeName !== "BR") return;
       offsets.push(offsets[offsets.length - 1] + (child.nodeName === "BR" ? 1 : child.textContent!.length));
     }
-    // The existing reader normalizes some paired BRs to a single newline.
+    // A lone placeholder BR in a blank editor has no corresponding text.
     if (offsets[children.length] !== initialText.length) return;
     const offsetOf = (node: Node, offset: number) =>
       node === target ? offsets[offset] : offsets[children.findIndex(child => child === node)] + offset;
