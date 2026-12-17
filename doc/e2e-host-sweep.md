@@ -65,6 +65,10 @@ input-path-only check; the warning just flags the gap.)
 
 ## Run it
 
+For a full exploration, complete [two consecutive clean rounds](../AGENTS.md#two-clean-rounds-for-exploratory-testing).
+After a normal exchange, try entering Focus mid-reply and interrupting.
+Check that the follow-up sends once and that hanging up releases the microphone.
+
 For [requested exploratory testing](layer4-cdp-real-host-loop.md#costs--caps-533),
 add `--explore` and set `SAYPI_L4_PURPOSE` to describe the check. These runs
 are logged and uncapped. Ordinary checks retain both limits.

@@ -65,6 +65,17 @@ Tag the exact submitted commit. Verify the local and remote tags, push only that
 
 **Founder-attention marker (`awaiting-founder`).** Anything blocked on a founder decision or sign-off — a high-blast-radius PR awaiting approval, a governance proposal awaiting a verdict — must carry the **`awaiting-founder` label** (works on issues and PRs alike). Applying it fires `.github/workflows/awaiting-founder-notify.yaml`, which @-mentions the founder so a GitHub notification lands; state *what is being asked* in a comment when you apply it, and remove the label once the founder has decided. Standing queue (check it rather than assuming nothing waits): `gh issue list -R Pedal-Intelligence/saypi-userscript --label awaiting-founder` and `gh pr list -R Pedal-Intelligence/saypi-userscript --label awaiting-founder`, or [the label view](https://github.com/Pedal-Intelligence/saypi-userscript/issues?q=is%3Aopen+label%3Aawaiting-founder).
 
+### Two clean rounds for exploratory testing
+
+**Standing founder direction, 2026-12-17.** For requested exploratory testing, continue until **two consecutive, distinct rounds find no issues on the same build**. Follow any narrower request, including a single sweep or a report-only review. In the 1.18.3 investigation, round four caught [a spoken message stuck behind ChatGPT Focus](https://github.com/Pedal-Intelligence/saypi-userscript/issues/874) after earlier checks passed.
+
+1. **Explore a user journey.** Identify the build and scope. Try realistic tasks, observe the outcome and check what happens next. Use local fixtures for repeatable timing and live spot checks for behavior only the host can prove. Review each round before choosing the next one.
+2. **Follow the evidence.** Check whether an unexpected result came from Say, Pi, the host or the test itself. A confirmed product issue resets the count. Reproduce it with a failing test, fix it through normal review, rebuild and verify the fix. Count only rounds on the updated build. A regression rerun alone never counts as a fresh round.
+3. **Vary the next round.** Keep covering the requested flows while changing scenarios, timing or conditions. For example, follow a multi-turn conversation with an interruption mid-reply or a switch into Focus. For dictation, try editing a selection while a transcript is pending. Repeating the same sweep or CI suite twice cannot establish two clean rounds.
+4. **Record each round.** Note the build identifier, scenarios, live versus simulated coverage, findings, fixes, blockers and clean count. A round with an unresolved failure or a blocked or skipped required check cannot count as clean. Continue where possible and report gaps. A passing fixture cannot establish a live result.
+
+The live-use and logging rules above still apply. Never run live turns unattended. Escalate suspected shipped failures immediately. Each release still needs founder approval.
+
 ### Issue Authoring Standard
 - **Problem:** one-sentence summary of what's wrong.
 - **Scope:** which surfaces/flows are affected (and what's explicitly out of scope).

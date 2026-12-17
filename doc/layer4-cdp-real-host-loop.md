@@ -134,6 +134,9 @@ running `seed`, **Ctrl-C** now shuts Chrome down gracefully too.
 Real turns spend host quota and Say, Pi speech credits. Check usage before
 starting and include it in the handoff with `node scripts/l4-ledger.mjs report`.
 
+For requested explorations, complete [two consecutive clean rounds](../AGENTS.md#two-clean-rounds-for-exploratory-testing).
+Review the evidence between rounds and choose the next scenarios deliberately.
+
 On 15 December 2026 the founder [permanently lifted both limits](../AGENTS.md)
 for requested on-demand exploratory testing. Add `--explore` to each such
 invocation, including reproductions and retests. This choice applies to that
