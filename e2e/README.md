@@ -390,6 +390,12 @@ When checking plain editable fields, repeat the word replacement with
 Each host should offer exactly one button. Setting the attribute to
 `false` should remove it, including on an already focused editor.
 
+For #880, use Shift+Enter twice above and below “Leave Friday at six.”
+in a plain editable draft. Select Friday and dictate “Saturday”, then
+“morning”. Both blank lines should remain. Try dictating on the first
+blank line too. If the page removes a break before speech returns,
+the delayed result must leave the edited draft alone.
+
 For #740, select just **Friday** in “Leave Friday at six.” in both a plain
 field and a formatted paragraph. Return `Saturday.` from the speech fixture.
 Expect “Leave Saturday at six.” with the caret after Saturday, including

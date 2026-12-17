@@ -588,17 +588,23 @@ export class UniversalDictationModule {
       event.stopPropagation();
       if (!event.isTrusted || event.button !== 0 || event.ctrlKey) return;
       // The old field's button can linger briefly during a focus change.
-      if (this.currentActiveTarget !== target &&
+      if (this.getCurrentTarget() !== element &&
           focusedField() !== element && focusedField() !== button) return;
       this.toggleDictation(target);
     };
 
     // Buttons live outside the host form. Keep its ordinary Tab order,
     // with an explicit way to focus this mic before moving to another field.
-    const moveFocus = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey ||
-          event.ctrlKey || event.repeat || !event.isTrusted) return;
+    const onKeyDown = (event: KeyboardEvent) => {
       const fromButton = event.currentTarget === button;
+      // Enter auto-repeat generates a fresh native click even after Stop
+      // changes back to Start. Only the initial press should toggle the mic.
+      if (event.repeat) {
+        if (fromButton && event.key === "Enter") event.preventDefault();
+        return;
+      }
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey ||
+          event.ctrlKey || !event.isTrusted) return;
       const toggle = event.key === "F2" && !event.shiftKey;
       const back = fromButton && event.shiftKey && event.key === "Tab";
       if ((!toggle && !back) || focusedField() !== event.currentTarget) return;
@@ -606,8 +612,8 @@ export class UniversalDictationModule {
       event.preventDefault();
       (fromButton ? element : button).focus({ preventScroll: true });
     };
-    element.addEventListener("keydown", moveFocus);
-    button.addEventListener("keydown", moveFocus);
+    element.addEventListener("keydown", onKeyDown);
+    button.addEventListener("keydown", onKeyDown);
     button.addEventListener("mousedown", retainSelection);
     button.addEventListener("click", activate);
     button.addEventListener("blur", hideWhenUnfocused);
@@ -617,8 +623,8 @@ export class UniversalDictationModule {
       element.removeEventListener("focus", showButton);
       element.removeEventListener("blur", hideButton);
       element.removeEventListener("input", handleContentChange);
-      element.removeEventListener("keydown", moveFocus);
-      button.removeEventListener("keydown", moveFocus);
+      element.removeEventListener("keydown", onKeyDown);
+      button.removeEventListener("keydown", onKeyDown);
       button.removeEventListener("mousedown", retainSelection);
       button.removeEventListener("click", activate);
       button.removeEventListener("blur", hideWhenUnfocused);
@@ -630,16 +636,11 @@ export class UniversalDictationModule {
   }
 
   private toggleDictation(target: DictationTarget): void {
-    if (this.currentActiveTarget === target) {
-      // Stop current dictation
-      this.stopDictation();
-    } else {
-      // Start new dictation (stop current if any)
-      if (this.currentActiveTarget) {
-        this.stopDictation();
-      }
-      this.startDictation(target);
-    }
+    const stopping = this.getCurrentTarget() === target.element;
+    // A failed pickup has released capture. Retire its feedback timer before
+    // starting a fresh attempt, including a retry on the same field.
+    this.stopDictation();
+    if (!stopping) this.startDictation(target);
   }
 
   private watchControl(target: DictationTarget): void {
@@ -691,19 +692,22 @@ export class UniversalDictationModule {
         this.stopDictation();
         return;
       }
+      if (snapshot.context.startupFailed) this.notifyDictationStateChanged(false);
       this.updateButtonForState(active, snapshot);
       this.updatePlaceholderForState(active, snapshot);
     });
-    service.send({ type: "saypi:startDictation", targetElement: element });
-
-    // Notify background script that dictation started
     this.notifyDictationStateChanged(true);
+    service.send({ type: "saypi:startDictation", targetElement: element });
 
     console.log("Dictation started for:", element);
   }
 
   private switchDictationTarget(newTarget: DictationTarget): void {
     if (!this.currentActiveTarget) return;
+    if (!this.isDictationActive()) {
+      this.stopDictation();
+      return;
+    }
 
     // The target's focus listener fires before the document focusin
     // listener. Check ownership while we still know the original form.
@@ -763,7 +767,8 @@ export class UniversalDictationModule {
     this.controlObserver = null;
     currentTarget.machine = null;
     if (machine) {
-      if (!machine.getSnapshot().matches("idle")) machine.send({ type: "saypi:stopDictation" });
+      const state = machine.getSnapshot();
+      if (!state.matches("idle") && !state.context.startupFailed) machine.send({ type: "saypi:stopDictation" });
       machine.stop();
     }
 
@@ -856,7 +861,9 @@ export class UniversalDictationModule {
           break;
         case 'errors':
           color = '#ef5350'; // Red - error
-          ariaLabel = 'Dictation error - Stop dictation';
+          ariaLabel = state.context.startupFailed
+            ? 'Dictation error - Retry dictation'
+            : 'Dictation error - Stop dictation';
           title = ariaLabel;
           break;
       }
@@ -978,7 +985,7 @@ export class UniversalDictationModule {
           placeholder = getMessage("dictationPlaceholderListening");
           break;
         case 'errors':
-          placeholder = getMessage("dictationPlaceholderError");
+          placeholder = getMessage(state.context.startupFailed ? "dictationPlaceholderError" : "vadStatusError");
           break;
       }
     } else if (typeof stateValue === 'object' && stateValue.listening) {
@@ -1104,17 +1111,7 @@ export class UniversalDictationModule {
     // Start dictation on this element
     console.log("Starting dictation from context menu for element:", activeElement);
     
-    if (this.currentActiveTarget === target) {
-      // Already active on this target, stop it
-      this.stopDictation();
-    } else {
-      // Start dictation on this target
-      if (this.currentActiveTarget) {
-        // Stop current dictation first
-        this.stopDictation();
-      }
-      this.startDictation(target);
-    }
+    this.toggleDictation(target);
   }
 
   private handleContextMenuStop(): void {
@@ -1264,11 +1261,13 @@ export class UniversalDictationModule {
 
   // Public API for other modules
   public isDictationActive(): boolean {
-    return this.currentActiveTarget !== null;
+    return this.getCurrentTarget() !== null;
   }
 
   public getCurrentTarget(): HTMLElement | null {
-    return this.currentActiveTarget?.element || null;
+    // The failed startup actor stays alive only to dismiss the error.
+    const target = this.currentActiveTarget;
+    return target && !target.machine?.getSnapshot().context.startupFailed ? target.element : null;
   }
 
 }

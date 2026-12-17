@@ -46,6 +46,32 @@ test("Tab reaches the mic, Enter starts and Space stops it", async ({ page }) =>
   await expect(page.getByRole("textbox")).toBeFocused();
 });
 
+for (const action of ["start", "stop"]) {
+  test(`holding Enter to ${action} dictation toggles the microphone only once`, async ({ page, serviceWorker }) => {
+    const mic = page.locator(".saypi-dictation-button");
+    await page.keyboard.press("F2");
+    await expect(mic).toBeFocused();
+    if (action === "stop") {
+      await page.keyboard.press("Enter");
+      await expect(mic).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+    }
+
+    const label = action === "start" ? /Stop dictation/ : /^Start dictation$/;
+    await page.keyboard.down("Enter");
+    await expect(mic).toHaveAttribute("aria-label", label, { timeout: 15000 });
+    // Another keydown without keyup is auto-repeat, even after the action changed.
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    expect(await mic.getAttribute("aria-label")).toMatch(label);
+    await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(action === "start");
+
+    if (action === "start") {
+      await page.keyboard.press("Enter");
+      await expect(mic).toHaveAttribute("aria-label", "Start dictation");
+    }
+  });
+}
+
 test("rapid Tab reaches only the last field's microphone", async ({ page }) => {
   await page.evaluate(() => { document.querySelector("input")!.after(document.createElement("input")); });
   const fields = page.getByRole("textbox");
