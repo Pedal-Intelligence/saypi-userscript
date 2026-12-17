@@ -67,8 +67,7 @@ export function captureTextRun(target: HTMLElement, initialText: string) {
     (!!placeholder || !!first.querySelector(lockedWidgetSelector));
   if (!boundary && (first.nodeType !== Node.TEXT_NODE || last.nodeType !== Node.TEXT_NODE)) return;
   const { text, start } = readFormattedDraft(target, range);
-  // Plain fields can normalize two BRs to one newline. A collapsed
-  // caret there keeps the existing plain-field fallback.
+  // When the draft and the DOM disagree, never guess which text to replace.
   if (text !== initialText) return range.collapsed ? undefined : unsafeSelection;
   if (start === undefined) return unsafeSelection;
 
