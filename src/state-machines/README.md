@@ -130,6 +130,16 @@ by mutating `service.state.context` (frozen in v5); drive the machine with event
 
 Known deferred bugs the characterization net surfaced: **#403**.
 
+## Microphone setup and retry (#869)
+
+Permission denial or device initialization failure ends the pending pickup.
+Audio input reports `saypi:callFailed` alongside the specific error notice.
+Conversation returns the handset to idle immediately. Dictation shows its
+brief error state and waits for a new action. Only an error during an
+established dictation session can return to listening on the recovery timer.
+If permission never resolves, the startup timeout releases the pending
+request so a late grant cannot open a microphone.
+
 ## When a voice turn is ready to send
 
 Speech detection can start and then reject a sound. Keep the end time of

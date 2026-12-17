@@ -509,6 +509,11 @@ export const audioInputMachine = setup({
       EventBus.emit("saypi:callReady");
     },
 
+    notifySetupFailed: ({ context }) => {
+      // A late rejection after cancellation no longer belongs to a pickup.
+      if (!context.releaseOnReady) EventBus.emit("saypi:callFailed");
+    },
+
     notifyPermissionDenied: () => {
       EventBus.emit("saypi:ui:show-notification", {
         message: getMessage("microphonePermissionDeniedError"),
@@ -568,9 +573,9 @@ export const audioInputMachine = setup({
         src: "checkPermission",
         onDone: [
           { guard: ({ event }) => event.output, target: "acquiring" },
-          { target: "released", actions: "notifyPermissionDenied" },
+          { target: "released", actions: ["notifyPermissionDenied", "notifySetupFailed"] },
         ],
-        onError: { target: "released", actions: "notifyPermissionDenied" },
+        onError: { target: "released", actions: ["notifyPermissionDenied", "notifySetupFailed"] },
       },
       on: {
         start: { actions: "setWaitingToStart" },
@@ -594,9 +599,7 @@ export const audioInputMachine = setup({
         ],
         onError: {
           target: "released",
-          actions: {
-            type: "logMicrophoneAcquisitionError",
-          },
+          actions: ["logMicrophoneAcquisitionError", "notifySetupFailed"],
         },
       },
       on: {

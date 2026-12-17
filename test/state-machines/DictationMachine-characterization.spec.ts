@@ -194,10 +194,26 @@ describe('DictationMachine - characterization (uncovered transitions)', () => {
   // errors states auto-recovery
   // ---------------------------------------------------------------------------
   describe('error states auto-recovery (3s)', () => {
-    it('errors.micError returns to listening.recording.notSpeaking after 3s', () => {
+    it('a failed pickup releases capture and never starts dictation from a timer (#869)', () => {
       vi.useFakeTimers();
       service.send({ type: 'saypi:startDictation', targetElement: inputElement });
       service.send('saypi:callFailed');
+      expect(service.state.value).toEqual({ errors: 'micError' });
+      expect(emitted('audio:tearDownRecording')).toHaveLength(1);
+      vi.mocked(EventBus.emit).mockClear();
+      vi.advanceTimersByTime(3100);
+      expect(service.state.value).toBe('idle');
+      expect(emitted('audio:setupRecording')).toHaveLength(0);
+      expect(emitted('audio:startRecording')).toHaveLength(0);
+      service.send({ type: 'saypi:startDictation', targetElement: inputElement });
+      expect(service.state.value).toBe('starting');
+    });
+
+    it('a mic error during dictation returns to listening.recording.notSpeaking after 3s', () => {
+      vi.useFakeTimers();
+      service.send({ type: 'saypi:startDictation', targetElement: inputElement });
+      service.send('saypi:callReady');
+      service.send('saypi:transcribedEmpty');
       expect(service.state.value).toEqual({ errors: 'micError' });
 
       vi.advanceTimersByTime(3000);

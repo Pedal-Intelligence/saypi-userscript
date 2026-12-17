@@ -120,7 +120,7 @@ interface CaretRange {
 }
 
 interface DictationContext {
-  startupTimedOut?: boolean;
+  startupFailed?: boolean;
   targetKey: (element: HTMLElement) => string;
   transcriptions: Record<number, string>; // Global transcriptions for backwards compatibility
   transcriptionsByTarget: Record<string, Record<number, string>>; // Transcriptions grouped by target element ID
@@ -1268,7 +1268,7 @@ export const machine = setup({
       }),
 
       resetDictationState: assign({
-        startupTimedOut: false,
+        startupFailed: false,
         targetKey: () => createTargetKey(),
         initialTextByTarget: () => ({}),
         lastWrittenByTarget: () => ({}),
@@ -1814,13 +1814,14 @@ export const machine = setup({
           },
           "saypi:callFailed": {
             target: "errors.micError",
+            actions: ["stopRecording", assign({ startupFailed: true })],
             description: "VAD microphone failed to start. Audio device not available.",
           },
         },
         after: {
           "10000": {
             target: "errors.micError",
-            actions: ["stopRecording", assign({ startupTimedOut: true })],
+            actions: ["stopRecording", assign({ startupFailed: true })],
             description: "Dictation failed to start after 10 seconds.",
           },
         },
@@ -2081,9 +2082,9 @@ export const machine = setup({
             description: "Microphone error or no audio input detected",
             after: {
               "3000": [
-                // A timed-out startup already released the device. Retry only
+                // A failed pickup already released the device. Retry only
                 // on a new user activation, never from the error timer.
-                { guard: ({ context }) => !!context.startupTimedOut, target: "#dictation.idle" },
+                { guard: ({ context }) => !!context.startupFailed, target: "#dictation.idle" },
                 { target: "#dictation.listening.recording.notSpeaking" },
               ],
             },
