@@ -275,6 +275,14 @@ async function startChatGPTReply(context: BrowserContext, serviceWorker: Worker,
       trigger.setAttribute("aria-expanded", "true");
       menu.innerHTML = '<div role="menuitem" tabindex="-1" data-testid="voice-play-turn-action-button">Read aloud</div>';
       const item = menu.querySelector("div")!;
+      const copy = document.createElement("div");
+      copy.role = "menuitem";
+      copy.textContent = "Copy reply";
+      copy.onclick = () => {
+        menu.remove();
+        trigger.setAttribute("aria-expanded", "false");
+      };
+      menu.append(copy);
       if (trigger.dataset.requested) item.removeAttribute("data-testid");
       item.onclick = () => {
         menu.remove();
@@ -343,4 +351,17 @@ test("A manual ChatGPT menu replay takes over a pending request (#864)", async (
   await call.press("Enter");
   await expect(call).toHaveAttribute("data-call-state", "inactive");
   expect(await reply.evaluate((audio: HTMLAudioElement) => !audio.paused)).toBe(true);
+});
+
+test("Copying a ChatGPT reply keeps its automatic playback tied to the call (#864)", async ({
+  context, serviceWorker,
+}) => {
+  const { page, reply, call } = await startChatGPTReply(context, serviceWorker);
+  await page.locator("#saypi-exit-button").click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Copy reply" }).click();
+  expect(await reply.evaluate((audio: HTMLAudioElement) => !audio.paused)).toBe(true);
+  await call.press("Enter");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  await expect(reply).toHaveJSProperty("paused", true);
 });

@@ -92,12 +92,19 @@ function watchAutomaticReply(call: AbortSignal) {
   signal.addEventListener("abort", () => clearTimeout(timeout), { once: true });
   document.addEventListener("click", event => {
     if (!event.isTrusted || !(event.target instanceof Element)) return;
-    // A translated or label-only replay in a portal may lack a test id.
-    if (event.target.closest(`audio, [role="menuitem"], ${READ_ALOUD}, ${READ_ALOUD_LABEL}`)) return release();
+    if (event.target.closest(`audio, ${READ_ALOUD}, ${READ_ALOUD_LABEL}`)) return release();
+    // Portals can expose only a label. Copy and the other menu actions
+    // must not detach the automatic reply from its call.
+    const item = event.target.closest('[role="menuitem"]');
+    if (item) {
+      const label = item.getAttribute("aria-label") || item.getAttribute("title") || item.textContent;
+      if (/^(read aloud|replay)$/i.test(label?.trim() ?? "")) release();
+      return;
+    }
     // A user can start another player before the reply loads. Once that
     // happens, the next play event alone can no longer identify our reply.
     if (!owned && event.target.closest('button, [role="button"]') &&
-        !event.target.closest("#saypi-callButton, .saypi-focus-corner, .saypi-focus-entry")) release();
+        !event.target.closest(`#saypi-callButton, .saypi-focus-corner, .saypi-focus-entry, ${MENU_TRIGGER}`)) release();
   }, { capture: true, signal });
 
   let owned: { audio: HTMLAudioElement; src: string } | undefined;
