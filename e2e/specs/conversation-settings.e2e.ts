@@ -17,7 +17,13 @@ test("Conversation lets you preview voices and practice timing without sending",
     serviceWorker.evaluate(() =>
       chrome.storage.local.get(["voicePreferences", "conversationPause"]),
     );
+  // The settings controls can render before first-run migration writes the
+  // empty voice map. Wait for the write to finish before measuring preview.
+  await expect
+    .poll(() => serviceWorker.evaluate(() => chrome.storage.local.get("prefs_migration_completed")))
+    .toEqual({ prefs_migration_completed: true });
   const before = await stored();
+  expect(before).toEqual({ voicePreferences: {} });
   await page.locator(".voice-tile").first().click();
   await expect(page.locator(".apply-voice")).toBeVisible();
   expect(await stored()).toEqual(before);
