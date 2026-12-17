@@ -77,6 +77,46 @@ test("the signed-out ChatGPT composer preserves native controls and sends the vo
   await expect(page.locator("output")).toHaveText(DEFAULT_TRANSCRIPT);
 });
 
+test("guest Focus sends once when ChatGPT reveals Send after the final input (#874)", async ({
+  context, serviceWorker,
+}) => {
+  await serviceWorker.evaluate(() => chrome.storage.local.set({ autoSubmit: true }));
+  const page = await context.newPage();
+  await page.route("https://chatgpt.com/", route => route.fulfill({
+    contentType: "text/html",
+    body: `<!doctype html><main>${composer}<output></output></main>
+      <script>
+        const form = document.querySelector("form");
+        const submit = document.querySelector("[data-composer-submit]");
+        let render;
+        form.oninput = () => {
+          clearTimeout(render);
+          submit.hidden = true;
+          submit.setAttribute("aria-disabled", "true");
+          render = setTimeout(() => {
+            submit.hidden = false;
+            submit.removeAttribute("aria-disabled");
+          }, 60);
+        };
+        form.onsubmit = event => {
+          event.preventDefault();
+          document.querySelector("output").append(new FormData(form).get("prompt"));
+        };
+      </script>`,
+  }));
+  await page.goto("https://chatgpt.com/");
+  const call = page.locator("#saypi-callButton");
+  await page.locator(".saypi-focus-entry").press("Enter");
+  await expect(page.locator(".saypi-focus")).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("saypi:dev-feed-speech")));
+  await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
+  await call.press("Enter");
+  await expect(page.locator("output")).toHaveText(DEFAULT_TRANSCRIPT, { timeout: 30_000 });
+  await call.press("Space");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  await expect(page.locator("output")).toHaveText(DEFAULT_TRANSCRIPT);
+});
+
 async function startGuestReply(context: BrowserContext, serviceWorker: Worker) {
   await serviceWorker.evaluate(() => chrome.storage.local.set({ autoSubmit: true }));
   const page = await context.newPage();

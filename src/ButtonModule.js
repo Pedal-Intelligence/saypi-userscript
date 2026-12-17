@@ -110,7 +110,8 @@ class ButtonModule {
       // The call or draft may have changed during the preference lookup.
       if (pending && !pending.isCurrent()) return;
       if (autoSubmitEnabled || ImmersionStateChecker.isPiFocus()) {
-        this.simulateFormSubmit();
+        if (pending?.whenSendReady) await pending.whenSendReady(() => this.simulateFormSubmit());
+        else this.simulateFormSubmit();
       } else {
         console.debug("Autosubmit is off");
       }

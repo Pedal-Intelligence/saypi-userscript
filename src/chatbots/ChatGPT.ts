@@ -12,6 +12,7 @@ import {
   findSendButton,
   getScopedSubmitSelector,
   guestForm,
+  guardGuestSend,
   guestPromptSelector,
 } from "./chatgpt/ComposerSelectors";
 import {
@@ -424,12 +425,15 @@ class ChatGPTPrompt extends AbstractUserPrompt {
 
   protected beginSubmission() {
     const route = chatGPTRoute();
-    return guardVoiceSubmit(
+    const pending = guardVoiceSubmit(
       this.element,
       this.preferences,
       () => this.writing,
       () => route === chatGPTRoute() ? readChatGPTDraft(this.element) : null,
     );
+    const field = this.element;
+    if (!(field instanceof HTMLTextAreaElement)) return pending;
+    return { ...pending, whenSendReady: guardGuestSend(field, pending) };
   }
 
   getText(): string {
