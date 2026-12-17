@@ -365,3 +365,48 @@ test("Copying a ChatGPT reply keeps its automatic playback tied to the call (#86
   await expect(call).toHaveAttribute("data-call-state", "inactive");
   await expect(reply).toHaveJSProperty("paused", true);
 });
+
+test("ChatGPT toolbar and Focus controls preserve a pending automatic reply (#864)", async ({
+  context, serviceWorker,
+}) => {
+  const { page, reply, call } = await startChatGPTReply(context, serviceWorker, true);
+  await page.locator(".saypi-focus-theme button").click();
+  await page.locator("#saypi-exit-button").click();
+  await page.locator(".turn-action-controls").evaluate(actions => {
+    const copy = document.createElement("button");
+    copy.dataset.testid = "copy-turn-action-button";
+    copy.textContent = "Copy";
+    actions.append(copy);
+  });
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  await page.locator(".saypi-focus-entry").click();
+  await page.locator("#saypi-exit-button").click();
+  await reply.evaluate((audio: HTMLAudioElement) => {
+    audio.src = "/reply.mp3";
+    return audio.play();
+  });
+  await call.press("Enter");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  await expect(reply).toHaveJSProperty("paused", true);
+});
+
+test("Manual playback on the same player after hanging up stays audible (#864)", async ({
+  context, serviceWorker,
+}) => {
+  const { page, reply, call } = await startChatGPTReply(context, serviceWorker, true);
+  await call.press("Enter");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  await page.locator("#saypi-exit-button").click();
+  await reply.evaluate((audio: HTMLAudioElement) => {
+    const play = document.createElement("button");
+    play.textContent = "Listen to music";
+    play.onclick = () => {
+      audio.src = "/reply.mp3";
+      void audio.play();
+    };
+    document.body.append(play);
+  });
+  await page.getByRole("button", { name: "Listen to music" }).click();
+  await expect(reply).toHaveJSProperty("readyState", 4);
+  await expect(reply).toHaveJSProperty("paused", false);
+});

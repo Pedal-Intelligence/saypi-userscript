@@ -90,6 +90,9 @@ function watchAutomaticReply(call: AbortSignal) {
     .filter(audio => !audio.paused).map(audio => [audio, source(audio)]));
   const timeout = setTimeout(release, 10_000);
   signal.addEventListener("abort", () => clearTimeout(timeout), { once: true });
+  const hostPlayer = () => document.querySelector<HTMLAudioElement>("audio#saypi-audio-main");
+  let owned: { audio: HTMLAudioElement; src: string } | undefined;
+  let playingBeforeClick: typeof owned;
   document.addEventListener("click", event => {
     if (!event.isTrusted || !(event.target instanceof Element)) return;
     if (event.target.closest(`audio, ${READ_ALOUD}, ${READ_ALOUD_LABEL}`)) return release();
@@ -98,16 +101,22 @@ function watchAutomaticReply(call: AbortSignal) {
     const item = event.target.closest('[role="menuitem"]');
     if (item) {
       const label = item.getAttribute("aria-label") || item.getAttribute("title") || item.textContent;
-      if (/^(read aloud|replay)$/i.test(label?.trim() ?? "")) release();
-      return;
+      if (/^(read aloud|replay)$/i.test(label?.trim() ?? "")) return release();
     }
-    // A user can start another player before the reply loads. Once that
-    // happens, the next play event alone can no longer identify our reply.
-    if (!owned && event.target.closest('button, [role="button"]') &&
-        !event.target.closest(`#saypi-callButton, .saypi-focus-corner, .saypi-focus-entry, ${MENU_TRIGGER}`)) release();
+    if (owned) return;
+    const audio = hostPlayer();
+    playingBeforeClick = audio && !audio.paused ? { audio, src: source(audio) } : undefined;
   }, { capture: true, signal });
+  // A different control can start the host player while a reply is pending.
+  // Compare before and after the trusted click: play() changes paused
+  // synchronously, even if its play event is still queued.
+  document.addEventListener("click", event => {
+    if (!event.isTrusted || owned) return;
+    const audio = hostPlayer();
+    if (audio && started(audio) &&
+        (playingBeforeClick?.audio !== audio || playingBeforeClick.src !== source(audio))) release();
+  }, { signal });
 
-  let owned: { audio: HTMLAudioElement; src: string } | undefined;
   function stop() {
     if (!owned) return;
     const { audio, src } = owned;
@@ -137,7 +146,7 @@ function watchAutomaticReply(call: AbortSignal) {
     if (owned) return stop();
     // play() changes paused before its queued play event. Otherwise
     // keep the bounded listener until the request resolves or is superseded.
-    const host = document.querySelector<HTMLAudioElement>("audio#saypi-audio-main");
+    const host = hostPlayer();
     if (host) claim(host);
   }, { signal });
 
