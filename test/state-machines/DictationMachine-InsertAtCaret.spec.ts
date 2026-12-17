@@ -1194,6 +1194,98 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     document.body.removeChild(textarea);
   });
 
+  describe('selected replacements and delayed native results (#881)', () => {
+    it.each(['input', 'textarea'] as const)('preserves a newer backward selection in %s across phrases', (tag) => {
+      const field = document.createElement(tag);
+      field.value = 'Leave Friday at six.';
+      field.setSelectionRange(6, 12);
+      startOn(field);
+      field.setSelectionRange(16, 19, 'backward'); // Select "six" while waiting.
+      transcribe(field, 'Saturday');
+      expect(field.value).toBe('Leave Saturday at six.');
+      expect([field.selectionStart, field.selectionEnd, field.selectionDirection]).toEqual([18, 21, 'backward']);
+
+      transcribe(field, 'morning', 2);
+      expect(field.value).toBe('Leave Saturday morning at six.');
+      expect(field.value.slice(field.selectionStart!, field.selectionEnd!)).toBe('six');
+      expect(field.selectionDirection).toBe('backward');
+      transcribe(field, 'Sunday', 3, [1, 2]);
+      expect(field.value).toBe('Leave Sunday at six.');
+      expect([field.selectionStart, field.selectionEnd, field.selectionDirection]).toEqual([16, 19, 'backward']);
+    });
+
+    it.each([
+      [0, 5, 0, 5],
+      [19, 19, 21, 21],
+      [0, 20, 0, 22],
+    ])('keeps the newer range %i..%i anchored around the replacement', (start, end, from, to) => {
+      const field = document.createElement('textarea');
+      field.value = 'Leave Friday at six.';
+      field.setSelectionRange(6, 12);
+      startOn(field);
+      field.setSelectionRange(start, end);
+      transcribe(field, 'Saturday.');
+      expect(field.value).toBe('Leave Saturday at six.');
+      expect([field.selectionStart, field.selectionEnd]).toEqual([from, to]);
+    });
+
+    it('keeps a selection starting at an insertion point anchored to the original suffix', () => {
+      const field = document.createElement('input');
+      field.value = 'Hello world';
+      field.setSelectionRange(6, 6);
+      startOn(field);
+      field.setSelectionRange(6, 11);
+      transcribe(field, 'beautiful');
+      expect(field.value).toBe('Hello beautiful world');
+      expect([field.selectionStart, field.selectionEnd]).toEqual([16, 21]);
+    });
+
+    it.each(['input', 'textarea'] as const)('keeps the original suffix selected across normalized line breaks in %s', (tag) => {
+      const field = document.createElement(tag);
+      field.value = 'Hello world';
+      field.setSelectionRange(6, 6);
+      startOn(field);
+      field.setSelectionRange(6, 11);
+      transcribe(field, 'bright\r\nblue');
+      transcribe(field, 'and green', 2);
+      expect(field.value.slice(field.selectionStart!, field.selectionEnd!)).toBe('world');
+      expect(field.value).toBe(tag === 'input' ? 'Hello brightblue and green world' : 'Hello bright\nblue and green world');
+    });
+
+    it('keeps a selection ending at an insertion point anchored to the original prefix', () => {
+      const field = document.createElement('input');
+      field.value = 'Hello world';
+      field.setSelectionRange(6, 6);
+      startOn(field);
+      field.setSelectionRange(0, 6);
+      transcribe(field, 'beautiful');
+      expect(field.value).toBe('Hello beautiful world');
+      expect([field.selectionStart, field.selectionEnd]).toEqual([0, 6]);
+    });
+
+    it.each([
+      ['text', 'Meet (Friday) at six.', 'Friday', 'Saturday', 'Meet (Saturday) at six.'],
+      ['text', 'Say “Friday” to confirm', 'Friday', 'Saturday.', 'Say “Saturday” to confirm'],
+      ['text', 'Say "Friday" to confirm', 'Friday', 'Saturday', 'Say "Saturday" to confirm'],
+      ['text', 'Meet [Friday] at six.', 'Friday', 'Saturday', 'Meet [Saturday] at six.'],
+      ['url', 'https://example.com/Friday', 'Friday', 'Saturday', 'https://example.com/Saturday'],
+      ['tel', '555-0123', '0123', '8963', '555-8963'],
+      ['text', 'Meet: Friday at six.', ' Friday', 'Saturday', 'Meet: Saturday at six.'],
+    ])('keeps attached punctuation in %s draft %s at the exact field limit', (type, draft, word, speech, expected) => {
+      const field = document.createElement('input');
+      field.type = type;
+      field.maxLength = expected.length;
+      field.value = draft;
+      const start = draft.indexOf(word);
+      field.setSelectionRange(start, start + word.length);
+      startOn(field);
+      transcribe(field, speech);
+      expect(field.value).toBe(expected);
+      expect(field.selectionStart).toBe(expected.length - draft.length + start + word.length);
+      expect(EventBus.emit).not.toHaveBeenCalledWith('dictation:phraseTooLong', expect.anything());
+    });
+  });
+
   it('inserts at the start of the field when the caret is at offset 0', () => {
     const textarea = document.createElement('textarea');
     textarea.id = 'caret-start-textarea';
