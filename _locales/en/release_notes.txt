@@ -1,7 +1,3 @@
-If a page hides the field you’re dictating into or covers the Stop button, Say, Pi now stops listening. Making the field visible again won’t restart the microphone.
+You can click and edit each digit of a PIN without the microphone getting in the way. Say, Pi keeps the mic out of single-character fields and very narrow boxes. If you move into one while dictating, Say, Pi stops listening.
 
-Holding Enter on Stop won’t turn the microphone back on. If microphone access was blocked, you can retry in one click after allowing access.
-
-Dictation keeps blank lines in your draft and leaves punctuation in place when you replace a word. If you select the next word while you wait for a phrase, that word stays selected in a text box.
-
-If you press Tab just as you start or finish speaking, Say, Pi skips audio fragments that are too short to transcribe.
+In rich text editors, the mic now looks for a clear spot so you can select the last word on a line. If there’s no room, it hides until space opens up. You can still reach Stop while you’re dictating.
