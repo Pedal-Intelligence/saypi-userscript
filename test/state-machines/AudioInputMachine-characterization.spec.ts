@@ -240,7 +240,7 @@ describe("audioInputMachine characterization", () => {
     expect(service.state.context.waitingToStart).toBe(true);
   });
 
-  it("a late extension permission grant cannot open a cancelled microphone", async () => {
+  it("ignores late permission, reports denial immediately, then accepts a fresh pickup", async () => {
     vi.resetModules();
     vi.doMock("../../src/UserAgentModule", () => ({
       likelySupportsOffscreen: () => true,
@@ -256,21 +256,30 @@ describe("audioInputMachine characterization", () => {
       const { audioInputMachine: offscreen } = await import("../../src/state-machines/AudioInputMachine");
       const actor = createTestActor(offscreen);
       actor.start();
-      const grant = (i: number) => listeners.forEach(fn => fn({
-        type: "MICROPHONE_PERMISSION_RESPONSE", granted: true,
+      const reply = (i: number, granted: boolean) => listeners.forEach(fn => fn({
+        type: "MICROPHONE_PERMISSION_RESPONSE", granted,
         requestId: sendMessage.mock.calls[i][0].requestId,
       }));
       actor.send("acquire");
       actor.send("start");
       actor.send("release");
-      grant(0);
+      reply(0, true);
       await vi.advanceTimersByTimeAsync(1);
       expect(initializeMock).not.toHaveBeenCalled();
       expect(emitMock).not.toHaveBeenCalledWith("saypi:callReady");
       expect(listeners.size).toBe(0);
       actor.send("acquire");
       actor.send("start");
-      grant(1);
+      expect(emitMock).not.toHaveBeenCalledWith("saypi:callFailed");
+      reply(1, false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(actor.state.value).toBe("released");
+      expect(emitMock).toHaveBeenCalledWith("saypi:callFailed");
+      expect(initializeMock).not.toHaveBeenCalled();
+      expect(listeners.size).toBe(0);
+      actor.send("acquire");
+      actor.send("start");
+      reply(2, true);
       await vi.advanceTimersByTimeAsync(1);
       expect(initializeMock).toHaveBeenCalledTimes(1);
       expect(startMock).toHaveBeenCalledTimes(1);
@@ -628,6 +637,7 @@ describe("audioInputMachine characterization", () => {
 
     // onError target is `released`.
     expect(service.state.value).toBe("released");
+    expect(emitMock.mock.calls.filter(([name]) => name === "saypi:callFailed")).toHaveLength(1);
     // setupRecording emits a UI notification on failed initialize.
     const notifEmits = emitMock.mock.calls.filter(
       (c) => c[0] === "saypi:ui:show-notification"
@@ -672,6 +682,15 @@ describe("audioInputMachine characterization", () => {
       (c) => (c[1] as { message?: string })?.message === "microphoneErrorGeneric"
     );
     expect(generic.length).toBe(0);
+  });
+
+  it("does not fail another call when a cancelled acquisition rejects", async () => {
+    vadBehavior.initializeResult = { success: false, error: "device lost" };
+    service.send("acquire");
+    service.send("release");
+    await vi.runAllTimersAsync();
+    expect(service.state.value).toBe("released");
+    expect(emitMock).not.toHaveBeenCalledWith("saypi:callFailed");
   });
 
   it("after a failed acquisition the machine can be re-acquired successfully", async () => {

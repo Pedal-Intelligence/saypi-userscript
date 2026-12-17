@@ -1040,11 +1040,7 @@ const machine = setup({
             target: "inactive",
             description:
               "VAD microphone failed to start.\nAudio device not available.",
-            actions: [
-              {
-                type: "callFailedToStart",
-              },
-            ],
+            actions: ["stopRecording", "callFailedToStart"],
           },
         },
         after: {
@@ -1052,11 +1048,7 @@ const machine = setup({
             target: "inactive",
             description:
               "Call failed to start after 20 seconds. Is the microphone available?",
-            actions: [
-              {
-                type: "callFailedToStart",
-              },
-            ],
+            actions: ["stopRecording", "callFailedToStart"],
           },
         },
       },

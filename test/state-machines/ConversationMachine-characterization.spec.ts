@@ -288,8 +288,13 @@ describe('ConversationMachine characterization', () => {
     it('the 20s startup timeout falls back to inactive when callReady never arrives', () => {
       service.send('saypi:call');
       expect(service.state.matches('callStarting')).toBe(true);
+      const emitted = captureEmits();
       vi.advanceTimersByTime(20_000);
       expect(service.state.matches('inactive')).toBe(true);
+      expect(emitted).toContain('audio:tearDownRecording');
+      service.send('saypi:callReady');
+      expect(service.state.matches('inactive')).toBe(true);
+      expect(emitted).not.toContain('session:started');
     });
   });
 

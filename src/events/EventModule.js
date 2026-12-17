@@ -4,6 +4,7 @@ import { TextualNotificationsModule } from "../NotificationsModule.ts";
 
 const PROMPT_READY = "saypi:promptReady";
 const CALL_READY = "saypi:callReady";
+const CALL_FAILED = "saypi:callFailed";
 const USER_SPEAKING = "saypi:userSpeaking";
 const USER_STOPPED_SPEAKING = "saypi:userStoppedSpeaking";
 const USER_FINISHED_SPEAKING = "saypi:userFinishedSpeaking";
@@ -46,9 +47,6 @@ export default class EventModule {
     EventBus.on("saypi:ui:content-loaded", () => {
       actor.send({ type: PROMPT_READY });
     });
-    EventBus.on(CALL_READY, () => {
-      actor.send({ type: CALL_READY });
-    });
     EventBus.on(USER_SPEAKING, () => {
       actor.send({ type: USER_SPEAKING });
     });
@@ -70,6 +68,8 @@ export default class EventModule {
     });
 
     [
+      CALL_READY,
+      CALL_FAILED,
       PI_THINKING,
       PI_WRITING,
       "saypi:tts:tool-use:start",
