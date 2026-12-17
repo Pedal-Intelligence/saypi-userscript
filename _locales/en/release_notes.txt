@@ -1,5 +1,7 @@
-You can switch between Focus and the chat without interrupting your call. Say, Pi now stops listening when you leave a Pi conversation, switch into or out of Temporary Chat on ChatGPT, or return to a chat where the hang-up button is missing. On Pi, hanging up also stops the reply, even if it’s still loading.
+When you dictate in a form, Say, Pi follows you to the next field, even if it just appeared. If the Stop button disappears or the form becomes inactive, Say, Pi stops listening.
 
-On Pi, Claude and ChatGPT, the screen stays locked if you lift your finger early or slide it off Unlock. Keyboard and screen reader users can reach Unlock without landing on the call button behind it.
+Dictating on a blank line keeps your words on that line and preserves nearby links and formatting. A correction that arrives late won’t erase what you said next.
 
-When you zoom in or turn your phone sideways, the ribbon leaves room for the call controls and the instructions to unlock the screen.
+If a phrase won’t fit, your draft stays intact. Choose “Copy full phrase” to paste it somewhere with more room.
+
+On small screens, the speech status panel moves out of the way so you can reach Stop. After you close the panel, press F2 to focus the microphone and Space to stop dictation.
