@@ -26,6 +26,12 @@ function inInertSection(element: Element): boolean {
   return root instanceof window.ShadowRoot && inInertSection(root.host);
 }
 
+// Only query layout for a current control or pending write, never when
+// discovering all the editable fields on a page.
+export function isVisiblyRendered(element: HTMLElement): boolean {
+  return element.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false;
+}
+
 /** The host can lock a field between focus, recording and the last STT reply. */
 export function canDictateInto(element: HTMLElement): boolean {
   if (inInertSection(element) || element.matches(':disabled, [readonly], [aria-readonly="true" i], [aria-disabled="true" i]')) {

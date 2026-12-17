@@ -5,7 +5,7 @@ import {
   DictationAudioConnectedEvent,
   DictationSessionAssignedEvent,
 } from "./state-machines/DictationMachine";
-import { canDictateInto, dictationFieldSelector, isEditingHost, readDictationField } from "./text-insertion/dictationField";
+import { canDictateInto, dictationFieldSelector, isEditingHost, isVisiblyRendered, readDictationField } from "./text-insertion/dictationField";
 import { formattingParent } from "./text-insertion/captureTextRun";
 import { createActor } from "xstate";
 import EventBus from "./events/EventBus.js";
@@ -56,11 +56,11 @@ function canPressMicrophone(button: HTMLElement): boolean {
 // Both the field and the out-of-form Stop button must survive a handoff.
 // A detached input has already forgotten its previous form owner.
 function canKeepRecording({ element, button }: DictationTarget): boolean {
-  return element.isConnected && canDictateInto(element) &&
+  return element.isConnected && canDictateInto(element) && isVisiblyRendered(element) &&
     button.isConnected && button.parentNode === document.body &&
     !button.matches(':disabled, [inert], [hidden], [aria-disabled="true" i]') &&
     button.style.display !== "none" && button.style.visibility !== "hidden" &&
-    button.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false;
+    isVisiblyRendered(button);
 }
 
 export class UniversalDictationModule {
@@ -368,14 +368,18 @@ export class UniversalDictationModule {
     let last: DOMRectReadOnly | undefined;
     let frame: number | undefined;
     let nextControlCheck = 0;
+    let waitingForField = false;
     const follow = (now: number) => {
-      // A loading screen or ancestor style can take away Stop without moving
-      // the field. Only test the active mic, at most five times per second.
-      if (this.currentActiveTarget === target && now >= nextControlCheck) {
+      // Opacity can change without a resize or blur. While the field is
+      // invisible, only watch for its return. Never resume recording.
+      if ((this.currentActiveTarget === target || waitingForField) && now >= nextControlCheck) {
         nextControlCheck = now + 200;
-        if (!canKeepRecording(target) || !canPressMicrophone(button)) {
+        if (waitingForField) {
+          if (isVisiblyRendered(element)) return refresh();
+        } else if (!canKeepRecording(target) || !canPressMicrophone(button)) {
           this.stopDictation();
           if (target.stopPositioning !== stop) return;
+          if (!isVisiblyRendered(element)) return refresh();
         }
       }
       const rect = element.getBoundingClientRect();
@@ -400,7 +404,8 @@ export class UniversalDictationModule {
       last = entry.boundingClientRect;
       if (frame !== undefined) cancelAnimationFrame(frame);
       frame = entry.isIntersecting ? requestAnimationFrame(follow) : undefined;
-      const shown = entry.isIntersecting && this.positionButton(element, button, entry.intersectionRect);
+      waitingForField = entry.isIntersecting && !isVisiblyRendered(element);
+      const shown = entry.isIntersecting && !waitingForField && this.positionButton(element, button, entry.intersectionRect);
       button.style.visibility = shown ? "visible" : "hidden";
       // Never leave a running microphone without an accessible Stop button.
       if (!shown && this.currentActiveTarget === target) this.stopDictation();

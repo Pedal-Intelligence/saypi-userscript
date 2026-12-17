@@ -10,7 +10,7 @@ import TranscriptionErrorManager from "../error-management/TranscriptionErrorMan
 import { TranscriptMergeService } from "../TranscriptMergeService";
 import { convertToWavBlob } from "../audio/AudioEncoder";
 import { persistAudioSegment } from "../audio/AudioSegmentPersistence";
-import { canDictateInto, exceedsCharacterLimit, isEditingHost, readDictationField, readInitialDraft } from "../text-insertion/dictationField";
+import { canDictateInto, exceedsCharacterLimit, isEditingHost, isVisiblyRendered, readDictationField, readInitialDraft } from "../text-insertion/dictationField";
 import { captureTextRun, lockedWidgetSelector, unsafeSelection } from "../text-insertion/captureTextRun";
 import { ContentEditableStrategy, ProseMirrorEditorStrategy, QuillEditorStrategy } from "../text-insertion/TextInsertionStrategy";
 import { TextInsertionManager } from "../text-insertion/TextInsertionManager";
@@ -818,7 +818,9 @@ const textInsertionManager = TextInsertionManager.getInstance();
 function setTextInTarget(
   context: DictationContext, text: string, target: HTMLElement, caretOffset?: number, caretRange?: CaretRange
 ): "written" | "stale" | "too-long" {
-  if (!canDictateInto(target)) return "stale";
+  // Speech can arrive before the next visibility check, or after focus
+  // has left the original field and its microphone is no longer tracked.
+  if (!canDictateInto(target) || !isVisiblyRendered(target)) return "stale";
   // A rich run verifies its own contents. All other writes replace the
   // whole draft, including beforeinput events sent to Lexical and Slate.
   const id = context.targetKey(target);
