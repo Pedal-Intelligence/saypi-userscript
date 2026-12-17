@@ -246,6 +246,39 @@ test("stopping after moving to a select hides the previous microphone", async ({
   await expect(mic).toBeHidden({ timeout: 1500 });
 });
 
+for (const obstruction of ["body class", "cover", "pointer events"] as const) {
+  test(`releases dictation if a stationary Stop control loses access through ${obstruction}`, async ({ page, serviceWorker }) => {
+    const mic = page.locator(".saypi-dictation-button");
+    await page.addStyleTag({ content: "body.saving button { display: none !important }" });
+    await mic.click();
+    await expect(mic).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+    await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
+    await page.evaluate(kind => {
+      if (kind === "body class") document.body.classList.add("saving");
+      if (kind === "cover") {
+        const panel = document.createElement("section");
+        panel.style.cssText = "position:fixed;inset:0;background:white;z-index:20000";
+        document.body.append(panel);
+      }
+      if (kind === "pointer events") document.querySelector<HTMLElement>(".saypi-dictation-button")!.style.pointerEvents = "none";
+    }, obstruction);
+    await expect(mic).toHaveAttribute("aria-label", "Start dictation", { timeout: 2000 });
+    await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(false);
+
+    await page.evaluate(() => {
+      document.body.classList.remove("saving");
+      document.querySelector("section")?.remove();
+      document.querySelector<HTMLElement>(".saypi-dictation-button")!.style.removeProperty("pointer-events");
+    });
+    await expect(mic).toBeVisible();
+    await expect(mic).toHaveAttribute("aria-label", "Start dictation");
+    await mic.click();
+    await expect(mic).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+    await mic.click();
+    await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(false);
+  });
+}
+
 test("context menu cannot start with a hidden Stop button and works after resize", async ({ page, serviceWorker }) => {
   const field = page.getByRole("textbox");
   const button = page.locator(".saypi-dictation-button");
