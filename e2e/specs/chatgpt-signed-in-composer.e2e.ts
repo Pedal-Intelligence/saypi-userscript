@@ -208,7 +208,7 @@ test("Space still ends the call after a manual ChatGPT voice draft (#823)", asyn
   await page.close();
 });
 
-async function startChatGPTReply(context: BrowserContext, serviceWorker: Worker) {
+async function startChatGPTReply(context: BrowserContext, serviceWorker: Worker, pending = false) {
   await serviceWorker.evaluate(() => chrome.storage.local.set({
     allowInterruptions: false, autoSubmit: true, conversationPause: "short", autoReadAloudChatGPT: true,
   }));
@@ -255,7 +255,7 @@ async function startChatGPTReply(context: BrowserContext, serviceWorker: Worker)
 
   // The host portals the menu into body. Only Say, Pi can open it and
   // activate Read Aloud here. The test never clicks the host controls.
-  await page.locator('[data-thread-find-target="conversation"]').evaluate(list => {
+  await page.locator('[data-thread-find-target="conversation"]').evaluate((list, pending) => {
     const turn = document.createElement("div");
     turn.dataset.turnKey = "morning";
     turn.innerHTML = `<div data-talvt-turn-state="complete">
@@ -274,9 +274,15 @@ async function startChatGPTReply(context: BrowserContext, serviceWorker: Worker)
       trigger.setAttribute("aria-controls", menu.id);
       trigger.setAttribute("aria-expanded", "true");
       menu.innerHTML = '<div role="menuitem" tabindex="-1" data-testid="voice-play-turn-action-button">Read aloud</div>';
-      menu.querySelector("div")!.onclick = () => {
+      const item = menu.querySelector("div")!;
+      if (trigger.dataset.requested) item.removeAttribute("data-testid");
+      item.onclick = () => {
         menu.remove();
         trigger.setAttribute("aria-expanded", "false");
+        if (pending && !trigger.dataset.requested) {
+          trigger.dataset.requested = "true";
+          return;
+        }
         const audio = document.querySelector<HTMLAudioElement>("audio[data-reply]")!;
         audio.src = "/reply.mp3";
         void audio.play();
@@ -284,8 +290,12 @@ async function startChatGPTReply(context: BrowserContext, serviceWorker: Worker)
       document.body.append(menu);
     };
     list.append(turn);
-  });
+  }, pending);
   const reply = page.locator("audio[data-reply]");
+  if (pending) {
+    await expect(page.locator("button[data-requested]")).toHaveCount(1);
+    return { page, reply, call, scene };
+  }
   await expect(scene).toHaveAttribute("data-phase", "pi");
   await expect(call).toBeFocused();
   expect(await reply.evaluate((a: HTMLAudioElement) => !a.paused && !a.muted)).toBe(true);
@@ -320,4 +330,17 @@ test("Ending a ChatGPT call stops automatic Read Aloud and leaves manual replay 
   await page.getByRole("menuitem", { name: "Read aloud" }).click();
   await expect(reply).toHaveJSProperty("paused", false);
   await expect(call).toHaveAttribute("data-call-state", "inactive");
+});
+
+test("A manual ChatGPT menu replay takes over a pending request (#864)", async ({
+  context, serviceWorker,
+}) => {
+  const { page, reply, call } = await startChatGPTReply(context, serviceWorker, true);
+  await page.locator("#saypi-exit-button").click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Read aloud" }).click();
+  await expect(reply).toHaveJSProperty("readyState", 4);
+  await call.press("Enter");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  expect(await reply.evaluate((audio: HTMLAudioElement) => !audio.paused)).toBe(true);
 });

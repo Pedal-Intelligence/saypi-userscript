@@ -87,7 +87,9 @@ describe('ChatGPT auto Read Aloud', () => {
     await vi.waitFor(() => expect(clickSpy).toHaveBeenCalledTimes(1));
   });
 
-  it.each(["automatic", "replaced", "replay", "already playing"] as const)(
+  it.each([
+    "automatic", "replaced", "replay", "already playing", "queued", "late", "next call", "second player",
+  ] as const)(
     "releases only the automatic ChatGPT reply on hangup — %s (#864)", async scenario => {
       document.body.innerHTML = `
         <audio id="saypi-audio-main"></audio><audio id="other"></audio>
@@ -100,17 +102,22 @@ describe('ChatGPT auto Read Aloud', () => {
       const pauseOther = vi.spyOn(other, "pause").mockImplementation(() => {});
       let playing = scenario === "already playing";
       vi.spyOn(player, "paused", "get").mockImplementation(() => !playing);
-      vi.spyOn(other, "paused", "get").mockReturnValue(false);
+      let musicPlaying = scenario !== "second player";
+      vi.spyOn(other, "paused", "get").mockImplementation(() => !musicPlaying);
+      if (scenario === "second player") {
+        player.removeAttribute("id");
+        other.id = "saypi-audio-main";
+      }
       if (playing) player.src = "/music.mp3";
       const article = document.querySelector("article")!;
       new ChatGPTChatbot().getAssistantResponse(article, true, true);
       const read = document.createElement("button");
       read.dataset.testid = "voice-play-turn-action-button";
       const trigger = vi.fn(() => {
-        if (playing) return;
+        if (playing || scenario === "late" || scenario === "next call") return;
         player.src = "/answer.mp3";
         playing = true;
-        queueMicrotask(() => player.dispatchEvent(new Event("play")));
+        if (scenario !== "queued") queueMicrotask(() => player.dispatchEvent(new Event("play")));
       });
       read.onclick = trigger;
       article.append(read);
@@ -120,8 +127,20 @@ describe('ChatGPT auto Read Aloud', () => {
         player.dispatchEvent(new Event("ended"));
         player.dispatchEvent(new Event("play"));
       }
+      if (scenario === "second player") {
+        other.src = "/music.mp3";
+        musicPlaying = true;
+        other.dispatchEvent(new Event("play"));
+      }
       clearMessagesPresentAtCallStart();
-      expect(pause).toHaveBeenCalledTimes(scenario === "automatic" ? 1 : 0);
+      if (scenario === "late" || scenario === "next call") {
+        if (scenario === "next call") captureMessagesPresentAtCallStart();
+        player.src = "/answer.mp3";
+        playing = true;
+        player.dispatchEvent(new Event("play"));
+      }
+      const automatic = ["automatic", "late", "queued", "second player"].includes(scenario);
+      expect(pause).toHaveBeenCalledTimes(automatic ? 1 : 0);
       expect(pauseOther).not.toHaveBeenCalled();
     },
   );
