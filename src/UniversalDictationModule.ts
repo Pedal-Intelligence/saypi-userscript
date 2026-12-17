@@ -46,6 +46,13 @@ function formOwner(element: HTMLElement): HTMLFormElement | null {
     ? formOwner(root.host) : form;
 }
 
+// A host overlay can intercept clicks even when the button still has a layout box.
+function canPressMicrophone(button: HTMLElement): boolean {
+  if (!document.elementFromPoint) return true;
+  const { left, top, width, height } = button.getBoundingClientRect();
+  return button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+}
+
 // Both the field and the out-of-form Stop button must survive a handoff.
 // A detached input has already forgotten its previous form owner.
 function canKeepRecording({ element, button }: DictationTarget): boolean {
@@ -360,7 +367,17 @@ export class UniversalDictationModule {
     // without resizing it, scrolling, or changing the visible fraction.
     let last: DOMRectReadOnly | undefined;
     let frame: number | undefined;
-    const follow = () => {
+    let nextControlCheck = 0;
+    const follow = (now: number) => {
+      // A loading screen or ancestor style can take away Stop without moving
+      // the field. Only test the active mic, at most five times per second.
+      if (this.currentActiveTarget === target && now >= nextControlCheck) {
+        nextControlCheck = now + 200;
+        if (!canKeepRecording(target) || !canPressMicrophone(button)) {
+          this.stopDictation();
+          if (target.stopPositioning !== stop) return;
+        }
+      }
       const rect = element.getBoundingClientRect();
       if (!last || rect.right !== last.right || rect.top !== last.top ||
           rect.width !== last.width || rect.height !== last.height) {
@@ -371,7 +388,7 @@ export class UniversalDictationModule {
     };
     // Ask the browser for the new intersection, including all clipping
     // ancestors. Resize and scroll can change that box even if the field
-    // itself stays still. No hit tests or style writes on stationary frames.
+    // itself stays still. Idle, stationary fields need no hit tests or writes.
     const refresh = () => {
       if (target.stopPositioning !== stop) return;
       observer.unobserve(element);
@@ -649,7 +666,7 @@ export class UniversalDictationModule {
 
     // The context menu can request a start without clicking the button.
     // A clipped field must have a reachable Stop control before acquisition.
-    if (!canKeepRecording(target)) return;
+    if (!canKeepRecording(target) || !canPressMicrophone(target.button)) return;
 
     console.log("Starting dictation for element:", element);
 
@@ -692,7 +709,10 @@ export class UniversalDictationModule {
     // The target's focus listener fires before the document focusin
     // listener. Check ownership while we still know the original form.
     this.showMicrophone(newTarget);
+    // Showing the new mic moves the status panel over the old one on small
+    // screens. Only the destination must still be clickable at this point.
     if (!canKeepRecording(this.currentActiveTarget) || !canKeepRecording(newTarget) ||
+        !canPressMicrophone(newTarget.button) ||
         formOwner(this.currentActiveTarget.element) !== this.recordingForm ||
         formOwner(newTarget.element) !== this.recordingForm) {
       this.stopDictation();
