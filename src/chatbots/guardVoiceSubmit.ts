@@ -22,7 +22,7 @@ export function guardVoiceSubmit(
   const path = location.pathname;
   const field = composer instanceof HTMLTextAreaElement || composer instanceof HTMLInputElement
     ? composer : undefined;
-  const readDraft = readPlainDraft ?? (() => field?.value ?? composer.textContent);
+  const readDraft = readPlainDraft ?? (() => field?.value ?? null);
   let draft = readDraft();
   const controller = new AbortController();
   const { signal } = controller;
@@ -49,16 +49,14 @@ export function guardVoiceSubmit(
   composer.addEventListener("keydown", (event) => {
     if (event.key === "Enter") cancel();
   }, { signal, capture: true });
-  if (field || readPlainDraft) {
-    document.addEventListener("click", (event) => {
-      if (!(event.target instanceof Element)) return;
-      if (event.target.closest("#saypi-submitButton")) cancel();
-      // ChatGPT replaces its button as the editor changes. A manual send
-      // can arrive before the replacement has been decorated.
-      if (readPlainDraft && composer.closest("form")?.contains(event.target) &&
-        event.target.closest('button[type="submit"], [data-testid="send-button"]')) cancel();
-    }, { signal, capture: true });
-  }
+  // A manual Send takes over even when the host still shows the same text.
+  // Both Claude and ChatGPT can replace the button before it is decorated.
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest("#saypi-submitButton")) cancel();
+    if (readPlainDraft && composer.closest("form")?.contains(event.target) &&
+      event.target.closest('button[type="submit"], [data-testid="send-button"], [data-testid="chat-input-send"]')) cancel();
+  }, { signal, capture: true });
 
   return {
     signal,
@@ -69,7 +67,7 @@ export function guardVoiceSubmit(
       // normalize line breaks. ProseMirror may rewrap the text in a paragraph.
       draft = field
         ? value.replace(/\r\n?|\n/g, field instanceof HTMLTextAreaElement ? "\n" : "")
-        : readPlainDraft ? value.replace(/\u00a0/g, " ") : composer.textContent;
+        : value.replace(/\u00a0/g, " ");
       if (readDraft() !== draft) cancel();
     },
     isCurrent() {

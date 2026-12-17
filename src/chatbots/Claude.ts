@@ -9,6 +9,11 @@ import { ClaudeVoiceMenu } from "./ClaudeVoiceMenu";
 import { ClaudeResponse, CLAUDE_RESPONSE_CONTENT } from "./claude/ClaudeResponse";
 import { dispatchSubmitWhenIdle, isClaudeGenerating } from "./claude/submitGate";
 import { cancelVoiceSubmit, guardVoiceSubmit } from "./guardVoiceSubmit";
+import { readProseMirrorDraft } from "./ProseMirrorDraft";
+
+function guardClaudeSubmit(editor: HTMLElement, preferences: UserPreferenceModule) {
+  return guardVoiceSubmit(editor, preferences, undefined, () => readProseMirrorDraft(editor));
+}
 
 class ClaudeChatbot extends AbstractChatbot {
   private promptCache: Map<HTMLElement, ClaudePrompt> = new Map();
@@ -209,6 +214,8 @@ class ClaudeChatbot extends AbstractChatbot {
       return false;
     }
 
+    if (readProseMirrorDraft(composer) === null) return false;
+
     const submit = () => {
       const enterEvent = new KeyboardEvent("keydown", {
         bubbles: true,
@@ -229,7 +236,7 @@ class ClaudeChatbot extends AbstractChatbot {
     // Claude ignores Enter during generation (#488). The original turn's
     // typing and preference checks have finished. Keep guarding the draft
     // through every delayed poll, including the 30s best-effort attempt.
-    const pending = guardVoiceSubmit(composer, this.preferences);
+    const pending = guardClaudeSubmit(composer, this.preferences);
     let timer: number;
     pending.signal.addEventListener("abort", () => window.clearTimeout(timer));
     dispatchSubmitWhenIdle({
@@ -354,7 +361,7 @@ export function findAndDecorateCustomPlaceholderElement(
 
 class ClaudePrompt extends AbstractUserPrompt {
   protected beginSubmission() {
-    return guardVoiceSubmit(this.element, this.preferences);
+    return guardClaudeSubmit(this.element, this.preferences);
   }
 
   private placeholderInitialized = false;

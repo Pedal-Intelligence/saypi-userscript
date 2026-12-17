@@ -945,6 +945,19 @@ describe('ConversationMachine characterization', () => {
   });
 
   describe('manual Claude draft structure (#760)', () => {
+    it.each(['hidden', 'inert', 'aria-hidden', 'aria-disabled', 'aria-readonly'])(
+      'stops before writing to a composer made unavailable during speech (%s)', attr => {
+        vi.spyOn(StubChatbot, 'getID').mockReturnValue('claude');
+        document.body.innerHTML = '<fieldset><div id="saypi-prompt" contenteditable="true"><p><br></p></div></fieldset>';
+        prefs.autoSubmit = false;
+        driveToTranscribing(service);
+        document.querySelector('fieldset')!.setAttribute(attr, 'true');
+        service.send({ type: 'saypi:transcribed', text: 'Saturday', sequenceNumber: 1 });
+        expect(spyPrompt.setDraft).not.toHaveBeenCalled();
+        expect(service.state.matches('inactive')).toBe(true);
+      },
+    );
+
     it.each([
       '<p>Monday<br> morning</p>',
       '<p>Monday</p><p> morning</p>',
