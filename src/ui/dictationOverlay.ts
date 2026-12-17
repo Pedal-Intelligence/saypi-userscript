@@ -9,9 +9,13 @@ export function registerOverlayAction(node: HTMLButtonElement | null) {
   if (node) actions.add(node);
 }
 
+export function isDictationOverlay(node: Node): boolean {
+  return !!overlay?.contains(node);
+}
+
 // Only our own controls can be used without leaving the recording form.
 export function isOverlayAction(node: EventTarget | null): boolean {
-  return node instanceof Element && actions.has(node) && !!overlay?.contains(node);
+  return node instanceof Element && actions.has(node) && isDictationOverlay(node);
 }
 
 export function positionDictationOverlay(y: number) {

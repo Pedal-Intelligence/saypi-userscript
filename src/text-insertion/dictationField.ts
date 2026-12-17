@@ -37,6 +37,10 @@ export function canDictateInto(element: HTMLElement): boolean {
   if (inInertSection(element) || element.matches(':disabled, [readonly], [aria-readonly="true" i], [aria-disabled="true" i]')) {
     return false;
   }
+  // A single digit belongs to the keyboard, including when a form
+  // automatically advances from another field during dictation.
+  if ((element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) &&
+      element.maxLength === 1) return false;
   if (element instanceof HTMLInputElement) {
     return ["text", "email", "search", "url", "tel"].includes(element.type);
   }

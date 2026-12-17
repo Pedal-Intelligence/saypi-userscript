@@ -77,6 +77,7 @@ specs are matched only by their own config and never run in CI.
 | `chat-adjacent-dictation.e2e.ts` | `hey.pi.ai` — where pi.ai bounces logged-out visitors — gets *universal dictation*, not the chat call button: the real manifest decides which script injects, and the dictation button lands on a real field (#559) | Required |
 | `decoration.e2e.ts` | The bundled content script detects Pi on the mock page and injects `#saypi-callButton`. Doubles as the GA-less bootstrap guard (telemetry must fail soft, #292) and proves the `__SAYPI_BUILD_STAMP__` Vite define really replaced the token in a real build (#312) | Required |
 | `dictation-component.e2e.ts` | Dictate into a native text box in an open web component. Check keyboard switching, form boundaries, locks, removal and closed components (#735). | Required |
+| `dictation-placement.e2e.ts` | Select the end of a rich text line, keep nearby controls clear and edit single-character fields without hitting the mic (#895, #896). | Required |
 | `dictation-status.e2e.ts` | Keep Stop reachable when the status panel shares a narrow screen with a form. Check the keyboard action while processing speech (#857). | Required |
 | `dictation-activation.e2e.ts` | Ignore secondary, cancelled and page-generated presses. Keep the mic reachable with Tab and operable with Enter and Space (#730). Stop when a field or its microphone disappears, including during a field switch (#882, #887). | Required |
 | `editable-caret.e2e.ts` | Dictate over a backward selection in a plain editable field, preserving both sides and checking where typing resumes (#178) | Required |
@@ -352,6 +353,18 @@ read-only before the local server answers. The button should disappear and the
 original value should survive. Unlocking restores one button. Also try locking
 a fieldset or changing an input from text to password. Use synthetic values for
 these checks. No account or real form submission is needed.
+
+For #895, place a long line halfway down a ProseMirror editor. Double-click
+its last word, resize the window and use F2 to reach the mic. It should leave
+the word selectable and the editor layout intact. Try a full page of text
+with a Send button that appears alongside it after focus. A crowded editor
+should give focus back to its text when there is no clear space for Start.
+Stop must remain available while dictation is active.
+
+For #896, use four synthetic PIN cells. Tab into each one and double-click
+the digit to replace it. A single-character limit or a narrow box should
+keep the mic out of the way. Tab from an active recording into the first
+cell and verify that the microphone closes. Use test data only.
 
 For #178, select a single formatted word inside a paragraph and dictate a
 replacement. Check the surrounding marks, the caret and a second phrase.

@@ -28,7 +28,15 @@ describe("Dictation session ownership", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    document.elementsFromPoint = () => [];
+    // JSDOM has no layout. Give the focused field room for a reachable Stop.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      ...document.body.getBoundingClientRect(), width: 240, height: 40, right: 240, bottom: 40,
+    });
+    document.elementsFromPoint = () => {
+      let field = document.activeElement;
+      while (field?.shadowRoot?.activeElement) field = field.shadowRoot.activeElement;
+      return field ? [field] : [];
+    };
     vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} });
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     vi.stubGlobal("chrome", { runtime: {
@@ -139,6 +147,42 @@ describe("Dictation session ownership", () => {
     expect(second.style.display).toBe("flex");
     expect(second.tabIndex).toBe(0);
     window.dispatchEvent(new Event("pagehide"));
+  });
+
+  it("keeps a wide text box available when its size hint changes", async () => {
+    a.size = 1;
+    await Promise.resolve();
+    expect(module.getCurrentTarget()).toBe(a);
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(2);
+  });
+
+  it("drops a digit field when maxlength changes and restores it without restarting", async () => {
+    EventBus.emit("saypi:callReady");
+    a.setAttribute("maxlength", "1");
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(1);
+    toggle();
+    expect(module.isDictationActive()).toBe(false);
+    a.removeAttribute("maxlength");
+    await Promise.resolve();
+    expect(module.isDictationActive()).toBe(false);
+    toggle();
+    expect(module.getCurrentTarget()).toBe(a);
+  });
+
+  it("does not follow a same-form focus change into a one-character component field", async () => {
+    const host = document.body.appendChild(document.createElement("section"));
+    const field = document.createElement("input");
+    field.maxLength = 1;
+    host.attachShadow({ mode: "open" }).append(field);
+    EventBus.emit("saypi:callReady");
+    field.focus();
+    expect(module.isDictationActive()).toBe(false);
+    field.maxLength = 40;
+    await Promise.resolve();
+    toggle();
+    expect(module.getCurrentTarget()).toBe(field);
   });
 
   it("follows a same-form field focused before the mutation observer runs", async () => {
