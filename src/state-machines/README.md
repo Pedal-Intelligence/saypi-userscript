@@ -220,6 +220,15 @@ the unchanged text in the same editor. The saved reference lasts for that
 listening turn. The final typing and submit checks handle edits made after
 automatic submission begins.
 
+Claude may still be answering when a voice message is ready. Keep checking
+the editor before each sentence and while waiting to press Enter. A plain
+paragraph wrapper or a trailing non-breaking space can come from the editor.
+A new image, mention, formatting change or extra paragraph belongs to the
+user, even if the letters still match. Leave the draft alone if the editor
+becomes unavailable or the user clicks Send. If Claude locks an unchanged
+message before it can be sent, end that call so Focus no longer waits for
+a reply. A manual Send or a later call keeps control (#862).
+
 A site can keep the same empty box when switching chats, or replace it
 while staying at the same address. At the start of speech, remember both
 the editor and the destination. Check both again before drafting and

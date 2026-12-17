@@ -33,6 +33,7 @@ import { ImmersionStateChecker } from "../ImmersionServiceLite";
 import TranscriptionErrorManager from "../error-management/TranscriptionErrorManager";
 import { logger } from "../LoggingModule";
 import { ChatbotIdentifier } from "../chatbots/ChatbotIdentifier";
+import { readProseMirrorDraft } from "../chatbots/ProseMirrorDraft";
 import { chatGPTRoute, readChatGPTDraft } from "../chatbots/chatgpt/VoiceDraft";
 import { postTurnOutcome } from "../TurnOutcomeModule";
 
@@ -219,25 +220,14 @@ function hasUserDraft(context?: ConversationContext): boolean {
   const editor = getDecoratedPrompt();
   if (!editor || changedSpeechDestination(context?.speechOrigin, editor)) return true;
   if (previous && previous.editor !== editor) return true;
-  if (host === "chatgpt") {
-    const text = readChatGPTDraft(editor);
+  if (host === "chatgpt" || host === "claude") {
+    const text = host === "chatgpt" ? readChatGPTDraft(editor) : readProseMirrorDraft(editor);
     return text === null || (previous ? previous.text !== text : text.trim().length > 0);
   }
   if (editor.matches(':disabled, [readonly], [contenteditable="false"]')) return true;
   if (!previous) return hasDraftContent(editor);
-  if (editor instanceof HTMLTextAreaElement || editor instanceof HTMLInputElement) {
-    return editor.value !== previous.text;
-  }
-
-  // ProseMirror wraps a plain voice draft in one paragraph. Preserve any
-  // added marks or paragraphs, even when textContent would look identical.
-  const body = editor.childNodes.length === 1 && editor.firstElementChild?.tagName === "P"
-    ? editor.firstElementChild : editor;
-  if (body.querySelector(":not(br)")) return true;
-  const text = Array.from(body.childNodes, node =>
-    node.nodeName === "BR" ? "\n" : node.textContent
-  ).join("");
-  return previous.text !== text;
+  return !(editor instanceof HTMLTextAreaElement || editor instanceof HTMLInputElement) ||
+    editor.value !== previous.text;
 }
 
 const endListening = ["stopRecording", "callHasEnded", "releaseWakeLock"] as const;

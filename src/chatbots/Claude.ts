@@ -9,6 +9,24 @@ import { ClaudeVoiceMenu } from "./ClaudeVoiceMenu";
 import { ClaudeResponse, CLAUDE_RESPONSE_CONTENT } from "./claude/ClaudeResponse";
 import { dispatchSubmitWhenIdle, isClaudeGenerating } from "./claude/submitGate";
 import { cancelVoiceSubmit, guardVoiceSubmit } from "./guardVoiceSubmit";
+import { canEditProseMirror, readPlainDraft, readProseMirrorDraft } from "./ProseMirrorDraft";
+import EventBus from "../events/EventBus";
+
+function guardClaudeSubmit(editor: HTMLElement, preferences: UserPreferenceModule) {
+  const pending = guardVoiceSubmit(editor, preferences, undefined, () => readPlainDraft(editor));
+  return {
+    ...pending,
+    isCurrent() {
+      // A manual Send, edit, or later call has its own lifecycle. Only end
+      // the call still waiting for this unchanged, now unsendable message.
+      if (!pending.isCurrent()) return false;
+      if (canEditProseMirror(editor)) return true;
+      pending.cancel();
+      EventBus.emit("saypi:hangup");
+      return false;
+    },
+  };
+}
 
 class ClaudeChatbot extends AbstractChatbot {
   private promptCache: Map<HTMLElement, ClaudePrompt> = new Map();
@@ -209,6 +227,8 @@ class ClaudeChatbot extends AbstractChatbot {
       return false;
     }
 
+    if (readProseMirrorDraft(composer) === null) return false;
+
     const submit = () => {
       const enterEvent = new KeyboardEvent("keydown", {
         bubbles: true,
@@ -229,7 +249,7 @@ class ClaudeChatbot extends AbstractChatbot {
     // Claude ignores Enter during generation (#488). The original turn's
     // typing and preference checks have finished. Keep guarding the draft
     // through every delayed poll, including the 30s best-effort attempt.
-    const pending = guardVoiceSubmit(composer, this.preferences);
+    const pending = guardClaudeSubmit(composer, this.preferences);
     let timer: number;
     pending.signal.addEventListener("abort", () => window.clearTimeout(timer));
     dispatchSubmitWhenIdle({
@@ -354,7 +374,7 @@ export function findAndDecorateCustomPlaceholderElement(
 
 class ClaudePrompt extends AbstractUserPrompt {
   protected beginSubmission() {
-    return guardVoiceSubmit(this.element, this.preferences);
+    return guardClaudeSubmit(this.element, this.preferences);
   }
 
   private placeholderInitialized = false;

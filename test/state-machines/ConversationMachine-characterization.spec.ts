@@ -959,6 +959,35 @@ describe('ConversationMachine characterization', () => {
   });
 
   describe('manual Claude draft structure (#760)', () => {
+    it('can pick up after clearing a Claude draft leaves a layout break and placeholder', () => {
+      vi.spyOn(StubChatbot, 'getID').mockReturnValue('claude');
+      document.body.innerHTML = '<div id="saypi-prompt" contenteditable="true"><br><p data-placeholder="Talk to Claude"></p></div>';
+      service.send('saypi:call');
+      expect(service.state.matches('callStarting')).toBe(true);
+    });
+
+    it.each(['<img>', '<span contenteditable="false"></span>'])(
+      'still protects a Claude draft with a non-text item (%s)', item => {
+        vi.spyOn(StubChatbot, 'getID').mockReturnValue('claude');
+        document.body.innerHTML = `<div id="saypi-prompt" contenteditable="true"><br><p data-placeholder="Talk to Claude">${item}</p></div>`;
+        service.send('saypi:call');
+        expect(service.state.matches('inactive')).toBe(true);
+      },
+    );
+
+    it.each(['hidden', 'inert', 'aria-hidden', 'aria-disabled', 'aria-readonly'])(
+      'stops before writing to a composer made unavailable during speech (%s)', attr => {
+        vi.spyOn(StubChatbot, 'getID').mockReturnValue('claude');
+        document.body.innerHTML = '<fieldset><div id="saypi-prompt" contenteditable="true"><p><br></p></div></fieldset>';
+        prefs.autoSubmit = false;
+        driveToTranscribing(service);
+        document.querySelector('fieldset')!.setAttribute(attr, 'true');
+        service.send({ type: 'saypi:transcribed', text: 'Saturday', sequenceNumber: 1 });
+        expect(spyPrompt.setDraft).not.toHaveBeenCalled();
+        expect(service.state.matches('inactive')).toBe(true);
+      },
+    );
+
     it.each([
       '<p>Monday<br> morning</p>',
       '<p>Monday</p><p> morning</p>',
