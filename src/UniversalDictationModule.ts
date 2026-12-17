@@ -13,8 +13,11 @@ import { IconModule } from "./icons/IconModule";
 import { logger, logStateTransitions } from "./LoggingModule.js";
 import getMessage from "./i18n";
 import { isOverlayAction, positionDictationOverlay } from "./ui/dictationOverlay";
+import { editorMicPosition } from "./ui/editorMicPosition";
 import { offerDictationCopy } from "./ui/DictationCopyNotice";
 import { ChatbotIdentifier } from "./chatbots/ChatbotIdentifier";
+
+const microphoneSize = 28;
 
 function focusedField(): Element | null {
   let focused = document.activeElement;
@@ -179,7 +182,7 @@ export class UniversalDictationModule {
       subtree: true,
       // Also react when a node BECOMES contenteditable in place (#502).
       attributes: true,
-      attributeFilter: ["contenteditable", "type", "readonly", "disabled", "aria-readonly", "aria-disabled", "inert", "form"],
+      attributeFilter: ["contenteditable", "maxlength", "size", "type", "readonly", "disabled", "aria-readonly", "aria-disabled", "inert", "form"],
     });
   }
 
@@ -202,7 +205,7 @@ export class UniversalDictationModule {
         });
         observer.observe(root, {
           subtree: true, childList: true, attributes: true,
-          attributeFilter: ["type", "readonly", "disabled", "aria-readonly", "aria-disabled", "inert", "form"],
+          attributeFilter: ["maxlength", "size", "type", "readonly", "disabled", "aria-readonly", "aria-disabled", "inert", "form"],
         });
         this.components.set(root, observer);
         if (this.focusinHandler) root.addEventListener("focusin", this.focusinHandler, true);
@@ -320,8 +323,8 @@ export class UniversalDictationModule {
       position: fixed;
       margin: 0;
       z-index: 9999;
-      width: 28px;
-      height: 28px;
+      width: ${microphoneSize}px;
+      height: ${microphoneSize}px;
       border: none;
       border-radius: 6px;
       background: transparent;
@@ -369,6 +372,7 @@ export class UniversalDictationModule {
     let frame: number | undefined;
     let nextControlCheck = 0;
     let fieldVisible = false;
+    let placedWhileRecording = false;
     const follow = (now: number) => {
       // Opacity can change without a resize or blur. Only check the field
       // already being tracked. A stationary idle button needs no hit test.
@@ -382,7 +386,8 @@ export class UniversalDictationModule {
         if (visible !== fieldVisible) return refresh();
       }
       const rect = element.getBoundingClientRect();
-      if (!last || rect.right !== last.right || rect.top !== last.top ||
+      if (!last || (placedWhileRecording && this.currentActiveTarget !== target) ||
+          rect.right !== last.right || rect.top !== last.top ||
           rect.width !== last.width || rect.height !== last.height) {
         refresh();
       } else {
@@ -404,13 +409,25 @@ export class UniversalDictationModule {
       if (frame !== undefined) cancelAnimationFrame(frame);
       frame = entry.isIntersecting ? requestAnimationFrame(follow) : undefined;
       fieldVisible = entry.isIntersecting && isVisiblyRendered(element);
+      placedWhileRecording = this.currentActiveTarget === target;
       const shown = fieldVisible && this.positionButton(element, button, entry.intersectionRect);
       button.style.visibility = shown ? "visible" : "hidden";
       // Never leave a running microphone without an accessible Stop button.
       if (!shown && this.currentActiveTarget === target) this.stopDictation();
     });
+    // Editors can replace a line without changing the box. Reuse the
+    // existing frame loop so a burst of edits needs just one layout check.
+    const edits = isEditingHost(element) ? new MutationObserver(records => {
+      // The entire body can be editable, including our floating control.
+      if (records.some(record => !button.contains(record.target))) last = undefined;
+    }) : undefined;
+    edits?.observe(element, {
+      childList: true, characterData: true, subtree: true,
+      attributeFilter: ["style", "class", "dir", "align"],
+    });
     const resize = new ResizeObserver(refresh);
     const stop = () => {
+      edits?.disconnect();
       observer.disconnect();
       resize.disconnect();
       window.removeEventListener("scroll", refresh, true);
@@ -424,7 +441,8 @@ export class UniversalDictationModule {
     window.addEventListener("scroll", refresh, { capture: true, passive: true });
     window.addEventListener("resize", refresh);
     // Keep the new control immediately reachable with Tab and F2.
-    this.positionButton(element, button, element.getBoundingClientRect());
+    button.style.visibility = this.positionButton(element, button, element.getBoundingClientRect())
+      ? "visible" : "hidden";
     observer.observe(element);
   }
 
@@ -436,26 +454,40 @@ export class UniversalDictationModule {
 
   private positionButton(element: HTMLElement, button: HTMLElement, rect: DOMRectReadOnly): boolean {
     const gap = 4;
-    const size = Math.min(element.getBoundingClientRect().height * 0.8, 28);
-    if (!size || rect.height < size) return false;
+    const size = Math.min(element.getBoundingClientRect().height * 0.8, microphoneSize);
+    // Keep at least the central click target clear, even in CSS-only PIN cells.
+    if (!size || rect.height < size || rect.width <= 2 * (microphoneSize + gap)) return false;
     const centerY = rect.top + rect.height / 2;
     positionDictationOverlay(centerY);
+    const hitAt = (x: number, y: number) => {
+      let hit = document.elementsFromPoint(x, y).find(node => !button.contains(node));
+      while (hit?.shadowRoot) {
+        const child = hit.shadowRoot.elementsFromPoint(x, y).find(node => !button.contains(node));
+        if (!child || child === hit || child.getRootNode() !== hit.shadowRoot) break;
+        hit = child;
+      }
+      return hit;
+    };
     // Leave room for password managers and search controls. Never cover a
     // sticky heading, even when the field is still behind it in the hit list.
     for (let slot = 1; slot <= 3; slot++) {
       const left = rect.right - slot * (size + gap);
-      if (left < rect.left) return false;
+      if (left <= rect.left + rect.width / 2) return false;
       const x = left + size / 2;
-      let hit = document.elementsFromPoint(x, centerY).find(node => !button.contains(node));
-      while (hit?.shadowRoot) {
-        const child = hit.shadowRoot.elementsFromPoint(x, centerY).find(node => !button.contains(node));
-        if (!child || child === hit || child.getRootNode() !== hit.shadowRoot) break;
-        hit = child;
-      }
+      const hit = hitAt(x, centerY);
       if (!hit || !element.contains(hit) || hit.closest("button, a, [role=button]")) continue;
+      let position = { left, y: centerY };
+      if (isEditingHost(element)) {
+        const clear = editorMicPosition(element, rect, left, size, hitAt);
+        // Only Stop takes priority over a completely full editor. Check
+        // again on hang-up even if neither the text nor the box changes.
+        if (clear) position = clear;
+        else if (this.currentActiveTarget?.element !== element) return false;
+      }
+      if (position.y !== centerY) positionDictationOverlay(position.y);
       button.style.width = button.style.height = `${size}px`;
-      button.style.left = `${left}px`;
-      button.style.top = `${centerY}px`;
+      button.style.left = `${position.left}px`;
+      button.style.top = `${position.y}px`;
       return true;
     }
     return false;
@@ -608,7 +640,7 @@ export class UniversalDictationModule {
       const toggle = event.key === "F2" && !event.shiftKey;
       const back = fromButton && event.shiftKey && event.key === "Tab";
       if ((!toggle && !back) || focusedField() !== event.currentTarget) return;
-      if (!fromButton && !isVisiblyRendered(element)) return;
+      if (!fromButton && (!isVisiblyRendered(element) || button.style.visibility === "hidden")) return;
       event.preventDefault();
       (fromButton ? element : button).focus({ preventScroll: true });
     };
