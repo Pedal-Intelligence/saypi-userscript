@@ -574,18 +574,24 @@ export class UniversalDictationModule {
 
     // Buttons live outside the host form. Keep its ordinary Tab order,
     // with an explicit way to focus this mic before moving to another field.
-    const moveFocus = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey ||
-          event.ctrlKey || event.repeat || !event.isTrusted) return;
+    const onKeyDown = (event: KeyboardEvent) => {
       const fromButton = event.currentTarget === button;
+      // Enter auto-repeat generates a fresh native click even after Stop
+      // changes back to Start. Only the initial press should toggle the mic.
+      if (event.repeat) {
+        if (fromButton && event.key === "Enter") event.preventDefault();
+        return;
+      }
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey ||
+          event.ctrlKey || !event.isTrusted) return;
       const toggle = event.key === "F2" && !event.shiftKey;
       const back = fromButton && event.shiftKey && event.key === "Tab";
       if ((!toggle && !back) || focusedField() !== event.currentTarget) return;
       event.preventDefault();
       (fromButton ? element : button).focus({ preventScroll: true });
     };
-    element.addEventListener("keydown", moveFocus);
-    button.addEventListener("keydown", moveFocus);
+    element.addEventListener("keydown", onKeyDown);
+    button.addEventListener("keydown", onKeyDown);
     button.addEventListener("mousedown", retainSelection);
     button.addEventListener("click", activate);
     button.addEventListener("blur", hideWhenUnfocused);
@@ -595,8 +601,8 @@ export class UniversalDictationModule {
       element.removeEventListener("focus", showButton);
       element.removeEventListener("blur", hideButton);
       element.removeEventListener("input", handleContentChange);
-      element.removeEventListener("keydown", moveFocus);
-      button.removeEventListener("keydown", moveFocus);
+      element.removeEventListener("keydown", onKeyDown);
+      button.removeEventListener("keydown", onKeyDown);
       button.removeEventListener("mousedown", retainSelection);
       button.removeEventListener("click", activate);
       button.removeEventListener("blur", hideWhenUnfocused);
