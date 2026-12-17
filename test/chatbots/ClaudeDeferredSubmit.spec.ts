@@ -69,6 +69,16 @@ describe("Claude's deferred voice submit (#751)", () => {
     expect(sent).toEqual(["Saturday"]);
   });
 
+  it("declines an immediate Enter on a disabled composer", () => {
+    reply.dataset.isStreaming = "false";
+    const fieldset = document.createElement("fieldset");
+    fieldset.disabled = true;
+    document.body.append(fieldset);
+    fieldset.append(prompt);
+    expect(bot.simulateFormSubmit()).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
   it("sends an unchanged turn once after a long reply", () => {
     bot.simulateFormSubmit();
     vi.advanceTimersByTime(13_000);
@@ -83,6 +93,84 @@ describe("Claude's deferred voice submit (#751)", () => {
     prompt.innerHTML = "<p>Saturday </p>";
     settle();
     expect(sent).toEqual(["Saturday "]);
+  });
+
+  it.each([
+    '<p>Saturday<img alt="new attachment"></p>',
+    '<p><strong>Saturday</strong></p>',
+    '<p>Saturday</p><p><br></p>',
+    '<p>Saturday<span contenteditable="false"></span></p>',
+  ])("keeps a rich edit with the same text while waiting for Claude (%s)", (html) => {
+    bot.simulateFormSubmit();
+    prompt.innerHTML = html;
+    settle();
+    expect(sent).toEqual([]);
+    expect(prompt.innerHTML).toBe(html);
+  });
+
+  it.each([
+    ["contenteditable", "false"],
+    ["aria-readonly", "true"],
+    ["aria-disabled", "true"],
+    ["hidden", ""],
+    ["inert", ""],
+  ])("cancels the queued Enter if the editor becomes unavailable (%s)", (attribute, value) => {
+    bot.simulateFormSubmit();
+    prompt.setAttribute(attribute, value);
+    settle();
+    expect(sent).toEqual([]);
+    expect(prompt.textContent).toBe("Saturday");
+  });
+
+  it.each(["queued", "manual send", "submitted", "new call", "different page"])(
+    "ends only the call waiting on a locked unsent message (%s)", (step) => {
+      const hangup = vi.fn();
+      EventBus.on("saypi:hangup", hangup);
+      try {
+        const form = document.createElement("form");
+        document.body.append(form);
+        form.append(prompt);
+        const send = document.createElement("button");
+        send.type = "button";
+        send.dataset.testid = "chat-input-send";
+        form.append(send);
+        bot.simulateFormSubmit();
+        if (step === "manual send") send.click();
+        if (step === "submitted") {
+          reply.dataset.isStreaming = "false";
+          vi.advanceTimersByTime(300);
+          reply.dataset.isStreaming = "true";
+        }
+        if (step === "new call") EventBus.emit("session:started");
+        if (step === "different page") history.pushState(null, "", "/chat/newer");
+        prompt.setAttribute("contenteditable", "false");
+        settle();
+        expect(sent).toEqual(step === "submitted" ? ["Saturday"] : []);
+        expect(hangup).toHaveBeenCalledTimes(step === "queued" ? 1 : 0);
+      } finally {
+        EventBus.off("saypi:hangup", hangup);
+      }
+    },
+  );
+
+  it("leaves the turn to a manual Send even if Claude retains the same text", () => {
+    const form = document.createElement("form");
+    document.body.append(form);
+    form.append(prompt);
+    bot.simulateFormSubmit();
+    form.insertAdjacentHTML("beforeend", '<button type="button" data-testid="chat-input-send"><span>Send</span></button>');
+    form.querySelector("span")!.click();
+    settle();
+    expect(sent).toEqual([]);
+    expect(prompt.textContent).toBe("Saturday");
+  });
+
+  it("accepts a plain paragraph with ProseMirror's trailing non-breaking space", () => {
+    prompt.textContent = "Saturday ";
+    bot.simulateFormSubmit();
+    prompt.innerHTML = "<p>Saturday&nbsp;</p>";
+    settle();
+    expect(sent).toEqual(["Saturday\u00a0"]);
   });
 
   it("leaves a replacement draft alone after hangup", () => {
@@ -193,6 +281,18 @@ describe("Claude's deferred voice submit (#751)", () => {
       settle();
       expect(sent).toEqual([]);
       expect(prompt.textContent).toBe("Unsent private replacement");
+    });
+
+    it("retains a new attachment added between sentences without an input event", async () => {
+      await bot.getPrompt(prompt).setFinal("Please send this. Tomorrow.");
+      expect(prompt.textContent).toBe("Please send this.");
+      const image = document.createElement("img");
+      prompt.append(image);
+      await vi.advanceTimersByTimeAsync(100);
+      settle();
+      expect(prompt.contains(image)).toBe(true);
+      expect(prompt.textContent).toBe("Please send this.");
+      expect(sent).toEqual([]);
     });
 
     it("does not overwrite user input between sentences", async () => {

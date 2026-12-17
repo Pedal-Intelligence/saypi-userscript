@@ -72,11 +72,13 @@ export function trackSpeechTurn(element: Element) {
 // Portal callbacks can outlive a call. Keep the identity of the call and its
 // already handled turn ids independent of React's individual DOM nodes.
 const readThisCall = new Set<string>();
+let releasePlayback: (() => void) | undefined;
 
 export function trackReadAloudTurn(element: HTMLElement) {
   const call = currentCall;
   const originalId = readAloudTurnId(element);
   return {
+    signal: call?.signal,
     isCurrent() {
       if (!presentAtCallStart || call !== currentCall) return false;
       const id = readAloudTurnId(element);
@@ -84,7 +86,9 @@ export function trackReadAloudTurn(element: HTMLElement) {
       if (id && (presentAtCallStart.has(id) || readThisCall.has(id))) return false;
       return !callLeftChatGPTThread();
     },
-    markRead() {
+    markRead(release?: () => void) {
+      releasePlayback?.();
+      releasePlayback = release;
       const id = readAloudTurnId(element);
       if (id && presentAtCallStart) readThisCall.add(id);
     },
@@ -149,6 +153,8 @@ export function callLeftChatGPTThread(route?: string): boolean {
 // still wait for the message snapshot taken when the call actually starts.
 export function startChatGPTCall(route?: string) {
   clearMessagesPresentAtCallStart();
+  releasePlayback?.();
+  releasePlayback = undefined;
   currentCall = watchCallRoute(callRoute(route), threadIdFromPath, confirmManualSend, callRoute);
 }
 

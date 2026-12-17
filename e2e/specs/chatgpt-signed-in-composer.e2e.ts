@@ -1,3 +1,4 @@
+import type { BrowserContext, Worker } from "@playwright/test";
 import { resolve } from "node:path";
 import { test, expect } from "../fixtures/extension";
 import { hasOffscreenDocument } from "../support/lifecycle";
@@ -207,7 +208,7 @@ test("Space still ends the call after a manual ChatGPT voice draft (#823)", asyn
   await page.close();
 });
 
-test("ChatGPT Focus follows native Read Aloud through More actions (#815)", async ({ context, serviceWorker }) => {
+async function startChatGPTReply(context: BrowserContext, serviceWorker: Worker, pending = false) {
   await serviceWorker.evaluate(() => chrome.storage.local.set({
     allowInterruptions: false, autoSubmit: true, conversationPause: "short", autoReadAloudChatGPT: true,
   }));
@@ -254,7 +255,7 @@ test("ChatGPT Focus follows native Read Aloud through More actions (#815)", asyn
 
   // The host portals the menu into body. Only Say, Pi can open it and
   // activate Read Aloud here. The test never clicks the host controls.
-  await page.locator('[data-thread-find-target="conversation"]').evaluate(list => {
+  await page.locator('[data-thread-find-target="conversation"]').evaluate((list, pending) => {
     const turn = document.createElement("div");
     turn.dataset.turnKey = "morning";
     turn.innerHTML = `<div data-talvt-turn-state="complete">
@@ -262,7 +263,7 @@ test("ChatGPT Focus follows native Read Aloud through More actions (#815)", asyn
         <div data-response-body>We could walk down to the harbour.</div>
       </div></div>
       <div class="turn-action-controls">
-        <button aria-haspopup="menu" aria-label="More actions" aria-expanded="false"></button>
+        <button aria-haspopup="menu" aria-label="More actions" aria-expanded="false">…</button>
       </div>
     </div>`;
     const trigger = turn.querySelector("button")!;
@@ -273,9 +274,23 @@ test("ChatGPT Focus follows native Read Aloud through More actions (#815)", asyn
       trigger.setAttribute("aria-controls", menu.id);
       trigger.setAttribute("aria-expanded", "true");
       menu.innerHTML = '<div role="menuitem" tabindex="-1" data-testid="voice-play-turn-action-button">Read aloud</div>';
-      menu.querySelector("div")!.onclick = () => {
+      const item = menu.querySelector("div")!;
+      const copy = document.createElement("div");
+      copy.role = "menuitem";
+      copy.textContent = "Copy reply";
+      copy.onclick = () => {
         menu.remove();
         trigger.setAttribute("aria-expanded", "false");
+      };
+      menu.append(copy);
+      if (trigger.dataset.requested) item.removeAttribute("data-testid");
+      item.onclick = () => {
+        menu.remove();
+        trigger.setAttribute("aria-expanded", "false");
+        if (pending && !trigger.dataset.requested) {
+          trigger.dataset.requested = "true";
+          return;
+        }
         const audio = document.querySelector<HTMLAudioElement>("audio[data-reply]")!;
         audio.src = "/reply.mp3";
         void audio.play();
@@ -283,11 +298,20 @@ test("ChatGPT Focus follows native Read Aloud through More actions (#815)", asyn
       document.body.append(menu);
     };
     list.append(turn);
-  });
+  }, pending);
   const reply = page.locator("audio[data-reply]");
+  if (pending) {
+    await expect(page.locator("button[data-requested]")).toHaveCount(1);
+    return { page, reply, call, scene };
+  }
   await expect(scene).toHaveAttribute("data-phase", "pi");
   await expect(call).toBeFocused();
   expect(await reply.evaluate((a: HTMLAudioElement) => !a.paused && !a.muted)).toBe(true);
+  return { page, reply, call, scene };
+}
+
+test("ChatGPT Focus follows native Read Aloud through More actions (#815)", async ({ context, serviceWorker }) => {
+  const { page, reply, call, scene } = await startChatGPTReply(context, serviceWorker);
   await reply.evaluate((a: HTMLAudioElement) => {
     a.loop = false;
     a.currentTime = a.duration - 0.1;
@@ -298,4 +322,91 @@ test("ChatGPT Focus follows native Read Aloud through More actions (#815)", asyn
   await expect(call).toHaveAttribute("data-call-state", "active");
   await call.click();
   await expect(call).toHaveAttribute("data-call-state", "inactive");
+});
+
+test("Ending a ChatGPT call stops automatic Read Aloud and leaves manual replay available (#864)", async ({
+  context, serviceWorker,
+}) => {
+  const { page, reply, call, scene } = await startChatGPTReply(context, serviceWorker);
+  await page.keyboard.press("Space");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  await expect(scene).toHaveAttribute("data-phase", "idle");
+  await expect(reply).toHaveJSProperty("paused", true);
+  await page.locator("#saypi-exit-button").click();
+
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Read aloud" }).click();
+  await expect(reply).toHaveJSProperty("paused", false);
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+});
+
+test("A manual ChatGPT menu replay takes over a pending request (#864)", async ({
+  context, serviceWorker,
+}) => {
+  const { page, reply, call } = await startChatGPTReply(context, serviceWorker, true);
+  await page.locator("#saypi-exit-button").click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Read aloud" }).click();
+  await expect(reply).toHaveJSProperty("readyState", 4);
+  await call.press("Enter");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  expect(await reply.evaluate((audio: HTMLAudioElement) => !audio.paused)).toBe(true);
+});
+
+test("Copying a ChatGPT reply keeps its automatic playback tied to the call (#864)", async ({
+  context, serviceWorker,
+}) => {
+  const { page, reply, call } = await startChatGPTReply(context, serviceWorker);
+  await page.locator("#saypi-exit-button").click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Copy reply" }).click();
+  expect(await reply.evaluate((audio: HTMLAudioElement) => !audio.paused)).toBe(true);
+  await call.press("Enter");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  await expect(reply).toHaveJSProperty("paused", true);
+});
+
+test("ChatGPT toolbar and Focus controls preserve a pending automatic reply (#864)", async ({
+  context, serviceWorker,
+}) => {
+  const { page, reply, call } = await startChatGPTReply(context, serviceWorker, true);
+  await page.locator(".saypi-focus-theme button").click();
+  await page.locator("#saypi-exit-button").click();
+  await page.locator(".turn-action-controls").evaluate(actions => {
+    const copy = document.createElement("button");
+    copy.dataset.testid = "copy-turn-action-button";
+    copy.textContent = "Copy";
+    actions.append(copy);
+  });
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  await page.locator(".saypi-focus-entry").click();
+  await page.locator("#saypi-exit-button").click();
+  await reply.evaluate((audio: HTMLAudioElement) => {
+    audio.src = "/reply.mp3";
+    return audio.play();
+  });
+  await call.press("Enter");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  await expect(reply).toHaveJSProperty("paused", true);
+});
+
+test("Manual playback on the same player after hanging up stays audible (#864)", async ({
+  context, serviceWorker,
+}) => {
+  const { page, reply, call } = await startChatGPTReply(context, serviceWorker, true);
+  await call.press("Enter");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  await page.locator("#saypi-exit-button").click();
+  await reply.evaluate((audio: HTMLAudioElement) => {
+    const play = document.createElement("button");
+    play.textContent = "Listen to music";
+    play.onclick = () => {
+      audio.src = "/reply.mp3";
+      void audio.play();
+    };
+    document.body.append(play);
+  });
+  await page.getByRole("button", { name: "Listen to music" }).click();
+  await expect(reply).toHaveJSProperty("readyState", 4);
+  await expect(reply).toHaveJSProperty("paused", false);
 });
