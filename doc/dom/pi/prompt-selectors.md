@@ -29,3 +29,11 @@ HTML (raw):
 ```html
 <textarea role="textbox" class="t-body-chat block w-full resize-none overflow-y-hidden whitespace-pre-wrap bg-transparent text-primary-700 outline-none placeholder:text-neutral-600" spellcheck="false" placeholder="What's on your mind?" enterkeyhint="enter" style="height: 28px !important;"></textarea>
 ```
+
+## Voice turns when Pi locks the composer (#863)
+
+Pi accepts value updates without moving keyboard focus or changing the
+field’s read-only state. Check that the input or textarea is still editable
+before each sentence and again before Send. If Pi locks it, keep the text
+already entered and end the call. Otherwise Focus would wait for a reply
+to a message Pi never received.

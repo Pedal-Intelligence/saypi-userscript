@@ -78,6 +78,76 @@ describe("Pi's pending voice submit (#761)", () => {
     expect(sent).toEqual(["Saturday. At noon. "]);
   });
 
+  it.each(["disabled", "readOnly"] as const)(
+    "stops before the next sentence when Pi sets %s", async (lock) => {
+      await bot.getPrompt(field).setFinal("Saturday. At noon.");
+      expect(field.value).toBe("Saturday.");
+      field[lock] = true;
+      await settle();
+      expect(field.value).toBe("Saturday.");
+      expect(sent).toEqual([]);
+
+      field[lock] = false;
+      field.value = "";
+      await bot.getPrompt(field).setFinal("Sunday");
+      await settle();
+      expect(sent).toEqual(["Sunday "]);
+    }
+  );
+
+  it("ends the call instead of waiting for a reply when the draft locks before Send", async () => {
+    let hangups = 0;
+    const onHangup = () => { hangups++; };
+    EventBus.on("saypi:hangup", onHangup);
+    try {
+      await bot.getPrompt(field).setFinal("Saturday");
+      field.readOnly = true;
+      await settle();
+      expect(sent).toEqual([]);
+      expect(hangups).toBe(1);
+    } finally {
+      EventBus.off("saypi:hangup", onHangup);
+    }
+  });
+
+  it("respects a read-only input when retrying a voice turn", async () => {
+    const input = document.createElement("input");
+    input.id = field.id;
+    input.readOnly = true;
+    field.replaceWith(input);
+    await bot.getPrompt(input).setFinal("Saturday");
+    await settle();
+    expect(input.readOnly).toBe(true);
+    expect(input.value).toBe("");
+    expect(sent).toEqual([]);
+  });
+
+  it("leaves keyboard focus on the handset while Pi types", async () => {
+    const call = document.createElement("button");
+    document.body.append(call);
+    call.focus();
+    await bot.getPrompt(field).setFinal("Saturday. At noon.");
+    expect(document.activeElement).toBe(call);
+    await settle();
+    expect(sent).toEqual(["Saturday. At noon. "]);
+    expect(document.activeElement).toBe(call);
+  });
+
+  it("skips Enter in Focus when Pi disables the fieldset on input", async () => {
+    document.body.classList.add("pi");
+    document.documentElement.classList.add("immersive-view");
+    submit.remove();
+    const group = document.createElement("fieldset");
+    document.body.append(group);
+    group.append(field);
+    field.addEventListener("input", () => { group.disabled = true; });
+    field.addEventListener("keydown", event => { if (event.key === "Enter") sent.push(field.value); });
+    await bot.getPrompt(field).setFinal("Saturday");
+    await settle();
+    expect(field.value).toBe("Saturday");
+    expect(sent).toEqual([]);
+  });
+
   it("does not overwrite an edit between sentences", async () => {
     await bot.getPrompt(field).setFinal("Saturday. At noon.");
     expect(field.value).toBe("Saturday.");

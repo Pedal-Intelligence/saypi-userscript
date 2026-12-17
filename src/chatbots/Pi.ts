@@ -5,6 +5,7 @@ import { UserPrompt, SidebarConfig } from "./Chatbot";
 import { AbstractChatbot, AbstractUserPrompt } from "./AbstractChatbots";
 import { piSendSelector } from "./pi/CallRoute";
 import { PiResponse } from "./pi/PiResponse";
+import EventBus from "../events/EventBus";
 import { guardVoiceSubmit } from "./guardVoiceSubmit";
 
 class PiAIChatbot extends AbstractChatbot {
@@ -288,8 +289,25 @@ class PiPrompt extends AbstractUserPrompt {
   readonly PROMPT_CHARACTER_LIMIT = 4000;
   private dispatchingInput?: InputEvent;
 
+  // Pi accepts native value updates without focus. Leave focus on the
+  // handset and never borrow the field's readOnly flag from Pi.
+  protected readonly focusForInsertion = false;
+
   protected beginSubmission() {
-    return guardVoiceSubmit(this.inputElement, this.preferences, event => event === this.dispatchingInput);
+    const field = this.inputElement;
+    const pending = guardVoiceSubmit(field, this.preferences, event => event === this.dispatchingInput);
+    return {
+      ...pending,
+      isCurrent() {
+        if (!pending.isCurrent()) return false;
+        if (!field.matches(":disabled, [readonly]")) return true;
+        // The conversation is already expecting Pi's reply. End this
+        // call rather than waiting on a message that cannot be sent.
+        pending.cancel();
+        EventBus.emit("saypi:hangup");
+        return false;
+      },
+    };
   }
 
   setText(text: string): void {
