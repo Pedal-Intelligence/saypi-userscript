@@ -304,6 +304,19 @@ describe("Dictation session ownership", () => {
     expect(module.isDictationActive()).toBe(false);
   });
 
+  it("refuses a context menu start while the focused field is invisible", () => {
+    toggle();
+    const emit = vi.spyOn(EventBus, "emit");
+    const visible = vi.fn(() => false);
+    a.checkVisibility = visible;
+    toggle();
+    expect(module.isDictationActive()).toBe(false);
+    expect(emit).not.toHaveBeenCalledWith("audio:setupRecording");
+    visible.mockReturnValue(true);
+    toggle();
+    expect(module.getCurrentTarget()).toBe(a);
+  });
+
   it("does not start via the context menu if the Stop control cannot fit", () => {
     toggle();
     const button = document.querySelector<HTMLElement>(".saypi-dictation-button")!;

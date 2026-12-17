@@ -121,6 +121,28 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   );
 
+  it.each([false, true])("drops a late reply to an invisible field (switched: %s)", switched => {
+    const first = document.createElement("input");
+    first.value = "Keep this draft";
+    const second = document.createElement("textarea");
+    startOn(first);
+    service.state.context.transcriptionTargets[1] = first;
+    if (switched) service.send("saypi:switchTarget", { targetElement: second });
+    // The result can beat the next visibility check on the active button.
+    first.checkVisibility = vi.fn(() => false);
+    const onInput = vi.fn();
+    first.addEventListener("input", onInput);
+    transcribe(first, "Late words");
+    expect(first.value).toBe("Keep this draft");
+    expect(onInput).not.toHaveBeenCalled();
+    if (switched) {
+      transcribe(second, "Current words", 2);
+      expect(second.value).toBe("Current words");
+    } else {
+      expect(service.state.value).toBe("idle");
+    }
+  });
+
   it.each(['keyboard', 'element range'])('uses the %s selection made after switching fields, even with an earlier reply pending (#795)', (mode) => {
     const first = document.createElement('textarea');
     first.value = 'Plan for Friday afternoon.';

@@ -305,6 +305,104 @@ for (const obstruction of ["body class", "cover", "pointer events"] as const) {
   });
 }
 
+for (const state of ["before recording", "after Stop"] as const) {
+  test(`tracks the idle microphone when a focused field fades out ${state}`, async ({ page, serviceWorker }) => {
+    const field = page.locator("input");
+    const mic = page.locator(".saypi-dictation-button");
+    if (state === "after Stop") {
+      await mic.click();
+      await expect(mic).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+      await mic.click();
+      await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(false);
+    }
+    // Wait for the first intersection report. Changing opacity preserves the
+    // focused field's layout and does not trigger a new intersection.
+    await expect.poll(() => mic.evaluate(button => button.style.visibility)).toBe("visible");
+    if (state === "after Stop") {
+      // Hide on the shortcut itself, before the next animation frame.
+      await field.evaluate(input => {
+        input.addEventListener("keydown", () => { input.style.opacity = "0"; }, { capture: true, once: true });
+      });
+      await page.keyboard.press("F2");
+      await expect(field).toBeFocused();
+    } else {
+      await field.evaluate(input => { input.style.opacity = "0"; });
+    }
+    await expect(mic).toBeHidden({ timeout: 1500 });
+    await page.keyboard.press("F2");
+    await expect(field).toBeFocused();
+
+    await field.evaluate(input => { input.style.removeProperty("opacity"); });
+    await expect(mic).toBeVisible({ timeout: 1500 });
+    await expect(mic).toHaveAttribute("aria-label", "Start dictation");
+    expect(await hasOffscreenDocument(serviceWorker)).toBe(false);
+    await page.keyboard.press("F2");
+    await expect(mic).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(mic).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+    await page.keyboard.press("Space");
+    await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(false);
+  });
+}
+
+for (const hide of ["form visibility", "input opacity"] as const) {
+  test(`releases dictation when the field disappears via ${hide}`, async ({ page, serviceWorker }) => {
+    const field = page.locator("input");
+    const mic = page.locator(".saypi-dictation-button");
+    await field.evaluate(input => {
+      const form = document.createElement("form");
+      input.before(form);
+      form.append(input);
+    });
+    await field.focus();
+    await mic.click();
+    await expect(mic).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+    await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
+    await field.evaluate((input, kind) => {
+      if (kind === "form visibility") input.form!.style.visibility = "hidden";
+      else input.style.opacity = "0";
+    }, hide);
+
+    await expect(mic).toHaveAttribute("aria-label", "Start dictation", { timeout: 2000 });
+    await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(false);
+    await expect(mic).toBeHidden();
+    await expect(field).toHaveValue("");
+    await field.evaluate(input => {
+      input.form!.style.removeProperty("visibility");
+      input.style.removeProperty("opacity");
+    });
+    await field.focus();
+    await expect(mic).toBeVisible();
+    await expect(mic).toHaveAttribute("aria-label", "Start dictation");
+    await mic.click();
+    await expect(mic).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+    await mic.click();
+    await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(false);
+  });
+}
+
+for (const hide of ["source", "destination"] as const) {
+  test(`does not hand off a recording with an invisible ${hide}`, async ({ page, serviceWorker }) => {
+    const field = page.locator("input").first();
+    await field.evaluate(input => {
+      const second = input.cloneNode() as HTMLInputElement;
+      input.after(second);
+    });
+    const mics = page.locator(".saypi-dictation-button");
+    await expect(mics).toHaveCount(2);
+    await mics.first().click();
+    await expect(mics.first()).toHaveAttribute("aria-label", /Stop dictation/, { timeout: 15000 });
+    await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
+    await page.evaluate(kind => {
+      const [first, second] = document.querySelectorAll("input");
+      (kind === "source" ? first : second).style.opacity = "0";
+      second.focus();
+    }, hide);
+    await expect(mics.last()).toHaveAttribute("aria-label", "Start dictation", { timeout: 2000 });
+    await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(false);
+  });
+}
+
 test("context menu cannot start with a hidden Stop button and works after resize", async ({ page, serviceWorker }) => {
   const field = page.getByRole("textbox");
   const button = page.locator(".saypi-dictation-button");
