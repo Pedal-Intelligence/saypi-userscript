@@ -737,6 +737,30 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
       expect(field.innerHTML).toBe(draft.replace("<br><br>", "<br>New plan.<br>"));
     });
 
+    it.each(["<br>", "<br><br>"])("keeps literal blank lines when appending across %s", (breaks) => {
+      field.contentEditable = "plaintext-only";
+      field.innerHTML = "Alpha\n\nBeta" + breaks + "Gamma";
+      window.getSelection()!.removeAllRanges();
+      startOn(field);
+      transcribe(field, "Delta");
+      expect(field.textContent).toBe("Alpha\n\nBeta\nGamma Delta");
+      // A plaintext-only write converts the original BRs to literal newlines.
+      expect(field.querySelector("br")).toBeNull();
+      transcribe(field, "Epsilon", 2);
+      expect(field.textContent).toBe("Alpha\n\nBeta\nGamma Delta Epsilon");
+    });
+
+    it("still recognizes an Enter placeholder after a plaintext-only rewrite", () => {
+      field.contentEditable = "plaintext-only";
+      field.innerHTML = "Alpha<br><br>Beta";
+      window.getSelection()!.removeAllRanges();
+      startOn(field);
+      transcribe(field, "Gamma");
+      expect(field.textContent).toBe("Alpha\nBeta Gamma");
+      transcribe(field, "Delta", 2);
+      expect(field.textContent).toBe("Alpha\nBeta Gamma Delta");
+    });
+
     it("respects a blank line removed while a phrase is pending", () => {
       window.getSelection()!.collapse(field.childNodes[3]!, 12);
       startOn(field);

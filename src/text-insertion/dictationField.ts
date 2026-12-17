@@ -111,6 +111,22 @@ export function readDictationField(element?: HTMLElement): string {
     : text.replace(/\u00a0/g, " ");
 }
 
+// With no selection, a flat editor's paired BRs represent Enter placeholders.
+// Resolve those pairs once, before a write can turn them into text or vice versa.
+export function draftForAppend(element: HTMLElement, draft: string): string {
+  if (!draft.includes("\n\n") || !element.childElementCount || element.querySelector(":not(br)")) return draft;
+  let text = "";
+  for (let child = element.firstChild; child; child = child.nextSibling) {
+    if (child.nodeName === "BR") {
+      text += "\n";
+      if (child.nextSibling?.nodeName === "BR") child = child.nextSibling;
+    } else if (child.nodeType === Node.TEXT_NODE) {
+      text += child.textContent;
+    }
+  }
+  return text.replace(/\u00a0/g, " ");
+}
+
 /** Only rich markup can have indentation that is not part of the draft. */
 export function readInitialDraft(element: HTMLElement): string {
   const text = readDictationField(element);

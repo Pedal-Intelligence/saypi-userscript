@@ -10,7 +10,7 @@ import TranscriptionErrorManager from "../error-management/TranscriptionErrorMan
 import { TranscriptMergeService } from "../TranscriptMergeService";
 import { convertToWavBlob } from "../audio/AudioEncoder";
 import { persistAudioSegment } from "../audio/AudioSegmentPersistence";
-import { canDictateInto, exceedsCharacterLimit, isEditingHost, readDictationField, readInitialDraft } from "../text-insertion/dictationField";
+import { canDictateInto, draftForAppend, exceedsCharacterLimit, isEditingHost, readDictationField, readInitialDraft } from "../text-insertion/dictationField";
 import { captureTextRun, lockedWidgetSelector, unsafeSelection } from "../text-insertion/captureTextRun";
 import { ContentEditableStrategy, ProseMirrorEditorStrategy, QuillEditorStrategy } from "../text-insertion/TextInsertionStrategy";
 import { TextInsertionManager } from "../text-insertion/TextInsertionManager";
@@ -125,7 +125,7 @@ interface DictationContext {
   transcriptions: Record<number, string>; // Global transcriptions for backwards compatibility
   transcriptionsByTarget: Record<string, Record<number, string>>; // Transcriptions grouped by target element ID
   initialTextByTarget: Record<string, string>; // Pre-existing text in each target when dictation started
-  lastWrittenByTarget: Record<string, { text: string; caretOffset?: number }>;
+  expectedDraftByTarget: Record<string, { text: string; caretOffset?: number }>;
   refreshSelectionOnSpeech?: boolean;
   caretRangeByTarget: Record<string, CaretRange>; // Caret/selection offset in each target when dictation started (#178)
   isTranscribing: boolean;
@@ -190,7 +190,11 @@ function captureDraft(context: DictationContext, field: HTMLElement, refresh = f
   // Moving focus to Stop can clear the browser selection. Keep the
   // existing range and its draft together if there is no replacement.
   if (refresh && !caret && context.caretRangeByTarget[id]) return;
-  context.initialTextByTarget[id] = readInitialDraft(field);
+  const draft = readInitialDraft(field);
+  // Compare pending replies with the exact field, even when append mode
+  // omits an Enter placeholder from the text used to compose a phrase.
+  context.expectedDraftByTarget[id] = { text: draft };
+  context.initialTextByTarget[id] = caret ? draft : draftForAppend(field, draft);
   if (caret) context.caretRangeByTarget[id] = caret;
   else delete context.caretRangeByTarget[id];
 }
@@ -266,19 +270,11 @@ function fitWordReplacement(before: string, selected: string, after: string, spo
 // A stored draft is independent of speech, even at the end of the field.
 // Deduplicating "an " against "Orange." used to delete the article (#851).
 function composeFinalTextAtCaret(
-  field: HTMLElement,
   initialText: string,
   caretRange: CaretRange | undefined,
   spoken: string
 ): { text: string; caretOffset?: number } {
-  if (!caretRange) {
-    // Only the append fallback treats paired breaks in flat editors as
-    // Enter placeholders. A captured range needs both sides of a blank line.
-    const draft = field.childElementCount && !field.querySelector(":not(br)")
-      ? initialText.replace(/\n\n/g, "\n")
-      : initialText;
-    return { text: smartJoinTwoTexts(draft, spoken) };
-  }
+  if (!caretRange) return { text: smartJoinTwoTexts(initialText, spoken) };
 
   const len = initialText.length;
   const start = Math.max(0, Math.min(caretRange.start, len));
@@ -510,7 +506,7 @@ function handleRefinementComplete(
   transcription = normalizeTranscriptionText(transcription);
   const caretRange = context.caretRangeByTarget[targetId];
   if (!/[\p{L}\p{N}]/u.test(transcription) ||
-      selectionMoved(targetElement, caretRange, context.lastWrittenByTarget[targetId]?.caretOffset)) return;
+      selectionMoved(targetElement, caretRange, context.expectedDraftByTarget[targetId]?.caretOffset)) return;
 
   // A pause may end before the correction comes back. Keep any later live
   // phrases and retire only the sequences actually sent in this request.
@@ -536,7 +532,6 @@ function handleRefinementComplete(
   const updated = { [refinementKey]: combinedRefinement, ...live };
   const spoken = smartJoinTranscriptions(updated);
   const { text: finalText, caretOffset } = composeFinalTextAtCaret(
-    targetElement,
     context.initialTextByTarget[targetId] || "",
     caretRange,
     spoken
@@ -698,7 +693,7 @@ function retireTarget(context: DictationContext, element: HTMLElement) {
   }
   delete context.transcriptionsByTarget[id];
   delete context.initialTextByTarget[id];
-  delete context.lastWrittenByTarget[id];
+  delete context.expectedDraftByTarget[id];
   delete context.caretRangeByTarget[id];
   delete context.refinedTextByTarget[id];
   clearAudioForTarget(context, id);
@@ -832,7 +827,7 @@ function setTextInTarget(
   // whole draft, including beforeinput events sent to Lexical and Slate.
   const id = context.targetKey(target);
   if (!caretRange?.replaceRun) {
-    const expected = context.lastWrittenByTarget[id]?.text ?? context.initialTextByTarget[id];
+    const expected = context.expectedDraftByTarget[id]?.text;
     if (expected !== undefined && readInitialDraft(target) !== expected) return "stale";
   }
   if (exceedsCharacterLimit(target, text)) return "too-long";
@@ -841,7 +836,7 @@ function setTextInTarget(
   // adjacent breaks. Read back the write before host input listeners run.
   const rememberWrite = () => {
     const value = readInitialDraft(target);
-    context.lastWrittenByTarget[id] = { text: value, caretOffset: Math.min(caretOffset ?? value.length, value.length) };
+    context.expectedDraftByTarget[id] = { text: value, caretOffset: Math.min(caretOffset ?? value.length, value.length) };
   };
 
   // Only a flat field can be rebuilt from text and line breaks. A selection
@@ -857,7 +852,7 @@ function setTextInTarget(
   // Managed editors can render asynchronously. Expect the requested text,
   // never whatever draft happens to be visible just after beforeinput.
   // Native fields update this expectation with their normalized value.
-  if (!caretRange?.replaceRun) context.lastWrittenByTarget[id] = { text, caretOffset: caretOffset ?? text.length };
+  if (!caretRange?.replaceRun) context.expectedDraftByTarget[id] = { text, caretOffset: caretOffset ?? text.length };
 
   // Mark this element as being updated programmatically by dictation.
   // Input listeners can use this to avoid treating these changes as manual edits.
@@ -870,7 +865,7 @@ function setTextInTarget(
   try {
     if (caretRange?.replaceRun) {
       if (!caretRange.replaceRun(text)) return "stale";
-      context.lastWrittenByTarget[id] = { text, caretOffset };
+      context.expectedDraftByTarget[id] = { text, caretOffset };
     } else if (!textInsertionManager.insertText(target, text, true, caretOffset, rememberWrite)) {
       if (protectedChild) return "stale";
       // Last resort for editors with no strategy.
@@ -1227,7 +1222,7 @@ export const machine = setup({
             targetTranscriptions, mergedSequences, transcription, original === undefined ? readDictationField(originatingTarget) : ""
           );
           const caretRange = context.caretRangeByTarget[targetId];
-          const { text: finalText, caretOffset } = composeFinalTextAtCaret(originatingTarget, original ?? "", caretRange, spoken);
+          const { text: finalText, caretOffset } = composeFinalTextAtCaret(original ?? "", caretRange, spoken);
           const result = setTextInTarget(context, finalText, originatingTarget, caretOffset, caretRange);
           if (result === "too-long") {
             // Recover only the spoken phrase, never any of the user's draft.
@@ -1280,7 +1275,7 @@ export const machine = setup({
         startupFailed: false,
         targetKey: () => createTargetKey(),
         initialTextByTarget: () => ({}),
-        lastWrittenByTarget: () => ({}),
+        expectedDraftByTarget: () => ({}),
         transcriptions: () => ({}),
         transcriptionsByTarget: () => ({}),
         caretRangeByTarget: () => ({}),
@@ -1731,7 +1726,7 @@ export const machine = setup({
       transcriptions: {},
       transcriptionsByTarget: {},
       initialTextByTarget: {},
-      lastWrittenByTarget: {},
+      expectedDraftByTarget: {},
       caretRangeByTarget: {},
       isTranscribing: false,
       userIsSpeaking: false,
@@ -1768,32 +1763,10 @@ export const machine = setup({
                 targetElement: ({ event }) =>
                   (event as DictationStartEvent).targetElement,
                 accumulatedText: "",
-                initialTextByTarget: ({ context, event }) => {
-                  const startEvent = event as DictationStartEvent;
-                  if (startEvent.targetElement) {
-                    const targetId = context.targetKey(startEvent.targetElement);
-                    return { ...context.initialTextByTarget, [targetId]: readInitialDraft(startEvent.targetElement) };
-                  }
-                  return context.initialTextByTarget;
-                },
-                caretRangeByTarget: ({ context, event }) => {
-                  const startEvent = event as DictationStartEvent;
-                  // Capture the caret/selection at dictation start so transcribed
-                  // text is inserted there rather than appended at the end (#178).
-                  if (startEvent.targetElement) {
-                    const targetId = context.targetKey(startEvent.targetElement);
-                    const caretRange = captureCaretRange(startEvent.targetElement);
-                    const updated = { ...context.caretRangeByTarget };
-                    if (caretRange) {
-                      updated[targetId] = caretRange;
-                    } else {
-                      delete updated[targetId];
-                    }
-                    return updated;
-                  }
-                  return context.caretRangeByTarget;
-                },
               }),
+              ({ context }) => {
+                if (context.targetElement) captureDraft(context, context.targetElement);
+              },
             ],
           },
         },
