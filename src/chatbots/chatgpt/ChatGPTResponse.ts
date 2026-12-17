@@ -75,7 +75,89 @@ export class ChatGPTResponse extends AssistantResponse {
 const ANSWER_TOOLBAR = ':scope > .turn-action-controls';
 const MENU = '[role="menu"],[data-radix-menu-content],[data-radix-dropdown-menu-content]';
 const READ_ALOUD = '[data-testid="voice-play-turn-action-button"]';
+const READ_ALOUD_LABEL = 'button[aria-label="Read aloud" i], button[title="Read aloud" i], button[aria-label="Replay" i], button[title="Replay" i]';
 const MENU_TRIGGER = 'button[aria-haspopup="menu"]';
+
+// A native Read Aloud request can outlive both its menu and the call.
+// Match synchronous playback to the click, even when ChatGPT has several
+// players. For delayed replies, only consider the tracked host player.
+function watchAutomaticReply(call: AbortSignal) {
+  const reply = new window.AbortController();
+  const { signal } = reply;
+  const release = () => reply.abort();
+  const source = (audio: HTMLAudioElement) => audio.src || audio.currentSrc;
+  const alreadyPlaying = new Map(Array.from(document.querySelectorAll("audio"))
+    .filter(audio => !audio.paused).map(audio => [audio, source(audio)]));
+  const timeout = setTimeout(release, 10_000);
+  signal.addEventListener("abort", () => clearTimeout(timeout), { once: true });
+  const hostPlayer = () => document.querySelector<HTMLAudioElement>("audio#saypi-audio-main");
+  let owned: { audio: HTMLAudioElement; src: string } | undefined;
+  let playingBeforeClick: typeof owned;
+  document.addEventListener("click", event => {
+    if (!event.isTrusted || !(event.target instanceof Element)) return;
+    if (event.target.closest(`audio, ${READ_ALOUD}, ${READ_ALOUD_LABEL}`)) return release();
+    // Portals can expose only a label. Copy and the other menu actions
+    // must not detach the automatic reply from its call.
+    const item = event.target.closest('[role="menuitem"]');
+    if (item) {
+      const label = item.getAttribute("aria-label") || item.getAttribute("title") || item.textContent;
+      if (/^(read aloud|replay)$/i.test(label?.trim() ?? "")) return release();
+    }
+    if (owned) return;
+    const audio = hostPlayer();
+    playingBeforeClick = audio && !audio.paused ? { audio, src: source(audio) } : undefined;
+  }, { capture: true, signal });
+  // A different control can start the host player while a reply is pending.
+  // Compare before and after the trusted click: play() changes paused
+  // synchronously, even if its play event is still queued.
+  document.addEventListener("click", event => {
+    if (!event.isTrusted || owned) return;
+    const audio = hostPlayer();
+    if (audio && started(audio) &&
+        (playingBeforeClick?.audio !== audio || playingBeforeClick.src !== source(audio))) release();
+  }, { signal });
+
+  function stop() {
+    if (!owned) return;
+    const { audio, src } = owned;
+    release();
+    if (!audio.paused && source(audio) === src) audio.pause();
+  }
+  function started(audio: HTMLAudioElement) {
+    return !audio.paused && source(audio) && source(audio) !== alreadyPlaying.get(audio);
+  }
+  function claim(audio: HTMLAudioElement) {
+    if (signal.aborted || owned || !started(audio)) return;
+    clearTimeout(timeout);
+    document.removeEventListener("play", onPlay, true);
+    owned = { audio, src: source(audio) };
+    if (call.aborted) return stop();
+    for (const type of ["ended", "error"]) audio.addEventListener(type, release, { signal });
+    audio.addEventListener("emptied", () => {
+      if (audio.paused || source(audio) !== owned?.src) release();
+    }, { signal });
+  }
+  function onPlay(event: Event) {
+    const audio = event.target;
+    if (audio instanceof window.HTMLAudioElement && audio.id === "saypi-audio-main") claim(audio);
+  }
+  document.addEventListener("play", onPlay, { capture: true, signal });
+  call.addEventListener("abort", () => {
+    if (owned) return stop();
+    // play() changes paused before its queued play event. Otherwise
+    // keep the bounded listener until the request resolves or is superseded.
+    const host = hostPlayer();
+    if (host) claim(host);
+  }, { signal });
+
+  return {
+    release,
+    captureStart() {
+      const players = Array.from(document.querySelectorAll("audio")).filter(started);
+      if (players.length === 1) claim(players[0]);
+    },
+  };
+}
 
 export class ChatGPTMessageControls extends MessageControls {
   private readonly turn = trackReadAloudTurn(this.message.element);
@@ -157,9 +239,7 @@ export class ChatGPTMessageControls extends MessageControls {
       .find(item => this.isToolbarControl(item));
     // The December layout has no test id. Match the label exactly so e.g.
     // "Replay animation" and "Stop reading aloud" cannot start playback.
-    return direct(READ_ALOUD) ?? direct(
-      'button[aria-label="Read aloud" i], button[title="Read aloud" i], button[aria-label="Replay" i], button[title="Replay" i]'
-    ) ?? null;
+    return direct(READ_ALOUD) ?? direct(READ_ALOUD_LABEL) ?? null;
   }
 
   private getActionMenuTriggers(): HTMLButtonElement[] {
@@ -354,12 +434,14 @@ export class ChatGPTMessageControls extends MessageControls {
         /loading|stop/i.test(item.getAttribute('aria-label') ?? '')) return;
     if (!item.isConnected || !this.canReadAloud()) return;
     if (menu) this.shieldMenu(menu);
-    this.turn.markRead();
+    const reply = this.turn.signal && watchAutomaticReply(this.turn.signal);
+    this.turn.markRead(reply?.release);
     item.dataset.saypiReadAloudClicked = 'true';
     this.message.element.dataset.saypiReadAloudClicked = 'true';
     delete this.message.element.dataset.saypiUnread;
     this.observer.disconnect();
     item.click();
+    reply?.captureStart();
   }
 
   private isMenuOpen(trigger: HTMLElement): boolean {
