@@ -168,6 +168,20 @@ Chromium test in `e2e/specs/turn-end.e2e.ts` plays synthetic speech,
 waits for the draft, and replays a speech start and misfire through
 the offscreen document. The mock chat receives one submit click.
 
+## Switching fields during dictation (#891)
+
+Pressing Tab just as speech starts can leave a few milliseconds in the first
+field. Keep a split clip only when both the field time and the samples reach
+the shortest speech setting (64 ms). Discard shorter pieces in place so they
+cannot be transcribed into either neighbour. A field that received no audio
+can still pick up a new selection when the user speaks again.
+
+The audio can include pre-roll and the 32 ms frame that triggered speech
+detection. Allow up to 128 ms of leading samples when locating the split.
+Each clip ends at or before the recorded speech stop. All clips share the
+same browser receipt time. If none qualify, keep listening without waiting
+for a transcript.
+
 ## Fitting dictated replacements into a sentence
 
 Select “Friday afternoon” in “Plan for Friday afternoon, if the weather holds.”
