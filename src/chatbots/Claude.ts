@@ -9,10 +9,23 @@ import { ClaudeVoiceMenu } from "./ClaudeVoiceMenu";
 import { ClaudeResponse, CLAUDE_RESPONSE_CONTENT } from "./claude/ClaudeResponse";
 import { dispatchSubmitWhenIdle, isClaudeGenerating } from "./claude/submitGate";
 import { cancelVoiceSubmit, guardVoiceSubmit } from "./guardVoiceSubmit";
-import { readProseMirrorDraft } from "./ProseMirrorDraft";
+import { canEditProseMirror, readPlainDraft, readProseMirrorDraft } from "./ProseMirrorDraft";
+import EventBus from "../events/EventBus";
 
 function guardClaudeSubmit(editor: HTMLElement, preferences: UserPreferenceModule) {
-  return guardVoiceSubmit(editor, preferences, undefined, () => readProseMirrorDraft(editor));
+  const pending = guardVoiceSubmit(editor, preferences, undefined, () => readPlainDraft(editor));
+  return {
+    ...pending,
+    isCurrent() {
+      // A manual Send, edit, or later call has its own lifecycle. Only end
+      // the call still waiting for this unchanged, now unsendable message.
+      if (!pending.isCurrent()) return false;
+      if (canEditProseMirror(editor)) return true;
+      pending.cancel();
+      EventBus.emit("saypi:hangup");
+      return false;
+    },
+  };
 }
 
 class ClaudeChatbot extends AbstractChatbot {
