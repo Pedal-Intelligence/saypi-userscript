@@ -247,6 +247,45 @@ for (const timing of ["idle", "during pickup"] as const) {
   });
 }
 
+test("a short word at the end of a packed row still leaves room for the mic", async ({ page }) => {
+  const field = page.locator(".ProseMirror");
+  await field.evaluate(el => {
+    el.style.cssText = "position:fixed;left:0;top:0;width:100%;height:40px;border:0;text-align:right;line-height:40px";
+    el.innerHTML = "<strong>Yes</strong>";
+    const toolbar = document.createElement("button");
+    toolbar.style.cssText = "position:fixed;left:0;top:40px;width:100%;height:40px";
+    el.after(toolbar);
+  });
+  await field.focus();
+  await page.keyboard.press("F2");
+  const mic = page.locator(".saypi-dictation-button:focus");
+  await expect(mic).toBeVisible({ timeout: 1500 });
+  const word = field.locator("strong");
+  expect((await mic.boundingBox())!.x + 28).toBeLessThan((await word.boundingBox())!.x);
+  await word.dblclick();
+  expect(await page.evaluate(() => getSelection()?.toString().trim())).toBe("Yes");
+});
+
+test("a plain text hint beside the editor keeps its space", async ({ page }) => {
+  const field = page.locator(".ProseMirror");
+  await field.evaluate(el => {
+    el.style.cssText = "display:inline-block;vertical-align:middle;margin-left:80px;text-align:right";
+    el.innerHTML = "<p>Right-aligned text</p>".repeat(5);
+    el.after(" Hint for this field");
+  });
+  await field.focus();
+  const mic = page.locator(".saypi-dictation-button:visible");
+  await expect(mic).toHaveCount(1);
+  await expect.poll(() => field.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el.nextSibling!);
+    const word = range.getBoundingClientRect();
+    const hit = document.elementFromPoint(word.left + 12, word.top + word.height / 2);
+    return hit === el.parentElement;
+  }), { timeout: 1600 }).toBe(true);
+  await mic.click({ trial: true });
+});
+
 test("a full editor leaves its edge text and neighbouring controls clickable", async ({ page }) => {
   const field = page.locator(".ProseMirror");
   await field.evaluate(el => {

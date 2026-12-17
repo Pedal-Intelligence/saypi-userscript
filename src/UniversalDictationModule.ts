@@ -476,31 +476,37 @@ export class UniversalDictationModule {
     };
     // Leave room for password managers and search controls. Never cover a
     // sticky heading, even when the field is still behind it in the hit list.
+    let position: { left: number; y: number } | undefined;
+    let stopFallback: number | undefined;
+    const editor = isEditingHost(element);
     for (let slot = 1; slot <= 3; slot++) {
       const left = rect.right - slot * (size + gap);
-      if (left <= rect.left + rect.width / 2) return false;
+      if (left <= rect.left + rect.width / 2) break;
       const x = left + size / 2;
       const hit = hitAt(x, centerY);
       if (!hit || !element.contains(hit)) continue;
       const blocked = hit.closest("button, a, [role=button]");
-      let position = { left, y: centerY };
-      if (isEditingHost(element)) {
+      if (editor) {
+        if (!blocked && this.currentActiveTarget === target) stopFallback ??= left;
         const clear = editorMicPosition(element, rect, left, size, hitAt);
-        // Only Stop takes priority over a completely full editor. Check
-        // again on hang-up even if neither the text nor the box changes.
-        if (clear) {
-          position = clear;
-          target.marginClear = clear.marginClear;
-        } else if (blocked) continue;
-        else if (this.currentActiveTarget !== target) return false;
-      } else if (blocked) continue;
-      if (position.y !== centerY) positionDictationOverlay(position.y);
-      button.style.width = button.style.height = `${size}px`;
-      button.style.left = `${position.left}px`;
-      button.style.top = `${position.y}px`;
-      return true;
+        if (!clear) continue;
+        position = clear;
+        target.marginClear = clear.marginClear;
+      } else {
+        if (blocked) continue;
+        position = { left, y: centerY };
+      }
+      break;
     }
-    return false;
+    // Only Stop takes priority over a completely full editor. Recheck
+    // on hang-up even if neither the text nor the box changes.
+    if (!position && stopFallback !== undefined) position = { left: stopFallback, y: centerY };
+    if (!position) return false;
+    if (position.y !== centerY) positionDictationOverlay(position.y);
+    button.style.width = button.style.height = `${size}px`;
+    button.style.left = `${position.left}px`;
+    button.style.top = `${position.y}px`;
+    return true;
   }
 
   private setupInputEventListeners(target: DictationTarget): void {

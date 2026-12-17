@@ -65,10 +65,27 @@ export function editorMicPosition(
     const top = slot.y - size / 2;
     if (slot.left < 0 || slot.left + size > document.documentElement.clientWidth ||
         top < 0 || top + size > window.innerHeight) continue;
-    const marginClear = () => offsets.every(dx => offsets.every(dy => {
-      const hit = hitAt(slot.left + dx, top + dy);
-      return hit?.contains(editor) && !hit.closest(interactive);
-    }));
+    const marginClear = () => {
+      // A label written directly into the wrapper hits the wrapper itself.
+      // Check those text runs once per wrapper, even during activation.
+      const checked = new Set<Element>();
+      for (const dx of offsets) for (const dy of offsets) {
+        const hit = hitAt(slot.left + dx, top + dy);
+        if (!hit?.contains(editor) || hit.closest(interactive)) return false;
+        if (checked.has(hit)) continue;
+        checked.add(hit);
+        for (const child of hit.childNodes) {
+          if (!(child instanceof Text) || !child.data.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(child);
+          for (const box of range.getClientRects()) {
+            if (box.left < slot.left + size && box.right > slot.left &&
+                box.top < top + size && box.bottom > top) return false;
+          }
+        }
+      }
+      return true;
+    };
     if (marginClear()) return { ...slot, marginClear };
   }
   return undefined;
