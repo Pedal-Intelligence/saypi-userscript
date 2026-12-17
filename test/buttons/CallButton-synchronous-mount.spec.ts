@@ -50,6 +50,25 @@ describe("CallButton.createButton — synchronous mount (#593)", () => {
     document.body.appendChild(container);
   });
 
+  // JSDOM cannot generate trusted input. Real browser actions are covered
+  // in call-ribbon.e2e.ts. Exercise the installed handler here.
+  function activate(button: HTMLButtonElement) {
+    type Click = Parameters<NonNullable<HTMLButtonElement["onclick"]>>[0];
+    button.onclick?.call(button, { isTrusted: true, button: 0 } as Click);
+  }
+
+  it("ignores page clicks on idle and active handsets (#861)", async () => {
+    const cb = buildCallButton();
+    const transition = watchCall(cb);
+    const button = await cb.createButton(container);
+    for (const phase of ["inactive", "listening"]) {
+      transition(phase);
+      button.click();
+      button.querySelector("svg")!.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+    }
+    expect(cb.sayPiActor.send).not.toHaveBeenCalled();
+  });
+
   function watchCall(cb: ReturnType<typeof buildCallButton>) {
     let report!: (state: { matches: (name: string) => boolean }) => void;
     let current = "inactive";
@@ -73,19 +92,19 @@ describe("CallButton.createButton — synchronous mount (#593)", () => {
     const created = cb.createButton(container);
     const button = container.querySelector("button")!;
     button.focus();
-    button.click();
+    activate(button);
     transition("callStarting");
     expect(button.disabled).toBe(false);
     expect(button.getAttribute("aria-disabled")).toBe("true");
-    button.click();
+    activate(button);
     finish("Sunshine");
     await created;
     expect(button.dataset.callState).toBe("starting");
-    button.click();
+    activate(button);
     expect(cb.sayPiActor.send.mock.calls).toEqual([[{ type: "saypi:call" }]]);
     transition("listening");
     expect(button.hasAttribute("aria-disabled")).toBe(false);
-    button.click();
+    activate(button);
     expect(cb.sayPiActor.send).toHaveBeenLastCalledWith({ type: "saypi:hangup" });
   });
 
@@ -111,7 +130,7 @@ describe("CallButton.createButton — synchronous mount (#593)", () => {
     first.remove();
     const replacement = await cb.createButton(container);
     expect(replacement.dataset.callState).toBe("starting");
-    replacement.click();
+    activate(replacement);
     expect(cb.sayPiActor.send).not.toHaveBeenCalled();
   });
 
@@ -127,7 +146,7 @@ describe("CallButton.createButton — synchronous mount (#593)", () => {
     finish("Sunshine");
     const button = await created;
     expect(button.dataset.callState).toBe("active");
-    button.click();
+    activate(button);
     expect(cb.sayPiActor.send).toHaveBeenLastCalledWith({ type: "saypi:hangup" });
   });
 
@@ -172,7 +191,7 @@ describe("CallButton.createButton — synchronous mount (#593)", () => {
     void cb.createButton(container, 0);
 
     const button = document.getElementById("saypi-callButton") as HTMLButtonElement;
-    button.click();
+    activate(button);
     expect(cb.sayPiActor.send).toHaveBeenCalledWith({ type: "saypi:call" });
   });
 

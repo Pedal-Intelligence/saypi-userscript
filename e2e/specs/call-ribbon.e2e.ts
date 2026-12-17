@@ -31,6 +31,10 @@ for (const [name, url, composer] of [
     await page.goto(url);
     const call = page.locator("#saypi-callButton");
     await expect(call).toBeVisible();
+    // A site script must not turn a previous microphone grant into a call.
+    await call.evaluate(button => button.click());
+    await expect(call).toHaveAttribute("data-call-state", "inactive");
+    expect(await hasOffscreenDocument(serviceWorker)).toBe(false);
     const idle = await call.boundingBox();
     // The browser's fake mic loops. Under load it can join two clips into
     // one long turn, so give the real detector a single phrase then silence.

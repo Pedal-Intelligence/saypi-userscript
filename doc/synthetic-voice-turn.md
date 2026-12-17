@@ -12,8 +12,9 @@ are `import.meta.env.DEV`-only (dead-code-eliminated from production).
 //    (public/audio/synthetic-speech.wav) instead of getUserMedia. Loops by default.
 window.dispatchEvent(new CustomEvent("saypi:dev-feed-speech", { detail: { loop: true } }));
 
-// 2. Start a call — VAD initializes and consumes the synthetic stream.
-document.querySelector("#saypi-callButton").click();
+// 2. Use a real browser click or press Enter on the handset. Page scripts
+//    cannot start calls. In Playwright, outside page.evaluate, use
+//    await page.locator("#saypi-callButton").click();
 
 // 3. The transcript lands in the host composer once VAD → onSpeechEnd → STT completes:
 //      pi.ai          → #saypi-prompt (textarea), read .value
