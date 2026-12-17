@@ -514,16 +514,8 @@ const machine = setup({
       }
     },
     speakingPrompt: () => {
-      const handsFreeInterrupt =
-        userPreferences.getCachedAllowInterruptions();
-
       const nickname = userPreferences.getCachedNickname() || chatbot.getName();
-      const message = handsFreeInterrupt
-        ? getMessage("assistantIsSpeaking", nickname)
-        : getMessage(
-            "assistantIsSpeakingWithManualInterrupt",
-            nickname
-          );
+      const message = getMessage("assistantIsSpeaking", nickname);
       if (message) {
         getPromptOrNull()?.setMessage(message);
       }

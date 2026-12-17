@@ -186,6 +186,9 @@ The historical `pi` prefix on events and states applies to all hosts.
   retaining the same turn. After two minutes without recovery the call
   follows its normal playback stop path. Playback can include silence, so these events
   cannot establish whether a tool is running or a word was audible.
+- The composer and Focus both describe the assistant speaking. The handset
+  ends the call during playback. Turning spoken interruptions off should
+  never suggest that tapping it will let you take a turn (#870).
 - A discarded microphone trigger during a pending reply restores the current
   response phase. Only a paused reply needs an audio resume request.
 
