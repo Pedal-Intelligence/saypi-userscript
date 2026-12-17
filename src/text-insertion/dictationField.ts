@@ -103,20 +103,12 @@ export function readDictationField(element?: HTMLElement): string {
   if (!isEditingHost(element)) return "";
   if (isPlainTextHost(element) && !element.childElementCount) return element.textContent ?? "";
 
-  if (element.classList.contains("ql-editor") || element.querySelector(":not(br)")) {
-    return readFormattedDraft(element).text;
-  }
-
-  // A pair of breaks after Enter includes one temporary placeholder.
-  // Decode ampersands last so literal encoded text survives a round trip.
-  return element.innerHTML
-    .replace(/<br\s*\/?>\s*<br\s*\/?>/gi, "\n")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&");
+  // Keep each break in the same coordinates as the browser selection,
+  // even when a delayed reply arrives after focus moves to another field.
+  const { text } = readFormattedDraft(element);
+  return element.classList.contains("ql-editor") || element.querySelector(":not(br)")
+    ? text
+    : text.replace(/\u00a0/g, " ");
 }
 
 /** Only rich markup can have indentation that is not part of the draft. */

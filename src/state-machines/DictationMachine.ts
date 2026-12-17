@@ -266,11 +266,19 @@ function fitWordReplacement(before: string, selected: string, after: string, spo
 // A stored draft is independent of speech, even at the end of the field.
 // Deduplicating "an " against "Orange." used to delete the article (#851).
 function composeFinalTextAtCaret(
+  field: HTMLElement,
   initialText: string,
   caretRange: CaretRange | undefined,
   spoken: string
 ): { text: string; caretOffset?: number } {
-  if (!caretRange) return { text: smartJoinTwoTexts(initialText, spoken) };
+  if (!caretRange) {
+    // Only the append fallback treats paired breaks in flat editors as
+    // Enter placeholders. A captured range needs both sides of a blank line.
+    const draft = field.childElementCount && !field.querySelector(":not(br)")
+      ? initialText.replace(/\n\n/g, "\n")
+      : initialText;
+    return { text: smartJoinTwoTexts(draft, spoken) };
+  }
 
   const len = initialText.length;
   const start = Math.max(0, Math.min(caretRange.start, len));
@@ -528,6 +536,7 @@ function handleRefinementComplete(
   const updated = { [refinementKey]: combinedRefinement, ...live };
   const spoken = smartJoinTranscriptions(updated);
   const { text: finalText, caretOffset } = composeFinalTextAtCaret(
+    targetElement,
     context.initialTextByTarget[targetId] || "",
     caretRange,
     spoken
@@ -1218,7 +1227,7 @@ export const machine = setup({
             targetTranscriptions, mergedSequences, transcription, original === undefined ? readDictationField(originatingTarget) : ""
           );
           const caretRange = context.caretRangeByTarget[targetId];
-          const { text: finalText, caretOffset } = composeFinalTextAtCaret(original ?? "", caretRange, spoken);
+          const { text: finalText, caretOffset } = composeFinalTextAtCaret(originatingTarget, original ?? "", caretRange, spoken);
           const result = setTextInTarget(context, finalText, originatingTarget, caretOffset, caretRange);
           if (result === "too-long") {
             // Recover only the spoken phrase, never any of the user's draft.

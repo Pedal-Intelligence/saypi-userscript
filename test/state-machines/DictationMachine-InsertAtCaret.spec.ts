@@ -709,6 +709,44 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
     }
   });
 
+  describe("blank lines in a contenteditable draft (#880)", () => {
+    const draft = "Dear team,<br><br>Leave Friday at six.<br><br>Thank you.";
+    let field: HTMLDivElement;
+    beforeEach(() => {
+      field = document.createElement("div");
+      field.contentEditable = "true";
+      field.innerHTML = draft;
+      document.body.append(field);
+    });
+    afterEach(() => field.remove());
+
+    it("replaces a backwards selection across two phrases without losing blank lines", () => {
+      const middle = field.childNodes[3]!;
+      window.getSelection()!.setBaseAndExtent(middle, 12, middle, 6);
+      startOn(field);
+      transcribe(field, "Saturday");
+      expect(field.innerHTML).toBe(draft.replace("Friday", "Saturday"));
+      transcribe(field, "morning", 2);
+      expect(field.innerHTML).toBe(draft.replace("Friday", "Saturday morning"));
+    });
+
+    it("inserts on the selected blank line", () => {
+      window.getSelection()!.collapse(field, 2);
+      startOn(field);
+      transcribe(field, "New plan.");
+      expect(field.innerHTML).toBe(draft.replace("<br><br>", "<br>New plan.<br>"));
+    });
+
+    it("respects a blank line removed while a phrase is pending", () => {
+      window.getSelection()!.collapse(field.childNodes[3]!, 12);
+      startOn(field);
+      const edited = draft.replace("<br><br>", "<br>");
+      field.innerHTML = edited;
+      transcribe(field, "morning");
+      expect(field.innerHTML).toBe(edited);
+    });
+  });
+
   it("still dictates at the end of plain text with paired line breaks (#850)", () => {
     const field = document.createElement("div");
     field.contentEditable = "true";
