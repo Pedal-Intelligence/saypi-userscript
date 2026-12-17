@@ -74,6 +74,11 @@ login-free path).
 
 ## Run it
 
+For a full exploration, complete [two consecutive clean rounds](../AGENTS.md#two-clean-rounds-for-exploratory-testing).
+After a plain insertion, try dictating over a formatted selection and switching
+fields before the transcript arrives. Check the text, formatting and which field
+shows the microphone.
+
 For [requested exploratory testing](layer4-cdp-real-host-loop.md#costs--caps-533),
 add `--explore` and set `SAYPI_L4_PURPOSE` to describe the check. These runs
 are logged and uncapped. Ordinary checks retain both limits.
