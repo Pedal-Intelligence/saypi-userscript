@@ -228,7 +228,7 @@ describe("UniversalDictationModule — root-node decoration (issue #502)", () =>
     document.body.innerHTML = "<form><input><input></form>";
     await flushMutations();
     const [a, b] = document.querySelectorAll("input");
-    const machine = { send: vi.fn() };
+    const machine = { send: vi.fn(), getSnapshot: () => ({ context: { startupFailed: false } }) };
     (module as any).currentActiveTarget = { element: b, machine };
     (module as any).recordingForm = b.form;
     a.readOnly = true;
@@ -247,7 +247,7 @@ describe("UniversalDictationModule — root-node decoration (issue #502)", () =>
     await flushMutations();
     field.focus();
     outside.focus();
-    const machine = { send: vi.fn() };
+    const machine = { send: vi.fn(), getSnapshot: () => ({ context: { startupFailed: false } }) };
     (module as any).currentActiveTarget = { element: outside, machine };
     host.remove();
     await flushMutations();

@@ -340,6 +340,62 @@ describe("Dictation session ownership", () => {
     expect(EventBus.listenerCount("saypi:callReady")).toBe(0);
   });
 
+  it.each(["denial", "timeout"])("retries a startup %s on the first activation during feedback", failure => {
+    if (failure === "denial") EventBus.emit("saypi:callFailed");
+    else vi.advanceTimersByTime(10000);
+    const button = document.querySelector<HTMLButtonElement>(".saypi-dictation-button")!;
+    expect(button.getAttribute("aria-label")).toMatch(/retry/i);
+    expect(button.title).toBe(button.getAttribute("aria-label"));
+    expect(a.placeholder).toBe("dictationPlaceholderError");
+    expect(module.isDictationActive()).toBe(false);
+    expect(module.getCurrentTarget()).toBeNull();
+    expect(chrome.runtime.sendMessage).toHaveBeenLastCalledWith({
+      type: "DICTATION_STATE_CHANGED", isDictationActive: false,
+    });
+
+    const emit = vi.spyOn(EventBus, "emit");
+    button.click(); // An untrusted page click is not a request to retry.
+    expect(emit).not.toHaveBeenCalledWith("audio:setupRecording");
+    toggle();
+    expect(emit).toHaveBeenCalledWith("audio:setupRecording");
+    expect(module.getCurrentTarget()).toBe(a);
+    EventBus.emit("saypi:callReady");
+    vi.advanceTimersByTime(3100);
+    expect(emit).not.toHaveBeenCalledWith("audio:tearDownRecording");
+    expect(button.getAttribute("aria-label")).toMatch(/Stop dictation/);
+    expect(a.placeholder).toBe("dictationPlaceholderListening");
+  });
+
+  it("keeps a failed pickup out of the next field and lets it start immediately", () => {
+    EventBus.emit("saypi:callFailed");
+    const emit = vi.spyOn(EventBus, "emit");
+    b.focus();
+    expect(a.placeholder).toBe("A");
+    expect(b.placeholder).toBe("B");
+    expect(emit).not.toHaveBeenCalledWith("audio:setupRecording");
+    toggle();
+    EventBus.emit("saypi:callReady");
+    vi.advanceTimersByTime(3100);
+    expect(emit).not.toHaveBeenCalledWith("audio:tearDownRecording");
+    expect(module.getCurrentTarget()).toBe(b);
+    expect(b.placeholder).toBe("dictationPlaceholderListening");
+  });
+
+  it("keeps Stop available during a recoverable error in an ongoing recording", () => {
+    EventBus.emit("saypi:callReady");
+    EventBus.emit("saypi:transcribedEmpty");
+    const button = document.querySelector(".saypi-dictation-button")!;
+    expect(button.getAttribute("aria-label")).toMatch(/Stop dictation/);
+    expect(a.placeholder).toBe("vadStatusError");
+    const emit = vi.spyOn(EventBus, "emit");
+    toggle();
+    vi.advanceTimersByTime(3100);
+    expect(emit).toHaveBeenCalledWith("audio:tearDownRecording");
+    expect(emit).not.toHaveBeenCalledWith("audio:setupRecording");
+    expect(module.isDictationActive()).toBe(false);
+    expect(a.placeholder).toBe("A");
+  });
+
   it("announces the timeout then restores the field and allows a retry", () => {
     vi.advanceTimersByTime(10000);
     const button = document.querySelector(".saypi-dictation-button")!;
