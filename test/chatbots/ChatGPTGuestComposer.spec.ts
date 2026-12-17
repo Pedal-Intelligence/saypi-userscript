@@ -124,6 +124,52 @@ describe("ChatGPT signed-out composer (#791)", () => {
       expect(sent).toEqual(["Saturday. At noon."]);
     });
 
+    it("never clicks a replacement in the same render cycle", async () => {
+      const replacementClicks: string[] = [];
+      submit.checkVisibility = () => {
+        // Replace the action just after the first successful visibility check.
+        queueMicrotask(() => {
+          const clone = submit.cloneNode() as HTMLButtonElement;
+          clone.addEventListener("click", () => replacementClicks.push(field.value));
+          submit.replaceWith(clone);
+        });
+        return true;
+      };
+      await bot.getPrompt(field).setFinal("Saturday");
+      await reveal();
+      expect(submit.isConnected).toBe(false);
+      expect(replacementClicks).toEqual([]);
+    });
+
+    it("respects a native form submission that leaves the text unchanged", async () => {
+      field.form!.onsubmit = event => {
+        event.preventDefault();
+        sent.push(field.value);
+      };
+      await bot.getPrompt(field).setFinal("Saturday");
+      await vi.advanceTimersByTimeAsync(30);
+      submit.hidden = false;
+      submit.removeAttribute("aria-disabled");
+      field.form!.requestSubmit(submit);
+      await vi.advanceTimersByTimeAsync(350);
+      expect(sent).toEqual(["Saturday"]);
+    });
+
+    it.each(["replace", "stop"])("guards the action before the first write (%s)", async action => {
+      if (action === "stop") submit.setAttribute("aria-label", "Stop generating");
+      field.form!.oninput = () => {
+        if (action === "replace") {
+          const clone = submit.cloneNode() as HTMLButtonElement;
+          submit.replaceWith(clone);
+          submit = clone;
+        }
+        submit.setAttribute("aria-label", "Send message");
+      };
+      await bot.getPrompt(field).setFinal("Saturday");
+      await reveal();
+      expect(sent).toEqual([]);
+    });
+
     it.each(["hangup", "edit", "toggle", "navigate", "stop", "replace", "expire", "manual"])(
       "does not retry after %s", async action => {
         await bot.getPrompt(field).setFinal("Saturday");

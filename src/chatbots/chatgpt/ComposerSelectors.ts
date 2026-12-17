@@ -118,20 +118,28 @@ function guestSendLabel(button: HTMLButtonElement): boolean {
 // In Focus the whole transcript arrives at once. The guest form may still
 // be revealing Send when the input handler returns (#874). Wait only for
 // that transition. Never retry a click, follow a replacement or wait out Stop.
-export async function guestSendReady(field: HTMLTextAreaElement, current: () => boolean): Promise<boolean> {
+export function guardGuestSend(
+  field: HTMLTextAreaElement,
+  pending: { signal: AbortSignal; cancel(): void; isCurrent(): boolean },
+) {
   const form = field.form;
-  if (!form?.matches(guestForm)) return false;
-  const button = form.querySelector<HTMLButtonElement>(guestSubmit);
-  if (!button) return false;
-  const deadline = performance.now() + 300;
-  do {
-    if (!current() || field.form !== form || button.form !== form ||
-      form.querySelectorAll(guestSubmit).length !== 1 || !button.matches(guestSubmit) ||
-      !guestSendLabel(button) || button.matches(":disabled")) return false;
-    if (findSendButton(field) === button) return true;
-    await new Promise(resolve => setTimeout(resolve, 16));
-  } while (performance.now() < deadline);
-  return false;
+  const actions = form?.querySelectorAll<HTMLButtonElement>(guestSubmit);
+  const button = actions?.length === 1 ? actions[0] : null;
+  if (!form?.matches(guestForm) || !button || !guestSendLabel(button)) return () => {};
+
+  // A native requestSubmit need not produce a click or an Enter key.
+  form.addEventListener("submit", pending.cancel, { capture: true, signal: pending.signal });
+  return async (send: () => void) => {
+    const deadline = performance.now() + 300;
+    do {
+      if (!pending.isCurrent() || field.form !== form || button.form !== form ||
+        form.querySelectorAll(guestSubmit).length !== 1 || !button.matches(guestSubmit) ||
+        !guestSendLabel(button) || button.matches(":disabled")) return;
+      // Click in this same task so a render cannot swap in another button.
+      if (findSendButton(field) === button) return send();
+      await new Promise(resolve => setTimeout(resolve, 16));
+    } while (performance.now() < deadline);
+  };
 }
 
 export function findSendButton(prompt: HTMLElement | null): HTMLButtonElement | null {

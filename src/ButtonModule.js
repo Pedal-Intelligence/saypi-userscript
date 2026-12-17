@@ -107,11 +107,11 @@ class ButtonModule {
   async handleAutoSubmit(pending) {
     try {
       const autoSubmitEnabled = await this.userPreferences.getAutoSubmit();
-      if (pending?.readyToSend && !await pending.readyToSend()) return;
-      // The call or draft may have changed during the preference lookup or host render.
+      // The call or draft may have changed during the preference lookup.
       if (pending && !pending.isCurrent()) return;
       if (autoSubmitEnabled || ImmersionStateChecker.isPiFocus()) {
-        this.simulateFormSubmit();
+        if (pending?.whenSendReady) await pending.whenSendReady(() => this.simulateFormSubmit());
+        else this.simulateFormSubmit();
       } else {
         console.debug("Autosubmit is off");
       }
