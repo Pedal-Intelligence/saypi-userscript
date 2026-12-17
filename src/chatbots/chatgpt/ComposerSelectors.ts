@@ -110,6 +110,30 @@ function available(element: HTMLElement): boolean {
   return true;
 }
 
+function guestSendLabel(button: HTMLButtonElement): boolean {
+  const label = (button.getAttribute("aria-label") || button.title || button.textContent || "").trim();
+  return !!label && label === button.dataset.sendLabel && label !== button.dataset.stopLabel;
+}
+
+// In Focus the whole transcript arrives at once. The guest form may still
+// be revealing Send when the input handler returns (#874). Wait only for
+// that transition. Never retry a click, follow a replacement or wait out Stop.
+export async function guestSendReady(field: HTMLTextAreaElement, current: () => boolean): Promise<boolean> {
+  const form = field.form;
+  if (!form?.matches(guestForm)) return false;
+  const button = form.querySelector<HTMLButtonElement>(guestSubmit);
+  if (!button) return false;
+  const deadline = performance.now() + 300;
+  do {
+    if (!current() || field.form !== form || button.form !== form ||
+      form.querySelectorAll(guestSubmit).length !== 1 || !button.matches(guestSubmit) ||
+      !guestSendLabel(button) || button.matches(":disabled")) return false;
+    if (findSendButton(field) === button) return true;
+    await new Promise(resolve => setTimeout(resolve, 16));
+  } while (performance.now() < deadline);
+  return false;
+}
+
 export function findSendButton(prompt: HTMLElement | null): HTMLButtonElement | null {
   const form = prompt?.closest<HTMLFormElement>(composer);
   if (!form || !prompt) return null;
@@ -125,12 +149,14 @@ export function findSendButton(prompt: HTMLElement | null): HTMLButtonElement | 
     .filter(button => {
       if (button.form !== form || button.type === "reset" || button.matches(":disabled")) return false;
       if (button.hasAttribute("data-testid") && button.dataset.testid !== "send-button") return false;
-      const label = (button.getAttribute("aria-label") || button.title || button.textContent || "").trim();
       // The guest submit control doubles as Stop. Its data-visually-disabled
       // binding remains present when Send is live. Check the actual state.
       if (isGuest) {
-        if (!label || label !== button.dataset.sendLabel || label === button.dataset.stopLabel) return false;
-      } else if (label ? !names.has(label.toLowerCase()) : button.dataset.testid !== "send-button") return false;
+        if (!guestSendLabel(button)) return false;
+      } else {
+        const label = (button.getAttribute("aria-label") || button.title || button.textContent || "").trim();
+        if (label ? !names.has(label.toLowerCase()) : button.dataset.testid !== "send-button") return false;
+      }
       return available(button) && getComputedStyle(button).pointerEvents !== "none";
     });
   return candidates.length === 1 ? candidates[0] : null;
