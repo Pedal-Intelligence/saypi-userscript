@@ -15,6 +15,8 @@ import { captureTextRun, lockedWidgetSelector, unsafeSelection } from "../text-i
 import { ContentEditableStrategy, ProseMirrorEditorStrategy, QuillEditorStrategy } from "../text-insertion/TextInsertionStrategy";
 import { TextInsertionManager } from "../text-insertion/TextInsertionManager";
 import { calculateDelay } from "../TimerModule";
+import { VAD_CONFIGS } from "../vad/VADConfigs";
+import { VAD_FRAME_MS } from "../vad/segmentAdmission";
 
 /**
  * Normalizes ellipses and whitespace in transcription text.
@@ -737,6 +739,52 @@ function clearAllAudioBuffers(context: DictationContext): void {
   console.debug('Cleared all audio buffers');
 }
 
+const SAMPLES_PER_MS = 16; // Both VAD clients send 16 kHz audio.
+const presets = Object.values(VAD_CONFIGS);
+const MIN_SPLIT_MS = Math.min(...presets.map(preset => preset.minSpeechMs ?? Infinity));
+const MAX_LEAD_MS = VAD_FRAME_MS + Math.max(...presets.map(preset => preset.preSpeechPadMs ?? 0));
+
+// The guard and uploader must agree on which fields have enough speech.
+// Work with indices so the guard never copies or encodes any audio.
+function splitRanges(context: DictationContext, event: DictationSpeechStoppedEvent) {
+  const switches = context.targetSwitchesDuringSpeech;
+  if (!switches?.length || !event.frames) return undefined;
+
+  // OffscreenVADClient reports zero when the speech stop time is unavailable.
+  const stopTime = event.captureTimestamp && event.captureTimestamp > 0 ? event.captureTimestamp : undefined;
+  const startTime = stopTime === undefined ? context.timeUserStartedSpeaking : stopTime - event.duration;
+  // VAD starts the clock after the trigger frame. Only count excess samples
+  // as leading audio up to the longest configured pre-roll plus that frame.
+  const length = event.frames.length;
+  const extra = length - Math.round(event.duration * SAMPLES_PER_MS);
+  const lead = Math.min(MAX_LEAD_MS * SAMPLES_PER_MS, Math.max(0, extra));
+
+  const ranges: { start: number; end: number; target: HTMLElement; captureTimestamp?: number }[] = [];
+  let start = 0;
+  let startMs = 0;
+  let target = context.speechStartTarget === undefined ? context.targetElement : context.speechStartTarget;
+  const finish = (end: number, endMs: number) => {
+    if (target && endMs - startMs >= MIN_SPLIT_MS && end - start >= MIN_SPLIT_MS * SAMPLES_PER_MS) {
+      // Capture is the end of the clip. Padding cannot push it into the future.
+      const captureTimestamp = stopTime === undefined
+        ? undefined
+        : Math.min(stopTime, startTime + (end - lead) / SAMPLES_PER_MS);
+      ranges.push({ start, end, target, captureTimestamp });
+    }
+    // Always advance past discarded audio. It belongs to neither neighbour.
+    start = end;
+    startMs = endMs;
+  };
+  for (const change of [...switches].sort((a, b) => a.timestamp - b.timestamp)) {
+    const elapsed = Math.max(0, change.timestamp - startTime);
+    if (elapsed >= event.duration) break;
+    finish(Math.min(length, lead + Math.floor(elapsed * SAMPLES_PER_MS)), elapsed);
+    target = change.target;
+  }
+  finish(length, event.duration);
+  return ranges;
+}
+
 /**
  * Common helper for preparing and uploading an audio segment.
  */
@@ -758,6 +806,9 @@ function uploadAudioSegment(
     targetElement
   );
 
+  // The active field can still acquire a new selection if its only clip
+  // was discarded. Lock that selection only when its own audio is sent.
+  if (finalTarget === context.targetElement) context.refreshSelectionOnSpeech = false;
   const targetTranscriptions = getTranscriptionsForTarget(
     context,
     finalTarget
@@ -1372,84 +1423,26 @@ export const machine = setup({
           return;
         }
 
-        // A VAD misfire has no audio and leaves the selection open.
-        context.refreshSelectionOnSpeech = false;
-        const SAMPLE_RATE = 16000;
         const MAX_RETRIES = 3;
-
-        // Utility for processing (and optionally delaying) a single audio segment
-        const processSegment = (
-          audioData: Float32Array,
-          targetElement: HTMLElement,
-          offsetMs: number = 0
-        ) => {
-          if (audioData.length === 0) return;
-
-          const blob = convertToWavBlob(audioData);
-          const duration = (audioData.length / SAMPLE_RATE) * 1000;
-          const captureTs = speechEvent.captureTimestamp
-            ? speechEvent.captureTimestamp + offsetMs
-            : undefined;
-          const clientReceiveTs = speechEvent.clientReceiveTimestamp
-            ? speechEvent.clientReceiveTimestamp + offsetMs
-            : undefined;
-
-          uploadAudioSegment(
-            context,
-            blob,
-            duration,
-            targetElement,
-            context.sessionId,
-            MAX_RETRIES,
-            captureTs,
-            clientReceiveTs,
-            audioData  // Pass frames for buffering
-          );
-        };
-
-        // If there were one or more target switches during the speech, split the audio accordingly
-        if (context.targetSwitchesDuringSpeech && context.targetSwitchesDuringSpeech.length > 0 && speechEvent.frames) {
-          const switches = [...context.targetSwitchesDuringSpeech].sort((a, b) => a.timestamp - b.timestamp);
-
-          const audioStartTs = (speechEvent.captureTimestamp || Date.now()) - speechEvent.duration;
-
-          const raw = new Float32Array(speechEvent.frames);
-
-          let prevOffset = 0; // in samples
-          let prevTarget = context.speechStartTarget === undefined ? context.targetElement : context.speechStartTarget;
-
-          switches.forEach((sw, idx) => {
-            const splitTimeMs = sw.timestamp - audioStartTs;
-
-            // Ignore switch events that are out of audio bounds
-            if (splitTimeMs <= 0 || splitTimeMs >= speechEvent.duration) {
-              return;
-            }
-
-            const splitOffset = Math.floor((splitTimeMs / 1000) * SAMPLE_RATE); // in samples
-
-            // Segment before this switch
-            const segmentBefore = raw.slice(prevOffset, splitOffset);
-            if (prevTarget) processSegment(segmentBefore, prevTarget, (prevOffset / SAMPLE_RATE) * 1000);
-
-            // Update trackers for next loop iteration
-            prevOffset = splitOffset;
-            prevTarget = sw.target;
-          });
-
-          // Process the remaining segment after the last switch
-          if (prevTarget) {
-            const segmentAfter = raw.slice(prevOffset);
-            processSegment(segmentAfter, prevTarget, (prevOffset / SAMPLE_RATE) * 1000);
+        const ranges = splitRanges(context, speechEvent);
+        if (ranges && speechEvent.frames) {
+          // A provisional target belongs to the first field. When its clip
+          // was discarded, it must not claim the next field's upload.
+          context.provisionalTranscriptionTarget = undefined;
+          for (const { start, end, target, captureTimestamp } of ranges) {
+            const frames = speechEvent.frames.slice(start, end);
+            uploadAudioSegment(
+              context,
+              convertToWavBlob(frames),
+              frames.length / SAMPLES_PER_MS,
+              target,
+              context.sessionId,
+              MAX_RETRIES,
+              captureTimestamp,
+              speechEvent.clientReceiveTimestamp,
+              frames
+            );
           }
-
-          console.debug(
-            `Processed speech with ${switches.length} switch(es) into ${switches.length + 1} segment(s).`
-          );
-
-          // Clear switch tracking for next speech
-          context.targetSwitchesDuringSpeech = undefined;
-          context.speechStartTarget = undefined;
           return;
         }
 
@@ -1472,11 +1465,8 @@ export const machine = setup({
       },
 
       clearTargetSwitchInfo: ({ context }: ActionArgs) => {
-        // Clear any accumulated switch info (used when VAD misfire occurs)
-        if (context.targetSwitchesDuringSpeech && context.targetSwitchesDuringSpeech.length > 0) {
-          console.debug("Clearing target switch info due to audio processing failure");
-          context.targetSwitchesDuringSpeech = undefined;
-        }
+        context.targetSwitchesDuringSpeech = undefined;
+        context.speechStartTarget = undefined;
       },
 
       handleManualEdit: ({ context, event }: ActionArgs) => {
@@ -1632,32 +1622,12 @@ export const machine = setup({
       },
   },
   guards: {
-      hasAudio: ({ event }: GuardArgs) => {
-        if (event.type === "saypi:userStoppedSpeaking") {
-          const speechEvent = event as DictationSpeechStoppedEvent;
-          // A zero-size blob is not real audio — require blob.size > 0 so this
-          // guard is the exact complement of hasNoAudio (#403). Otherwise a
-          // zero-byte blob with duration > 0 satisfies both guards and hasAudio
-          // (listed first) wins, uploading an empty segment.
-          return (
-            speechEvent.blob !== undefined &&
-            speechEvent.blob.size > 0 &&
-            speechEvent.duration > 0
-          );
-        }
-        return false;
-      },
-      hasNoAudio: ({ event }: GuardArgs) => {
-        if (event.type === "saypi:userStoppedSpeaking") {
-          const speechEvent = event as DictationSpeechStoppedEvent;
-          return (
-            speechEvent.blob === undefined ||
-            speechEvent.blob.size === 0 ||
-            speechEvent.duration === 0
-          );
-        }
-        return false;
-      },
+      // Don't wait for a transcript from a VAD misfire, a zero-byte blob
+      // (#403) or a split with no uploadable fragments (#891).
+      hasAudio: ({ context, event }: GuardArgs) =>
+        event.type === "saypi:userStoppedSpeaking" &&
+        event.blob !== undefined && event.blob.size > 0 && event.duration > 0 &&
+        splitRanges(context, event)?.length !== 0,
       refinementConditionsMet: ({ context }: GuardArgs) => {
         // Check if we have pending refinements and not currently transcribing
         return context.refinementPendingForTargets.size > 0 && !context.isTranscribing;
@@ -1896,22 +1866,13 @@ export const machine = setup({
                         assign({
                           timeUserStoppedSpeaking: () => new Date().getTime(),
                         }),
-                        {
-                          type: "handleAudioStopped",
-                        },
+                        "handleAudioStopped",
+                        "clearTargetSwitchInfo",
                       ],
                     },
                     {
                       target: "notSpeaking",
-                      guard: "hasNoAudio",
-                      actions: [
-                        {
-                          type: "discardProvisionalTranscriptionTarget",
-                        },
-                        {
-                          type: "clearTargetSwitchInfo",
-                        },
-                      ],
+                      actions: ["discardProvisionalTranscriptionTarget", "clearTargetSwitchInfo"],
                     },
                   ],
                 },

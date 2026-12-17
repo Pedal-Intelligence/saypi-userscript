@@ -10,7 +10,7 @@ import EventBus from '../../src/events/EventBus.js';
  *   - the `starting` 10s timeout and `stopDictation` cancel
  *   - the `errors.transcribeFailed` / `errors.micError` 3s auto-recovery
  *   - the `notSpeaking` exits (`userFinishedSpeaking` -> idle)
- *   - the `hasNoAudio` (VAD misfire) branch and provisional-target discard
+ *   - the no-audio (VAD misfire) branch and provisional-target discard
  *   - target-switch-during-speech recording
  *   - recording-level + listening-level `stopDictation` (stopRecording + finalize)
  *   - the `ready` state `transcribeFailed` -> errors.transcribeFailed branch
@@ -307,9 +307,9 @@ describe('DictationMachine - characterization (uncovered transitions)', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // recording.userSpeaking: hasNoAudio (VAD misfire) branch
+  // recording.userSpeaking: no-audio (VAD misfire) branch
   // ---------------------------------------------------------------------------
-  describe('recording.userSpeaking - VAD misfire (hasNoAudio)', () => {
+  describe('recording.userSpeaking - VAD misfire', () => {
     beforeEach(() => {
       service.send({ type: 'saypi:startDictation', targetElement: inputElement });
       service.send('saypi:callReady');
@@ -333,10 +333,9 @@ describe('DictationMachine - characterization (uncovered transitions)', () => {
       expect(TranscriptionModule.uploadAudioWithRetry).not.toHaveBeenCalled();
     });
 
-    it('userStoppedSpeaking with zero-size blob is treated as no audio (hasNoAudio)', () => {
+    it('userStoppedSpeaking with zero-size blob is treated as no audio', () => {
       // A zero-size blob is not real audio even with a positive duration: it must
-      // follow the VAD-misfire path (hasNoAudio) — stay notSpeaking, no upload —
-      // and agree with hasNoAudio (which already checks blob.size === 0).
+      // follow the VAD-misfire path, staying notSpeaking with no upload.
       // Regression test for #403: hasAudio previously ignored blob.size, so this
       // event satisfied BOTH guards and hasAudio (listed first) wrongly won,
       // uploading a zero-byte segment.
@@ -352,7 +351,7 @@ describe('DictationMachine - characterization (uncovered transitions)', () => {
       expect(TranscriptionModule.uploadAudioWithRetry).not.toHaveBeenCalled();
     });
 
-    it('userStoppedSpeaking with blob but zero duration is hasNoAudio -> stays notSpeaking', () => {
+    it('userStoppedSpeaking with blob but zero duration stays notSpeaking', () => {
       const blob = new Blob(['audio'], { type: 'audio/wav' });
       service.send({
         type: 'saypi:userStoppedSpeaking',
@@ -856,6 +855,159 @@ describe('DictationMachine - characterization (uncovered transitions)', () => {
   // handleAudioStopped: target-switch-during-speech splits audio into segments
   // ---------------------------------------------------------------------------
   describe('handleAudioStopped - audio splitting on mid-speech target switch', () => {
+    function speakAcrossFields(
+      duration: number,
+      switches: [number, HTMLElement][],
+      { paddingMs = 0, captureTime = 100000 + duration, delayMs = 10 }: {
+        paddingMs?: number; captureTime?: number | null; delayMs?: number;
+      } = {}
+    ) {
+      vi.useFakeTimers();
+      vi.setSystemTime(100000);
+      vi.mocked(TranscriptionModule.getCurrentSequenceNumber).mockReturnValue(0);
+      service.send({ type: 'saypi:startDictation', targetElement: inputElement });
+      service.send('saypi:callReady');
+      service.send('saypi:userSpeaking');
+      for (const [offset, targetElement] of switches) {
+        vi.setSystemTime(100000 + offset);
+        service.send({ type: 'saypi:switchTarget', targetElement });
+      }
+      vi.setSystemTime(100000 + duration + delayMs);
+      service.send({
+        type: 'saypi:userStoppedSpeaking',
+        blob: new Blob(['speech']),
+        frames: Float32Array.from({ length: 16 * (duration + paddingMs) }, (_, i) => i),
+        duration,
+        captureTimestamp: captureTime ?? undefined,
+        clientReceiveTimestamp: delayMs ? Date.now() : undefined,
+      });
+      return service.state.context;
+    }
+
+    it.each([0, 27, 63])('keeps only the second field after a Tab at %i ms (#891)', offset => {
+      const context = speakAcrossFields(1000, [[offset, inputElement2]]);
+      const uploads = vi.mocked(TranscriptionModule.uploadAudioWithRetry).mock.calls;
+      expect(uploads).toHaveLength(1);
+      expect(uploads[0][1]).toBe(1000 - offset);
+      expect(Object.values(context.transcriptionTargets)).toEqual([inputElement2]);
+      expect(context.provisionalTranscriptionTarget).toBeUndefined();
+      expect(context.audioSegmentsByTarget[context.targetKey(inputElement)]).toBeUndefined();
+      const [segment] = context.audioSegmentsByTarget[context.targetKey(inputElement2)];
+      expect(segment.frames[0]).toBe(offset * 16);
+      expect(segment.frames.at(-1)).toBe(15999);
+    });
+
+    it('drops a short middle fragment without shifting the next boundary or its timestamps', () => {
+      const third = document.createElement('textarea');
+      const context = speakAcrossFields(1000, [[400, inputElement2], [430, third]]);
+      const uploads = vi.mocked(TranscriptionModule.uploadAudioWithRetry).mock.calls;
+      expect(uploads.map(call => [call[1], call[5], call[6]])).toEqual([
+        [400, 100400, 101010],
+        [570, 101000, 101010],
+      ]);
+      expect(context.audioSegmentsByTarget[context.targetKey(inputElement)][0].frames.at(-1)).toBe(6399);
+      expect(context.audioSegmentsByTarget[context.targetKey(inputElement2)]).toBeUndefined();
+      expect(context.audioSegmentsByTarget[context.targetKey(third)][0].frames[0]).toBe(6880);
+    });
+
+    it('caps padded frames at the real speech stop and preserves the single browser receipt time', () => {
+      speakAcrossFields(1000, [[300, inputElement2]], { paddingMs: 96 });
+      const uploads = vi.mocked(TranscriptionModule.uploadAudioWithRetry).mock.calls;
+      expect(uploads.map(call => [call[1], call[5], call[6]])).toEqual([
+        [396, 100300, 101010],
+        [700, 101000, 101010],
+      ]);
+    });
+
+    it('bounds extra leading samples by quiet-mode pre-roll plus the trigger frame', () => {
+      speakAcrossFields(1000, [[400, inputElement2]], { paddingMs: 200 });
+      const uploads = vi.mocked(TranscriptionModule.uploadAudioWithRetry).mock.calls;
+      expect(uploads.map(call => [call[1], call[5]])).toEqual([[528, 100400], [672, 101000]]);
+    });
+
+    it('does not count pre-roll as 126 ms for the last field when it only had 30 ms', () => {
+      const context = speakAcrossFields(1000, [[970, inputElement2]], { paddingMs: 96 });
+      const uploads = vi.mocked(TranscriptionModule.uploadAudioWithRetry).mock.calls;
+      expect(uploads.map(call => [call[1], call[5], call[6]])).toEqual([[1066, 100970, 101010]]);
+      expect(Object.values(context.transcriptionTargets)).toEqual([inputElement]);
+      expect(context.audioSegmentsByTarget[context.targetKey(inputElement2)]).toBeUndefined();
+    });
+
+    it.each([96, 128])('excludes a 27 ms start with %i ms pre-roll and keeps the next field’s samples', paddingMs => {
+      const context = speakAcrossFields(1000, [[27, inputElement2]], { paddingMs });
+      const uploads = vi.mocked(TranscriptionModule.uploadAudioWithRetry).mock.calls;
+      expect(uploads.map(call => [call[1], call[5], call[6]])).toEqual([[973, 101000, 101010]]);
+      const [segment] = context.audioSegmentsByTarget[context.targetKey(inputElement2)];
+      expect(segment.frames[0]).toBe((paddingMs + 27) * 16);
+      expect(segment.frames.at(-1)).toBe((1000 + paddingMs) * 16 - 1);
+    });
+
+    it.each([null, 0])('uses the recorded start on delayed delivery with capture time %s', captureTime => {
+      const context = speakAcrossFields(1000, [[936, inputElement2]], {
+        paddingMs: 64, captureTime, delayMs: 500,
+      });
+      const uploads = vi.mocked(TranscriptionModule.uploadAudioWithRetry).mock.calls;
+      expect(uploads.map(call => [call[1], call[5], call[6]])).toEqual([
+        [1000, undefined, 101500],
+        [64, undefined, 101500],
+      ]);
+      expect(context.audioSegmentsByTarget[context.targetKey(inputElement2)][0].frames[0]).toBe(16000);
+    });
+
+    it('also rejects a tail below 64 ms of samples even with enough field time', () => {
+      const context = speakAcrossFields(1000, [[900, inputElement2]], { paddingMs: -50 });
+      const uploads = vi.mocked(TranscriptionModule.uploadAudioWithRetry).mock.calls;
+      expect(uploads.map(call => call[1])).toEqual([900]);
+      expect(context.audioSegmentsByTarget[context.targetKey(inputElement2)]).toBeUndefined();
+    });
+
+    it('keeps absent timestamps absent when splitting audio', () => {
+      speakAcrossFields(1000, [[400, inputElement2]], { captureTime: null, delayMs: 0 });
+      const uploads = vi.mocked(TranscriptionModule.uploadAudioWithRetry).mock.calls;
+      expect(uploads.map(call => [call[1], call[5], call[6]])).toEqual([
+        [400, undefined, undefined],
+        [600, undefined, undefined],
+      ]);
+    });
+
+    it('keeps exactly 64 ms and drops the short tail instead of extending the first field', () => {
+      const context = speakAcrossFields(127, [[64, inputElement2]]);
+      const uploads = vi.mocked(TranscriptionModule.uploadAudioWithRetry).mock.calls;
+      expect(uploads.map(call => call[1])).toEqual([64]);
+      expect(Object.values(context.transcriptionTargets)).toEqual([inputElement]);
+      expect(context.audioSegmentsByTarget[context.targetKey(inputElement)][0].frames.at(-1)).toBe(1023);
+    });
+
+    it('uses the new field’s selection on the next phrase after dropping its short tail', () => {
+      inputElement2.value = 'Leave Friday at six.';
+      speakAcrossFields(1000, [[970, inputElement2]]);
+      expect(TranscriptionModule.uploadAudioWithRetry).toHaveBeenCalledTimes(1);
+
+      inputElement2.setSelectionRange(6, 12);
+      vi.mocked(TranscriptionModule.getCurrentSequenceNumber).mockReturnValue(1);
+      vi.mocked(TranscriptionModule.uploadAudioWithRetry).mockResolvedValueOnce(2);
+      service.send('saypi:userSpeaking');
+      service.send({ type: 'saypi:userStoppedSpeaking', blob: new Blob(['speech']), duration: 500 });
+      service.send({ type: 'saypi:transcribed', sequenceNumber: 2, text: 'Saturday' });
+      expect(inputElement2.value).toBe('Leave Saturday at six.');
+    });
+
+    it('discards all short fragments without waiting for a transcript or affecting the next speech', () => {
+      const context = speakAcrossFields(100, [[50, inputElement2]]);
+      expect(TranscriptionModule.uploadAudioWithRetry).not.toHaveBeenCalled();
+      expect(service.state.value).toEqual({ listening: { recording: 'notSpeaking', converting: 'ready' } });
+      expect(context.isTranscribing).toBe(false);
+      expect(context.provisionalTranscriptionTarget).toBeUndefined();
+      expect(context.targetSwitchesDuringSpeech).toBeUndefined();
+      expect(context.speechStartTarget).toBeUndefined();
+      expect(context.audioSegmentsByTarget).toEqual({});
+
+      service.send('saypi:userSpeaking');
+      service.send({ type: 'saypi:userStoppedSpeaking', blob: new Blob(['speech']), duration: 500 });
+      expect(TranscriptionModule.uploadAudioWithRetry).toHaveBeenCalledTimes(1);
+      expect(Object.values(service.state.context.transcriptionTargets)).toEqual([inputElement2]);
+    });
+
     it('uploads two segments when a target switch was recorded during speech', () => {
       // Freeze time so the recorded switch timestamp lands inside the audio window.
       vi.useFakeTimers();
