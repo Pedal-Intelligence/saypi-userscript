@@ -75,7 +75,48 @@ export class ChatGPTResponse extends AssistantResponse {
 const ANSWER_TOOLBAR = ':scope > .turn-action-controls';
 const MENU = '[role="menu"],[data-radix-menu-content],[data-radix-dropdown-menu-content]';
 const READ_ALOUD = '[data-testid="voice-play-turn-action-button"]';
+const READ_ALOUD_LABEL = 'button[aria-label="Read aloud" i], button[title="Read aloud" i], button[aria-label="Replay" i], button[title="Replay" i]';
 const MENU_TRIGGER = 'button[aria-haspopup="menu"]';
+
+// ChatGPT owns the player. A native Read Aloud action can start after
+// the menu closes. Only stop the reply we started, while the same player
+// still has the same source. Never stop an independent manual replay.
+let automaticReply: AbortController | undefined;
+function watchAutomaticReply(call: AbortSignal) {
+  automaticReply?.abort();
+  const reply = new window.AbortController();
+  automaticReply = reply;
+  const { signal } = reply;
+  const release = () => reply.abort();
+  const previous = document.querySelector<HTMLAudioElement>("audio#saypi-audio-main");
+  const playing = previous && !previous.paused ? previous.src : undefined;
+  const timeout = setTimeout(release, 10_000);
+  signal.addEventListener("abort", () => clearTimeout(timeout), { once: true });
+  document.addEventListener("click", event => {
+    if (event.isTrusted && event.target instanceof Element &&
+        event.target.closest(`audio#saypi-audio-main, ${READ_ALOUD}, ${READ_ALOUD_LABEL}`)) release();
+  }, { capture: true, signal });
+
+  let owned: { audio: HTMLAudioElement; source: string } | undefined;
+  function onPlay(event: Event) {
+    const audio = event.target;
+    if (!(audio instanceof window.HTMLAudioElement) || audio.id !== "saypi-audio-main") return;
+    if (audio === previous && audio.src === playing) return;
+    const source = audio.src || audio.currentSrc;
+    if (!source || audio.paused) return;
+    clearTimeout(timeout);
+    document.removeEventListener("play", onPlay, true);
+    for (const type of ["ended", "emptied", "error"]) audio.addEventListener(type, release, { signal });
+    owned = { audio, source };
+  }
+  document.addEventListener("play", onPlay, { capture: true, signal });
+  call.addEventListener("abort", () => {
+    release();
+    if (!owned) return;
+    const { audio, source } = owned;
+    if (!audio.paused && (audio.src || audio.currentSrc) === source) audio.pause();
+  }, { signal });
+}
 
 export class ChatGPTMessageControls extends MessageControls {
   private readonly turn = trackReadAloudTurn(this.message.element);
@@ -157,9 +198,7 @@ export class ChatGPTMessageControls extends MessageControls {
       .find(item => this.isToolbarControl(item));
     // The December layout has no test id. Match the label exactly so e.g.
     // "Replay animation" and "Stop reading aloud" cannot start playback.
-    return direct(READ_ALOUD) ?? direct(
-      'button[aria-label="Read aloud" i], button[title="Read aloud" i], button[aria-label="Replay" i], button[title="Replay" i]'
-    ) ?? null;
+    return direct(READ_ALOUD) ?? direct(READ_ALOUD_LABEL) ?? null;
   }
 
   private getActionMenuTriggers(): HTMLButtonElement[] {
@@ -359,6 +398,7 @@ export class ChatGPTMessageControls extends MessageControls {
     this.message.element.dataset.saypiReadAloudClicked = 'true';
     delete this.message.element.dataset.saypiUnread;
     this.observer.disconnect();
+    if (this.turn.signal) watchAutomaticReply(this.turn.signal);
     item.click();
   }
 

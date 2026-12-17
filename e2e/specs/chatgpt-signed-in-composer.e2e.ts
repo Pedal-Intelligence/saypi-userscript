@@ -1,3 +1,4 @@
+import type { BrowserContext, Worker } from "@playwright/test";
 import { resolve } from "node:path";
 import { test, expect } from "../fixtures/extension";
 import { hasOffscreenDocument } from "../support/lifecycle";
@@ -207,7 +208,7 @@ test("Space still ends the call after a manual ChatGPT voice draft (#823)", asyn
   await page.close();
 });
 
-test("ChatGPT Focus follows native Read Aloud through More actions (#815)", async ({ context, serviceWorker }) => {
+async function startChatGPTReply(context: BrowserContext, serviceWorker: Worker) {
   await serviceWorker.evaluate(() => chrome.storage.local.set({
     allowInterruptions: false, autoSubmit: true, conversationPause: "short", autoReadAloudChatGPT: true,
   }));
@@ -262,7 +263,7 @@ test("ChatGPT Focus follows native Read Aloud through More actions (#815)", asyn
         <div data-response-body>We could walk down to the harbour.</div>
       </div></div>
       <div class="turn-action-controls">
-        <button aria-haspopup="menu" aria-label="More actions" aria-expanded="false"></button>
+        <button aria-haspopup="menu" aria-label="More actions" aria-expanded="false">…</button>
       </div>
     </div>`;
     const trigger = turn.querySelector("button")!;
@@ -288,6 +289,11 @@ test("ChatGPT Focus follows native Read Aloud through More actions (#815)", asyn
   await expect(scene).toHaveAttribute("data-phase", "pi");
   await expect(call).toBeFocused();
   expect(await reply.evaluate((a: HTMLAudioElement) => !a.paused && !a.muted)).toBe(true);
+  return { page, reply, call, scene };
+}
+
+test("ChatGPT Focus follows native Read Aloud through More actions (#815)", async ({ context, serviceWorker }) => {
+  const { page, reply, call, scene } = await startChatGPTReply(context, serviceWorker);
   await reply.evaluate((a: HTMLAudioElement) => {
     a.loop = false;
     a.currentTime = a.duration - 0.1;
@@ -297,5 +303,21 @@ test("ChatGPT Focus follows native Read Aloud through More actions (#815)", asyn
   await page.locator("#saypi-exit-button").click();
   await expect(call).toHaveAttribute("data-call-state", "active");
   await call.click();
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+});
+
+test("Ending a ChatGPT call stops automatic Read Aloud and leaves manual replay available (#864)", async ({
+  context, serviceWorker,
+}) => {
+  const { page, reply, call, scene } = await startChatGPTReply(context, serviceWorker);
+  await page.keyboard.press("Space");
+  await expect(call).toHaveAttribute("data-call-state", "inactive");
+  await expect(scene).toHaveAttribute("data-phase", "idle");
+  await expect(reply).toHaveJSProperty("paused", true);
+  await page.locator("#saypi-exit-button").click();
+
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Read aloud" }).click();
+  await expect(reply).toHaveJSProperty("paused", false);
   await expect(call).toHaveAttribute("data-call-state", "inactive");
 });

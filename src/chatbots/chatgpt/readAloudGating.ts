@@ -77,6 +77,7 @@ export function trackReadAloudTurn(element: HTMLElement) {
   const call = currentCall;
   const originalId = readAloudTurnId(element);
   return {
+    signal: call?.signal,
     isCurrent() {
       if (!presentAtCallStart || call !== currentCall) return false;
       const id = readAloudTurnId(element);

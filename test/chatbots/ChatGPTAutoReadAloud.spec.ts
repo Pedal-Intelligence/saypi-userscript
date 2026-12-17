@@ -45,6 +45,7 @@ vi.mock('../../src/chatbots/Pi', () => ({
 import ChatGPTChatbot from '../../src/chatbots/ChatGPT';
 import {
   captureMessagesPresentAtCallStart,
+  clearMessagesPresentAtCallStart,
 } from '../../src/chatbots/chatgpt/readAloudGating';
 
 
@@ -85,6 +86,45 @@ describe('ChatGPT auto Read Aloud', () => {
     // wait is load-sensitive by construction and fails on a busy runner.
     await vi.waitFor(() => expect(clickSpy).toHaveBeenCalledTimes(1));
   });
+
+  it.each(["automatic", "replaced", "replay", "already playing"] as const)(
+    "releases only the automatic ChatGPT reply on hangup — %s (#864)", async scenario => {
+      document.body.innerHTML = `
+        <audio id="saypi-audio-main"></audio><audio id="other"></audio>
+        <div class="present-messages">
+          <article data-turn="assistant" data-turn-id="fresh"><div class="markdown">Good morning</div></article>
+        </div>`;
+      const player = document.querySelector("audio")!;
+      const other = document.querySelector<HTMLAudioElement>("#other")!;
+      const pause = vi.spyOn(player, "pause").mockImplementation(() => {});
+      const pauseOther = vi.spyOn(other, "pause").mockImplementation(() => {});
+      let playing = scenario === "already playing";
+      vi.spyOn(player, "paused", "get").mockImplementation(() => !playing);
+      vi.spyOn(other, "paused", "get").mockReturnValue(false);
+      if (playing) player.src = "/music.mp3";
+      const article = document.querySelector("article")!;
+      new ChatGPTChatbot().getAssistantResponse(article, true, true);
+      const read = document.createElement("button");
+      read.dataset.testid = "voice-play-turn-action-button";
+      const trigger = vi.fn(() => {
+        if (playing) return;
+        player.src = "/answer.mp3";
+        playing = true;
+        queueMicrotask(() => player.dispatchEvent(new Event("play")));
+      });
+      read.onclick = trigger;
+      article.append(read);
+      await vi.waitFor(() => expect(trigger).toHaveBeenCalledOnce());
+      if (scenario === "replaced") player.src = "/music.mp3";
+      if (scenario === "replay") {
+        player.dispatchEvent(new Event("ended"));
+        player.dispatchEvent(new Event("play"));
+      }
+      clearMessagesPresentAtCallStart();
+      expect(pause).toHaveBeenCalledTimes(scenario === "automatic" ? 1 : 0);
+      expect(pauseOther).not.toHaveBeenCalled();
+    },
+  );
 
   it('does not click for older assistant turns; only newest gets auto-click', async () => {
     const list = document.createElement('div');
