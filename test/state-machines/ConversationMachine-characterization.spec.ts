@@ -624,6 +624,15 @@ describe('ConversationMachine characterization', () => {
       expect(emitted).toContain('session:ended');
     });
 
+    it.each([true, false])('describes playback without offering a tap gesture (spoken interruptions %s)', enabled => {
+      prefs.allowInterruptions = enabled;
+      driveToPiThinking(service);
+      service.send('saypi:piSpeaking');
+      expect(spyPrompt.setMessage).toHaveBeenLastCalledWith('assistantIsSpeaking');
+      service.send('saypi:hangup');
+      expect(service.state.matches('inactive')).toBe(true);
+    });
+
     it('user interruption during piSpeaking (interruptions allowed) -> userInterrupting and pauses audio', () => {
       const emitted = captureEmits();
       driveToPiThinking(service);
