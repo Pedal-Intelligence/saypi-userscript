@@ -180,6 +180,11 @@ only a single-word replacement uses the earlier rule. Keep the period when the
 last word looks like an initial or abbreviation, and preserve complete sentences
 and intentional question or exclamation marks (#740, #794).
 
+Keep punctuation attached when a word was already inside parentheses or
+quotes. If someone selects “six” while waiting for “Friday” to become
+“Saturday” in a text box, leave “six” selected. A longer replacement shifts
+the selection forward so the next keystroke still edits the intended word.
+
 ## What counts as a spoken reply
 
 The conversation machine uses the same response phases for every assistant.

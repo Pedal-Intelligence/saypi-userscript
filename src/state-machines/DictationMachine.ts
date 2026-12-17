@@ -238,14 +238,18 @@ function captureCaretRange(element?: HTMLElement): CaretRange | undefined {
  * merges (#740, #794).
  */
 function fitWordReplacement(before: string, selected: string, after: string, spoken: string): string {
-  if (!spoken.endsWith(".") || !after || (before && !/\s$/u.test(before))) return spoken;
+  if (!spoken.endsWith(".") || !after) return spoken;
+
+  // A single quoted or bracketed word is also a replacement within a sentence.
+  const enclosed = /[\p{Ps}\p{Pi}"']$/u.test(before) && /^[\p{Pe}\p{Pf}"']/u.test(after);
+  if (!enclosed && before && !/\s$/u.test(before)) return spoken;
 
   // Directly adjoining punctuation is strong evidence for a phrase edit.
   // Skip only whole, unpunctuated words so "No. Saturday morning." stays
   // intact. Across whitespace keep the existing single-word rule.
   const existingStop = /^\.(?![\p{L}\p{N}])/u.test(after);
   const adjacent = existingStop || /^[,;:!?…]/u.test(after);
-  if (!adjacent && !/^[ \t]+\p{Ll}/u.test(after)) return spoken;
+  if (!adjacent && !enclosed && !/^[ \t]+\p{Ll}/u.test(after)) return spoken;
   const plainPrefix = /^(?:\p{L}[\p{L}\p{M}]*[ \t]+)+/u;
   const selectedEnd = adjacent ? selected.replace(plainPrefix, "") : selected;
   if (!/^\p{L}[\p{L}\p{M}]*$/u.test(selectedEnd)) return spoken;
@@ -282,17 +286,16 @@ function composeFinalTextAtCaret(
   const before = initialText.slice(0, start);
   const after = initialText.slice(end);
 
-  const insertion = start < end
-    ? fitWordReplacement(before, initialText.slice(start, end), after, spoken)
-    : spoken;
-  const composed = smartJoinTwoTexts(before, insertion);
-  if (after === "") {
-    return { text: composed, caretOffset: composed.length };
-  }
+  const selected = initialText.slice(start, end);
+  const insertion = selected ? fitWordReplacement(before, selected, after, spoken) : spoken;
 
-  // smartJoinTwoTexts appends `after` verbatim (with at most a single separating
-  // space before it), so the caret lands exactly where `after` begins.
-  const text = /^[.,;:!?…)\]}]/u.test(after) ? composed + after : smartJoinTwoTexts(composed, after);
+  // A replacement inherits the draft's spacing at punctuation and symbols
+  // ("(Friday)", "555-0123"). Selecting the space too still needs a separator.
+  const attachLeft = /^\S/u.test(selected) && /[\p{P}\p{S}]$/u.test(before);
+  const attachRight = /^[.,;:!?…)\]}]/u.test(after) ||
+    (/\S$/u.test(selected) && /^[\p{P}\p{S}]/u.test(after));
+  const composed = attachLeft ? before + insertion : smartJoinTwoTexts(before, insertion);
+  const text = attachRight ? composed + after : smartJoinTwoTexts(composed, after);
   return { text, caretOffset: text.length - after.length };
 }
 
@@ -818,6 +821,26 @@ const mergeService = new TranscriptMergeService();
 
 const textInsertionManager = TextInsertionManager.getInstance();
 
+// Writing a native value resets its selection. If the user moved while
+// waiting for speech, preserve that newer range across the replacement.
+function captureMovedSelection(field: HTMLElement, range?: CaretRange, previousOffset?: number) {
+  if (!range || !(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+  const { selectionStart: start, selectionEnd: end, selectionDirection: direction } = field;
+  const oldEnd = previousOffset ?? range.end;
+  if (start === null || end === null || (start === (previousOffset ?? range.start) && end === oldEnd)) return;
+
+  const oldLength = field.value.length;
+  return () => {
+    // Shift the untouched suffix by the actual change in length. Keep
+    // positions inside the replaced text within its new bounds.
+    const delta = field.value.length - oldLength;
+    const map = (pos: number) => pos >= oldEnd ? pos + delta : Math.min(pos, oldEnd + delta);
+    // A selection ending at an insertion point belongs to the prefix.
+    const newEnd = end === range.start && start < end ? end : map(end);
+    field.setSelectionRange(map(start), newEnd, direction ?? "none");
+  };
+}
+
 // A delayed result belongs to the field that recorded it, even after focus moves.
 function setTextInTarget(
   context: DictationContext, text: string, target: HTMLElement, caretOffset?: number, caretRange?: CaretRange
@@ -832,11 +855,21 @@ function setTextInTarget(
   }
   if (exceedsCharacterLimit(target, text)) return "too-long";
 
+  // Track the end of the last phrase in the field's own coordinates,
+  // including when the browser normalizes a line break before the suffix.
+  if (caretOffset !== undefined && /[\r\n]/u.test(text)) {
+    const prefix = text.slice(0, caretOffset);
+    if (target instanceof HTMLInputElement) caretOffset = prefix.replace(/[\r\n]/gu, "").length;
+    if (target instanceof HTMLTextAreaElement) caretOffset = prefix.replace(/\r\n/gu, "\n").length;
+  }
+  const restoreSelection = captureMovedSelection(target, caretRange, context.expectedDraftByTarget[id]?.caretOffset);
+  const writeCaret = restoreSelection ? undefined : caretOffset;
   // Single-line inputs strip newlines and plain editors can normalize
   // adjacent breaks. Read back the write before host input listeners run.
   const rememberWrite = () => {
     const value = readInitialDraft(target);
     context.expectedDraftByTarget[id] = { text: value, caretOffset: Math.min(caretOffset ?? value.length, value.length) };
+    restoreSelection?.();
   };
 
   // Only a flat field can be rebuilt from text and line breaks. A selection
@@ -866,13 +899,13 @@ function setTextInTarget(
     if (caretRange?.replaceRun) {
       if (!caretRange.replaceRun(text)) return "stale";
       context.expectedDraftByTarget[id] = { text, caretOffset };
-    } else if (!textInsertionManager.insertText(target, text, true, caretOffset, rememberWrite)) {
+    } else if (!textInsertionManager.insertText(target, text, true, writeCaret, rememberWrite)) {
       if (protectedChild) return "stale";
       // Last resort for editors with no strategy.
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
         target.value = text;
-        if (typeof caretOffset === "number" && target.selectionStart !== null) {
-          target.setSelectionRange(caretOffset, caretOffset);
+        if (typeof writeCaret === "number" && target.selectionStart !== null) {
+          target.setSelectionRange(writeCaret, writeCaret);
         }
       } else {
         target.textContent = text;
