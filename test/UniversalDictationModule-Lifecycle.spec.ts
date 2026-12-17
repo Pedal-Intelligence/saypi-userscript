@@ -149,15 +149,22 @@ describe("Dictation session ownership", () => {
     window.dispatchEvent(new Event("pagehide"));
   });
 
-  it.each(["maxlength", "size"])("drops a digit field when %s changes and restores it without restarting", async attribute => {
+  it("keeps a wide text box available when its size hint changes", async () => {
+    a.size = 1;
+    await Promise.resolve();
+    expect(module.getCurrentTarget()).toBe(a);
+    expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(2);
+  });
+
+  it("drops a digit field when maxlength changes and restores it without restarting", async () => {
     EventBus.emit("saypi:callReady");
-    a.setAttribute(attribute, "1");
+    a.setAttribute("maxlength", "1");
     await Promise.resolve();
     expect(module.isDictationActive()).toBe(false);
     expect(document.querySelectorAll(".saypi-dictation-button")).toHaveLength(1);
     toggle();
     expect(module.isDictationActive()).toBe(false);
-    a.removeAttribute(attribute);
+    a.removeAttribute("maxlength");
     await Promise.resolve();
     expect(module.isDictationActive()).toBe(false);
     toggle();

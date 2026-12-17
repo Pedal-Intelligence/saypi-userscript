@@ -155,6 +155,98 @@ test("formatting a paragraph can move a word under the microphone without an inp
   }), { timeout: 1500 }).toBe(true);
 });
 
+test("a wide text field that uses size for layout still takes dictation", async ({ page }) => {
+  const name = page.getByLabel("Name");
+  await name.evaluate(el => el.setAttribute("size", "1"));
+  await page.keyboard.press("F2");
+  await expect(page.getByRole("button", { name: "Start dictation" })).toBeFocused({ timeout: 1500 });
+});
+
+test("a middle-row link leaves the clear rows available", async ({ page }) => {
+  const field = page.locator(".ProseMirror");
+  await field.evaluate(el => {
+    el.innerHTML = '<p style="padding-top:48px;text-align:right"><a href="#">Read the instructions here</a></p>';
+  });
+  await field.focus();
+  const mic = page.getByRole("button", { name: "Start dictation" });
+  await expect(mic).toHaveCount(1);
+  await page.keyboard.press("F2");
+  await expect(mic).toBeFocused({ timeout: 1500 });
+  await field.locator("a").click({ trial: true });
+});
+
+test("F2 focus returns to the editor when text fills the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 240 });
+  const field = page.locator(".ProseMirror");
+  await field.focus();
+  const mic = page.getByRole("button", { name: "Start dictation" });
+  await expect(mic).toHaveCount(1);
+  await page.keyboard.press("F2");
+  await expect(mic).toBeFocused();
+  await field.evaluate(el => {
+    el.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;text-align:right";
+    el.innerHTML = "<p>Right-aligned text</p>".repeat(10);
+  });
+  await expect(mic).toBeHidden();
+  await expect(field).toBeFocused({ timeout: 1500 });
+});
+
+test("an editable body ignores its own microphone and status panel", async ({ page, serviceWorker }) => {
+  await serviceWorker.evaluate(() => chrome.storage.local.set({ vadStatusIndicatorEnabled: true }));
+  await page.route("https://hey.pi.ai/document", route => route.fulfill({
+    contentType: "text/html",
+    body: `<!doctype html><style>body{width:360px;height:228px;border:1px solid;font:16px/24px monospace}
+      p{margin:0}</style><body contenteditable="true"><p>Header</p><p><br></p><p><br></p><p><br></p>
+      <p style="text-align:right">Right aligned</p><p><br></p><p>Last</p></body>`,
+  }));
+  await page.goto("https://hey.pi.ai/document");
+  await page.locator("body").click();
+  const mic = page.getByRole("button", { name: "Start dictation" });
+  await expect(mic).toBeVisible();
+  await mic.click({ trial: true, timeout: 2000 });
+  expect(await mic.evaluate(async el => {
+    const positions = new Set<number>();
+    for (let i = 0; i < 10; i++) {
+      await new Promise(requestAnimationFrame);
+      positions.add(el.getBoundingClientRect().top);
+    }
+    return positions.size;
+  })).toBe(1);
+});
+
+for (const timing of ["idle", "during pickup"] as const) {
+  test(`a new Send control takes back its margin ${timing}`, async ({ page, serviceWorker }) => {
+    const field = page.locator(".ProseMirror");
+    await field.evaluate(el => {
+      el.style.cssText = "margin-left:80px;text-align:right";
+      el.innerHTML = "<p>Right-aligned text</p>".repeat(5);
+      const send = document.createElement("button");
+      send.id = "send";
+      send.textContent = "Send";
+      send.style.cssText = "position:absolute;left:454px;top:95px;height:28px";
+      send.hidden = true;
+      el.after(send);
+    });
+    await field.focus();
+    const mic = page.locator(".saypi-dictation-button:visible");
+    await expect(mic).toHaveCount(1);
+    await expect.poll(() => mic.evaluate(el => el.getBoundingClientRect().left)).toBe(454);
+    // Let initial resize notifications settle before a sibling appears.
+    await page.waitForTimeout(300);
+    if (timing === "idle") {
+      await page.locator("#send").evaluate(el => { el.hidden = false; });
+    } else {
+      await mic.evaluate(el => el.addEventListener("click", () => {
+        document.querySelector<HTMLElement>("#send")!.hidden = false;
+      }, { capture: true, once: true }));
+      await mic.click();
+    }
+    await expect(mic).toHaveAttribute("aria-label", "Start dictation", { timeout: 1800 });
+    await page.locator("#send").click({ trial: true, timeout: 1500 });
+    expect(await hasOffscreenDocument(serviceWorker)).toBe(false);
+  });
+}
+
 test("a full editor leaves its edge text and neighbouring controls clickable", async ({ page }) => {
   const field = page.locator(".ProseMirror");
   await field.evaluate(el => {

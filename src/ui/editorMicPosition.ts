@@ -1,4 +1,5 @@
 import { lockedWidgetSelector } from "../text-insertion/captureTextRun";
+import { isDictationOverlay } from "./dictationOverlay";
 
 const interactive = "a, button, input, textarea, select, [role=button], [tabindex]";
 const obstacle = `${interactive}, ${lockedWidgetSelector}, img, video, canvas, svg, iframe`;
@@ -19,7 +20,9 @@ function clearRows(editor: HTMLElement, rect: DOMRectReadOnly, left: number, siz
   const range = document.createRange();
   const walker = document.createTreeWalker(editor, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      if (!(node instanceof Element) || node.matches(obstacle)) return NodeFilter.FILTER_ACCEPT;
+      if (!(node instanceof Element)) return NodeFilter.FILTER_ACCEPT;
+      if (node.matches(".saypi-dictation-button") || isDictationOverlay(node)) return NodeFilter.FILTER_REJECT;
+      if (node.matches(obstacle)) return NodeFilter.FILTER_ACCEPT;
       const box = node.getBoundingClientRect();
       if (box.height && (box.bottom < rect.top || box.top > rect.bottom)) return NodeFilter.FILTER_REJECT;
       return NodeFilter.FILTER_SKIP;
@@ -41,7 +44,7 @@ function clearRows(editor: HTMLElement, rect: DOMRectReadOnly, left: number, siz
 export function editorMicPosition(
   editor: HTMLElement, rect: DOMRectReadOnly, left: number, size: number,
   hitAt: (x: number, y: number) => Element | undefined,
-) {
+): { left: number; y: number; marginClear?: () => boolean } | undefined {
   for (const y of clearRows(editor, rect, left, size)) {
     const hit = hitAt(left + size / 2, y);
     if (hit && editor.contains(hit) && !hit.closest("button, a, [role=button]")) return { left, y };
@@ -62,10 +65,11 @@ export function editorMicPosition(
     const top = slot.y - size / 2;
     if (slot.left < 0 || slot.left + size > document.documentElement.clientWidth ||
         top < 0 || top + size > window.innerHeight) continue;
-    if (offsets.every(dx => offsets.every(dy => {
+    const marginClear = () => offsets.every(dx => offsets.every(dy => {
       const hit = hitAt(slot.left + dx, top + dy);
       return hit?.contains(editor) && !hit.closest(interactive);
-    }))) return slot;
+    }));
+    if (marginClear()) return { ...slot, marginClear };
   }
   return undefined;
 }

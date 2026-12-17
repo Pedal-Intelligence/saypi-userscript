@@ -357,7 +357,9 @@ these checks. No account or real form submission is needed.
 For #895, place a long line halfway down a ProseMirror editor. Double-click
 its last word, resize the window and use F2 to reach the mic. It should leave
 the word selectable and the editor layout intact. Try a full page of text
-with a Send button alongside it.
+with a Send button that appears alongside it after focus. A crowded editor
+should give focus back to its text when there is no clear space for Start.
+Stop must remain available while dictation is active.
 
 For #896, use four synthetic PIN cells. Tab into each one and double-click
 the digit to replace it. A single-character limit or a narrow box should

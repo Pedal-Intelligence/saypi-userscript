@@ -42,7 +42,7 @@ export function canDictateInto(element: HTMLElement): boolean {
   if ((element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) &&
       element.maxLength === 1) return false;
   if (element instanceof HTMLInputElement) {
-    return element.size !== 1 && ["text", "email", "search", "url", "tel"].includes(element.type);
+    return ["text", "email", "search", "url", "tel"].includes(element.type);
   }
   return element instanceof HTMLTextAreaElement || isEditingHost(element);
 }
