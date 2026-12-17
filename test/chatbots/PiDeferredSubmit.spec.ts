@@ -13,8 +13,9 @@ vi.mock("../../src/dom/MessageElements", () => ({
 vi.mock("../../src/tts/VoiceMenu", () => ({ VoiceSelector: class {} }));
 vi.mock("../../src/ImmersionService.js", () => ({ ImmersionService: class {} }));
 vi.mock("../../src/StateMachineService.js", () => ({ default: {} }));
+const restart = vi.hoisted(() => vi.fn());
 vi.mock("../../src/audio/AudioControlsModule", () => ({
-  default: class { activateAudioInput() {} activateAudioOutput() {} },
+  default: class { activateAudioInput = restart; activateAudioOutput() {} },
 }));
 vi.mock("../../src/buttons/CallButton", () => ({ initializeCallButton: vi.fn() }));
 vi.mock("../../src/chatbots/ChatbotService", () => ({
@@ -164,11 +165,15 @@ describe("Pi's pending voice submit (#761)", () => {
     expect(sent).toEqual(["Saturday"]);
   });
 
-  it("allows an unchanged restore point to retry without an active call", async () => {
-    submitErrorHandler.createRestorePoint({ prompt: "Retry", audioInputEnabled: false, audioOutputEnabled: false });
+  it("retries an unchanged legacy draft without restarting audio input (#861)", async () => {
+    localStorage.setItem("restorePoint", JSON.stringify({
+      prompt: "Retry", audioInputEnabled: true, audioOutputEnabled: false,
+      creationTime: new Date().toISOString(),
+    }));
     submitErrorHandler.checkForRestorePoint();
     await settle();
     expect(sent).toEqual(["Retry "]);
+    expect(restart).not.toHaveBeenCalled();
     expect(localStorage.getItem("restorePoint")).toBeNull();
   });
 });

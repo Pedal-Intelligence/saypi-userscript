@@ -323,7 +323,11 @@ export class CallButton {
         // Refresh the label and action even when the SVG can be reused.
         const finalLabel = this.overrideLabelForHost(label, isActiveState, callButton);
         callButton.setAttribute("aria-label", finalLabel);
-        callButton.onclick = onClick;
+        // Host pages share this DOM. Only a browser-delivered activation may
+        // change a call, even when microphone permission is already granted.
+        callButton.onclick = onClick && (event => {
+            if (event.isTrusted && event.button === 0) onClick();
+        });
         callButton.classList.toggle("active", isActiveState);
 
         this.callIsActive = isActiveState;

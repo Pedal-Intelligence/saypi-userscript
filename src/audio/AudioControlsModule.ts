@@ -3,15 +3,6 @@ import { ChatbotIdentifier } from "../chatbots/ChatbotIdentifier";
 import { getAudioOutputToggle } from "../chatbots/AudioOutputToggle";
 
 export default class AudioControlsModule {
-  activateAudioInput(enable: boolean): void {
-    if (enable) {
-      const callButton = document.getElementById("saypi-callButton");
-      if (callButton) {
-        callButton.click();
-      }
-    }
-  }
-
   activateAudioOutput(enable: boolean): void {
     if (!enable) return;
 
