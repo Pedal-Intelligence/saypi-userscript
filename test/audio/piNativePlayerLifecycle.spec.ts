@@ -127,10 +127,11 @@ describe("Pi native player lifecycle", () => {
         native = next;
         audio.swapAudioElement(next);
         vi.mocked(next.play).mockRejectedValue(blocked);
-        for (const type of ["loadstart", "loadedmetadata"]) next.dispatchEvent(new Event(type));
+        next.dispatchEvent(new Event("loadstart"));
         return next;
       }
       async function ready() {
+        native.dispatchEvent(new Event("loadedmetadata"));
         native.dispatchEvent(new Event("canplay"));
         await Promise.resolve();
         await Promise.resolve();
@@ -250,6 +251,18 @@ describe("Pi native player lifecycle", () => {
         expect(reserved.hasAttribute("src")).toBe(false);
         next.dispatchEvent(new Event("play"));
         expect(next.pause).not.toHaveBeenCalled();
+      });
+
+      it("starts when Safari buffers metadata but never fires canplay after redial", async () => {
+        EventBus.emit("session:message-sent");
+        const next = replace();
+        next.dispatchEvent(new Event("loadedmetadata"));
+        next.dispatchEvent(new Event("stalled"));
+        await Promise.resolve();
+        expect(reserved.src).toBe(nativeSource);
+        next.controls = true;
+        next.dispatchEvent(new Event("play"));
+        expect(reserved.hasAttribute("src")).toBe(false);
       });
 
       it.each(["hangup", "interrupted", "new source", "new turn", "custom", "auto-read off", "detached"])(

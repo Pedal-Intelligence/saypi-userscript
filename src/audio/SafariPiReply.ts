@@ -63,7 +63,9 @@ export class SafariPiReply {
     for (const event of ["play", "pause", "ended", "error", "emptied"]) {
       host.addEventListener(event, cancel, options);
     }
-    host.addEventListener("canplay", async () => {
+    // A replacement may stop at HAVE_METADATA until play is requested.
+    // Waiting for canplay here left redial silent on iPhone.
+    host.addEventListener("loadedmetadata", async () => {
       if (!valid()) return;
       try {
         await host.play();
@@ -86,7 +88,7 @@ export class SafariPiReply {
     host.addEventListener("volumechange", syncVolume, { signal });
     // Pi uses a second player for the user's Read Aloud button.
     document.addEventListener("play", e => {
-      if (e.target !== host && e.target instanceof window.HTMLAudioElement &&
+      if ((e.target !== host || host.controls) && e.target instanceof window.HTMLAudioElement &&
           isPiNativeSpeechSource(audioSource(e.target))) this.stop();
     }, { capture: true, signal });
     for (const event of ["playing", "waiting", "pause", "ended"]) {
