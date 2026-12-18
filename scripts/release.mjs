@@ -303,7 +303,7 @@ function assertOnMain(cmd) {
 // Give it a new project root containing only the reviewed compiler inputs.
 // AMO reviewers also run this from git archive, which has no .git directory.
 function cmdCompile(browser) {
-  if (browser !== "chrome" && browser !== "firefox") throw new Error("Expected chrome or firefox");
+  if (!["chrome", "firefox", "safari"].includes(browser)) throw new Error("Expected chrome, firefox or safari");
   const inputs = [
     "src", "entrypoints", "public", "_locales", "wxt.config.ts", "tsconfig.json", "package.json",
     "tools/i18n/i18n-validate.cjs", "copy-onnx-files.js", "scripts/prune-onnx.js", "scripts/prune_onnx_model.py",
@@ -332,9 +332,11 @@ function cmdCompile(browser) {
     run(["copy-onnx-files.js"]);
     const python = join(repoRoot, ".venv/bin/python");
     run(["scripts/prune-onnx.js"], existsSync(python) ? { ...env, PYTHON: python } : env);
-    run(["node_modules/wxt/bin/wxt.mjs", "build", "-b", browser, "-m", "production"]);
+    // WXT defaults Safari to MV2. The iOS app uses a classic MV3 worker.
+    const extra = browser === "safari" ? ["--mv3"] : [];
+    run(["node_modules/wxt/bin/wxt.mjs", "build", "-b", browser, "-m", "production", ...extra]);
 
-    const target = browser === "chrome" ? "chrome-mv3" : "firefox-mv2";
+    const target = browser === "firefox" ? "firefox-mv2" : browser + "-mv3";
     const output = join(stage, ".output", target);
     const issues = checkBundleText(bundleBytes(output));
     if (issues.length) throw new Error(issues.join("\n"));

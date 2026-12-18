@@ -342,6 +342,8 @@ const formatHostPermission = (url?: string | null): string | null => {
   }
 };
 
+const SAFARI_SITE = "https://pi.ai/*";
+
 const DEFAULT_HOST_PERMISSION_URLS = [
   "https://api.saypi.ai",
   "https://www.saypi.ai",
@@ -401,6 +403,18 @@ const configFactory = (
       disabled: process.env.WXT_DISABLE_RUNNER === "true",
     },
     hooks: {
+      "entrypoints:resolved": (wxt, entries) => {
+        if (wxt.config.browser !== "safari") return;
+        // Set the format before bundling so the worker is self-contained.
+        // Leave universal dictation out of this Pi-only target altogether.
+        for (const entry of [...entries]) {
+          if (entry.type === "background") delete entry.options.type;
+          if (entry.type === "content-script") {
+            if (entry.name === "saypi") entry.options.matches = [SAFARI_SITE];
+            else entries.splice(entries.indexOf(entry), 1);
+          }
+        }
+      },
       "vite:build:extendConfig": (entrypoints: readonly Entrypoint[], config: ViteInlineConfig) => {
         applyChunkFilePattern(config);
         applyBuildStampDefine(config);
@@ -424,6 +438,14 @@ const configFactory = (
         // Add downloads permission only in dev mode when keepSegments is enabled
         if (isDev && keepSegments && Array.isArray(manifest.permissions) && !manifest.permissions.includes("downloads")) {
           manifest.permissions.push("downloads");
+        }
+
+        if (targetBrowser === "safari") {
+          manifest.permissions = ["storage", "cookies", "tabs", "alarms"];
+          manifest.host_permissions = DEFAULT_HOST_PERMISSION_URLS.map(formatHostPermission);
+          for (const group of manifest.web_accessible_resources) group.matches = [SAFARI_SITE];
+          delete manifest.options_ui.open_in_tab;
+          delete manifest.browser_specific_settings;
         }
 
         if (targetBrowser.startsWith("firefox") && Array.isArray(manifest.permissions)) {

@@ -1,4 +1,4 @@
-const env = (typeof import.meta !== "undefined" && import.meta.env)
+const env = import.meta.env
   || (typeof process !== "undefined" ? process.env : {})
   || {};
 
