@@ -21,6 +21,7 @@
     "dev": "wxt --browser chrome",
     "dev:firefox": "wxt --browser firefox --mv2",
     "build": "node scripts/release.mjs compile chrome",
+    "build:safari": "node scripts/release.mjs compile safari",
     "start": "node server.js",
     "typecheck": "tsc --noEmit",
     "test:jest": "NODE_OPTIONS=--experimental-vm-modules npx jest --detectOpenHandles --forceExit",

@@ -1,0 +1,43 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import configFactory from "../../wxt.config";
+
+function build(browser: string) {
+  const config = (configFactory as any)({ browser, mode: "production" });
+  const wxt = { config: { browser, mode: "production" } };
+  const entries = [
+    { type: "background", name: "background", options: { type: "module" } },
+    { type: "content-script", name: "saypi", options: { matches: ["https://pi.ai/*", "https://claude.ai/*", "https://chatgpt.com/*"] } },
+    { type: "content-script", name: "saypi-universal", options: { matches: ["https://*/*"] } },
+    { type: "unlisted-page", name: "settings", options: {} },
+  ];
+  config.hooks["entrypoints:resolved"]?.(wxt, entries);
+  const manifest = structuredClone(config.manifest);
+  config.hooks["build:manifestGenerated"](wxt, manifest);
+  return { entries, manifest };
+}
+
+describe("Safari’s Pi-only package", () => {
+  it("builds a classic worker and keeps only Pi’s content script and resource access", () => {
+    const { entries, manifest } = build("safari");
+    expect(entries.map(e => e.name)).toEqual(["background", "saypi", "settings"]);
+    expect(entries[0].options.type).toBeUndefined();
+    expect(entries[1].options.matches).toEqual(["https://pi.ai/*"]);
+    expect(manifest.web_accessible_resources.map((r: any) => r.matches)).toEqual([["https://pi.ai/*"]]);
+    expect(manifest.host_permissions.sort()).toEqual(["https://api.saypi.ai/*", "https://www.saypi.ai/*"]);
+    expect(manifest.permissions.sort()).toEqual(["alarms", "cookies", "storage", "tabs"]);
+    expect(manifest.options_ui).toEqual({ page: "settings.html" });
+    expect(manifest.browser_specific_settings).toBeUndefined();
+  });
+
+  it.each(["chrome", "edge", "firefox"])("keeps the existing %s scope and settings", browser => {
+    const { entries, manifest } = build(browser);
+    expect(entries.map(e => e.name)).toEqual(["background", "saypi", "saypi-universal", "settings"]);
+    expect(entries[0].options.type).toBe("module");
+    expect(entries[1].options.matches).toHaveLength(3);
+    expect(manifest.web_accessible_resources[0].matches).toEqual(["<all_urls>"]);
+    expect(manifest.options_ui.open_in_tab).toBe(true);
+    expect(manifest.permissions).toContain("contextMenus");
+    expect(manifest.permissions.includes("offscreen")).toBe(browser !== "firefox");
+  });
+});
