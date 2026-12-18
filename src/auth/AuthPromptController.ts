@@ -14,6 +14,7 @@
 
 import EventBus from "../events/EventBus";
 import { logger } from "../LoggingModule";
+import { isSafari } from "../UserAgentModule";
 import { UsageTracker, getUsageTracker } from "./UsageTracker";
 
 // Cross-browser runtime API.
@@ -62,6 +63,8 @@ const MAX_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 hours
  */
 const MAX_DISMISSALS = 5;
 
+type UsageUpdate = { transcriptionCount: number; firstUseDate: number };
+
 /**
  * AuthPromptController singleton
  */
@@ -72,6 +75,9 @@ export class AuthPromptController {
   private isInitialized: boolean = false;
   private isListening: boolean = false;
   private cachedAuthStatus: boolean | null = null;
+  private safariCall: "idle" | "starting" | "active" = "idle";
+  private deferredUsage?: UsageUpdate;
+  private statusRevision = 0;
 
   private constructor(thresholds?: Partial<PromptThresholds>) {
     this.usageTracker = getUsageTracker();
@@ -99,7 +105,7 @@ export class AuthPromptController {
     await this.usageTracker.initialize();
 
     // Check initial auth status
-    await this.refreshAuthStatus();
+    this.cachedAuthStatus = await this.getAuthStatus();
 
     // Set up event listeners
     this.setupEventListeners();
@@ -119,12 +125,41 @@ export class AuthPromptController {
     // Listen for usage updates from UsageTracker
     EventBus.on("saypi:usage:updated", this.handleUsageUpdate);
 
+    if (isSafari()) {
+      EventBus.on("audio:preparePiReply", this.onPiPickup);
+      EventBus.on("audio:stopRecording", this.onRecordingStopped);
+      EventBus.on("session:started", this.onCallStarted);
+      EventBus.on("session:ended", this.onCallEnded);
+    }
+
     // Listen for auth status changes
     browserAPI.runtime.onMessage.addListener(this.handleMessage);
 
     this.isListening = true;
     logger.debug("[AuthPromptController] Event listeners set up");
   }
+
+  private onPiPickup = () => {
+    // Pi accepts pickup before waiting for microphone permission.
+    this.safariCall = "starting";
+  };
+
+  private onRecordingStopped = () => {
+    // A cancelled, failed, timed-out or abandoned start has no session:ended.
+    if (this.safariCall === "starting") this.onCallEnded();
+  };
+
+  private onCallStarted = () => {
+    this.safariCall = "active";
+  };
+
+  private onCallEnded = () => {
+    this.safariCall = "idle";
+    const pending = this.deferredUsage;
+    this.deferredUsage = undefined;
+    // Run the normal checks again. Sign-in, cooldown or dismissals may have changed.
+    if (pending) void this.handleUsageUpdate(pending);
+  };
 
   /**
    * Handle messages from background script (auth status changes)
@@ -136,10 +171,12 @@ export class AuthPromptController {
   ): boolean | void => {
     if (message.type === "AUTH_STATUS_CHANGED") {
       logger.debug("[AuthPromptController] Auth status changed:", message.isAuthenticated);
+      this.statusRevision++;
       this.cachedAuthStatus = message.isAuthenticated ?? false;
 
       // If user just authenticated, hide any visible prompts
       if (this.cachedAuthStatus) {
+        this.deferredUsage = undefined;
         EventBus.emit("saypi:authPrompt:hide");
       }
     }
@@ -148,28 +185,28 @@ export class AuthPromptController {
   /**
    * Refresh auth status from background script
    */
-  private async refreshAuthStatus(): Promise<boolean> {
+  private async getAuthStatus(): Promise<boolean> {
     try {
       const response = await browserAPI.runtime.sendMessage({ type: "GET_AUTH_STATUS" });
-      this.cachedAuthStatus = response?.isAuthenticated ?? false;
-      logger.debug("[AuthPromptController] Auth status refreshed:", this.cachedAuthStatus);
-      // The assignment above always yields a boolean (`?? false`), so this is a
-      // boolean at runtime despite the field's wider `boolean | null` declared type.
-      return this.cachedAuthStatus as boolean;
+      return response?.isAuthenticated ?? false;
     } catch (error) {
       logger.debug("[AuthPromptController] Failed to get auth status:", error);
-      this.cachedAuthStatus = false;
       return false;
     }
+  }
+
+  // On iPhone even the small toast overlaps End. Keep just the latest interaction for hang-up.
+  private deferCallPrompt(data: UsageUpdate): boolean {
+    if (this.safariCall === "idle") return false;
+    if (!this.determinePromptLevel(data.transcriptionCount)) return false;
+    this.deferredUsage = data;
+    return true;
   }
 
   /**
    * Handle usage update events from UsageTracker
    */
-  private handleUsageUpdate = async (data: {
-    transcriptionCount: number;
-    firstUseDate: number;
-  }): Promise<void> => {
+  private handleUsageUpdate = async (data: UsageUpdate): Promise<void> => {
     logger.debug("[AuthPromptController] Usage update:", data);
 
     // Don't prompt if user is authenticated
@@ -178,14 +215,19 @@ export class AuthPromptController {
       return;
     }
 
-    // Refresh auth status in case it changed
-    const isAuthenticated = await this.refreshAuthStatus();
+    // A newer usage event, sign-in or teardown supersedes an outstanding check.
+    const revision = ++this.statusRevision;
+    if (this.deferCallPrompt(data)) return;
+    const isAuthenticated = await this.getAuthStatus();
+    if (revision !== this.statusRevision) return;
+    this.cachedAuthStatus = isAuthenticated;
     if (isAuthenticated) {
       logger.debug("[AuthPromptController] User is now authenticated, skipping prompt");
       return;
     }
 
-    // Check if we should show a prompt
+    // Another call may have started while checking sign-in.
+    if (this.deferCallPrompt(data)) return;
     const promptLevel = this.determinePromptLevel(data.transcriptionCount);
     if (promptLevel) {
       await this.maybeShowPrompt(promptLevel, data.transcriptionCount);
@@ -288,6 +330,8 @@ export class AuthPromptController {
       if (response && response.success) {
         // Authentication succeeded
         logger.info("[AuthPromptController] PKCE authentication successful");
+        this.statusRevision++;
+        this.deferredUsage = undefined;
         this.cachedAuthStatus = true;
       } else if (response && response.useFallback) {
         // PKCE not supported (Firefox), open settings for tab-based flow
@@ -355,6 +399,8 @@ export class AuthPromptController {
    * Reset the controller state (for testing)
    */
   public async reset(): Promise<void> {
+    this.statusRevision++;
+    this.deferredUsage = undefined;
     await this.usageTracker.resetStats();
     this.cachedAuthStatus = null;
     logger.debug("[AuthPromptController] Reset");
@@ -366,6 +412,13 @@ export class AuthPromptController {
   public cleanup(): void {
     if (this.isListening) {
       EventBus.off("saypi:usage:updated", this.handleUsageUpdate);
+      EventBus.off("audio:preparePiReply", this.onPiPickup);
+      EventBus.off("audio:stopRecording", this.onRecordingStopped);
+      EventBus.off("session:started", this.onCallStarted);
+      EventBus.off("session:ended", this.onCallEnded);
+      this.statusRevision++;
+      this.safariCall = "idle";
+      this.deferredUsage = undefined;
       browserAPI.runtime.onMessage.removeListener(this.handleMessage);
       this.isListening = false;
     }
