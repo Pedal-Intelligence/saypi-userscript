@@ -12,6 +12,8 @@ type RetryContext = {
 };
 
 type RetryEvent =
+  | { type: "stalled" }
+  | { type: "loadstart" }
   | { type: "callEnded" }
   | { type: "play" }
   | { type: "pause" }
@@ -22,6 +24,16 @@ type RetryEvent =
   | { type: "sourceChanged" }
   | { type: "loadedmetadata" }
   | { type: "canplaythrough" };
+
+const retryAfterDelay = [
+  {
+    target: "WaitingWhileLoading",
+    guard: "retriesRemaining",
+    // Stamp the start time before incrementing the retry count.
+    actions: ["stampStartTime", "forceReload", "increaseDelay", "incrementRetryCounter"],
+  },
+  { target: "Idle", guard: "maxRetriesReached" },
+] as const;
 
 export const machine = setup({
   types: {
@@ -109,6 +121,7 @@ export const machine = setup({
     },
     Idle: {
       on: {
+        stalled: "Stalled",
         play: {
           target: "Playing",
         },
@@ -131,6 +144,7 @@ export const machine = setup({
     },
     Playing: {
       on: {
+        stalled: "Stalled",
         pause: {
           target: "Paused",
         },
@@ -181,6 +195,21 @@ export const machine = setup({
         },
       },
     },
+    // A stall is only a prediction. Give WebKit time to recover and
+    // cancel the retry if playback starts, pauses or moves to a new reply.
+    Stalled: {
+      on: {
+        loadstart: "Idle",
+        sourceChanged: "Idle",
+        emptied: "Idle",
+        ended: "Idle",
+        pause: "Paused",
+        play: "Playing",
+        canplaythrough: "Playing",
+        error: "Reloading",
+      },
+      after: { RELOAD_DELAY: retryAfterDelay },
+    },
     Reloading: {
       on: {
         loadedmetadata: {
@@ -197,30 +226,14 @@ export const machine = setup({
         },
       },
       after: {
-        RELOAD_DELAY: [
-          {
-            target: "WaitingWhileLoading",
-            guard: "retriesRemaining",
-            // stampStartTime runs first (reads retries === 0 before the
-            // increment) to preserve the original forceReload semantics.
-            actions: [
-              "stampStartTime",
-              "forceReload",
-              "increaseDelay",
-              "incrementRetryCounter",
-            ],
-          },
-          {
-            target: "Idle",
-            guard: "maxRetriesReached",
-          },
-        ],
+        RELOAD_DELAY: retryAfterDelay,
       },
       description:
         "The audio element has encountered an error or abort event and is attempting to reload after a delay.",
     },
     Paused: {
       on: {
+        stalled: "Stalled",
         play: {
           target: "Playing",
         },

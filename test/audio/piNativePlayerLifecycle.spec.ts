@@ -267,6 +267,12 @@ describe("Pi native player lifecycle", () => {
         }
       });
 
+      it("can report a stalled player without trying to recover in the debug callback", () => {
+        AudioModule.prototype.registerLifecycleDebug.call(audio);
+        expect(() => native.onstalled!.call(native, new Event("stalled"))).not.toThrow();
+        expect(audio.audioRetryActor.send).not.toHaveBeenCalled();
+      });
+
       it("recovers once from a replacement stuck at metadata and resets for the next source", async () => {
         EventBus.emit("session:message-sent");
         const next = replace();
@@ -277,7 +283,7 @@ describe("Pi native player lifecycle", () => {
         });
         await ready();
         const errors = () => vi.mocked(audio.audioRetryActor.send).mock.calls
-          .filter(([event]: [{ type: string }]) => event.type === "error").length;
+          .filter(([event]: [{ type: string }]) => ["error", "stalled"].includes(event.type)).length;
         next.dispatchEvent(new Event("stalled"));
         expect(errors()).toBe(1);
         // The retry loads the same URL and may stall again.
@@ -300,6 +306,41 @@ describe("Pi native player lifecycle", () => {
         next.dispatchEvent(new Event("error"));
         expect(errors()).toBe(3);
       });
+
+      it.each(["pause", "playing", "replacement", "source", "still stalled"])(
+        "rechecks pending Safari stall recovery after %s", async change => {
+          const { machine } = await vi.importActual<typeof import("../../src/state-machines/AudioRetryMachine")>(
+            "../../src/state-machines/AudioRetryMachine");
+          vi.useFakeTimers();
+          const retry = createTestActor(machine).start();
+          try {
+            audio.audioRetryActor = retry;
+            const next = replace();
+            Object.defineProperties(next, {
+              networkState: { value: 2 }, readyState: { value: 1 }, duration: { value: Infinity },
+              paused: { value: false },
+            });
+            next.dispatchEvent(new Event("play"));
+            const reload = vi.fn(), resume = vi.fn();
+            EventBus.on("audio:reload", reload);
+            EventBus.on("audio:output:play", resume);
+            next.dispatchEvent(new Event("stalled"));
+            vi.advanceTimersByTime(900);
+            if (change === "source") {
+              next.src = nativeSource + "2";
+              next.dispatchEvent(new Event("loadstart"));
+            } else if (change === "replacement") replace(nativeSource + "2");
+            else if (change !== "still stalled") next.dispatchEvent(new Event(change));
+            vi.advanceTimersByTime(1000);
+            next.dispatchEvent(new Event("loadedmetadata"));
+            const count = change === "still stalled" ? 1 : 0;
+            expect(reload).toHaveBeenCalledTimes(count);
+            expect(resume).toHaveBeenCalledTimes(count);
+          } finally {
+            retry.stop();
+            vi.useRealTimers();
+          }
+        });
 
       it("honours mute and volume changes and stops on a separate native replay", async () => {
         EventBus.emit("session:message-sent");

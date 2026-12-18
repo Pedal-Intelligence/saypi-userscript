@@ -1108,17 +1108,13 @@ export default class AudioModule {
     };
 
     this.audioElement.onstalled = (event) => {
-      const source = audioSource(audio);
-      if (actor === this.audioRetryActor &&
-          (audio.paused || audio.currentTime > 0 || !source || source === retriedSource)) return;
-      const isPotentialRangeRequestFailure =
+      const isPotentialRangeRequestFailure = 
         this.audioElement.networkState === 2 && // NETWORK_LOADING
         this.audioElement.readyState === 1 &&   // HAVE_METADATA
         this.audioElement.buffered.length === 0 &&
         this.audioElement.duration === Infinity;
 
       if (isPotentialRangeRequestFailure && isSafari()) {
-        retriedSource = source;
         logger.debug('[audio lifecycle] Detected potential Safari range request failure');
         // Could potentially trigger retry here instead of waiting for error
       }
@@ -1211,7 +1207,7 @@ export default class AudioModule {
         retriedSource = source;
         logger.debug('[audio lifecycle] Detected Safari range request failure, triggering retry');
         actor.send({
-          type: "error",
+          type: actor === this.audioRetryActor ? "stalled" : "error",
           source: audio.currentSrc,
           detail: "Safari range request failure detected",
           error: audio.error
