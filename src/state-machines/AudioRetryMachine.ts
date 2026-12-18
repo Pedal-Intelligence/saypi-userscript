@@ -12,6 +12,8 @@ type RetryContext = {
 };
 
 type RetryEvent =
+  | { type: "callEnded" }
+  | { type: "callStarted" }
   | { type: "play" }
   | { type: "pause" }
   | { type: "ended" }
@@ -94,7 +96,19 @@ export const machine = setup({
   },
   id: "audioErrorHandler",
   initial: "Idle",
+  on: {
+    callEnded: { target: ".Stopped", actions: "resetRetryCounter" },
+  },
   states: {
+    // Leaving Reloading or WaitingWhileLoading cancels their timers. A
+    // delayed failure or metadata event belongs to the call we just ended.
+    Stopped: {
+      on: {
+        callStarted: "Idle",
+        sourceChanged: "Idle",
+        play: "Playing",
+      },
+    },
     Idle: {
       on: {
         play: {

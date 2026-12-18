@@ -756,6 +756,7 @@ export default class AudioModule {
     // even between the call's own utterances (session:* originate in
     // ConversationMachine — the canonical call-boundary signal, not the DOM).
     EventBus.on("session:started", () => {
+      this.audioRetryActor?.send({ type: "callStarted" });
       if (outputActor) {
         outputActor.send({ type: "callStarted" });
       }
@@ -818,6 +819,7 @@ export default class AudioModule {
   }
 
   stopPiReply(outputActor) {
+    this.audioRetryActor?.send({ type: "callEnded" });
     // Pi can mount a second player before the first one finishes. Pause only
     // speech, preserving the host sources for a deliberate replay.
     for (const audio of findHostAudioElements(document)) {

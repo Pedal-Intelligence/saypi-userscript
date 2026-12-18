@@ -223,6 +223,45 @@ describe("Pi native player lifecycle", () => {
         expect(errors.send).toHaveBeenCalledOnce();
       });
 
+      it.each(["scheduled", "reloading", "late error"])("cancels a native Safari retry on hangup (%s)", async when => {
+        const { machine } = await vi.importActual<typeof import("../../src/state-machines/AudioRetryMachine")>(
+          "../../src/state-machines/AudioRetryMachine");
+        vi.useFakeTimers();
+        const retry = createTestActor(machine).start();
+        try {
+          audio.audioRetryActor = retry;
+          EventBus.emit("session:message-sent");
+          const next = replace();
+          vi.mocked(next.play).mockResolvedValue(undefined);
+          await ready();
+          next.dispatchEvent(new Event("play"));
+          next.dispatchEvent(new Event("waiting"));
+          const reload = vi.fn(), resume = vi.fn();
+          EventBus.on("audio:reload", reload);
+          EventBus.on("audio:output:play", resume);
+          if (when !== "late error") next.dispatchEvent(new Event("error"));
+          if (when === "reloading") {
+            vi.advanceTimersByTime(1500);
+            expect(reload).toHaveBeenCalledOnce();
+            reload.mockClear();
+          }
+          EventBus.emit("session:ended");
+          if (when === "late error") next.dispatchEvent(new Event("error"));
+          vi.advanceTimersByTime(2000);
+          next.dispatchEvent(new Event("loadedmetadata"));
+          expect(reload).not.toHaveBeenCalled();
+          expect(resume).not.toHaveBeenCalled();
+          // A deliberate replay is a new request and can recover again.
+          next.dispatchEvent(new Event("play"));
+          next.dispatchEvent(new Event("error"));
+          vi.advanceTimersByTime(1500);
+          expect(reload).toHaveBeenCalledOnce();
+        } finally {
+          retry.stop();
+          vi.useRealTimers();
+        }
+      });
+
       it("honours mute and volume changes and stops on a separate native replay", async () => {
         EventBus.emit("session:message-sent");
         const next = replace();
