@@ -601,16 +601,55 @@ async function broadcastAuthStatus() {
   }
 }
 
-// Initialize: check for existing auth cookie
-checkAuthCookie().then(cookie => {
-  if (cookie) {
-    console.log('Found existing auth cookie, initializing JWT manager...');
-    jwtManager.initialize().then(() => {
-      // Broadcast initial auth status after initialization
-      broadcastAuthStatus();
-    });
+type CookieLogin = { url: string; settingsId?: number; loginId: number; started: number };
+type SessionCookie = { name: string; value: string; domain: string };
+
+function needsSafariCookieReturn(cookie: SessionCookie): boolean {
+  return typeof browser.cookies?.onChanged?.addListener !== 'function'
+    && getExtensionURL('').startsWith('safari-web-extension://')
+    && cookie.name === 'auth_session' && !!config.authServerUrl
+    && cookie.domain === new URL(config.authServerUrl).hostname;
+}
+
+// Remember which login owns this cookie before awaiting the server response.
+// A worker restart or poll must not infer ownership from a legacy URL alone.
+async function pendingCookieLogin(allowLegacy: boolean): Promise<CookieLogin | string | undefined> {
+  if (isPKCEAuthInProgress) return;
+  try {
+    const { authReturnUrl: pending } = await browser.storage.local.get('authReturnUrl');
+    const settings = getExtensionURL('settings.html');
+    if (allowLegacy && pending === settings) return settings;
+    if (pending?.url === settings && Number.isInteger(pending.loginId)
+        && Number.isFinite(pending.started) && pending.started <= Date.now()
+        && Date.now() - pending.started < 15 * 60_000) {
+      return pending;
+    }
+  } catch {
+    // A missing return record must never stop the normal session refresh.
   }
-});
+}
+
+async function refreshCookieSession(cookie: SessionCookie, source: 'startup' | 'poll' | 'change') {
+  const notification = source === 'change';
+  const pending = notification || needsSafariCookieReturn(cookie)
+    ? await pendingCookieLogin(notification)
+    : undefined;
+  if (source === 'startup' && !pending) return jwtManager.initialize();
+
+  await jwtManager.storeAuthCookieValue(cookie.value);
+  // Ordinary updates need no extra request for an already signed-in user.
+  // A pending login does need a fresh response, even with an older valid JWT.
+  if (notification && !pending && jwtManager.isAuthenticated()) return;
+  const refreshed = await jwtManager.refresh(!notification || !!pending);
+  if (pending && refreshed) await handleAuthReturnToContext(pending);
+}
+
+// Initialize: check for existing auth cookie
+checkAuthCookie().then(async cookie => {
+  if (!cookie) return;
+  await refreshCookieSession(cookie, 'startup');
+  await broadcastAuthStatus();
+}).catch(() => console.warn('Could not initialize the session'));
 
 // Fallback polling mechanism for cookie changes
 let lastAuthCookieValue: string | null = null;
@@ -669,11 +708,8 @@ async function pollAuthCookie() {
     
     if (cookie) {
       if (cookie.value !== lastAuthCookieValue) {
-        console.debug('Cookie change detected via polling:', cookie.value);
         lastAuthCookieValue = cookie.value;
-        await jwtManager.storeAuthCookieValue(cookie.value);
-        // Use silent401=true for polling to avoid error logging
-        await jwtManager.refresh(true, true);
+        await refreshCookieSession(cookie, 'poll');
       }
     } else {
       if (lastAuthCookieValue !== null) {
@@ -1287,11 +1323,7 @@ browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: 
 
         try {
           const result = await authenticate();
-          logger.debug('[Background] authenticate() returned:', {
-            success: result.success,
-            error: result.success ? undefined : (result as any).error,
-            errorDescription: result.success ? undefined : (result as any).errorDescription,
-          });
+          logger.debug('[Background] Authentication succeeded:', result.success);
 
           if (result.success) {
             // Store tokens in JwtManager
@@ -1331,7 +1363,7 @@ browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: 
               );
             }
           } else {
-            logger.warn('[Background] PKCE authentication failed:', result.error);
+            logger.warn('[Background] PKCE authentication failed');
             sendResponse({
               success: false,
               error: result.error,
@@ -1489,25 +1521,35 @@ browser.tabs.onRemoved.addListener((tabId: any) => {
 });
 
 // A successful cookie-based login returns to this extension only.
-async function handleAuthReturnToContext() {
+let returningToSettings = false;
+async function handleAuthReturnToContext(expected: CookieLogin | string) {
+  if (returningToSettings || isPKCEAuthInProgress) return;
+  returningToSettings = true;
   try {
     const { authReturnUrl } = await browser.storage.local.get("authReturnUrl");
+    if (isPKCEAuthInProgress || !jwtManager.isAuthenticated()) return;
     const settings = getExtensionURL("settings.html");
-    // Older callers store only the URL. Never infer a login tab in that case.
-    const context = authReturnUrl === settings ? undefined : authReturnUrl;
-    if (authReturnUrl !== settings && context?.url !== settings) return;
+    // A cancelled or superseded login cannot claim this response.
+    const context = typeof expected === 'string' ? undefined : expected;
+    if (context) {
+      if (authReturnUrl?.url !== settings || authReturnUrl.loginId !== context.loginId ||
+          authReturnUrl.settingsId !== context.settingsId || authReturnUrl.started !== context.started ||
+          Date.now() - context.started >= 15 * 60_000) return;
+    } else if (authReturnUrl !== settings) return;
     await browser.storage.local.remove("authReturnUrl");
-    if (context && !(Date.now() - context.started < 15 * 60_000)) return;
     await returnToSettings(browser.tabs, settings, config.authServerUrl, context,
       (windowId) => browser.windows.update(windowId, { focused: true }),
     );
   } catch {
     console.warn("Could not return to Say, Pi Settings");
+  } finally {
+    returningToSettings = false;
   }
 }
 
-// Handle authentication cookie changes
-browser.cookies.onChanged.addListener(async (changeInfo: any) => {
+// Cookie reads can be available without change notifications. Keep the
+// worker and existing cookie poll running in that case.
+browser.cookies?.onChanged?.addListener?.(async (changeInfo: any) => {
   const { cookie, removed, cause } = changeInfo;
 
   // Only interested in our auth cookie
@@ -1520,25 +1562,7 @@ browser.cookies.onChanged.addListener(async (changeInfo: any) => {
 
     // Only refresh on explicit cookie additions or updates
     if (!removed && (cause === 'explicit' || cause === 'overwrite')) {
-      // Store the cookie value for fallback authentication
-      await jwtManager.storeAuthCookieValue(cookie.value);
-
-      // Attempt to refresh token
-      const wasAuthenticated = jwtManager.isAuthenticated();
-
-      if (!wasAuthenticated) {
-        await jwtManager.refresh();
-
-        // Broadcast auth status change after refresh
-        broadcastAuthStatus();
-      }
-
-      // Handle return-to-context after successful auth
-      // Skip this when PKCE auth is in progress - PKCE flow manages its own completion
-      // Only do this for tab-based auth flow (Firefox or fallback)
-      if (jwtManager.isAuthenticated() && !isPKCEAuthInProgress) {
-        await handleAuthReturnToContext();
-      }
+      await refreshCookieSession(cookie, 'change');
     } else if (removed) {
       // If cookie was removed, clear JWT and broadcast status change
       await jwtManager.clear();
@@ -1551,13 +1575,14 @@ browser.cookies.onChanged.addListener(async (changeInfo: any) => {
 const originalRefresh = jwtManager.refresh.bind(jwtManager);
 jwtManager.refresh = async (force = false) => {
   const wasAuthenticated = jwtManager.isAuthenticated();
-  await originalRefresh(force);
+  const refreshed = await originalRefresh(force);
   const isAuthenticated = jwtManager.isAuthenticated();
   
   // If auth status changed, broadcast it
   if (wasAuthenticated !== isAuthenticated) {
     broadcastAuthStatus();
   }
+  return refreshed;
 };
 
 // Override the clear method to broadcast auth status after clearing

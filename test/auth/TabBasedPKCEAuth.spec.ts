@@ -87,6 +87,7 @@ import {
   _resetAuthStateForTesting,
 } from '../../src/auth/TabBasedPKCEAuth';
 import { browser } from 'wxt/browser';
+import { logger } from '../../src/LoggingModule';
 
 describe('TabBasedPKCEAuth', () => {
   beforeEach(() => {
@@ -140,6 +141,16 @@ describe('TabBasedPKCEAuth', () => {
     it('returns true when identity API is not available', () => {
       // browser.identity is undefined in our mock
       expect(shouldUseTabBasedPKCE()).toBe(true);
+    });
+
+    it('keeps tab PKCE for Chromium without the identity API', () => {
+      vi.mocked(browser.runtime.getURL).mockReturnValue('chrome-extension://test-id/');
+      expect(shouldUseTabBasedPKCE()).toBe(true);
+    });
+
+    it('declines Safari because the tab listener cannot recognize its callback', () => {
+      vi.mocked(browser.runtime.getURL).mockReturnValue('safari-web-extension://test-id/');
+      expect(shouldUseTabBasedPKCE()).toBe(false);
     });
 
     it('returns false when identity API is available', () => {
@@ -258,10 +269,23 @@ describe('TabBasedPKCEAuth', () => {
       const result = await authPromise;
 
       expect(result.success).toBe(true);
+      const diagnostics = JSON.stringify(vi.mocked(logger.debug).mock.calls);
+      expect(diagnostics).not.toContain('test-auth-code');
+      expect(diagnostics).not.toContain(storedState.state);
       if (result.success) {
         expect(result.tokens.access_token).toBe('test-access-token');
         expect(result.tokens.refresh_token).toBe('test-refresh-token');
       }
+    });
+
+    it('keeps server-provided descriptions out of callback errors', async () => {
+      const authPromise = authenticateWithTabBasedPKCE();
+      await vi.waitFor(() => expect(browser.tabs.create).toHaveBeenCalled());
+      const url = 'https://test-addon-id.extensions.allizom.org/?error=access_denied&error_description=fake-private-value';
+      for (const listener of onUpdatedListeners) listener(1, { url }, { id: 1, url });
+      const result = await authPromise;
+      expect(result).toMatchObject({ success: false, error: 'access_denied' });
+      expect(JSON.stringify(result)).not.toContain('fake-private-value');
     });
 
     it('handles OAuth error in redirect URL', async () => {
@@ -307,16 +331,12 @@ describe('TabBasedPKCEAuth', () => {
       expect((result as OAuthFailure).error).toBe('state_mismatch');
     });
 
-    it('handles token exchange failure', async () => {
-      // Mock failed token exchange
-      (global.fetch as any).mockResolvedValue({
-        ok: false,
-        status: 400,
-        json: () => Promise.resolve({
-          error: 'invalid_grant',
-          error_description: 'Authorization code expired',
-        }),
-      });
+    it.each([400, 200])('omits sensitive token exchange errors (status %s)', async (status) => {
+      const sentinel = 'fake-private-value';
+      const body = status === 400 ? JSON.stringify({
+        error: 'invalid_grant', error_description: sentinel,
+      }) : sentinel;
+      vi.mocked(fetch).mockResolvedValueOnce(new Response(body, { status }));
 
       const authPromise = authenticateWithTabBasedPKCE();
 
@@ -336,6 +356,7 @@ describe('TabBasedPKCEAuth', () => {
 
       expect(result.success).toBe(false);
       expect((result as OAuthFailure).error).toBe('token_exchange_failed');
+      expect(JSON.stringify(result)).not.toContain(sentinel);
     });
 
     it('handles timeout', async () => {

@@ -24,6 +24,11 @@ vi.mock('wxt/browser', () => {
 
 import { browser } from 'wxt/browser';
 import { JwtManager } from '../src/JwtManager';
+import { logger } from '../src/LoggingModule';
+
+vi.mock('../src/LoggingModule', () => ({
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
 import * as ApiRequestSerializer from '../src/utils/ApiRequestSerializer';
 
 describe('JwtManager', () => {
@@ -98,6 +103,191 @@ describe('JwtManager', () => {
     });
   });
 
+  describe('authentication diagnostics', () => {
+    const sentinel = 'fake-private-value';
+
+    function diagnostics() {
+      const calls = [logger.debug, logger.info, logger.warn, logger.error].map(
+        method => vi.mocked(method).mock.calls,
+      );
+      // JSON serialization normally drops Error.message, which can include
+      // parser excerpts even when the response itself is no longer logged.
+      return JSON.stringify(calls, (_, value) => value instanceof Error ? value.message : value);
+    }
+
+    it.each([
+      { scenario: 'HTTP error', status: 500, body: sentinel },
+      { scenario: 'invalid JSON', status: 200, body: sentinel },
+      { scenario: 'missing token', status: 200, body: { refresh_token: sentinel } },
+      { scenario: 'missing expiration', status: 200, body: { token: sentinel } },
+      { scenario: 'invalid expiration', status: 200, body: { token: 'fake-token', expiresIn: sentinel } },
+      { scenario: 'malformed expiration', status: 200, body: { token: 'fake-token', expiresIn: { token: sentinel } } },
+    ])('omits sensitive response values for $scenario', async ({ status, body }) => {
+      vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(body), { status }));
+
+      await jwtManager.refresh(true);
+
+      expect(logger.error).toHaveBeenCalled();
+      expect(diagnostics()).not.toContain(sentinel);
+    });
+
+    it.each([
+      { token: '', prior: false },
+      { token: 42, prior: false },
+      { token: ['fake-private-value'], prior: true },
+      { token: { value: 'fake-private-value' }, prior: false },
+      { token: '  ', prior: false },
+      { token: 'fake-private-value ', prior: true },
+      { token: 'fake-private-value\nextra', prior: false },
+      { token: 'fake-private-value extra', prior: true },
+    ])('rejects malformed token $token with a valid expiry', async ({ token, prior }) => {
+      await jwtManager.ensureInitialized();
+      if (prior) await jwtManager.refresh(true);
+      const oldHeader = jwtManager.getAuthHeader();
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({ token, expiresIn: '15m' }));
+
+      const refreshed = await jwtManager.refresh(true);
+
+      expect(jwtManager.getAuthHeader()).toBe(oldHeader);
+      expect(jwtManager.isAuthenticated()).toBe(prior);
+      expect(refreshed).toBe(false);
+      expect(diagnostics()).not.toContain(sentinel);
+    });
+
+    it.each([
+      { prior: false, expiresIn: 'invalid' },
+      { prior: true, expiresIn: 'invalid' },
+      { prior: true, expiresIn: '0s' },
+      { prior: true, expiresIn: '999999999999999d' },
+    ])('rejects $expiresIn before replacing credentials (prior session = $prior)', async ({ prior, expiresIn }) => {
+      await jwtManager.ensureInitialized();
+      if (prior) await jwtManager.refresh(true);
+      const oldHeader = jwtManager.getAuthHeader();
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({ token: sentinel, expiresIn }));
+
+      const refreshed = await jwtManager.refresh(true);
+
+      expect(jwtManager.getAuthHeader()).toBe(oldHeader);
+      expect(jwtManager.isAuthenticated()).toBe(prior);
+      expect(refreshed).toBe(false);
+    });
+
+    it.each([400, 200])('does not expose a server OAuth failure or parser excerpt (status %s)', async status => {
+      await jwtManager.ensureInitialized();
+      await jwtManager.setOAuthTokens('fake-access', 3600, 'fake-refresh');
+      const body = status === 400 ? JSON.stringify({ error_description: sentinel }) : sentinel;
+      vi.mocked(fetch).mockResolvedValueOnce(new Response(body, { status }));
+
+      await expect(jwtManager.refreshWithOAuth()).rejects.toThrow('OAuth token refresh failed');
+      expect(diagnostics()).not.toContain(sentinel);
+    });
+
+    it('does not log the decoded contents of malformed claims', () => {
+      // @ts-expect-error: supplying a malformed token to the parser
+      jwtManager.jwtToken = 'header.' + btoa(sentinel) + '.signature';
+      expect(jwtManager.getClaims()).toBeNull();
+      expect(diagnostics()).not.toContain(sentinel);
+    });
+  });
+
+  describe('sign-out during refresh', () => {
+    it.each(['cookie', 'oauth'])('ignores a delayed %s response after clear completes', async flow => {
+      await jwtManager.ensureInitialized();
+      if (flow === 'oauth') await jwtManager.setOAuthTokens('old-access', 3600, 'old-refresh');
+      const body = flow === 'oauth'
+        ? { access_token: 'late-access', expires_in: 3600, refresh_token: 'late-refresh' }
+        : { token: 'late-access', expiresIn: '15m' };
+      let reply!: (response: Response) => void;
+      vi.mocked(fetch).mockReturnValueOnce(new Promise<Response>(resolve => { reply = resolve; }));
+      const pending = jwtManager.performRefresh();
+      expect(fetch).toHaveBeenCalledOnce();
+
+      await jwtManager.clear();
+      vi.mocked(browser.storage.local.set).mockClear();
+      reply(Response.json(body));
+      await pending;
+
+      expect(jwtManager.isAuthenticated()).toBe(false);
+      expect(jwtManager.hasOAuthRefreshToken()).toBe(false);
+      expect(jwtManager.getAuthHeader()).toBeNull();
+      expect(browser.storage.local.set).not.toHaveBeenCalled();
+    });
+
+    it('does not let an old unauthorized response clear a later sign-in', async () => {
+      await jwtManager.ensureInitialized();
+      let reply!: (response: Response) => void;
+      vi.mocked(fetch).mockReturnValueOnce(new Promise<Response>(resolve => { reply = resolve; }));
+      const pending = jwtManager.refresh(true);
+
+      await jwtManager.clear();
+      await jwtManager.setOAuthTokens('new-access', 3600, 'new-refresh');
+      reply(Response.json({}, { status: 401 }));
+      await pending;
+
+      expect(jwtManager.getAuthHeader()).toBe('Bearer new-access');
+    });
+
+    it.each(['cookie', 'oauth'])('keeps the newer %s login when the previous session finishes late', async flow => {
+      await jwtManager.ensureInitialized();
+      await jwtManager.storeAuthCookieValue('first-session');
+      let reply!: (response: Response) => void;
+      vi.mocked(fetch).mockReturnValueOnce(new Promise<Response>(resolve => { reply = resolve; }));
+      const pending = jwtManager.refresh(true);
+
+      if (flow === 'cookie') {
+        await jwtManager.storeAuthCookieValue('second-session');
+        vi.mocked(fetch).mockResolvedValueOnce(Response.json({ token: 'new-access', expiresIn: '15m' }));
+        expect(await jwtManager.refresh(true)).toBe(true);
+      } else {
+        await jwtManager.setOAuthTokens('new-access', 3600, 'new-refresh');
+      }
+
+      reply(Response.json({ token: 'late-access', expiresIn: '15m' }));
+      expect(await pending).toBe(false);
+      expect(jwtManager.getAuthHeader()).toBe('Bearer new-access');
+    });
+
+    it('ignores a storage read that completes after sign-out', async () => {
+      await jwtManager.ensureInitialized();
+      let finish!: (data: Record<string, unknown>) => void;
+      (browser.storage.local.get as unknown as Mock).mockReturnValueOnce(
+        new Promise(resolve => { finish = resolve; })
+      );
+      const pending = jwtManager.loadFromStorage();
+      await jwtManager.clear();
+      finish({ jwtToken: 'stale-access', tokenExpiresAt: Date.now() + 3600000, oauthRefreshToken: 'old-refresh' });
+      await pending;
+      expect(jwtManager.isAuthenticated()).toBe(false);
+      expect(jwtManager.hasOAuthRefreshToken()).toBe(false);
+    });
+
+    it('ignores a cookie read that completes after sign-out', async () => {
+      await jwtManager.ensureInitialized();
+      let finish!: (data: { value: string }) => void;
+      (browser.cookies.get as unknown as Mock).mockReturnValueOnce(
+        new Promise(resolve => { finish = resolve; })
+      );
+      const pending = jwtManager.initialize();
+      await jwtManager.clear();
+      finish({ value: 'old-session' });
+      await pending;
+      expect(fetch).not.toHaveBeenCalled();
+      expect(jwtManager.isAuthenticated()).toBe(false);
+    });
+
+    it('does not retry a queued cookie refresh after sign-out', async () => {
+      await jwtManager.ensureInitialized();
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({}, { status: 500 }));
+      await jwtManager.refresh(true);
+      await jwtManager.clear();
+
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(jwtManager.isAuthenticated()).toBe(false);
+    });
+  });
+
   describe('refresh', () => {
     it('schedules next refresh correctly for 15m token', async () => {
       const now = new Date('2024-01-01T12:00:00Z').getTime();
@@ -106,7 +296,7 @@ describe('JwtManager', () => {
       // Mock cookie existence
       (browser.cookies.get as any).mockResolvedValueOnce({ value: 'test-cookie' });
 
-      await jwtManager.refresh();
+      expect(await jwtManager.refresh()).toBe(true);
 
       // Verify token was saved with correct expiration
       expect(browser.storage.local.set).toHaveBeenCalledWith({
