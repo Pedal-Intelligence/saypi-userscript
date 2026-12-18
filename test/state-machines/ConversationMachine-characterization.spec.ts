@@ -1261,13 +1261,21 @@ describe('ConversationMachine characterization', () => {
     });
 
     it('keeps the microphone off until an existing draft is cleared', () => {
+      const events = captureEmits();
       write('Private note');
       service.send('saypi:call');
       expect(service.state.matches('inactive')).toBe(true);
       expect(hoisted.showNotification).toHaveBeenCalledWith('callDraftPresent');
+      expect(events).not.toContain('audio:preparePiReply');
       write('');
       service.send('saypi:call');
       expect(service.state.matches('callStarting')).toBe(true);
+      if (host === 'pi') {
+        expect(events).toContain('audio:preparePiReply');
+        expect(events.indexOf('audio:preparePiReply')).toBeLessThan(events.indexOf('audio:setupRecording'));
+      } else {
+        expect(events).not.toContain('audio:preparePiReply');
+      }
     });
 
     it.each([true, false])('stops before writing over a late edit (automatic sending %s)', (auto) => {

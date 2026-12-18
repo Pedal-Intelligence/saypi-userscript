@@ -63,6 +63,55 @@ describe("Pi native player lifecycle", () => {
     actor.stop(); EventBus.removeAllListeners(); vi.restoreAllMocks();
   });
 
+  describe("preparing Safari for a delayed reply (#902)", () => {
+    let native: HTMLAudioElement;
+    beforeEach(() => {
+      vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone Version/26.1 Mobile Safari/604.1");
+      audio.useOffscreenAudio = false;
+      audio.providerIsSayPi = false;
+      actor.send({ type: "changeProvider", provider: audioProviders.Pi });
+      native = audio.audioElement;
+      native.removeAttribute("src");
+    });
+
+    it("primes only the empty player without starting speech or blocking later playback", () => {
+      vi.mocked(native.play).mockRejectedValue(new DOMException("Paused", "AbortError"));
+      EventBus.emit("audio:preparePiReply");
+      expect(native.play).toHaveBeenCalledOnce();
+      expect(native.pause).toHaveBeenCalledOnce();
+      expect(vi.mocked(native.play).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(native.pause).mock.invocationCallOrder[0]);
+      // WebKit queues media events even when the user cancels mic access.
+      for (const type of ["play", "waiting", "pause"]) native.dispatchEvent(new Event(type));
+      expect(actor.state.matches("idle")).toBe(true);
+      native.src = nativeSource;
+      for (const type of ["loadstart", "loadedmetadata", "playing"]) native.dispatchEvent(new Event(type));
+      expect(actor.state.matches({ loaded: "playing" })).toBe(true);
+    });
+
+    it.each(["src", "source", "stream", "playing", "another browser", "custom voice", "disconnected", "missing"])(
+      "leaves media alone for %s", kind => {
+        if (kind === "src") native.src = nativeSource;
+        if (kind === "source") native.appendChild(document.createElement("source"));
+        if (kind === "stream") Object.defineProperty(native, "srcObject", { value: {} });
+        if (kind === "playing") Object.defineProperty(native, "paused", { value: false });
+        if (kind === "another browser") vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Chrome Safari");
+        if (kind === "custom voice") audio.providerIsSayPi = true;
+        if (kind === "disconnected") native.remove();
+        if (kind === "missing") audio.audioElement = null;
+        EventBus.emit("audio:preparePiReply");
+        expect(native.play).not.toHaveBeenCalled();
+        expect(native.pause).not.toHaveBeenCalled();
+      }
+    );
+
+    it("continues pickup when the browser refuses to prepare the player", () => {
+      vi.mocked(native.play).mockImplementation(() => { throw new DOMException("Blocked"); });
+      expect(() => EventBus.emit("audio:preparePiReply")).not.toThrow();
+      expect(native.play).toHaveBeenCalledOnce();
+      expect(native.pause).not.toHaveBeenCalled();
+    });
+  });
+
   it("ends Pi speech on hangup without silencing other page audio (#841)", () => {
     const native = audio.audioElement;
     const music = player("https://pi.ai/attachments/music.mp3");
