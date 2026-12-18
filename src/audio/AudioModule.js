@@ -204,10 +204,14 @@ export default class AudioModule {
       // audio retry
       logger.debug("Using audio retry handler for Safari.");
       this.audioRetryActor.start();
-      this.registerAudioPlaybackEvents(this.audioElement, this.audioRetryActor);
-      this.registerSourceChangeEvents(this.audioElement, this.audioRetryActor);
-      this.registerAudioErrorEvents(this.audioElement, this.audioRetryActor);
+      this.registerSafariRetries(this.audioElement);
     }
+  }
+
+  registerSafariRetries(audio) {
+    this.registerAudioPlaybackEvents(audio, this.audioRetryActor);
+    this.registerSourceChangeEvents(audio, this.audioRetryActor);
+    this.registerAudioErrorEvents(audio, this.audioRetryActor);
   }
 
   async initializeAudioSelection() {
@@ -394,8 +398,7 @@ export default class AudioModule {
       // A replacement may already have its src at attachment. Redial alone
       // must not re-arm a failed request from the previous call.
       this.audioRetryActor?.send({ type: "sourceChanged" });
-      this.registerAudioPlaybackEvents(this.audioElement, this.audioRetryActor);
-      this.registerSourceChangeEvents(this.audioElement, this.audioRetryActor);
+      this.registerSafariRetries(this.audioElement);
     }
     this.registerRemovalListener();
     this.registerLifecycleDebug();
@@ -1105,13 +1108,17 @@ export default class AudioModule {
     };
 
     this.audioElement.onstalled = (event) => {
-      const isPotentialRangeRequestFailure = 
+      const source = audioSource(audio);
+      if (actor === this.audioRetryActor &&
+          (audio.paused || audio.currentTime > 0 || !source || source === retriedSource)) return;
+      const isPotentialRangeRequestFailure =
         this.audioElement.networkState === 2 && // NETWORK_LOADING
         this.audioElement.readyState === 1 &&   // HAVE_METADATA
         this.audioElement.buffered.length === 0 &&
         this.audioElement.duration === Infinity;
 
       if (isPotentialRangeRequestFailure && isSafari()) {
+        retriedSource = source;
         logger.debug('[audio lifecycle] Detected potential Safari range request failure');
         // Could potentially trigger retry here instead of waiting for error
       }
@@ -1178,26 +1185,30 @@ export default class AudioModule {
       return;
     }
     
-    // Handle explicit errors
-    this.addAudioListener(audio, "error", (event) => {
-      if (isDeferredRetry(event) || this.shouldIgnoreHostPlayback(audio)) return;
-      actor.send({
-        type: "error",
-        source: audio.currentSrc,
-        error: audio.error
+    // Playback events already forward errors to Safari's retry machine.
+    if (actor !== this.audioRetryActor) {
+      this.addAudioListener(audio, "error", (event) => {
+        if (isDeferredRetry(event) || this.shouldIgnoreHostPlayback(audio)) return;
+        actor.send({ type: "error", source: audio.currentSrc, error: audio.error });
       });
-    });
+    }
 
-    // Handle Safari range request failures
+    // WebKit can stay at metadata without ever reporting an error. Give
+    // this source one early retry, even if the reload stalls the same way.
+    let retriedSource;
     this.addAudioListener(audio, "stalled", (event) => {
       if (isDeferredRetry(event) || this.shouldIgnoreHostPlayback(audio)) return;
-      const isPotentialRangeRequestFailure = 
+      const source = audioSource(audio);
+      if (actor === this.audioRetryActor &&
+          (audio.paused || audio.currentTime > 0 || !source || source === retriedSource)) return;
+      const isPotentialRangeRequestFailure =
         audio.networkState === 2 && // NETWORK_LOADING
         audio.readyState === 1 &&   // HAVE_METADATA
         audio.buffered.length === 0 &&
         audio.duration === Infinity;
 
       if (isPotentialRangeRequestFailure && isSafari()) {
+        retriedSource = source;
         logger.debug('[audio lifecycle] Detected Safari range request failure, triggering retry');
         actor.send({
           type: "error",

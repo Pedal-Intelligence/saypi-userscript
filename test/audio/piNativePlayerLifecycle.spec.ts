@@ -267,6 +267,40 @@ describe("Pi native player lifecycle", () => {
         }
       });
 
+      it("recovers once from a replacement stuck at metadata and resets for the next source", async () => {
+        EventBus.emit("session:message-sent");
+        const next = replace();
+        vi.mocked(next.play).mockResolvedValue(undefined);
+        Object.defineProperties(next, {
+          networkState: { value: 2 }, readyState: { value: 1 }, duration: { value: Infinity },
+          paused: { configurable: true, value: false },
+        });
+        await ready();
+        const errors = () => vi.mocked(audio.audioRetryActor.send).mock.calls
+          .filter(([event]) => event.type === "error").length;
+        next.dispatchEvent(new Event("stalled"));
+        expect(errors()).toBe(1);
+        // The retry loads the same URL and may stall again.
+        next.dispatchEvent(new Event("loadstart"));
+        next.dispatchEvent(new Event("stalled"));
+        expect(errors()).toBe(1);
+        next.src = nativeSource + "2";
+        next.dispatchEvent(new Event("loadstart"));
+        next.dispatchEvent(new Event("stalled"));
+        expect(errors()).toBe(2);
+        // Don't restart a player that is already speaking or intentionally paused.
+        next.src = nativeSource + "3";
+        next.dispatchEvent(new Event("loadstart"));
+        next.currentTime = 3;
+        next.dispatchEvent(new Event("stalled"));
+        next.currentTime = 0;
+        Object.defineProperty(next, "paused", { value: true });
+        next.dispatchEvent(new Event("stalled"));
+        expect(errors()).toBe(2);
+        next.dispatchEvent(new Event("error"));
+        expect(errors()).toBe(3);
+      });
+
       it("honours mute and volume changes and stops on a separate native replay", async () => {
         EventBus.emit("session:message-sent");
         const next = replace();
