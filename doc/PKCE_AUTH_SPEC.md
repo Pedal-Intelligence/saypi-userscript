@@ -221,6 +221,19 @@ The server must whitelist these redirect URI patterns for `client_id=saypi-exten
 
 **Server requirement**: Register the Firefox redirect URI to enable PKCE authentication.
 
+### Safari web extensions
+
+Without the identity API, Safari uses the existing Settings login tab at
+`/auth/login`. The tab PKCE listener only recognizes Chromium and Firefox
+redirects. Safari does not register another redirect.
+
+On an iPhone, check that sign-in returns to Account and that signing out
+and cancelling a second attempt leave Sign In available. If cookie change
+notifications are unavailable, the worker checks the session on startup
+and once a minute while awake. Only a successful refresh for the same
+pending login can return to Settings. Switching back to Settings alone
+does not force a refresh.
+
 ### Testing the Fix
 
 After implementing:

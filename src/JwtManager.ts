@@ -54,6 +54,9 @@ export class JwtManager {
   private refreshFailureCount: number = 0;
   // Flag to prevent race conditions during sign-out
   private isClearing: boolean = false;
+  // isClearing resets when storage removal completes. A later network reply
+  // or timer from the old session must still be ignored.
+  private sessionRevision = 0;
 
   constructor() {
     // Load token from storage on initialization
@@ -83,9 +86,12 @@ export class JwtManager {
   }
 
   public async loadFromStorage(): Promise<void> {
+    const revision = this.sessionRevision;
     try {
       logger.debug('[status] Loading token from storage');
       const { jwtToken, tokenExpiresAt, authCookieValue, oauthRefreshToken } = await browser.storage.local.get(['jwtToken', 'tokenExpiresAt', 'authCookieValue', 'oauthRefreshToken']);
+
+      if (revision !== this.sessionRevision) return;
 
       // Always load authCookieValue if present
       if (authCookieValue) {
@@ -119,6 +125,7 @@ export class JwtManager {
           }
         }
 
+        if (revision !== this.sessionRevision) return;
         // If we have authCookieValue but no JWT token, attempt to refresh
         // This handles extension reload scenarios where JWT data is lost but auth cookie remains
         if (authCookieValue) {
@@ -154,11 +161,18 @@ export class JwtManager {
     }
   }
 
+  private scheduleForSession(revision: number, delay: number, run: () => void): void {
+    setTimeout(() => {
+      if (revision === this.sessionRevision) run();
+    }, delay);
+  }
+
   private async scheduleRefresh(): Promise<void> {
+    const revision = this.sessionRevision;
     // Clear any existing alarm
     await this.clearRefreshAlarm();
 
-    if (!this.expiresAt) return;
+    if (revision !== this.sessionRevision || !this.expiresAt) return;
 
     // Schedule refresh 1 minute before expiration
     const refreshTime = this.expiresAt - Date.now() - 60000;
@@ -179,7 +193,7 @@ export class JwtManager {
     } catch (error) {
       // Fallback to setTimeout if alarms API is not available (e.g., content script context)
       logger.debug('[JwtManager] Alarms API not available, using setTimeout fallback');
-      setTimeout(() => this.performRefresh(), refreshTime);
+      this.scheduleForSession(revision, refreshTime, () => this.performRefresh());
     }
   }
 
@@ -228,6 +242,11 @@ export class JwtManager {
    */
   public async storeAuthCookieValue(cookieValue: string): Promise<void> {
     logger.debug('Storing auth cookie value for fallback authentication');
+    // A login can replace the cookie without a preceding sign-out event.
+    if (cookieValue !== this.authCookieValue) {
+      this.sessionRevision++;
+      this.refreshFailureCount = 0;
+    }
     this.authCookieValue = cookieValue;
     await this.saveToStorage();
   }
@@ -235,7 +254,6 @@ export class JwtManager {
   private parseDuration(duration: string): number {
     if (duration === undefined || duration === null) {
       logger.error('Auth server error: parseDuration called with undefined/null duration', {
-        durationValue: duration,
         durationType: typeof duration
       });
       throw new Error('Invalid duration: undefined or null value received from auth server');
@@ -243,7 +261,6 @@ export class JwtManager {
     
     if (typeof duration !== 'string') {
       logger.error('Auth server error: parseDuration called with non-string duration', {
-        durationValue: duration,
         durationType: typeof duration
       });
       throw new Error(`Invalid duration type: expected string, got ${typeof duration}`);
@@ -252,10 +269,9 @@ export class JwtManager {
     const match = duration.match(/^(\d+)(m|h|d|s)$/);
     if (!match) {
       logger.error('Auth server error: Invalid duration format from server', {
-        durationValue: duration,
         expectedFormat: 'number + unit (s/m/h/d), e.g. "1h", "30m"'
       });
-      throw new Error(`Invalid duration format from auth server: "${duration}" (expected format: e.g. "1h", "30m")`);
+      throw new Error('Invalid duration format from auth server (expected e.g. "1h" or "30m")');
     }
     
     const value = parseInt(match[1]);
@@ -275,17 +291,17 @@ export class JwtManager {
     // by verifying if the auth_session cookie exists
     try {
       if (browser.cookies && config.authServerUrl) {
+        const revision = this.sessionRevision;
         const cookie = await browser.cookies.get({
           name: 'auth_session',
           url: config.authServerUrl
         });
         
-        if (cookie) {
+        if (cookie && revision === this.sessionRevision) {
           // Store the cookie value for fallback authentication
           await this.storeAuthCookieValue(cookie.value);
           
-          // If the cookie exists, attempt to refresh the token
-          await this.refresh();
+          if (this.authCookieValue === cookie.value) await this.refresh();
         }
       }
     } catch (error) {
@@ -294,29 +310,31 @@ export class JwtManager {
   }
 
   /**
-   * Refreshes the JWT token using the auth_session cookie
+   * Refreshes the JWT token using the auth_session cookie. Returns true only
+   * when this attempt installed a fresh token. A previous token can remain valid.
    * Uses a dual approach:
    * 1. Sends the cookie via credentials: 'include' (primary)
    * 2. Sends the cookie value in the request body (fallback)
    */
-  public async refresh(force: boolean = false, silent401: boolean = true): Promise<void> {
+  public async refresh(force: boolean = false, silent401: boolean = true): Promise<boolean> {
     // Don't refresh if we're in the middle of clearing auth state
     if (this.isClearing) {
       logger.debug('[JwtManager] Skipping refresh - auth is being cleared');
-      return;
+      return false;
     }
 
     if (!config.authServerUrl) {
       logger.warn('Auth server URL not configured');
-      return;
+      return false;
     }
 
     // Skip refresh if we have a valid token and this isn't a forced refresh
     if (!force && this.isAuthenticated() && this.expiresAt && this.expiresAt > Date.now() + 60000) {
       logger.debug('Skipping token refresh - current token still valid');
-      return;
+      return false;
     }
 
+    const revision = this.sessionRevision;
     try {
       // The correct endpoint path is /api/auth/refresh
       const refreshUrl = `${config.authServerUrl}/api/auth/refresh`;
@@ -352,7 +370,6 @@ export class JwtManager {
       // Decide whether to route via background to avoid CSP issues
       let respOk = false;
       let respStatus = 0;
-      let respStatusText = '';
       let respBody: any = null;
 
       const shouldProxy = this.shouldUseBackgroundProxy(refreshUrl);
@@ -373,7 +390,6 @@ export class JwtManager {
           const data = bg.response;
           respOk = !!data.ok;
           respStatus = data.status;
-          respStatusText = data.statusText;
           respBody = data.body;
           proxyHandled = true;
         } catch (error) {
@@ -393,7 +409,6 @@ export class JwtManager {
         const response = await fetch(refreshUrl, requestOptions);
         respOk = response.ok;
         respStatus = response.status;
-        respStatusText = response.statusText;
         try {
           respBody = await response.json();
         } catch {
@@ -401,18 +416,19 @@ export class JwtManager {
         }
       }
 
+      // Ignore successes and failures alike. A stale 401 must never clear
+      // credentials installed by a subsequent sign-in.
+      if (revision !== this.sessionRevision) return false;
       if (!respOk) {
-        const errorText = typeof respBody === 'string' ? respBody : 'No error details';
-
         // Special handling for 403 responses during onboarding
         if (respStatus === 403) {
           logger.info('User has a valid session but profile is not fully populated yet (likely during onboarding)');
 
           // Don't clear the authentication state
           // Schedule another refresh attempt after 1 minute
-          setTimeout(() => this.refresh(), 60000);
+          this.scheduleForSession(revision, 60000, () => this.refresh());
 
-          return; // Exit without throwing an error
+          return false; // Exit without throwing an error
         }
 
         // Special handling for 401 responses during polling
@@ -424,78 +440,49 @@ export class JwtManager {
           this.expiresAt = null;
           await this.saveToStorage();
 
-          return; // Exit without throwing an error
+          return false; // Exit without throwing an error
         }
 
-        throw new Error(`Failed to refresh token: ${respStatus} ${respStatusText} - ${errorText}`);
+        throw new Error(`Failed to refresh token: HTTP ${respStatus}`);
       }
 
-      // Handle different response body types - could be string or object
-      let parsedBody: any = null;
-      
+      // Response bodies and JSON parser errors can contain credentials.
+      // Keep failure messages diagnostic without echoing any payload.
       if (!respBody) {
-        logger.error('Auth server error: Empty response body received', {
-          status: respStatus,
-          statusText: respStatusText,
-          url: refreshUrl
-        });
         throw new Error('Token refresh failed: empty response from auth server');
       }
-      
-      // Parse response body if it's a string
+
+      let parsedBody = respBody;
       if (typeof respBody === 'string') {
         try {
           parsedBody = JSON.parse(respBody);
-        } catch (parseError) {
-          logger.error('Auth server error: Invalid JSON response', {
-            responseBody: respBody,
-            status: respStatus,
-            statusText: respStatusText,
-            url: refreshUrl,
-            parseError: parseError
-          });
+        } catch {
           throw new Error('Token refresh failed: invalid JSON response from auth server');
         }
-      } else {
-        parsedBody = respBody;
       }
-      
+
       const { token, expiresIn } = parsedBody || {};
-      
-      if (!token) {
-        logger.error('Auth server error: Missing token in response', {
-          responseBody: parsedBody,
-          status: respStatus,
-          statusText: respStatusText,
-          url: refreshUrl,
-          hasToken: parsedBody && typeof parsedBody === 'object' && 'token' in parsedBody,
-          tokenValue: parsedBody?.token ? typeof parsedBody.token : 'undefined'
-        });
-        throw new Error('Token refresh failed: no token returned by auth server');
+      if (typeof token !== 'string' || !token || /\s/.test(token)) {
+        throw new Error('Token refresh failed: invalid token returned by auth server');
       }
-      
       if (!expiresIn) {
-        logger.error('Auth server error: Missing expiresIn in response', {
-          responseBody: parsedBody,
-          status: respStatus,
-          statusText: respStatusText,
-          url: refreshUrl,
-          hasExpiresIn: parsedBody && typeof parsedBody === 'object' && 'expiresIn' in parsedBody,
-          expiresInValue: parsedBody?.expiresIn ? typeof parsedBody.expiresIn : 'undefined',
-          expiresInActual: parsedBody?.expiresIn
-        });
         throw new Error('Token refresh failed: no expiration time returned by auth server');
       }
-      
-      logger.debug('Token refreshed successfully, expires in:', expiresIn);
-      
+
       // Get the old claims to compare
       const oldClaims = this.getClaims();
       
+      // Parse before replacing either half of a previously valid session.
+      const now = Date.now();
+      const expiresAt = now + this.parseDuration(expiresIn);
+      if (!Number.isSafeInteger(expiresAt) || expiresAt <= now) {
+        throw new Error('Token refresh failed: invalid expiration time');
+      }
       this.jwtToken = token;
-      this.expiresAt = Date.now() + this.parseDuration(expiresIn);
+      this.expiresAt = expiresAt;
       
       await this.saveToStorage();
+      if (revision !== this.sessionRevision) return false;
 
       // Reset failure count on successful refresh
       this.refreshFailureCount = 0;
@@ -510,7 +497,9 @@ export class JwtManager {
         logger.debug('JWT claims have changed, emitting event');
         EventBus.emit('jwt:claims:changed', { newClaims });
       }
+      return true;
     } catch (error) {
+      if (revision !== this.sessionRevision) return false;
       this.refreshFailureCount++;
       logger.error(`Failed to refresh token (attempt ${this.refreshFailureCount}/${MAX_REFRESH_FAILURES}):`, error);
 
@@ -531,9 +520,10 @@ export class JwtManager {
           });
         } catch (alarmError) {
           // Fallback to setTimeout if alarms API not available
-          setTimeout(() => this.refresh(), retryDelayMs);
+          this.scheduleForSession(revision, retryDelayMs, () => this.refresh());
         }
       }
+      return false;
     }
   }
 
@@ -573,8 +563,8 @@ export class JwtManager {
       ).join(''));
       
       return JSON.parse(jsonPayload);
-    } catch (error) {
-      logger.error('Failed to parse JWT claims:', error);
+    } catch {
+      logger.error('Failed to parse JWT claims');
       return null;
     }
   }
@@ -594,6 +584,7 @@ export class JwtManager {
   public async clear(): Promise<void> {
     // Set flag to prevent in-flight refreshes from re-authenticating
     this.isClearing = true;
+    this.sessionRevision++;
 
     this.jwtToken = null;
     this.expiresAt = null;
@@ -622,6 +613,7 @@ export class JwtManager {
     // Get the old claims to compare
     const oldClaims = this.getClaims();
 
+    const revision = ++this.sessionRevision;
     this.jwtToken = accessToken;
     this.expiresAt = Date.now() + (expiresIn * 1000);
     this.oauthRefreshToken = refreshToken;
@@ -630,6 +622,7 @@ export class JwtManager {
     this.authCookieValue = null;
 
     await this.saveToStorage();
+    if (revision !== this.sessionRevision) return;
 
     // Reset failure count on successful token set
     this.refreshFailureCount = 0;
@@ -673,6 +666,7 @@ export class JwtManager {
       throw new Error('Auth server URL not configured');
     }
 
+    const revision = this.sessionRevision;
     const tokenUrl = `${config.authServerUrl}/api/oauth/token`;
 
     logger.debug('[JwtManager] Refreshing token using OAuth refresh token');
@@ -691,17 +685,14 @@ export class JwtManager {
       });
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(
-          errorData.error_description ||
-            errorData.error ||
-            `OAuth token refresh failed: ${response.status}`
-        );
+        throw new Error(`OAuth token refresh failed: HTTP ${response.status}`);
       }
 
-      const tokens = await response.json();
+      const tokens = await response.json().catch(() => {
+        throw new Error('OAuth token refresh failed: invalid JSON response');
+      });
 
-      // Update tokens
+      if (revision !== this.sessionRevision) return;
       await this.setOAuthTokens(
         tokens.access_token,
         tokens.expires_in,
@@ -710,6 +701,7 @@ export class JwtManager {
 
       logger.info('[JwtManager] OAuth token refresh successful');
     } catch (error) {
+      if (revision !== this.sessionRevision) return;
       this.refreshFailureCount++;
       logger.error(`[JwtManager] OAuth refresh failed (attempt ${this.refreshFailureCount}/${MAX_REFRESH_FAILURES}):`, error);
 
@@ -728,7 +720,7 @@ export class JwtManager {
             delayInMinutes: Math.max(retryDelayMinutes, 0.5)
           });
         } catch (alarmError) {
-          setTimeout(() => this.refreshWithOAuth(), retryDelayMs);
+          this.scheduleForSession(revision, retryDelayMs, () => this.refreshWithOAuth());
         }
       }
 

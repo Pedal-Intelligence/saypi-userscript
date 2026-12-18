@@ -97,6 +97,8 @@ describe('settings sign-out (issue #454)', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     cleanupTestContainer(container);
     chromeMocks.cleanup();
     delete (globalThis as any).updateAuthUI;
@@ -111,6 +113,49 @@ describe('settings sign-out (issue #454)', () => {
     delete (window as any).showAuthSuccess;
     delete (window as any).fallbackToTabAuth;
     delete (window as any).signOut;
+  });
+
+  it('omits provider error descriptions while falling back to the existing sign-in flow', async () => {
+    const sentinel = 'fake-private-value';
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // Use the message-based fallback so the test cannot open a browser tab.
+    vi.resetModules();
+    vi.doMock('../../../src/ConfigModule', () => ({ config: { authServerUrl: '' } }));
+    try {
+      await import('../../../src/popup/auth-shared.js');
+      chromeMocks.runtime.sendMessage.mockImplementationOnce((_message: any, respond: any) => {
+        respond({ success: false, error: 'auth_failed', errorDescription: sentinel });
+      });
+      (window as any).handleSignIn();
+      expect(chromeMocks.runtime.sendMessage).toHaveBeenCalledWith(
+        { type: 'REDIRECT_TO_LOGIN' }, expect.any(Function),
+      );
+      expect(JSON.stringify(log.mock.calls)).not.toContain(sentinel);
+    } finally {
+      vi.doUnmock('../../../src/ConfigModule');
+    }
+  });
+
+  it('keeps malformed decoded claims out of Settings logs', async () => {
+    const sentinel = 'fake-private-value';
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    chromeMocks.storage._setState({ jwtToken: 'header.' + btoa(sentinel) + '.signature' });
+    const [receive] = chromeMocks.runtime.onMessage.addListener.mock.calls.at(-1);
+    receive({ type: 'AUTH_STATUS_CHANGED' });
+    await vi.waitFor(() => expect(log).toHaveBeenCalled());
+    expect(JSON.stringify(log.mock.calls, (_, value) => value instanceof Error ? value.message : value))
+      .not.toContain(sentinel);
+  });
+
+  it.each([true, false])('omits the logout response from logs (valid JSON = %s)', async valid => {
+    const sentinel = 'fake-private-value';
+    const logs = (['error', 'log'] as const).map(method => vi.spyOn(console, method).mockImplementation(() => {}));
+    const body = valid ? JSON.stringify({ success: true, extra: sentinel }) : sentinel;
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)));
+
+    expect(await (window as any).logoutFromSaas()).toBe(valid);
+    expect(JSON.stringify(logs.map(log => log.mock.calls), (_, value) => value instanceof Error ? value.message : value))
+      .not.toContain(sentinel);
   });
 
   it('leaves no stored credential that can re-authenticate the user', async () => {

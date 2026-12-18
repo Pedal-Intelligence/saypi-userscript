@@ -216,7 +216,7 @@ function handleSignIn() {
       document.getElementById('auth-button')?.focus();
     } else {
       // PKCE failed for another reason, try tab flow as backup
-      console.warn('PKCE auth failed:', response?.error, response?.errorDescription);
+      console.warn('PKCE auth failed, using tab flow');
       fallbackToTabAuth();
     }
   });
@@ -309,11 +309,9 @@ async function logoutFromSaas() {
     });
     
     const result = await response.json();
-    console.log('Logout result:', result);
-    
     return result.success;
-  } catch (error) {
-    console.error('Logout failed:', error);
+  } catch {
+    console.error('Logout failed');
     return false;
   }
 }

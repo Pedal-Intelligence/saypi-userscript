@@ -108,7 +108,6 @@ function parseAuthorizationResponse(redirectUrl: string): {
   code?: string;
   state?: string;
   error?: string;
-  errorDescription?: string;
 } {
   const url = new URL(redirectUrl);
   const params = url.searchParams;
@@ -117,7 +116,6 @@ function parseAuthorizationResponse(redirectUrl: string): {
     code: params.get('code') || undefined,
     state: params.get('state') || undefined,
     error: params.get('error') || undefined,
-    errorDescription: params.get('error_description') || undefined,
   };
 }
 
@@ -146,12 +144,7 @@ async function exchangeCodeForTokens(
   });
 
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      errorData.error_description ||
-        errorData.error ||
-        `Token exchange failed: ${response.status}`
-    );
+    throw new Error(`Token exchange failed: HTTP ${response.status}`);
   }
 
   return response.json();
@@ -274,9 +267,7 @@ export async function authenticateWithTabBasedPKCE(): Promise<OAuthResult> {
 
         // Check for URL changes
         if (changeInfo.url && isRedirectUrl(changeInfo.url)) {
-          logger.debug('[TabBasedPKCE] Detected redirect URL', {
-            url: changeInfo.url,
-          });
+          logger.debug('[TabBasedPKCE] Detected authorization redirect');
 
           // Parse the response
           const response = parseAuthorizationResponse(changeInfo.url);
@@ -288,7 +279,7 @@ export async function authenticateWithTabBasedPKCE(): Promise<OAuthResult> {
             resolve({
               success: false,
               error: response.error,
-              errorDescription: response.errorDescription,
+              errorDescription: response.error === 'access_denied' ? 'User denied access' : 'Authentication failed',
             });
             return;
           }
@@ -328,12 +319,12 @@ export async function authenticateWithTabBasedPKCE(): Promise<OAuthResult> {
               cleanup();
               resolve(result);
             })
-            .catch((error) => {
+            .catch(() => {
               cleanup();
               resolve({
                 success: false,
                 error: 'token_exchange_failed',
-                errorDescription: error.message || 'Failed to exchange code for tokens',
+                errorDescription: 'Failed to exchange code for tokens',
               });
             });
         }
@@ -397,21 +388,11 @@ export async function authenticateWithTabBasedPKCE(): Promise<OAuthResult> {
   }
 }
 
-/**
- * Check if tab-based PKCE should be used
- * Returns true for Firefox browsers where identity API is not available
- */
+// Prefer the identity API. Safari has no supported tab redirect, so let
+// Settings use its existing cookie-based login instead of waiting for a timeout.
 export function shouldUseTabBasedPKCE(): boolean {
-  // Check if identity API is available
-  const hasIdentityAPI = typeof browser.identity?.launchWebAuthFlow === 'function';
-
-  if (hasIdentityAPI) {
-    // Identity API is available, prefer it
-    return false;
-  }
-
-  // Identity API not available, use tab-based PKCE
-  return true;
+  if (typeof browser.identity?.launchWebAuthFlow === 'function') return false;
+  return !browser.runtime.getURL('').startsWith('safari-web-extension://');
 }
 
 /**
