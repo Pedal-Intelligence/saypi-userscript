@@ -13,6 +13,7 @@
  * - Accessibility support
  */
 
+import { isSafari } from "../UserAgentModule";
 import EventBus from "../events/EventBus";
 import { logger } from "../LoggingModule";
 import getMessage from "../i18n";
@@ -105,6 +106,7 @@ export class AuthPromptUI {
   private async showToast(event: AuthPromptShowEvent): Promise<void> {
     const toast = document.createElement("div");
     toast.className = "saypi-auth-prompt saypi-auth-toast";
+    if (isSafari()) toast.classList.add("saypi-safari-toast");
     toast.setAttribute("role", "alert");
     toast.setAttribute("aria-live", "polite");
 

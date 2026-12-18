@@ -156,6 +156,12 @@ $font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
     left: 1rem;
     max-width: none;
 
+    // On a phone the full-width toast otherwise sits under Pi's handset.
+    // Focus provides the live inset and size. Reserve the composer row outside it.
+    body.pi &.saypi-safari-toast {
+      bottom: min(40dvh, calc(var(--focus-foot, 28px) + var(--focus-call-size, 0px) + 100px));
+    }
+
     .saypi-auth-prompt-content {
       flex-wrap: wrap;
       gap: 0.75rem;
