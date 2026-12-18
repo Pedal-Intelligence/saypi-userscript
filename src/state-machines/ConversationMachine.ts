@@ -560,7 +560,11 @@ const machine = setup({
     callIsStarting: () => {
       // Bind before awaiting the microphone. The page can navigate during startup.
       const host = chatbot?.getID?.();
-      if (host === "pi") startPiCall();
+      if (host === "pi") {
+        startPiCall();
+        // Keep Safari's user activation, but only after the draft guard passes.
+        EventBus.emit("audio:preparePiReply");
+      }
       if (host === "claude") startClaudeCall();
       if (host === "chatgpt") startChatGPTCall();
     },

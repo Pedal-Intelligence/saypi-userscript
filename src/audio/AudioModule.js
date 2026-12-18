@@ -458,6 +458,7 @@ export default class AudioModule {
       audioElement.removeEventListener(event, listener);
     }
     this.audioPlaybackListeners?.delete(audioElement);
+    if (this.preparingPiPlayer === audioElement) this.preparingPiPlayer = null;
     if (audioElement === this.audioElement) this.sharedPlaybackSource = null;
     if (audioElement.id === this.AUDIO_ELEMENT_ID && this.originalAudioIds?.has(audioElement)) {
       audioElement.id = this.originalAudioIds.get(audioElement);
@@ -576,6 +577,12 @@ export default class AudioModule {
   registerAudioPlaybackEvents(audio, actor) {
     for (const event of playbackEvents) {
       const listener = () => {
+        // An empty play/pause queues events in WebKit. Forwarding them would
+        // put the output actor in "loading" even if pickup is cancelled.
+        if (this.preparingPiPlayer === audio) {
+          if (audioSource(audio) || audio.srcObject) this.preparingPiPlayer = null;
+          else if (event === "play" || event === "waiting" || event === "pause") return;
+        }
         // Muted/paused native speech must not drive the custom output actor:
         // its skipCurrent transition would stop the actual SayPi speech too.
         if (this.shouldIgnoreHostPlayback(audio)) {
@@ -644,8 +651,25 @@ export default class AudioModule {
     });
   }
 
-  /* These events are used to control/pass requests to the audio module from other modules */
+  // Pi fills its player long after the pickup gesture expires. Prime only
+  // that empty element during the tap so Safari allows the later reply.
+  preparePiReply() {
+    const audio = this.audioElement;
+    if (!isSafari() || this.providerIsSayPi || !audio?.isConnected || !audio.paused ||
+        audio.currentSrc || audio.hasAttribute("src") || audio.srcObject || audio.querySelector("source")) return;
+
+    this.preparingPiPlayer = audio;
+    try {
+      // The immediate pause normally rejects the pending play with AbortError.
+      void audio.play().catch(() => {});
+      audio.pause();
+    } catch {
+      this.preparingPiPlayer = null;
+    }
+  }
+
   registerAudioCommands(inputActor, outputActor) {
+    EventBus.on("audio:preparePiReply", () => this.preparePiReply());
     // audio input (recording) commands
     EventBus.on("audio:setupRecording", function (e) {
       inputActor.send({ type: "acquire" });

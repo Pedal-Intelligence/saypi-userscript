@@ -95,3 +95,25 @@ This proves browser playback eligibility and progression, not an attended audibl
 check in a user's installed tab. A rebuilt extension does not replace JavaScript
 already injected in an open page; stale installed runtimes require separate
 update verification before attributing their behavior to current source.
+
+## The first native reply on iPhone Safari
+
+On a fresh page Pi can wait until the first response to give its player a
+source. By then the tap that started the call is long over. In iOS 26.1
+Simulator, WebKit rejected that first play with NotAllowedError. During an
+accepted Pi pickup we now play and immediately pause the empty, tracked
+player before microphone setup. A draft blocks this step. No audio is
+assigned, and we leave loaded media, live streams and custom voices alone.
+
+WebKit can still queue play, waiting and pause events for that empty player.
+Passing them on would leave the output actor waiting for metadata that may
+never come if microphone access fails. Ignore those events until a source
+arrives or the player is detached. A replacement player does not inherit
+the first element's gesture.
+
+To verify, start from a fresh page with the native Pi voice and no draft.
+Let Pi finish one reply, then interrupt the next one. Verify each utterance
+is sent once, listening resumes and hanging up releases capture. Repeat with
+a draft and confirm that neither capture nor playback starts. Synthetic
+turns against a local page cannot verify physical audio routing, Pi's live
+player lifetime or the speech service's acceptance of a Safari request.
