@@ -40,6 +40,13 @@ screen, that you can interrupt a later reply, and that hanging up releases
 the microphone. Start again after returning from another app. Also try a
 draft and a cancelled start.
 
+Try a second turn on the live guest page. Pi can replace its audio element
+after a message is sent. Safari may then buffer the entire reply silently
+until you touch the page. When Safari refuses playback during a call,
+Say, Pi can play the same Pi voice URL through a player prepared at pickup.
+Check that a tap on blank space after the reply doesn't repeat it, that
+Read Aloud still works, and that ending a call during buffering stays silent.
+
 Keep synthetic microphone and local-server fixtures in a separate test app.
 A recorded reply tests playback timing, while a live conversation is needed
 to verify the service, Pi's current player and real microphone behavior.

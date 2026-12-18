@@ -35,6 +35,7 @@ describe("Pi native player lifecycle", () => {
     const element = document.createElement("audio");
     if (src) element.src = src;
     element.pause = vi.fn();
+    element.load = vi.fn();
     element.play = vi.fn().mockResolvedValue(undefined);
     return element;
   };
@@ -65,8 +66,10 @@ describe("Pi native player lifecycle", () => {
 
   describe("preparing Safari for a delayed reply (#902)", () => {
     let native: HTMLAudioElement;
+    afterEach(() => { vi.unstubAllGlobals(); });
     beforeEach(() => {
       vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone Version/26.1 Mobile Safari/604.1");
+      vi.stubGlobal("Audio", vi.fn(function () { return player(""); }));
       audio.useOffscreenAudio = false;
       audio.providerIsSayPi = false;
       actor.send({ type: "changeProvider", provider: audioProviders.Pi });
@@ -103,6 +106,190 @@ describe("Pi native player lifecycle", () => {
         expect(native.pause).not.toHaveBeenCalled();
       }
     );
+
+    describe("when Pi replaces its player after a spoken send", () => {
+      let reserved: HTMLAudioElement;
+      beforeEach(() => {
+        reserved = player("");
+        audio.audioRetryActor = { send: vi.fn() };
+        vi.stubGlobal("Audio", vi.fn(function () { return reserved; }));
+        vi.spyOn(piAutoRead, "isAudioOutputEnabled").mockReturnValue(true);
+        EventBus.emit("audio:preparePiReply");
+        EventBus.emit("session:started");
+      });
+
+
+      const blocked = new DOMException("Tap required", "NotAllowedError");
+      function replace(source = nativeSource) {
+        const next = player(source);
+        Object.defineProperty(next, "currentSrc", { get: () => next.src });
+        native.replaceWith(next);
+        native = next;
+        audio.swapAudioElement(next);
+        vi.mocked(next.play).mockRejectedValue(blocked);
+        for (const type of ["loadstart", "loadedmetadata"]) next.dispatchEvent(new Event(type));
+        return next;
+      }
+      async function ready() {
+        native.dispatchEvent(new Event("canplay"));
+        await Promise.resolve();
+        await Promise.resolve();
+      }
+
+      it("plays the blocked native reply once, follows interruptions and handles the next turn", async () => {
+        expect(reserved.play).toHaveBeenCalledOnce();
+        expect(reserved.pause).toHaveBeenCalledOnce();
+        for (const id of ["one", "two"]) {
+          EventBus.emit("session:message-sent");
+          const source = nativeSource.replace("lifecycle", id);
+          const next = replace(source);
+          vi.mocked(reserved.play).mockClear();
+          await ready();
+          await ready();
+          expect(next.play).toHaveBeenCalledOnce();
+          expect(reserved.src).toBe(source);
+          expect(reserved.play).toHaveBeenCalledOnce();
+          expect(actor.state.matches({ loaded: "playing" })).toBe(false);
+          reserved.dispatchEvent(new Event("playing"));
+          expect(actor.state.matches({ loaded: "playing" })).toBe(true);
+          vi.mocked(reserved.pause).mockClear();
+          EventBus.emit("audio:output:pause");
+          expect(reserved.pause).toHaveBeenCalledOnce();
+          reserved.dispatchEvent(new Event("pause"));
+          EventBus.emit("audio:output:resume");
+          expect(reserved.play).toHaveBeenCalledTimes(2);
+          reserved.dispatchEvent(new Event("playing"));
+          reserved.dispatchEvent(new Event("ended"));
+          expect(actor.state.matches({ loaded: "playing" })).toBe(false);
+        }
+      });
+
+      it("silences Pi's queued retry on the next tap but allows a deliberate reload", async () => {
+        EventBus.emit("session:message-sent");
+        const next = replace();
+        await ready();
+        reserved.dispatchEvent(new Event("playing"));
+        EventBus.emit("session:ended");
+        expect(reserved.pause).toHaveBeenCalledTimes(2);
+        expect(reserved.hasAttribute("src")).toBe(false);
+        vi.mocked(next.pause).mockClear();
+        next.dispatchEvent(new Event("play"));
+        expect(next.pause).toHaveBeenCalledOnce();
+        next.dispatchEvent(new Event("loadstart"));
+        next.dispatchEvent(new Event("loadedmetadata"));
+        next.dispatchEvent(new Event("play"));
+        expect(next.pause).toHaveBeenCalledOnce();
+      });
+
+      it.each(["while buffering", "after End"])("blocks the pending host retry %s", async when => {
+        EventBus.emit("session:message-sent");
+        const next = replace();
+        let finish!: () => void;
+        vi.mocked(reserved.play).mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve; }));
+        await ready();
+        if (when === "after End") EventBus.emit("session:ended");
+        vi.mocked(next.pause).mockClear();
+        next.dispatchEvent(new Event("play"));
+        expect(next.pause).toHaveBeenCalledOnce();
+        next.dispatchEvent(new Event("pause"));
+        finish();
+        await Promise.resolve();
+        expect(reserved.hasAttribute("src")).toBe(when === "while buffering");
+      });
+
+      it("honours mute and volume changes and stops on a separate native replay", async () => {
+        EventBus.emit("session:message-sent");
+        const next = replace();
+        await ready();
+        reserved.dispatchEvent(new Event("playing"));
+        next.muted = true;
+        next.dispatchEvent(new Event("volumechange"));
+        expect(reserved.muted).toBe(true);
+        next.muted = false;
+        next.volume = 0;
+        next.dispatchEvent(new Event("volumechange"));
+        expect(reserved.volume).toBe(0);
+        const replay = player(nativeSource);
+        document.body.append(replay);
+        replay.dispatchEvent(new Event("play"));
+        expect(reserved.hasAttribute("src")).toBe(false);
+      });
+
+      it.each([false, true])("allows an explicit same-player replay (retry already fired: %s)", async retried => {
+        EventBus.emit("session:message-sent");
+        const next = replace();
+        await ready();
+        reserved.dispatchEvent(new Event("playing"));
+        reserved.dispatchEvent(new Event("ended"));
+        if (retried) {
+          next.dispatchEvent(new Event("play"));
+          next.dispatchEvent(new Event("pause"));
+        }
+        vi.mocked(next.pause).mockClear();
+        EventBus.emit("saypi:tts:replaying");
+        next.dispatchEvent(new Event("play"));
+        next.dispatchEvent(new Event("playing"));
+        expect(next.pause).not.toHaveBeenCalled();
+        expect(actor.state.matches({ loaded: "playing" })).toBe(true);
+      });
+
+      it("stops a detached reply after a navigation", async () => {
+        EventBus.emit("session:message-sent");
+        const next = replace();
+        await ready();
+        next.remove();
+        audio.cleanupAudioElement(next);
+        expect(reserved.hasAttribute("src")).toBe(false);
+      });
+
+      it("hands control back when even the prepared player refuses playback", async () => {
+        EventBus.emit("session:message-sent");
+        const next = replace();
+        vi.mocked(reserved.play).mockRejectedValueOnce(blocked);
+        await ready();
+        expect(reserved.hasAttribute("src")).toBe(false);
+        next.dispatchEvent(new Event("play"));
+        expect(next.pause).not.toHaveBeenCalled();
+      });
+
+      it.each(["hangup", "interrupted", "new source", "new turn", "custom", "auto-read off", "detached"])(
+        "ignores a late refusal after %s", async kind => {
+          EventBus.emit("session:message-sent");
+          const next = replace();
+          let reject!: (e: DOMException) => void;
+          vi.mocked(next.play).mockReturnValue(new Promise<void>((_, fail) => { reject = fail; }));
+          await ready();
+          expect(next.play).toHaveBeenCalledOnce();
+          if (kind === "hangup") EventBus.emit("session:ended");
+          if (kind === "interrupted") EventBus.emit("audio:output:pause");
+          if (kind === "new source") next.src = nativeSource + "2";
+          if (kind === "new turn") EventBus.emit("session:message-sent");
+          if (kind === "custom") audio.providerIsSayPi = true;
+          if (kind === "auto-read off") vi.mocked(piAutoRead.isAudioOutputEnabled).mockReturnValue(false);
+          if (kind === "detached") next.remove();
+          reject(blocked);
+          await Promise.resolve();
+          expect(reserved.hasAttribute("src")).toBe(false);
+        }
+      );
+
+      it.each(["ordinary host play", "other error", "off", "paused by user", "no send", "ended", "muted", "other media", "skip"])(
+        "leaves the host alone for %s", async kind => {
+          if (kind !== "no send") EventBus.emit("session:message-sent");
+          if (kind === "skip") actor.send({ type: "skipNext" });
+          const next = replace(kind === "other media" ? "https://pi.ai/music.mp3" : nativeSource);
+          if (kind === "ordinary host play") vi.mocked(next.play).mockResolvedValue(undefined);
+          if (kind === "other error") vi.mocked(next.play).mockRejectedValue(new DOMException("Stopped", "AbortError"));
+          if (kind === "off") vi.mocked(piAutoRead.isAudioOutputEnabled).mockReturnValue(false);
+          if (kind === "paused by user") next.dispatchEvent(new Event("pause"));
+          if (kind === "muted") next.muted = true;
+          if (kind === "ended") EventBus.emit("session:ended");
+          await ready();
+          if (kind !== "ordinary host play" && kind !== "other error") expect(next.play).not.toHaveBeenCalled();
+          expect(reserved.hasAttribute("src")).toBe(false);
+        }
+      );
+    });
 
     it("continues pickup when the browser refuses to prepare the player", () => {
       vi.mocked(native.play).mockImplementation(() => { throw new DOMException("Blocked"); });
