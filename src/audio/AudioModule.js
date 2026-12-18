@@ -391,6 +391,9 @@ export default class AudioModule {
       this.initializeSlowResponseHandler();
     }
     if (isSafari()) {
+      // A replacement may already have its src at attachment. Redial alone
+      // must not re-arm a failed request from the previous call.
+      this.audioRetryActor?.send({ type: "sourceChanged" });
       this.registerAudioPlaybackEvents(this.audioElement, this.audioRetryActor);
       this.registerSourceChangeEvents(this.audioElement, this.audioRetryActor);
     }
@@ -756,7 +759,6 @@ export default class AudioModule {
     // even between the call's own utterances (session:* originate in
     // ConversationMachine — the canonical call-boundary signal, not the DOM).
     EventBus.on("session:started", () => {
-      this.audioRetryActor?.send({ type: "callStarted" });
       if (outputActor) {
         outputActor.send({ type: "callStarted" });
       }

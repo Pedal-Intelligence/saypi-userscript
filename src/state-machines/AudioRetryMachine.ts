@@ -13,7 +13,6 @@ type RetryContext = {
 
 type RetryEvent =
   | { type: "callEnded" }
-  | { type: "callStarted" }
   | { type: "play" }
   | { type: "pause" }
   | { type: "ended" }
@@ -104,7 +103,6 @@ export const machine = setup({
     // delayed failure or metadata event belongs to the call we just ended.
     Stopped: {
       on: {
-        callStarted: "Idle",
         sourceChanged: "Idle",
         play: "Playing",
       },

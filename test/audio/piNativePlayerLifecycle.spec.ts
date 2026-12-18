@@ -223,7 +223,7 @@ describe("Pi native player lifecycle", () => {
         expect(errors.send).toHaveBeenCalledOnce();
       });
 
-      it.each(["scheduled", "reloading", "late error"])("cancels a native Safari retry on hangup (%s)", async when => {
+      it.each(["scheduled", "reloading", "late error", "redial"])("cancels a native Safari retry on hangup (%s)", async when => {
         const { machine } = await vi.importActual<typeof import("../../src/state-machines/AudioRetryMachine")>(
           "../../src/state-machines/AudioRetryMachine");
         vi.useFakeTimers();
@@ -239,21 +239,26 @@ describe("Pi native player lifecycle", () => {
           const reload = vi.fn(), resume = vi.fn();
           EventBus.on("audio:reload", reload);
           EventBus.on("audio:output:play", resume);
-          if (when !== "late error") next.dispatchEvent(new Event("error"));
+          if (when === "scheduled" || when === "reloading") next.dispatchEvent(new Event("error"));
           if (when === "reloading") {
             vi.advanceTimersByTime(1500);
             expect(reload).toHaveBeenCalledOnce();
             reload.mockClear();
           }
           EventBus.emit("session:ended");
-          if (when === "late error") next.dispatchEvent(new Event("error"));
+          if (when === "redial") EventBus.emit("session:started");
+          if (when === "late error" || when === "redial") next.dispatchEvent(new Event("error"));
           vi.advanceTimersByTime(2000);
           next.dispatchEvent(new Event("loadedmetadata"));
           expect(reload).not.toHaveBeenCalled();
           expect(resume).not.toHaveBeenCalled();
-          // A deliberate replay is a new request and can recover again.
-          next.dispatchEvent(new Event("play"));
-          next.dispatchEvent(new Event("error"));
+          // A new player must be able to recover even before its first play.
+          if (when === "redial") {
+            replace(nativeSource + "2").dispatchEvent(new Event("error"));
+          } else {
+            next.dispatchEvent(new Event("play"));
+            next.dispatchEvent(new Event("error"));
+          }
           vi.advanceTimersByTime(1500);
           expect(reload).toHaveBeenCalledOnce();
         } finally {
