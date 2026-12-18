@@ -198,6 +198,31 @@ describe("Pi native player lifecycle", () => {
         expect(reserved.hasAttribute("src")).toBe(when === "while buffering");
       });
 
+      it.each(["during playback", "after hangup"])("does not retry the abandoned host stream %s", async when => {
+        EventBus.emit("session:message-sent");
+        const next = replace();
+        const errors = { send: vi.fn() };
+        audio.registerAudioErrorEvents(next, errors);
+        await ready();
+        reserved.dispatchEvent(new Event("playing"));
+        if (when === "after hangup") EventBus.emit("session:ended");
+        // Pi's next-touch retry gets paused, then the original stream fails.
+        for (const type of ["play", "waiting", "pause"]) next.dispatchEvent(new Event(type));
+        Object.defineProperties(next, {
+          networkState: { value: 2 }, readyState: { value: 1 }, duration: { value: Infinity },
+        });
+        vi.mocked(audio.audioRetryActor.send).mockClear();
+        next.dispatchEvent(new Event("stalled"));
+        next.dispatchEvent(new Event("error"));
+        expect(audio.audioRetryActor.send).not.toHaveBeenCalled();
+        expect(errors.send).not.toHaveBeenCalled();
+        expect(actor.state.matches({ loaded: "playing" })).toBe(when === "during playback");
+        next.dispatchEvent(new Event("loadstart"));
+        next.dispatchEvent(new Event("error"));
+        expect(audio.audioRetryActor.send).toHaveBeenCalledWith(expect.objectContaining({ type: "error" }));
+        expect(errors.send).toHaveBeenCalledOnce();
+      });
+
       it("honours mute and volume changes and stops on a separate native replay", async () => {
         EventBus.emit("session:message-sent");
         const next = replace();

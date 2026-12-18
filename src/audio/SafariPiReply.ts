@@ -128,15 +128,21 @@ export function allowPiReplay(host: HTMLAudioElement) {
 }
 
 function suppressDeferredPlay(host: HTMLAudioElement, source: string) {
+  allowPiReplay(host);
   const guard = new AbortController();
   guards.set(host, guard);
   const options = { signal: guard.signal, capture: true };
-  for (const event of ["play", "playing", "waiting", "pause"]) {
+  // A paused WebKit request can still stall or fail seconds later. If
+  // forwarded, the retry machine reloads it and plays it after hang-up.
+  let retryPaused = false;
+  for (const event of ["play", "playing", "waiting", "pause", "stalled", "error"]) {
     host.addEventListener(event, e => {
-      if (source !== audioSource(host) || host.controls) return allowPiReplay(host);
+      if (source !== audioSource(host) || host.controls || (retryPaused && event === "play")) {
+        return allowPiReplay(host);
+      }
       suppressed.add(e);
       if (event === "play") host.pause();
-      if (event === "pause") allowPiReplay(host);
+      if (event === "pause") retryPaused = true;
     }, options);
   }
   host.addEventListener("loadstart", () => allowPiReplay(host), options);

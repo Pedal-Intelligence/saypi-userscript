@@ -1176,7 +1176,7 @@ export default class AudioModule {
     
     // Handle explicit errors
     this.addAudioListener(audio, "error", (event) => {
-      if (this.shouldIgnoreHostPlayback(audio)) return;
+      if (isDeferredRetry(event) || this.shouldIgnoreHostPlayback(audio)) return;
       actor.send({
         type: "error",
         source: audio.currentSrc,
@@ -1186,7 +1186,7 @@ export default class AudioModule {
 
     // Handle Safari range request failures
     this.addAudioListener(audio, "stalled", (event) => {
-      if (this.shouldIgnoreHostPlayback(audio)) return;
+      if (isDeferredRetry(event) || this.shouldIgnoreHostPlayback(audio)) return;
       const isPotentialRangeRequestFailure = 
         audio.networkState === 2 && // NETWORK_LOADING
         audio.readyState === 1 &&   // HAVE_METADATA
