@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import EventBus from "../../src/events/EventBus";
 import { audioProviders } from "../../src/tts/SpeechModel";
+import { machine as audioRetryMachine } from "../../src/state-machines/AudioRetryMachine";
 import { audioOutputMachine } from "../../src/state-machines/AudioOutputMachine";
 import { createTestActor, type TestActor } from "../state-machines/support/testActor";
 import { isPiNativeSpeechSource } from "../../src/audio/PiNativeAudioGuard";
@@ -12,7 +13,6 @@ import AudioModule from "../../src/audio/AudioModule.js";
 // and converter imports otherwise bootstrap unrelated recording/UI singletons.
 vi.mock("../../src/state-machines/AudioInputMachine", () => ({ audioInputMachine: {} }));
 vi.mock("../../src/state-machines/VoiceConverter", () => ({ voiceConverterMachine: {} }));
-vi.mock("../../src/state-machines/AudioRetryMachine", () => ({ machine: {} }));
 vi.mock("../../src/chatbots/ChatbotService", () => ({ ChatbotService: {} }));
 vi.mock("../../src/compat/BrowserCompatibilityModule", () => ({ BrowserCompatibilityModule: { getInstance: () => ({ checkTTSCompatibility() {} }) } }));
 vi.mock("../../src/audio/OffscreenAudioBridge.js", () => ({ default: {} }));
@@ -224,10 +224,8 @@ describe("Pi native player lifecycle", () => {
       });
 
       it.each(["scheduled", "reloading", "late error", "redial"])("cancels a native Safari retry on hangup (%s)", async when => {
-        const { machine } = await vi.importActual<typeof import("../../src/state-machines/AudioRetryMachine")>(
-          "../../src/state-machines/AudioRetryMachine");
         vi.useFakeTimers();
-        const retry = createTestActor(machine).start();
+        const retry = createTestActor(audioRetryMachine).start();
         try {
           audio.audioRetryActor = retry;
           EventBus.emit("session:message-sent");
@@ -309,10 +307,8 @@ describe("Pi native player lifecycle", () => {
 
       it.each(["pause", "playing", "replacement", "source", "still stalled"])(
         "rechecks pending Safari stall recovery after %s", async change => {
-          const { machine } = await vi.importActual<typeof import("../../src/state-machines/AudioRetryMachine")>(
-            "../../src/state-machines/AudioRetryMachine");
           vi.useFakeTimers();
-          const retry = createTestActor(machine).start();
+          const retry = createTestActor(audioRetryMachine).start();
           try {
             audio.audioRetryActor = retry;
             const next = replace();
@@ -341,6 +337,25 @@ describe("Pi native player lifecycle", () => {
             vi.useRealTimers();
           }
         });
+
+      it.each([900, 1600])("does not force-play a replacement %i ms into an error retry", async ms => {
+        vi.useFakeTimers();
+        const retry = createTestActor(audioRetryMachine).start();
+        try {
+          audio.audioRetryActor = retry;
+          const previous = replace();
+          const resume = vi.fn();
+          EventBus.on("audio:output:play", resume);
+          previous.dispatchEvent(new Event("error"));
+          vi.advanceTimersByTime(ms);
+          const fresh = replace(nativeSource + "2");
+          fresh.dispatchEvent(new Event("loadedmetadata"));
+          expect(resume).not.toHaveBeenCalled();
+        } finally {
+          retry.stop();
+          vi.useRealTimers();
+        }
+      });
 
       it("honours mute and volume changes and stops on a separate native replay", async () => {
         EventBus.emit("session:message-sent");

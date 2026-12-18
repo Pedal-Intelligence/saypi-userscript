@@ -168,6 +168,7 @@ export const machine = setup({
       description:
         "Following a reload command, we're waiting for the audio to load. Will finish in a successful load (partial or complete), error, or timeout event.",
       on: {
+        sourceChanged: { target: "Idle", actions: "resetRetryCounter" },
         loadedmetadata: {
           target: "Playing",
           actions: ["resetRetryCounter", "forcePlay"],
@@ -212,6 +213,7 @@ export const machine = setup({
     },
     Reloading: {
       on: {
+        sourceChanged: { target: "Idle", actions: "resetRetryCounter" },
         loadedmetadata: {
           target: "Playing",
           actions: ["resetRetryCounter", "forcePlay"],
