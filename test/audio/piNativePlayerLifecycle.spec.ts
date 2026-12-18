@@ -265,6 +265,18 @@ describe("Pi native player lifecycle", () => {
         expect(reserved.hasAttribute("src")).toBe(false);
       });
 
+      it("ignores Pi loading another reply after switching to a custom voice mid-call", () => {
+        audio.applyAudioSelection({ provider: audioProviders.SayPi, voice: null });
+        audio.playWhenBuffered = vi.fn().mockResolvedValue(undefined);
+        audio.registerOfflineAudioCommands();
+        EventBus.emit("audio:load", { url: "https://api.saypi.ai/speak/new/stream?voice_id=shimmer" });
+        for (const type of ["loadstart", "loadedmetadata", "playing"]) native.dispatchEvent(new Event(type));
+        expect(actor.state.matches({ loaded: "playing" })).toBe(true);
+        EventBus.emit("session:message-sent");
+        replace();
+        expect(actor.state.matches({ loaded: "playing" })).toBe(true);
+      });
+
       it("follows a normal Pi reply with a blocked new player without an intervening emptied event", async () => {
         EventBus.emit("session:message-sent");
         const first = replace();
