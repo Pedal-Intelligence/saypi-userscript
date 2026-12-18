@@ -39,7 +39,7 @@ class Logger {
 
     // Auto-configure debug mode from environment or runtime flags
     try {
-      const envSource = (typeof import.meta !== 'undefined' && import.meta.env)
+      const envSource = import.meta.env
         || (typeof process !== 'undefined' ? process.env : {})
         || {};
       const envDebug = envSource.VITE_DEBUG_LOGS === 'true'
