@@ -49,10 +49,13 @@ export class SafariPiReply {
   // Only a new native source after a spoken send is a candidate. Never
   // restart an earlier reply, a muted player or an intentional pause.
   loading(host: HTMLAudioElement) {
-    if (!this.waiting) return this.stop();
+    if (!this.waiting) {
+      this.stop();
+      return false;
+    }
     this.waiting = false;
     const source = audioSource(host);
-    if (!isPiNativeSpeechSource(source) || !piAutoRead.isAudioOutputEnabled()) return;
+    if (!isPiNativeSpeechSource(source) || !piAutoRead.isAudioOutputEnabled()) return false;
     this.host = host;
     const turn = this.turn = new AbortController();
     const options = { signal: turn.signal, once: true };
@@ -74,6 +77,7 @@ export class SafariPiReply {
         this.transfer(host, source, turn.signal);
       }
     }, options);
+    return true;
   }
 
   private transfer(host: HTMLAudioElement, source: string, signal: AbortSignal) {

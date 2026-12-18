@@ -265,6 +265,22 @@ describe("Pi native player lifecycle", () => {
         expect(reserved.hasAttribute("src")).toBe(false);
       });
 
+      it("follows a normal Pi reply with a blocked new player without an intervening emptied event", async () => {
+        EventBus.emit("session:message-sent");
+        const first = replace();
+        vi.mocked(first.play).mockResolvedValue(undefined);
+        await ready();
+        for (const type of ["play", "playing", "pause", "ended"]) first.dispatchEvent(new Event(type));
+        expect(actor.state.matches({ loaded: "paused" })).toBe(true);
+        EventBus.emit("session:message-sent");
+        const second = replace(nativeSource + "2");
+        await ready();
+        expect(second.play).toHaveBeenCalledOnce();
+        expect(reserved.src).toBe(second.src);
+        reserved.dispatchEvent(new Event("playing"));
+        expect(actor.state.matches({ loaded: "playing" })).toBe(true);
+      });
+
       it.each(["hangup", "interrupted", "new source", "new turn", "custom", "auto-read off", "detached"])(
         "ignores a late refusal after %s", async kind => {
           EventBus.emit("session:message-sent");

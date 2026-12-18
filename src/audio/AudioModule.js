@@ -585,7 +585,11 @@ export default class AudioModule {
     for (const event of playbackEvents) {
       const listener = (mediaEvent) => {
         if (isDeferredRetry(mediaEvent)) return;
-        if (actor === this.audioOutputActor && event === "loadstart") this.safariReply?.loading(audio);
+        if (actor === this.audioOutputActor && event === "loadstart" && this.safariReply?.loading(audio)) {
+          // Pi replaces the previous player without emitting emptied. Leave
+          // its paused/ended state without clearing an intentional skip.
+          actor.send({ type: "emptied" });
+        }
         // An empty play/pause queues events in WebKit. Forwarding them would
         // put the output actor in "loading" even if pickup is cancelled.
         if (this.preparingPiPlayer === audio) {
