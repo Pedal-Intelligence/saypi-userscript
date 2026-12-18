@@ -277,7 +277,7 @@ describe("Pi native player lifecycle", () => {
         });
         await ready();
         const errors = () => vi.mocked(audio.audioRetryActor.send).mock.calls
-          .filter(([event]) => event.type === "error").length;
+          .filter(([event]: [{ type: string }]) => event.type === "error").length;
         next.dispatchEvent(new Event("stalled"));
         expect(errors()).toBe(1);
         // The retry loads the same URL and may stall again.
