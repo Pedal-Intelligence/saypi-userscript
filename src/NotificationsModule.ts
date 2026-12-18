@@ -1,5 +1,6 @@
 import { UserPreferenceModule } from "./prefs/PreferenceModule";
 import { getResourceUrl } from "./ResourceModule";
+import { isSafari } from "./UserAgentModule";
 import getMessage from "./i18n";
 import EventBus from "./events/EventBus";
 
@@ -218,10 +219,25 @@ export class AudibleNotificationsModule implements INotificationsModule {
   private constructor(userPreferences: UserPreferenceModule) {
     // Load audio resources in the constructor
 
-    this.listeningSound = new Audio(
-      getResourceUrl("audio/send-round-short.mp3")
-    );
-    this.listeningSound.preload = "auto"; // short track, so load the audio file as soon as possible
+    const sendUrl = getResourceUrl("audio/send-round-short.mp3");
+    this.listeningSound = new Audio(sendUrl);
+    this.listeningSound.preload = "auto";
+    if (isSafari()) {
+      // The send cue comes long after pickup. WebKit authorizes each player
+      // separately, so prepare this one in the tap without playing a sound.
+      EventBus.on("audio:preparePiReply", () => {
+        if (!this.userPreferences.getCachedSoundEffects()) return;
+        try {
+          const cue = new Audio();
+          void cue.play().catch(() => {}); // Pausing an empty player can reject.
+          cue.pause();
+          cue.src = sendUrl;
+          this.listeningSound = cue;
+        } catch {
+          // A blocked cue must never prevent a call.
+        }
+      });
+    }
     this.callStartedSound = new Audio(
       getResourceUrl("audio/startup-synth.mp3")
     );
