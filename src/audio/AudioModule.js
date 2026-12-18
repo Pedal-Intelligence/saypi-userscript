@@ -22,6 +22,7 @@ import { SpeechSynthesisModule } from "../tts/SpeechSynthesisModule.ts";
 import { isVoiceSampleUrl } from "../tts/SpeechSourceParsers.ts";
 import { PiNativeAudioGuard, audioSource, isPiNativeSpeechSource } from "./PiNativeAudioGuard.ts";
 import { piAutoRead } from "../chatbots/pi/PiAutoRead.ts";
+import { SafariPiReply, isDeferredRetry, allowPiReplay } from "./SafariPiReply.ts";
 import { AudioSelectionSync } from "./AudioSelectionSync.ts";
 
 const sourcedPlaybackEvents = new Set(["loadstart", "play", "playing", "error"]);
@@ -203,10 +204,14 @@ export default class AudioModule {
       // audio retry
       logger.debug("Using audio retry handler for Safari.");
       this.audioRetryActor.start();
-      this.registerAudioPlaybackEvents(this.audioElement, this.audioRetryActor);
-      this.registerSourceChangeEvents(this.audioElement, this.audioRetryActor);
-      this.registerAudioErrorEvents(this.audioElement, this.audioRetryActor);
+      this.registerSafariRetries(this.audioElement);
     }
+  }
+
+  registerSafariRetries(audio) {
+    this.registerAudioPlaybackEvents(audio, this.audioRetryActor);
+    this.registerSourceChangeEvents(audio, this.audioRetryActor);
+    this.registerAudioErrorEvents(audio, this.audioRetryActor);
   }
 
   async initializeAudioSelection() {
@@ -229,6 +234,7 @@ export default class AudioModule {
     const previous = this.appliedSelection;
     const changed = previous?.provider !== provider || (previous.voice?.id ?? null) !== (voice?.id ?? null);
     if (changed) {
+      this.safariReply?.stop();
       this.nativeRestoreRequest = null;
       this.nativeRestoreHold = false;
     }
@@ -389,8 +395,10 @@ export default class AudioModule {
       this.initializeSlowResponseHandler();
     }
     if (isSafari()) {
-      this.registerAudioPlaybackEvents(this.audioElement, this.audioRetryActor);
-      this.registerSourceChangeEvents(this.audioElement, this.audioRetryActor);
+      // A replacement may already have its src at attachment. Redial alone
+      // must not re-arm a failed request from the previous call.
+      this.audioRetryActor?.send({ type: "sourceChanged" });
+      this.registerSafariRetries(this.audioElement);
     }
     this.registerRemovalListener();
     this.registerLifecycleDebug();
@@ -458,6 +466,7 @@ export default class AudioModule {
       audioElement.removeEventListener(event, listener);
     }
     this.audioPlaybackListeners?.delete(audioElement);
+    this.safariReply?.detached(audioElement);
     if (this.preparingPiPlayer === audioElement) this.preparingPiPlayer = null;
     if (audioElement === this.audioElement) this.sharedPlaybackSource = null;
     if (audioElement.id === this.AUDIO_ELEMENT_ID && this.originalAudioIds?.has(audioElement)) {
@@ -564,6 +573,10 @@ export default class AudioModule {
     if (actor === this.audioOutputActor && ["play", "playing", "waiting"].includes(event)) {
       const state = actor.getSnapshot();
       if (event === "play" && state.matches("loaded")) return;
+      // A replay of an already buffered Pi reply won't emit metadata twice.
+      if (event === "playing" && state.matches("loading") && isSafari() && isPiNativeSpeechSource(source)) {
+        actor.send({ type: "loadedmetadata" });
+      }
       if (state.matches("loaded.playing")) {
         EventBus.emit(event === "waiting" ? "saypi:playbackWaiting" : "saypi:playbackResumed");
         return;
@@ -576,7 +589,8 @@ export default class AudioModule {
 
   registerAudioPlaybackEvents(audio, actor) {
     for (const event of playbackEvents) {
-      const listener = () => {
+      const listener = (mediaEvent) => {
+        if (isDeferredRetry(mediaEvent)) return;
         // An empty play/pause queues events in WebKit. Forwarding them would
         // put the output actor in "loading" even if pickup is cancelled.
         if (this.preparingPiPlayer === audio) {
@@ -588,6 +602,11 @@ export default class AudioModule {
         if (this.shouldIgnoreHostPlayback(audio)) {
           this.applyHostAudioMute();
           return;
+        }
+        if (actor === this.audioOutputActor && event === "loadstart" && this.safariReply?.loading(audio)) {
+          // Pi replaces the previous player without emitting emptied. Leave
+          // its paused/ended state without clearing an intentional skip.
+          actor.send({ type: "emptied" });
         }
         if (audio === this.audioElement && ((event === "ended" && audio.ended) ||
             (event === "emptied" && !audioSource(audio)))) {
@@ -651,11 +670,24 @@ export default class AudioModule {
     });
   }
 
-  // Pi fills its player long after the pickup gesture expires. Prime only
-  // that empty element during the tap so Safari allows the later reply.
+  // Pi either fills the existing player or replaces it on reply. Prepare
+  // for both during pickup without playing any existing media.
   preparePiReply() {
     const audio = this.audioElement;
-    if (!isSafari() || this.providerIsSayPi || !audio?.isConnected || !audio.paused ||
+    if (!isSafari() || this.providerIsSayPi || !audio?.isConnected) return;
+    this.safariReply?.stop();
+    try {
+      this.safariReply = new SafariPiReply(
+        host => host === this.audioElement && !this.providerIsSayPi &&
+          this.audioOutputActor?.getSnapshot().context.callActive &&
+          this.audioOutputActor.getSnapshot().matches("loaded.ready"),
+        (event, source) => this.forwardPlaybackEvent(this.audioOutputActor, event, source),
+        () => this.audioOutputActor?.send({ type: "resetPlayback" }),
+      );
+    } catch {
+      this.safariReply = null;
+    }
+    if (!audio.paused ||
         audio.currentSrc || audio.hasAttribute("src") || audio.srcObject || audio.querySelector("source")) return;
 
     this.preparingPiPlayer = audio;
@@ -670,6 +702,9 @@ export default class AudioModule {
 
   registerAudioCommands(inputActor, outputActor) {
     EventBus.on("audio:preparePiReply", () => this.preparePiReply());
+    EventBus.on("session:message-sent", () => {
+      if (this.safariReply && outputActor?.getSnapshot().context.callActive) this.safariReply.sent();
+    });
     // audio input (recording) commands
     EventBus.on("audio:setupRecording", function (e) {
       inputActor.send({ type: "acquire" });
@@ -732,6 +767,8 @@ export default class AudioModule {
       }
     });
     EventBus.on("session:ended", () => {
+      this.safariReply?.stop();
+      this.safariReply = null;
       if (outputActor) {
         const state = outputActor.getSnapshot();
         outputActor.send({ type: "callEnded" });
@@ -741,6 +778,7 @@ export default class AudioModule {
       }
     });
     EventBus.on("audio:skipCurrent", async (e) => {
+      this.safariReply?.stop();
       // pause both offscreen and onscreen audio
       this.stopOnscreenAudio();
       if (this.useOffscreenAudio) {
@@ -749,6 +787,7 @@ export default class AudioModule {
       }
     });
     EventBus.on("audio:output:play", async (e) => {
+      if (this.safariReply?.output) return this.safariReply.output.play().catch(() => {});
       if (this.useOffscreenAudio) {
         await this.offscreenBridge.resumeAudio();
       } else {
@@ -756,6 +795,8 @@ export default class AudioModule {
       }
     });
     EventBus.on("audio:output:pause", async (e) => {
+      if (this.safariReply?.output) return this.safariReply.output.pause();
+      this.safariReply?.stop();
       logger.debug("[AudioModule] [audio:output:pause] Pausing audio");
       this.cancelPendingPlayback();
       // pause both offscreen and onscreen audio
@@ -765,6 +806,7 @@ export default class AudioModule {
       this.audioElement.pause();
     });
     EventBus.on("audio:output:resume", async (e) => {
+      if (this.safariReply?.output) return this.safariReply.output.play().catch(() => {});
       if (this.useOffscreenAudio) {
         await this.offscreenBridge.resumeAudio();
       }
@@ -772,6 +814,8 @@ export default class AudioModule {
     });
 
     EventBus.on("saypi:tts:replaying", (e) => {
+      this.safariReply?.stop();
+      if (this.audioElement) allowPiReplay(this.audioElement);
       // notify the audio output machine that the next audio is a replay
       if (outputActor) {
         outputActor.send({ type: "replaying" });
@@ -780,6 +824,7 @@ export default class AudioModule {
   }
 
   stopPiReply(outputActor) {
+    this.audioRetryActor?.send({ type: "callEnded" });
     // Pi can mount a second player before the first one finishes. Pause only
     // speech, preserving the host sources for a deliberate replay.
     for (const audio of findHostAudioElements(document)) {
@@ -1136,29 +1181,33 @@ export default class AudioModule {
       return;
     }
     
-    // Handle explicit errors
-    this.addAudioListener(audio, "error", (event) => {
-      if (this.shouldIgnoreHostPlayback(audio)) return;
-      actor.send({
-        type: "error",
-        source: audio.currentSrc,
-        error: audio.error
+    // Playback events already forward errors to Safari's retry machine.
+    if (actor !== this.audioRetryActor) {
+      this.addAudioListener(audio, "error", (event) => {
+        if (isDeferredRetry(event) || this.shouldIgnoreHostPlayback(audio)) return;
+        actor.send({ type: "error", source: audio.currentSrc, error: audio.error });
       });
-    });
+    }
 
-    // Handle Safari range request failures
+    // WebKit can stay at metadata without ever reporting an error. Give
+    // this source one early retry, even if the reload stalls the same way.
+    let retriedSource;
     this.addAudioListener(audio, "stalled", (event) => {
-      if (this.shouldIgnoreHostPlayback(audio)) return;
-      const isPotentialRangeRequestFailure = 
+      if (isDeferredRetry(event) || this.shouldIgnoreHostPlayback(audio)) return;
+      const source = audioSource(audio);
+      if (actor === this.audioRetryActor &&
+          (audio.paused || audio.currentTime > 0 || !source || source === retriedSource)) return;
+      const isPotentialRangeRequestFailure =
         audio.networkState === 2 && // NETWORK_LOADING
         audio.readyState === 1 &&   // HAVE_METADATA
         audio.buffered.length === 0 &&
         audio.duration === Infinity;
 
       if (isPotentialRangeRequestFailure && isSafari()) {
+        retriedSource = source;
         logger.debug('[audio lifecycle] Detected Safari range request failure, triggering retry');
         actor.send({
-          type: "error",
+          type: actor === this.audioRetryActor ? "stalled" : "error",
           source: audio.currentSrc,
           detail: "Safari range request failure detected",
           error: audio.error

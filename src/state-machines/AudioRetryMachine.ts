@@ -12,6 +12,9 @@ type RetryContext = {
 };
 
 type RetryEvent =
+  | { type: "stalled" }
+  | { type: "loadstart" }
+  | { type: "callEnded" }
   | { type: "play" }
   | { type: "pause" }
   | { type: "ended" }
@@ -21,6 +24,16 @@ type RetryEvent =
   | { type: "sourceChanged" }
   | { type: "loadedmetadata" }
   | { type: "canplaythrough" };
+
+const retryAfterDelay = [
+  {
+    target: "WaitingWhileLoading",
+    guard: "retriesRemaining",
+    // Stamp the start time before incrementing the retry count.
+    actions: ["stampStartTime", "forceReload", "increaseDelay", "incrementRetryCounter"],
+  },
+  { target: "Idle", guard: "maxRetriesReached" },
+] as const;
 
 export const machine = setup({
   types: {
@@ -94,9 +107,21 @@ export const machine = setup({
   },
   id: "audioErrorHandler",
   initial: "Idle",
+  on: {
+    callEnded: { target: ".Stopped", actions: "resetRetryCounter" },
+  },
   states: {
+    // Leaving Reloading or WaitingWhileLoading cancels their timers. A
+    // delayed failure or metadata event belongs to the call we just ended.
+    Stopped: {
+      on: {
+        sourceChanged: "Idle",
+        play: "Playing",
+      },
+    },
     Idle: {
       on: {
+        stalled: "Stalled",
         play: {
           target: "Playing",
         },
@@ -119,6 +144,7 @@ export const machine = setup({
     },
     Playing: {
       on: {
+        stalled: "Stalled",
         pause: {
           target: "Paused",
         },
@@ -142,6 +168,7 @@ export const machine = setup({
       description:
         "Following a reload command, we're waiting for the audio to load. Will finish in a successful load (partial or complete), error, or timeout event.",
       on: {
+        sourceChanged: { target: "Idle", actions: "resetRetryCounter" },
         loadedmetadata: {
           target: "Playing",
           actions: ["resetRetryCounter", "forcePlay"],
@@ -169,8 +196,24 @@ export const machine = setup({
         },
       },
     },
+    // A stall is only a prediction. Give WebKit time to recover and
+    // cancel the retry if playback starts, pauses or moves to a new reply.
+    Stalled: {
+      on: {
+        loadstart: "Idle",
+        sourceChanged: "Idle",
+        emptied: "Idle",
+        ended: "Idle",
+        pause: "Paused",
+        play: "Playing",
+        canplaythrough: "Playing",
+        error: "Reloading",
+      },
+      after: { RELOAD_DELAY: retryAfterDelay },
+    },
     Reloading: {
       on: {
+        sourceChanged: { target: "Idle", actions: "resetRetryCounter" },
         loadedmetadata: {
           target: "Playing",
           actions: ["resetRetryCounter", "forcePlay"],
@@ -185,30 +228,14 @@ export const machine = setup({
         },
       },
       after: {
-        RELOAD_DELAY: [
-          {
-            target: "WaitingWhileLoading",
-            guard: "retriesRemaining",
-            // stampStartTime runs first (reads retries === 0 before the
-            // increment) to preserve the original forceReload semantics.
-            actions: [
-              "stampStartTime",
-              "forceReload",
-              "increaseDelay",
-              "incrementRetryCounter",
-            ],
-          },
-          {
-            target: "Idle",
-            guard: "maxRetriesReached",
-          },
-        ],
+        RELOAD_DELAY: retryAfterDelay,
       },
       description:
         "The audio element has encountered an error or abort event and is attempting to reload after a delay.",
     },
     Paused: {
       on: {
+        stalled: "Stalled",
         play: {
           target: "Playing",
         },
