@@ -23,6 +23,12 @@
 3. **A stage can be revoked** by the founder at any time by reverting the AGENTS.md
    grant; the machinery must degrade cleanly to the previous stage.
 
+## Private beta testing
+
+The [standing beta grant](../../AGENTS.md#private-beta-delivery) covers on-demand
+delivery to approved testers without per-build approval. It leaves the criteria
+for unattended public releases below unchanged.
+
 ## Local releases under founder direction
 
 Agents may prepare notes, run read-only checks and generate packets at any time.
