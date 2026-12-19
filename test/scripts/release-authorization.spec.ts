@@ -4,6 +4,25 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
+// Beta delivery happens outside the web-store CLI. Keep its grant and audience
+// in one place so the agent guides and both release paths cannot drift apart.
+it("links each beta entry point to the standing grant and the private audience", () => {
+  const read = (file: string) => readFileSync(file, "utf8");
+  const grant = read("AGENTS.md").split("### Private beta delivery\n")[1]?.split("\n### ")[0] ?? "";
+  expect(grant).toContain("2026-12-19");
+  expect(grant).toContain("Ross Private iPhone Beta");
+  expect(grant).toContain("doc/safari-simulator.md#private-testflight-builds");
+  expect(read("doc/safari-simulator.md")).toContain("## Private TestFlight builds");
+  for (const [file, prefix] of [
+    ["CLAUDE.md", ""],
+    ["doc/safari-simulator.md", "../"],
+    ["doc/release/README.md", "../../"],
+    ["doc/release/delegation-criteria.md", "../../"],
+  ]) {
+    expect(read(file), file).toContain(`](${prefix}AGENTS.md#private-beta-delivery)`);
+  }
+});
+
 // Keep this test offline and independent of the developer's repository and credentials.
 it("refuses unconfirmed or unverified submissions before loading publishing settings", () => {
   const cwd = mkdtempSync(join(tmpdir(), "saypi-submit-"));

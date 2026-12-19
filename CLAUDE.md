@@ -58,6 +58,10 @@ The layout is discoverable (`src/chatbots/`, `src/audio/`, `src/vad/`, `src/tts/
 
 `wxt build` emits to **`.output/<target>/`** (git-ignored) — e.g. `.output/chrome-mv3/` (MV3) and `.output/firefox-mv2/` (MV2). The **release runbook** covers packaging and store submission — see **Releasing** below.
 
+#### Private beta testing
+
+The [standing grant for private betas](AGENTS.md#private-beta-delivery) lets agents build, sign and deliver verified updates as needed without per-build approval. Check the approved audience and any automatic distribution before upload. For iPhone, follow the [TestFlight checklist](doc/safari-simulator.md#private-testflight-builds). Public releases still need explicit approval.
+
 #### Releasing / publishing to the web stores
 
 **To cut, ship, or publish a release (Chrome Web Store, Edge Add-ons, Firefox AMO): START at [doc/release/README.md](doc/release/README.md)** — the `release-extension` runbook backed by `scripts/release.mjs` (npm `release:*` aliases). Under the founder’s 2026-12-13 grant in [AGENTS.md](AGENTS.md), agents run the standard production build for an approved release or build request, then verify the archives. On 2026-12-15 the founder also delegated package uploads. After explicit publication approval, agents submit verified routine and incident releases to the authorized stores without a separate handoff. Agents may also [replace an older pending review](doc/release/README.md#replacing-a-pending-submission) with a verified, approved successor for that listing under the standing grant. A build request alone stops at verification. Keep secret values private and out of the extension. Under the 2026-12-16 grant, once Chrome, Edge and Firefox accept the same approved release for review, [tag the submitted commit and close out on GitHub](doc/release/README.md#6-close-out-after-all-three-submissions) without another approval or waiting for publication. Push only the verified tag. Never push `main`. Report store availability separately. These tracked instructions supersede older local release skill copies.

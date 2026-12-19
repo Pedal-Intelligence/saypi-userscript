@@ -88,6 +88,30 @@ Read Aloud still works, and that ending a call during buffering stays silent.
 Keep synthetic microphone and local-server fixtures in a separate test app.
 A recorded reply tests playback timing, while a live conversation is needed
 to verify the service, Pi's current player and real microphone behavior.
-Never distribute an instrumented build. Before any private beta, verify the
-signing team, build number and TestFlight group membership, including groups
-that receive builds automatically.
+Never distribute an instrumented build.
+
+## Private TestFlight builds
+
+The [standing beta grant](../AGENTS.md#private-beta-delivery) lets coding agents
+deliver a new build when device testing needs it, without per-build approval.
+
+1. **Check the audience before starting a cloud build or uploading.** In App
+   Store Connect, compare the internal group's actual members with the approved
+   audience. Check all groups that receive builds automatically from that source
+   and any workflow distribution steps. For build 102, ordinary Xcode uploads
+   would also have reached Family and Friends. Use the existing manual Xcode
+   Cloud workflow for internal TestFlight testing only, with automatic distribution
+   off. Recheck each time. If access is unclear or too broad, stop before upload
+   and report it. Leave other groups and workflows unchanged.
+2. **Verify the input.** Use the reviewed revision, public Safari build and tested
+   iPhone project. Check the simulator results, app and extension IDs, signing
+   team, signatures and embedded resources against the verified local archive.
+   Record the source commit and the exact private build snapshot. Use the existing
+   trusted signing tools and keep credentials private.
+3. **Deliver and confirm.** Match the cloud run to the snapshot and check the
+   version and Apple-assigned build number after processing. Recheck membership
+   before assigning the build to the approved group. Verify the build's groups
+   and individual testers, then confirm the group shows that exact build in
+   Testing. Invite totals alone cannot identify recipients. Report any mismatch
+   immediately. Record what to test and distinguish availability in TestFlight
+   from installation on a phone.

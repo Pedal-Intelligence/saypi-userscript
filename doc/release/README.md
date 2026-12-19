@@ -10,6 +10,11 @@ Design rationale: [`doc/specs/2026-06-20-release-extension-skill-design.md`](../
 
 ## Who can run a release
 
+For private testing, use the [standing beta grant](../../AGENTS.md#private-beta-delivery)
+and the [iPhone TestFlight checklist](../safari-simulator.md#private-testflight-builds).
+Agents can deliver to the approved audience without per-build approval. Skip the
+public store commands, release tags and GitHub release for a private beta.
+
 The founder [delegated production builds on 2026-12-13, store uploads on
 2026-12-15 and close-out on 2026-12-16](../../AGENTS.md). These instructions supersede older local copies of
 the release skill that require Ross to run those commands.
