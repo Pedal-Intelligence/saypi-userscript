@@ -10,7 +10,7 @@ and their submission commands are separate.
 On a Mac with Xcode and an installed iOS simulator runtime, use the same
 Node 22, npm 10 and Python 3.11 setup as the [desktop build](release/README.md).
 The wrapper uses the Xcode command line tools `safari-web-extension-packager`
-and `xcodeproj setting set`. This was tested with Xcode 27.2 and iOS 26.1.
+and `xcodeproj`. This was tested with Xcode 27.2 and iOS 26.1.
 The project's minimum iOS version is 17.6. That version still needs a device
 or simulator pass of its own.
 
@@ -30,11 +30,49 @@ unsigned app, compares the embedded web resources with the public build and writ
 `verified.json`. Check the app and extension IDs and the file count there.
 This check verifies packaging only. A simulator app cannot go to TestFlight.
 
-## Check the experience
+Run the guide tests on that same simulator after installation. These tests
+open Help, check the instructions and try the largest accessibility text
+size. They do not open Pi, change permissions or start a call.
 
-In Settings, open Apps → Safari → Extensions and enable Say, Pi. Allow Pi
-and the listed Say, Pi service domains. Recheck these choices after reinstalling.
-Open Pi in Safari, finish Pi's own welcome steps, then start a call on an empty
+```sh
+xcodebuild -project test/ios/GuideTests.xcodeproj -scheme GuideTests \
+  -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+  -parallel-testing-enabled NO test
+```
+
+## Check setup before testing a call
+
+The iPhone app guides people to Safari. The web extension handles calls.
+Apple's packager generates a placeholder every time it creates a project.
+The simulator wrapper replaces it with [the native guide](../ios/ViewController.swift)
+and [its storyboard](../ios/Main.storyboard). Use the same two files in a
+private device project, at `Say, Pi/ViewController.swift` and
+`Say, Pi/Base.lproj/Main.storyboard`. Remove the starter app's web resources
+from the app target only. Leave the extension resources intact. Verify the
+project used for the archive matches these sources before uploading a beta.
+
+| Older iOS | Extension off (simulated) | Extension on (simulated) |
+| --- | --- | --- |
+| ![Setup guide](images/ios-setup/guide.png) | ![Settings shortcut](images/ios-setup/off.png) | ![Pi shortcut](images/ios-setup/on.png) |
+
+- On [iOS 26.2 or later](https://webkit.org/blog/17640/webkit-features-for-safari-26-2/#web-extensions),
+  open Say, Pi while the extension is off. **Open Safari settings** should
+  bring up Say, Pi's own switch. Turn on **Allow Extension** and return.
+  Check that **Open Pi** is now the primary action. Switch it off and return
+  again. The guide should update without a restart.
+- On older phones, or if Safari can't report the state, check the instructions
+  for **Manage Extensions** in Safari's page menu. **Need help?** includes
+  the Settings route, profile and site permissions. The app should never
+  report success just because someone opened Settings.
+- Tap **Open Pi** and stay on the website. If another browser or Pi's native
+  app opens, type `pi.ai/talk` in Safari. Confirm access to `pi.ai`,
+  `api.saypi.ai` and `www.saypi.ai`. Check again after reinstalling.
+  Complete Pi's welcome or sign in. The phone button should appear by
+  the message box. Only starting a call should request the microphone.
+
+## Check the call
+
+Start a call on an empty
 draft with Pi’s voice. Check that the first reply plays without touching the
 screen, that you can interrupt a later reply, and that hanging up releases
 the microphone. Start again after returning from another app. Also try a

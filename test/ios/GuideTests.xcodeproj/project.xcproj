@@ -1,0 +1,42 @@
+{
+  "default-configuration": "Release",
+  "configurations": [
+    "Debug",
+    "Release",
+  ],
+  "localizations": {
+    "development": "en",
+    "supported": [
+      "Base",
+    ],
+  },
+  "files": [
+    {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        { "path": "<PRODUCTS>/GuideTests.xctest", "id": "0137870E30D71B6900FFFFFF", "type": "wrapper.cfbundle", "index": false },
+      ],
+    },
+    { "path": "GuideTests.swift", "target-membership": [ "GuideTests/compile-sources" ] },
+  ],
+  "targets": [
+    {
+      "name": "GuideTests",
+      "id": "0137870D30D71B6900FFFFFF",
+      "product": "Products/GuideTests.xctest",
+      "product-type": "bundle.ui-testing",
+      "build-phases": [
+        "compile-sources",
+      ],
+      "build-settings": {
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "IPHONEOS_DEPLOYMENT_TARGET": "17.6",
+        "PRODUCT_BUNDLE_IDENTIFIER": "ai.saypi.guideTests",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SDKROOT": "iphoneos",
+        "SWIFT_VERSION": "5.0",
+      },
+    },
+  ],
+}
