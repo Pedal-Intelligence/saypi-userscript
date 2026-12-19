@@ -6,6 +6,7 @@ import json
 import os
 import plistlib
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -101,6 +102,14 @@ def build(work, version, number):
     run("xcrun", "safari-web-extension-packager", RESOURCES, "--app-name", APP,
         "--project-location", work, "--bundle-identifier", IDENTIFIERS[APP],
         "--ios-only", "--swift", "--no-open", "--no-prompt", "--copy-resources")
+    # Replace the packager's WebKit placeholder in the containing app only.
+    # The separate extension Resources group carries the verified web build.
+    host = project.parent / APP
+    for destination in (host / "ViewController.swift", host / "Base.lproj/Main.storyboard"):
+        if not destination.is_file() or destination.is_symlink():
+            raise ValueError("Unexpected Safari app template")
+        shutil.copyfile(ROOT / "ios" / destination.name, destination)
+    run("xcrun", "xcodeproj", "group", "remove", "--project", project, f"/{APP}/Resources", "--force")
     # The packager derives the extension ID from the app. Preserve both original
     # identifiers and stop Xcode converting web PNGs to its private CgBI format.
     setting = ("xcrun", "xcodeproj", "setting", "set", "--project", project)
@@ -128,6 +137,8 @@ def verify(app, version, number, hashes):
     if len(extensions) != 1:
         raise ValueError("Expected exactly one embedded extension")
     extension = extensions[0]
+    if (app / "Base.lproj/Main.html").exists():
+        raise ValueError("Unexpected Safari starter screen")
     targets = []
     for name, path in [(APP, app), (EXTENSION, extension)]:
         info = plistlib.loads((path / "Info.plist").read_bytes())

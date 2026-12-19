@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import {
-  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
+  copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
   rmSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,11 +20,32 @@ def xcode(command, **kwargs):
     if "safari-web-extension-packager" in args:
         assert {"--ios-only", "--no-open", "--no-prompt", "--copy-resources"} <= set(args)
         assert Path(args[2]).joinpath("manifest.json").is_file()
+        host = Path(kwargs["cwd"]) / "Say, Pi/Say, Pi"
+        (host/"Base.lproj").mkdir(parents=True)
+        (host/"ViewController.swift").write_text("Apple starter screen")
+        (host/"Base.lproj/Main.storyboard").write_text("webView")
     elif "xcodeproj" in args:
+        if args[2:4] == ["group", "remove"]:
+            assert args[-2:] == ["/Say, Pi/Resources", "--force"]
+            Path("removed-starter-resources").touch()
         if "--target" in args:
             targets.setdefault(args[args.index("--target")+1], {})[args[-2]] = args[-1]
     else:
         assert Path(args[0]).name == "xcodebuild"
+        host = Path(kwargs["cwd"]) / "Say, Pi/Say, Pi"
+        if Path("check-guide").exists():
+            controller = (host/"ViewController.swift").read_text()
+            assert "https://pi.ai/talk" in controller, "Missing Pi shortcut in the packaged app"
+            assert "SFSafariSettings.openExtensionsSettings" in controller
+            assert "SFSafariExtensionManager.stateOfExtension" in controller
+            assert "Manage Extensions" in controller
+            assert "welcome" in controller, "First-time users must get through Pi's welcome before calling"
+            assert controller == Path("ios/ViewController.swift").read_text()
+            assert "ai.saypi.ios.safari" in controller
+            storyboard = (host/"Base.lproj/Main.storyboard").read_text()
+            assert storyboard == Path("ios/Main.storyboard").read_text()
+            assert 'customClass="ViewController"' in storyboard and "webView" not in storyboard
+            assert Path("removed-starter-resources").exists()
         assert args[args.index("-sdk")+1] == "iphonesimulator"
         assert args[args.index("-destination")+1] == "generic/platform=iOS Simulator"
         assert {"CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_REQUIRED=NO", "CODE_SIGN_IDENTITY=",
@@ -48,6 +69,9 @@ def xcode(command, **kwargs):
         if Path("extra-js").exists(): (ext/"content-scripts/unstaged.js").write_bytes(b"extra")
         if Path("rewrite").exists(): (ext/"icon.png").write_bytes(b"rewritten")
         if Path("signed").exists(): (app/"_CodeSignature").mkdir()
+        if Path("starter").exists():
+            (app/"Base.lproj").mkdir()
+            (app/"Base.lproj/Main.html").write_text("Apple starter screen")
     return subprocess.CompletedProcess(args, 0)
 subprocess.run = xcode
 runpy.run_path("scripts/safari-simulator.py", run_name="__main__")
@@ -77,6 +101,7 @@ beforeEach(() => {
   resources = join(cwd, ".output/safari-mv3");
   mkdirSync(join(cwd, "scripts"));
   copyFileSync("scripts/safari-simulator.py", join(cwd, "scripts/safari-simulator.py"));
+  cpSync("ios", join(cwd, "ios"), { recursive: true });
   mkdirSync(join(resources, "content-scripts"), { recursive: true });
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ version: manifest.version }));
   writeFileSync(join(resources, "manifest.json"), JSON.stringify(manifest));
@@ -98,6 +123,20 @@ function expectRefused(result = run()) {
   expect(existsSync(join(cwd, "invoked"))).toBe(false);
   expect(existsSync(join(output, "verified.json"))).toBe(false);
 }
+
+it("replaces Apple's placeholder with the Safari setup guide and Pi shortcut before compiling", () => {
+  writeFileSync(join(cwd, "check-guide"), "");
+  const result = run();
+  expect(result.status, result.stderr).toBe(0);
+});
+
+it("refuses a package that still contains the starter screen", () => {
+  writeFileSync(join(cwd, "starter"), "");
+  const result = run();
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain("Unexpected Safari starter screen");
+  expect(existsSync(output)).toBe(false);
+});
 
 it.each([false, true])("wraps only Pi with both original IDs and unsigned simulator metadata (explicit Pi permission %s)", extra => {
   if (extra) writeFileSync(join(resources, "manifest.json"),
