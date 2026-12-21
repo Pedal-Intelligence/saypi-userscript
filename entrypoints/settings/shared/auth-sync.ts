@@ -19,59 +19,10 @@ import { getJwtManagerSync } from "../../../src/JwtManager";
  * flipped the header while every consumer of the singleton went on reading the
  * previous session, until the user reloaded the tab.
  *
- * ## Why this is NOT the content script's reconciler
- *
- * `handleAuthStatusUpdate` in `src/AuthStatusSync.ts` reconciles a CONTENT
- * SCRIPT, and its signed-out branch calls `JwtManager.clear()`. `clear()`
- * calls `clearRefreshAlarm()`, whose `browser.alarms.clear()` is a no-op in a
- * content script (no alarms API — hence the try/catch there) but is very much
- * NOT a no-op here: the settings page is an extension page, `alarms` is in the
- * manifest, and alarms are extension-wide. Clearing `saypi-jwt-refresh` from
- * this tab would delete the schedule the BACKGROUND owns.
- *
- * That matters because a signed-out broadcast does not always mean a real
- * sign-out. `pollAuthCookie` force-refreshes on every service-worker wake, and
- * a dead website cookie sends `JwtManager.refresh()` down its silent-401
- * branch: it nulls `jwtToken` in storage while deliberately preserving
- * `authCookieValue` / `oauthRefreshToken` as the way back in, and the
- * background broadcasts `false` off that write (see the long rationale at the
- * top of `src/AuthStatusSync.ts` and PR #457). A failed refresh likewise
- * schedules its own backoff RETRY on that same alarm (`JwtManager.refresh()`'s
- * catch block). Letting a settings tab clear it would turn a transient 401
- * into a session that never recovers — silent, and invisible in every test
- * that does not mock the alarms API.
- *
- * So the sign-out path here records the signed-out state in SETTINGS-SCOPED
- * state and emits the same EventBus event, leaving the singleton's in-memory
- * token, the background's alarm and the stored recovery credentials alone.
- * Consumers read {@link isSettingsAuthenticated} instead of
- * `getJwtManagerSync().isAuthenticated()`, so a token the page has been told
- * is dead does not make a tab render as the previous user — nor FETCH as one:
- * the studio's deps point the TTS module at this state
- * (`SpeechSynthesisModule.setAuthStateReader`), which both keys its voice
- * cache and stops the catalog request going out at all. That last part is not
- * optional. `callApi` builds its `Authorization` header from a JwtManager —
- * this page's on the direct path, the background's on the proxied one — and
- * never from this state, so a request issued while the page is told signed out
- * can still leave carrying the previous account's credentials. The only place
- * the page can honestly stop it is before the request is made, which is what
- * the quota panel already does (ask the background, return before any fetch).
- *
- * ## What this page DOES do to the alarm, and why that is the safe half
- *
- * The invariant is "never clear the alarm without re-creating it", not "never
- * touch it". The becoming-authenticated path reuses
- * `handleAuthStatusUpdate(true)`, whose branch is `loadFromStorage()` plus the
- * EventBus emit — and `loadFromStorage()` calls `scheduleRefresh()`, which
- * clears the alarm and immediately re-creates it from the same stored
- * `tokenExpiresAt` the background computed from. So the schedule survives;
- * only the bare `clear()` of the sign-out branch destroys it. (This is not new
- * behaviour: the singleton's constructor runs the same `loadFromStorage()` on
- * every settings-page load.) Two honest edges come with it: `scheduleRefresh`
- * is invoked un-awaited, so closing the tab inside its millisecond-wide gap
- * leaves no alarm until the background's next wake; and a token already within
- * a minute of expiry sends it down `performRefresh()` instead, so the page can
- * refresh a token the background was about to refresh itself.
+ * Settings listens to both the broadcast and the underlying storage
+ * change. Track sign-out locally so the UI can respond before the storage
+ * wipe, and deduplicate by account and plan to avoid refetching the catalog
+ * on routine token renewals. Tab notifications only observe storage (#913).
  *
  * ## Ordering is load-bearing
  *
@@ -218,9 +169,7 @@ async function reconcileNow(isAuthenticated: boolean): Promise<void> {
     return;
   }
 
-  // Signed out: record it HERE and announce it — never handleAuthStatusUpdate(
-  // false), which would clear() the singleton and with it the background's
-  // refresh alarm and stored recovery credentials.
+  // The broadcast can precede the storage wipe.
   toldSignedOut = true;
   if (sessionChanged) EventBus.emit(AUTH_EVENT, false);
 }

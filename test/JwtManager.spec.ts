@@ -190,6 +190,94 @@ describe('JwtManager', () => {
     });
   });
 
+  it('keeps the web session available until onboarding finishes (#913)', async () => {
+    await jwtManager.storeAuthCookieValue('local-only');
+    const pending = { error: 'onboarding_incomplete', requiresOnboarding: true };
+    for (let i = 0; i < 3; i++) {
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json(pending));
+      expect(await jwtManager.refresh(true)).toBe(false);
+    }
+    expect(browser.storage.local.remove).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(await jwtManager.refresh(true)).toBe(true);
+    expect(jwtManager.isAuthenticated()).toBe(true);
+  });
+
+  it('shares pending signup recovery through the first upload, even with browser-managed cookies', async () => {
+    await jwtManager.ensureInitialized();
+    const pending = { error: 'onboarding_incomplete', requiresOnboarding: true };
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json(pending));
+    await jwtManager.refresh(true);
+    const pickup = jwtManager.resumeOnboarding();
+    const upload = jwtManager.resumeOnboarding();
+    await upload;
+    expect(jwtManager.isAuthenticated()).toBe(true);
+    await pickup;
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await jwtManager.clear();
+    await jwtManager.resumeOnboarding();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not use a previous account when a different web session needs onboarding', async () => {
+    await jwtManager.ensureInitialized();
+    await jwtManager.storeAuthCookieValue('first');
+    await jwtManager.setOAuthTokens('first-access', 3600, 'first-refresh');
+    await jwtManager.storeAuthCookieValue('second', 'change');
+    expect(jwtManager.getAuthHeader()).toBeNull();
+    expect(jwtManager.hasOAuthRefreshToken()).toBe(false);
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+      error: 'onboarding_incomplete', requiresOnboarding: true,
+    }));
+    await jwtManager.refresh();
+    expect(await jwtManager.getTranscriptionAuthHeader()).toBe('Bearer test-token');
+  });
+
+  it('does not refresh per phrase while the signup wizard is still open', async () => {
+    await jwtManager.ensureInitialized();
+    const pending = { error: 'onboarding_incomplete', requiresOnboarding: true };
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json(pending)).mockResolvedValueOnce(Response.json(pending));
+    await jwtManager.refresh();
+    await jwtManager.resumeOnboarding();
+    expect(await jwtManager.getTranscriptionAuthHeader()).toBeNull();
+    expect(await jwtManager.getTranscriptionAuthHeader()).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await jwtManager.resumeOnboarding();
+    expect(await jwtManager.getTranscriptionAuthHeader()).toBe('Bearer test-token');
+  });
+
+  it('does not drop the OAuth session when startup discovers an existing website cookie', async () => {
+    await jwtManager.ensureInitialized();
+    await jwtManager.setOAuthTokens('current', 3600, 'refresh');
+    await jwtManager.storeAuthCookieValue('existing');
+    expect(jwtManager.getAuthHeader()).toBe('Bearer current');
+    expect(jwtManager.hasOAuthRefreshToken()).toBe(true);
+  });
+
+  it('joins initial recovery if the worker woke up for the first upload', async () => {
+    await jwtManager.ensureInitialized();
+    (browser.storage.local.get as unknown as Mock).mockResolvedValueOnce({ authCookieValue: 'local-only' });
+    const restarted = new JwtManager();
+    expect(await restarted.getTranscriptionAuthHeader()).toBe('Bearer test-token');
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('never sends a pending phrase as the next account', async () => {
+    await jwtManager.ensureInitialized();
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+      error: 'onboarding_incomplete', requiresOnboarding: true,
+    }));
+    await jwtManager.refresh();
+    let reply!: (response: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(new Promise(resolve => { reply = resolve; }));
+    const upload = jwtManager.getTranscriptionAuthHeader();
+    await jwtManager.clear();
+    await jwtManager.setOAuthTokens('new-access', 3600, 'new-refresh');
+    reply(Response.json({ token: 'old', expiresIn: '15m' }));
+    expect(await upload).toBeNull();
+    expect(jwtManager.getAuthHeader()).toBe('Bearer new-access');
+  });
+
   describe('sign-out during refresh', () => {
     it.each(['cookie', 'oauth'])('ignores a delayed %s response after clear completes', async flow => {
       await jwtManager.ensureInitialized();

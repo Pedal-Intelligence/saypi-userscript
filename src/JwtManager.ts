@@ -57,6 +57,9 @@ export class JwtManager {
   // isClearing resets when storage removal completes. A later network reply
   // or timer from the old session must still be ignored.
   private sessionRevision = 0;
+  private storageRead = 0;
+  private onboarding: 'pending' | Promise<boolean> | undefined;
+  private nextUploadCheck = 0;
 
   constructor() {
     // Load token from storage on initialization
@@ -85,13 +88,70 @@ export class JwtManager {
     return this.isInitialized;
   }
 
-  public async loadFromStorage(): Promise<void> {
+  // Completing the web wizard doesn't emit another cookie event. Start
+  // recovery alongside mic setup. The first upload can join the same request
+  // or start it on browsers that handle mic permission in the tab.
+  public resumeOnboarding(source: 'pickup' | 'upload' = 'pickup'): Promise<boolean> | undefined {
+    if (this.isAuthenticated() || !this.onboarding) return;
+    if (this.onboarding === 'pending') {
+      // A call can span several phrases before onboarding is finished.
+      if (source === 'upload' && Date.now() < this.nextUploadCheck) return;
+      this.nextUploadCheck = Date.now() + 30_000;
+      const attempt = this.refresh();
+      this.onboarding = attempt;
+      void attempt.finally(() => {
+        if (this.onboarding === attempt) this.onboarding = undefined;
+      });
+    }
+    return this.onboarding;
+  }
+
+  public async getTranscriptionAuthHeader(): Promise<string | null> {
+    const revision = this.sessionRevision;
+    // The first upload can wake a worker that lost the in-memory pending flag.
+    const recovery = this.isInitialized ? this.resumeOnboarding('upload') : this.initializationPromise;
+    if (!recovery) return this.getAuthHeader();
+
+    // A stalled login must not block speech indefinitely or charge a phrase
+    // to an account that signed in while the request was waiting.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([recovery, new Promise<void>(resolve => {
+        timer = setTimeout(resolve, 2_000);
+      })]);
+      return revision === this.sessionRevision ? this.getAuthHeader() : null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  public async loadFromStorage(mode: 'recover' | 'observe' = 'recover'): Promise<void> {
+    const read = ++this.storageRead;
     const revision = this.sessionRevision;
     try {
       logger.debug('[status] Loading token from storage');
       const { jwtToken, tokenExpiresAt, authCookieValue, oauthRefreshToken } = await browser.storage.local.get(['jwtToken', 'tokenExpiresAt', 'authCookieValue', 'oauthRefreshToken']);
 
-      if (revision !== this.sessionRevision) return;
+      if (revision !== this.sessionRevision || read !== this.storageRead || this.isClearing) return;
+
+      if (mode === 'observe') {
+        // A notification can follow a newer login or a logout. Mirror the
+        // latest snapshot without exchanging or writing back any credentials.
+        const valid = jwtToken && tokenExpiresAt > Date.now();
+        const token = valid ? jwtToken : null;
+        const expires = valid ? tokenExpiresAt : null;
+        if (this.jwtToken === token && this.expiresAt === expires &&
+            this.authCookieValue === (authCookieValue ?? null) &&
+            this.oauthRefreshToken === (oauthRefreshToken ?? null)) return;
+
+        this.forgetLocalSession();
+        this.jwtToken = token;
+        this.expiresAt = expires;
+        this.authCookieValue = authCookieValue ?? null;
+        this.oauthRefreshToken = oauthRefreshToken ?? null;
+        if (expires && expires > Date.now() + 60_000) void this.scheduleRefresh();
+        return;
+      }
 
       // Always load authCookieValue if present
       if (authCookieValue) {
@@ -144,6 +204,9 @@ export class JwtManager {
         }
       }
     } catch (error) {
+      if (mode === 'observe' && read === this.storageRead && revision === this.sessionRevision) {
+        this.forgetLocalSession();
+      }
       logger.error('[status] Failed to load token from storage:', error);
     }
   }
@@ -240,12 +303,18 @@ export class JwtManager {
    * This is used as a fallback authentication method when cookies can't be sent
    * due to browser security restrictions
    */
-  public async storeAuthCookieValue(cookieValue: string): Promise<void> {
+  public async storeAuthCookieValue(cookieValue: string, source: 'change' | 'poll' | 'startup' = 'startup'): Promise<void> {
     logger.debug('Storing auth cookie value for fallback authentication');
     // A login can replace the cookie without a preceding sign-out event.
     if (cookieValue !== this.authCookieValue) {
-      this.sessionRevision++;
-      this.refreshFailureCount = 0;
+      // A worker wake can rediscover the website cookie after PKCE cleared
+      // our fallback. Only a replacement or an explicit login supersedes it.
+      if (this.authCookieValue || source === 'change') {
+        this.forgetLocalSession();
+      } else {
+        this.sessionRevision++;
+        this.refreshFailureCount = 0;
+      }
     }
     this.authCookieValue = cookieValue;
     await this.saveToStorage();
@@ -461,6 +530,12 @@ export class JwtManager {
         }
       }
 
+      // Verification issues the session cookie before the web wizard creates
+      // a team. Keep the cookie for the next tab or normal worker poll.
+      if (parsedBody?.requiresOnboarding === true && parsedBody.error === 'onboarding_incomplete') {
+        this.onboarding = 'pending';
+        return false;
+      }
       const { token, expiresIn } = parsedBody || {};
       if (typeof token !== 'string' || !token || /\s/.test(token)) {
         throw new Error('Token refresh failed: invalid token returned by auth server');
@@ -480,6 +555,7 @@ export class JwtManager {
       }
       this.jwtToken = token;
       this.expiresAt = expiresAt;
+      this.onboarding = undefined;
       
       await this.saveToStorage();
       if (revision !== this.sessionRevision) return false;
@@ -581,16 +657,21 @@ export class JwtManager {
     return !!this.jwtToken && !this.isTokenExpired();
   }
 
-  public async clear(): Promise<void> {
-    // Set flag to prevent in-flight refreshes from re-authenticating
-    this.isClearing = true;
+  private forgetLocalSession(): void {
     this.sessionRevision++;
-
+    this.nextUploadCheck = 0;
+    this.onboarding = undefined;
     this.jwtToken = null;
     this.expiresAt = null;
     this.authCookieValue = null;
     this.oauthRefreshToken = null;
     this.refreshFailureCount = 0;
+  }
+
+  public async clear(): Promise<void> {
+    // Set flag to prevent in-flight refreshes from re-authenticating
+    this.isClearing = true;
+    this.forgetLocalSession();
 
     try {
       await this.clearRefreshAlarm();
@@ -614,6 +695,7 @@ export class JwtManager {
     const oldClaims = this.getClaims();
 
     const revision = ++this.sessionRevision;
+    this.onboarding = undefined;
     this.jwtToken = accessToken;
     this.expiresAt = Date.now() + (expiresIn * 1000);
     this.oauthRefreshToken = refreshToken;
