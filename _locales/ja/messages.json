@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "マイクの準備ができました。元のタブに戻り、通話または音声入力のボタンをもう一度押してください。",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "ありがとう！\n許可が付与されました。\n物事をまとめる..."

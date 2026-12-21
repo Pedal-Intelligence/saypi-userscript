@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "الميكروفون جاهز. عُد إلى علامة التبويب واضغط على زر الاتصال أو الإملاء مرة أخرى.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "شكرًا! \nمنح إذن. \nلف الأشياء ..."

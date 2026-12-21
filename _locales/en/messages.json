@@ -2245,6 +2245,10 @@
     "message": "Permissions prompt page DOM failed to load correctly.",
     "description": "Error message sent via runtime message if the DOM fails to load."
   },
+  "permissions_retryGranted": {
+    "message": "Your microphone is ready. Go back to your tab and press the call or dictation button again.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "message": "Thanks! Permission granted. Wrapping things up...",
     "description": "Status message shown when permission is granted."

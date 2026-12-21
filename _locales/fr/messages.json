@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "Votre microphone est prêt. Revenez à votre onglet et appuyez à nouveau sur le bouton d’appel ou de dictée.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "Merci! \nAutorisation accordée. \nEnvelopper les choses ..."

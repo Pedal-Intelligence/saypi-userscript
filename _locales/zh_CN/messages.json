@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "麦克风已就绪。请返回原来的标签页，再次按下通话或听写按钮。",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "谢谢！\n允许授予。\n包裹东西..."

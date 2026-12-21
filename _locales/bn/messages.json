@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "আপনার মাইক্রোফোন প্রস্তুত। আপনার ট্যাবে ফিরে গিয়ে কল বা ডিক্টেশন বোতামটি আবার চাপুন।",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "ধন্যবাদ! \nঅনুমতি মঞ্জুর। \nজিনিস মোড়ানো ..."

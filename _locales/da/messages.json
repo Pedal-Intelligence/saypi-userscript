@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "Din mikrofon er klar. Gå tilbage til din fane, og tryk på knappen til opkald eller diktering igen.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "Tak! \nTilladelse tildelt. \nIndpakning af ting ..."

@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "Handa na ang mikropono mo. Bumalik sa tab mo at pindutin ulit ang button para sa tawag o pagdidikta.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "Salamat! \nBinigyan ng pahintulot. \nPagbabalot ng mga bagay ..."

@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "Mikrofon Anda sudah siap. Kembali ke tab Anda dan tekan lagi tombol panggilan atau dikte.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "Terima kasih! \nIzin diberikan. \nMembungkus semuanya ..."

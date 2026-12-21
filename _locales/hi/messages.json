@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "आपका माइक्रोफ़ोन तैयार है। अपने टैब पर वापस जाएँ और कॉल या डिक्टेशन का बटन फिर से दबाएँ।",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "धन्यवाद! \nकी अनुमति दी। \nचीजों को लपेटना ..."

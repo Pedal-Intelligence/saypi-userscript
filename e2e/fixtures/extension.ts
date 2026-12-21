@@ -17,10 +17,13 @@ export const test = base.extend<{
   showScrollbars: boolean;
   /** Opt-in: exercise the browser's real autoplay policy, with no bypass flag. */
   browserAutoplayPolicy: "allow" | "default";
+  /** Keep the fake audio device but allow permission denial via CDP. */
+  autoGrantMicrophone: boolean;
 }>({
   showScrollbars: [false, { option: true }],
   browserAutoplayPolicy: ["allow", { option: true }],
-  context: async ({ showScrollbars, browserAutoplayPolicy }, use) => {
+  autoGrantMicrophone: [true, { option: true }],
+  context: async ({ showScrollbars, browserAutoplayPolicy, autoGrantMicrophone }, use) => {
     const piPort = Number(process.env.SAYPI_E2E_PI_PORT);
     const apiPort = Number(process.env.SAYPI_E2E_API_PORT);
     // Isolation by construction (#462): zero the mock API's transcribe state
@@ -34,7 +37,8 @@ export const test = base.extend<{
     const context = await chromium.launchPersistentContext("", {
       channel: "chromium",
       args: buildLaunchArgs({ extensionDir: EXT_DIR, piPort, apiPort, wavPath: WAV }).filter(
-        (arg) => browserAutoplayPolicy !== "default" || arg !== "--autoplay-policy=no-user-gesture-required",
+        (arg) => (browserAutoplayPolicy !== "default" || arg !== "--autoplay-policy=no-user-gesture-required")
+          && (autoGrantMicrophone || arg !== "--use-fake-ui-for-media-stream"),
       ),
       ignoreHTTPSErrors: true,
       ...(showScrollbars ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {}),

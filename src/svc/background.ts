@@ -810,7 +810,7 @@ async function handleCheckAndRequestMicPermission(originalRequestId: string, ori
       }
     };
 
-    const sendFinalResponseToRequester = (granted: boolean, error?: string) => {
+    const sendFinalResponseToRequester = (granted: boolean, error?: string, recoveryShown = false) => {
       if (!handlingPrompt) { // If listeners already cleaned up (e.g. tab closed by user first)
         logger.debug(`[Background] Attempted to send final response for ${originalRequestId}, but already handled.`);
         return;
@@ -823,8 +823,9 @@ async function handleCheckAndRequestMicPermission(originalRequestId: string, ori
       replyToRequester(originalSender, {
         type: 'MICROPHONE_PERMISSION_RESPONSE',
         requestId: originalRequestId,
-        granted: granted,
-        error: error
+        granted,
+        recoveryShown,
+        error
       });
       cleanupPromptListeners();
     };
@@ -832,8 +833,7 @@ async function handleCheckAndRequestMicPermission(originalRequestId: string, ori
     const messageListenerFromPromptTab = (msg: any, senderFromPrompt: any) => {
       if (senderFromPrompt.tab?.id === newTabId && msg.type === 'PERMISSION_PROMPT_RESULT') {
         logger.debug(`[Background] Received PERMISSION_PROMPT_RESULT from tab ${newTabId} for request ${originalRequestId}: granted=${msg.granted}`);
-        sendFinalResponseToRequester(msg.granted, msg.error);
-        // The permissions-prompt.js will close its own tab.
+        sendFinalResponseToRequester(msg.granted, msg.error, msg.recoveryShown === true);
       }
     };
 

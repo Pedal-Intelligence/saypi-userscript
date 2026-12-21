@@ -51,7 +51,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const recoveryElement = document.getElementById('recovery');
 
-  async function attemptMicPermission(): Promise<void> {
+  async function attemptMicPermission(retry = false): Promise<void> {
     // Reset to the waiting state and hide any prior recovery panel so a retry
     // starts clean.
     statusElement!.innerHTML = `<em>${getMessage('permissions_promptStatusWaiting')}</em>`;
@@ -60,14 +60,31 @@ document.addEventListener('DOMContentLoaded', async () => {
       recoveryElement.innerHTML = '';
     }
 
+    if (actionElement) actionElement.hidden = false;
     console.log("[PermissionsPrompt] Requesting microphone permission...");
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      console.log("[PermissionsPrompt] Microphone permission GRANTED.");
-      statusElement!.textContent = getMessage('permissions_statusPermissionGranted');
-
       stream.getTracks().forEach(track => track.stop());
+      if (actionElement) actionElement.hidden = true;
+
+      // A denial already ended the original request. A retry only tests
+      // access. Leave the next step visible until the user dismisses it.
+      if (retry) {
+        if (headingElement) headingElement.textContent = document.title;
+        statusElement!.textContent = getMessage('permissions_retryGranted');
+        const done = document.getElementById('done');
+        if (done) {
+          done.textContent = getMessage('dismiss');
+          done.hidden = false;
+          done.onclick = () => window.close();
+          done.focus();
+        }
+        return;
+      }
+
+      statusElement!.textContent = getMessage('permissions_statusPermissionGranted');
+      if (footerElement) footerElement.hidden = false;
 
       chrome.runtime.sendMessage({
         type: 'PERMISSION_PROMPT_RESULT',
@@ -81,31 +98,34 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     } catch (err: any) {
       console.error("[PermissionsPrompt] Microphone permission DENIED or error:", err?.name, err?.message);
-      const errorName = err?.name || getMessage('permissions_textUnknownError');
-      statusElement!.textContent = getMessage('permissions_statusPermissionDenied', errorName);
+      if (actionElement) actionElement.hidden = true;
+      if (recoveryElement) {
+        if (infoElement) infoElement.hidden = true;
+        statusElement!.textContent = '';
+        renderMicRecovery(recoveryElement, classifyMicError(err?.name), {
+          translate: (key, sub) => getMessage(key, sub),
+          onRetry: () => { void attemptMicPermission(true); },
+        });
+        const retryButton = recoveryElement.querySelector('button');
+        retryButton?.setAttribute('aria-describedby', 'recovery-title recovery-body');
+        retryButton?.focus();
+      } else {
+        const errorName = err?.name || getMessage('permissions_textUnknownError');
+        statusElement!.textContent = getMessage('permissions_statusPermissionDenied', errorName);
+        setTimeout(() => window.close(), 2500);
+      }
 
-      // Notify the requester so it isn't left hanging, but keep this tab open
-      // and present a first-class recovery panel instead of dead-ending (#437).
+      if (retry) return;
       chrome.runtime.sendMessage({
         type: 'PERMISSION_PROMPT_RESULT',
         granted: false,
+        recoveryShown: !!recoveryElement,
         error: err?.message || err?.name || getMessage('permissions_errorUnknownDuringRequest')
       }, () => {
         if (chrome.runtime.lastError) {
           console.error("[PermissionsPrompt] Error sending DENY/ERROR message:", chrome.runtime.lastError.message);
         }
       });
-
-      if (recoveryElement) {
-        renderMicRecovery(recoveryElement, classifyMicError(err?.name), {
-          translate: (key, sub) => getMessage(key, sub),
-          onRetry: () => { void attemptMicPermission(); },
-        });
-      } else {
-        // No recovery container (older markup) — fall back to the previous
-        // auto-close behaviour so we never strand the tab.
-        setTimeout(() => window.close(), 2500);
-      }
     }
   }
 

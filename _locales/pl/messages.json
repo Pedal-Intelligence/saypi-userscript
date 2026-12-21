@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "Mikrofon jest gotowy. Wróć do swojej karty i ponownie naciśnij przycisk połączenia lub dyktowania.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "Dzięki! \nPrzyznane pozwolenie. \nOwinięcie rzeczy ..."

@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "Seu microfone está pronto. Volte à sua aba e pressione novamente o botão de chamada ou de ditado.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "Obrigado! \nPermissão concedida. \nEmbrulhar as coisas ..."
