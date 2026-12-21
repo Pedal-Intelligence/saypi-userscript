@@ -209,7 +209,7 @@ button { font: inherit; cursor: pointer; }
   text-underline-offset: 4px;
 }
 #onboarding-mic-test-btn:hover { text-decoration: underline; }
-#onboarding-mic-test-btn:disabled { cursor: progress; opacity: 0.65; }
+#onboarding-mic-test-btn[aria-disabled="true"] { cursor: progress; opacity: 0.65; }
 .meter { height: 8px; margin-top: 8px; border-radius: 8px; background: #c7e2d9; overflow: hidden; }
 .meter-fill { height: 100%; background: var(--welcome-primary); border-radius: inherit; transition: width 80ms linear; }
 .mic-test-status, .env-status { color: var(--welcome-primary-ink); font-size: 12px; line-height: 1.7; }

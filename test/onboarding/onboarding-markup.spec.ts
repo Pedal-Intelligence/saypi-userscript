@@ -114,21 +114,25 @@ describe("onboarding entrypoint integration", () => {
     const els = micElements(page);
     let frame: (() => void) | undefined;
     const release = vi.fn();
+    const acquire = vi.fn(async () => ({ readLevel: () => 0.4, release }));
     const dispose = wireMicTest(els, {
       translate,
-      acquire: async () => ({ readLevel: () => 0.4, release }),
+      acquire,
       schedule: (callback) => { frame = callback; return 1; },
       cancel: () => { frame = undefined; },
       now: () => 0,
     });
 
     els.button.click();
-    expect(els.button.disabled).toBe(true);
+    expect(els.button.getAttribute("aria-disabled")).toBe("true");
+    els.button.click();
+    expect(acquire).toHaveBeenCalledOnce();
     expect(els.status.textContent).toBe(translate("onboarding_micTestRequesting"));
     await Promise.resolve();
     frame!();
 
     expect(els.button.disabled).toBe(false);
+    expect(els.button.hasAttribute("aria-disabled")).toBe(false);
     expect(els.button.textContent).toBe(translate("onboarding_micTestStop"));
     expect(els.meter.hidden).toBe(false);
     expect(els.fill.style.width).toBe("100%");
@@ -160,6 +164,7 @@ describe("onboarding entrypoint integration", () => {
     expect(els.button.textContent).toBe(translate("onboarding_micTestButton"));
     expect(els.meter.hidden).toBe(true);
     expect(els.status.textContent).toBe(translate("permissions_recoveryDeniedBody"));
+    expect(els.button.hasAttribute("aria-disabled")).toBe(false);
     dispose();
   });
 });

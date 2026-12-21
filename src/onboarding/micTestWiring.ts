@@ -106,7 +106,7 @@ export function wireMicTest(els: MicTestElements, opts: MicTestWiringOptions): (
     meter = null;
     els.meter.hidden = true;
     els.fill.style.width = "0%";
-    els.button.disabled = false;
+    els.button.removeAttribute("aria-disabled");
     els.button.textContent = t("onboarding_micTestButton");
     els.status.textContent = statusKey ? t(statusKey) : "";
   }
@@ -114,7 +114,9 @@ export function wireMicTest(els: MicTestElements, opts: MicTestWiringOptions): (
   async function start(): Promise<void> {
     const request = Symbol();
     pending = request;
-    els.button.disabled = true;
+    // Native disabled drops keyboard focus before the user can press Stop.
+    // The pending request guard in onClick blocks duplicate activations.
+    els.button.setAttribute("aria-disabled", "true");
     els.status.textContent = t("onboarding_micTestRequesting");
     let src: MicSource;
     try {
@@ -135,7 +137,7 @@ export function wireMicTest(els: MicTestElements, opts: MicTestWiringOptions): (
       return;
     }
     pending = null;
-    els.button.disabled = false;
+    els.button.removeAttribute("aria-disabled");
     els.button.textContent = t("onboarding_micTestStop");
     els.meter.hidden = false;
     els.status.textContent = t("onboarding_micTestListening");

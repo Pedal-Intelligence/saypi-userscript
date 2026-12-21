@@ -1,5 +1,27 @@
 import { test, expect } from "../fixtures/extension";
 
+test("the keyboard can stop a microphone test after a slow permission grant (#917)", async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html`);
+  await page.evaluate(() => {
+    const devices = navigator.mediaDevices;
+    const acquire = devices.getUserMedia.bind(devices);
+    devices.getUserMedia = async constraints => {
+      // Paint the pending state before letting the fake mic open.
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      return acquire(constraints);
+    };
+  });
+  const button = page.locator("#onboarding-mic-test-btn");
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveText("Stop test");
+  await expect(button).toBeFocused({ timeout: 1000 });
+  await page.keyboard.press("Space");
+  await expect(button).toHaveText("Test your microphone", { timeout: 2000 });
+  await expect(page.locator("#onboarding-mic-meter")).toBeHidden();
+});
+
 test("returning customers can reach Sign In by keyboard without leaving the guide", async ({
   context, extensionId, serviceWorker,
 }) => {

@@ -176,6 +176,7 @@ describe("leaving the onboarding microphone test (#917)", () => {
     els.button.click();
     setHidden(true);
     expect(els.button.disabled).toBe(false);
+    expect(els.button.hasAttribute("aria-disabled")).toBe(false);
     setHidden(false);
     els.button.click();
     await Promise.resolve();
