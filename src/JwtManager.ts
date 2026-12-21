@@ -216,6 +216,9 @@ export class JwtManager {
   }
 
   private async saveToStorage(): Promise<void> {
+    // A snapshot requested before this write can still contain the empty
+    // token from verification, even after fallback sign-in has succeeded.
+    this.storageRead++;
     try {
       await browser.storage.local.set({
         jwtToken: this.jwtToken,

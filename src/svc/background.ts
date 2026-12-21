@@ -727,6 +727,8 @@ async function pollAuthCookie() {
 // Use that session for proxied requests and for the status sent to tabs.
 browser.storage.onChanged.addListener(async (changes, areaName) => {
   if (areaName !== 'local' || !changes.jwtToken) return;
+  // Setting the cookie fallback can initialize an absent JWT key to null.
+  if (!changes.jwtToken.oldValue && !changes.jwtToken.newValue) return;
   await jwtManager.loadFromStorage('observe');
   if (!!changes.jwtToken.oldValue !== !!changes.jwtToken.newValue) {
     await broadcastAuthStatus();

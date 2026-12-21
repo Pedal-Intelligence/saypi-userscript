@@ -254,6 +254,18 @@ describe('JwtManager', () => {
     expect(jwtManager.hasOAuthRefreshToken()).toBe(true);
   });
 
+  it('does not apply an older cookie-only snapshot after the login refresh succeeds', async () => {
+    await jwtManager.ensureInitialized();
+    await jwtManager.storeAuthCookieValue('login');
+    let finish!: (value: object) => void;
+    (browser.storage.local.get as unknown as Mock).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const reading = jwtManager.loadFromStorage('observe');
+    expect(await jwtManager.refresh()).toBe(true);
+    finish({ jwtToken: null, authCookieValue: 'login' });
+    await reading;
+    expect(jwtManager.getAuthHeader()).toBe('Bearer test-token');
+  });
+
   it('joins initial recovery if the worker woke up for the first upload', async () => {
     await jwtManager.ensureInitialized();
     (browser.storage.local.get as unknown as Mock).mockResolvedValueOnce({ authCookieValue: 'local-only' });
