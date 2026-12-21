@@ -6,6 +6,7 @@
  * unit-testable; the default acquire does getUserMedia + AnalyserNode in a real
  * browser. Reuses the slice-3a mic-error classifier for a friendly denial path.
  */
+import { browser } from "wxt/browser";
 import { computeRms, isAudible } from "./audioLevel";
 import {
   startMicMeter,
@@ -98,30 +99,31 @@ export function wireMicTest(els: MicTestElements, opts: MicTestWiringOptions): (
   const durationMs = opts.durationMs ?? 10_000;
   const t = opts.translate;
 
-  let source: MicSource | null = null;
   let meter: MicMeterHandle | null = null;
-  let running = false;
+  let currentRun: symbol | null = null;
 
   function reset(statusKey: string): void {
-    running = false;
+    currentRun = null;
     meter = null;
-    if (source) {
-      source.release();
-      source = null;
-    }
     els.meter.hidden = true;
     els.fill.style.width = "0%";
-    els.button.disabled = false;
+    els.button.removeAttribute("aria-disabled");
     els.button.textContent = t("onboarding_micTestButton");
     els.status.textContent = statusKey ? t(statusKey) : "";
   }
 
   async function start(): Promise<void> {
-    els.button.disabled = true;
+    const request = Symbol();
+    currentRun = request;
+    // Native disabled drops keyboard focus before the user can press Stop.
+    // The pending request guard in onClick blocks duplicate activations.
+    els.button.setAttribute("aria-disabled", "true");
     els.status.textContent = t("onboarding_micTestRequesting");
+    let src: MicSource;
     try {
-      source = await acquire();
+      src = await acquire();
     } catch (err) {
+      if (currentRun !== request) return;
       const recovery = describeMicRecovery(classifyMicError((err as DOMException)?.name));
       reset("");
       // Show the recovery guidance instead of a generic failure (#437).
@@ -129,19 +131,31 @@ export function wireMicTest(els: MicTestElements, opts: MicTestWiringOptions): (
       return;
     }
 
-    running = true;
-    els.button.disabled = false;
+    // getUserMedia can resolve after leaving the guide or starting a new test.
+    if (currentRun !== request || document.hidden) {
+      src.release();
+      if (currentRun === request) reset("onboarding_micTestStopped");
+      return;
+    }
+    els.button.removeAttribute("aria-disabled");
     els.button.textContent = t("onboarding_micTestStop");
     els.meter.hidden = false;
     els.status.textContent = t("onboarding_micTestListening");
 
-    const src = source;
+    // The browser can pause painting even in a nominally visible window.
+    const deadline = window.setTimeout(() => {
+      if (currentRun === request) stop();
+    }, durationMs);
     meter = startMicMeter({
       readLevel: () => src.readLevel(),
       onLevel: (pct) => {
         els.fill.style.width = `${pct}%`;
       },
-      onDone: (result) => reset(micTestOutcomeKey(result)),
+      onDone: (result) => {
+        window.clearTimeout(deadline);
+        src.release();
+        reset(micTestOutcomeKey(result));
+      },
       schedule,
       cancel,
       now,
@@ -149,17 +163,40 @@ export function wireMicTest(els: MicTestElements, opts: MicTestWiringOptions): (
     });
   }
 
+  function stop(): void {
+    if (meter) meter.stop();
+    else if (currentRun) reset("onboarding_micTestStopped");
+  }
+
+  function onVisibilityChange(): void {
+    // Hidden tabs can suspend the animation frames that time the meter.
+    if (document.hidden) stop();
+  }
+
+  // An inactive guide can still report visible. Check only our own tab and
+  // ignore a delayed response if the user has already started another test.
+  function onTabActivated(): void {
+    const run = currentRun;
+    if (!run) return;
+    void browser.tabs.getCurrent().then(tab => {
+      if (tab && !tab.active && currentRun === run) stop();
+    }).catch(() => { /* Visibility and pagehide still apply during teardown. */ });
+  }
+
   function onClick(): void {
-    if (running) {
-      meter?.stop();
-    } else {
-      void start();
-    }
+    if (meter) stop();
+    else if (!currentRun && !document.hidden) void start();
   }
 
   els.button.addEventListener("click", onClick);
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  window.addEventListener("pagehide", stop);
+  browser.tabs.onActivated?.addListener(onTabActivated);
   return () => {
     els.button.removeEventListener("click", onClick);
-    meter?.stop();
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    window.removeEventListener("pagehide", stop);
+    browser.tabs.onActivated?.removeListener(onTabActivated);
+    stop();
   };
 }
