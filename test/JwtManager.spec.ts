@@ -262,6 +262,36 @@ describe('JwtManager', () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
+  it('keeps the first upload signed in across an OAuth renewal on wake', async () => {
+    await jwtManager.ensureInitialized();
+    (browser.storage.local.get as unknown as Mock).mockResolvedValueOnce({ oauthRefreshToken: 'existing' });
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+      access_token: 'renewed', expires_in: 3600, refresh_token: 'rotated',
+    }));
+    const restarted = new JwtManager();
+    expect(await restarted.getTranscriptionAuthHeader()).toBe('Bearer renewed');
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it.each(['same', 'other'])('handles recovery in another tab for the %s web session', async session => {
+    await jwtManager.ensureInitialized();
+    await jwtManager.storeAuthCookieValue('same');
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+      error: 'onboarding_incomplete', requiresOnboarding: true,
+    }));
+    await jwtManager.refresh();
+    let reply!: (response: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(new Promise(resolve => { reply = resolve; }));
+    const upload = jwtManager.getTranscriptionAuthHeader();
+    (browser.storage.local.get as unknown as Mock).mockResolvedValueOnce({
+      authCookieValue: session, jwtToken: 'restored', tokenExpiresAt: Date.now() + 900_000,
+    });
+    await jwtManager.loadFromStorage('observe');
+    reply(Response.json({ token: 'late', expiresIn: '15m' }));
+    expect(await upload).toBe(session === 'same' ? 'Bearer restored' : null);
+    expect(jwtManager.getAuthHeader()).toBe('Bearer restored');
+  });
+
   it('never sends a pending phrase as the next account', async () => {
     await jwtManager.ensureInitialized();
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({

@@ -84,7 +84,7 @@ it('refreshes after a session change without logging the cookie value', async ()
 
   await vi.advanceTimersByTimeAsync(60_000);
 
-  expect(jwt.storeAuthCookieValue).toHaveBeenCalledWith(value);
+  expect(jwt.storeAuthCookieValue).toHaveBeenCalledWith(value, 'poll');
   expect(refresh).toHaveBeenCalledOnce();
   expect(JSON.stringify(logs.map(log => log.mock.calls))).not.toContain(value);
 });

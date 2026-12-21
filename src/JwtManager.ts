@@ -57,6 +57,9 @@ export class JwtManager {
   // isClearing resets when storage removal completes. A later network reply
   // or timer from the old session must still be ignored.
   private sessionRevision = 0;
+  // Token rotation supersedes stale writes, but it doesn't change which
+  // account owns a phrase that is waiting for its first authorization.
+  private accountRevision = 0;
   private storageRead = 0;
   private onboarding: 'pending' | Promise<boolean> | undefined;
   private nextUploadCheck = 0;
@@ -107,7 +110,7 @@ export class JwtManager {
   }
 
   public async getTranscriptionAuthHeader(): Promise<string | null> {
-    const revision = this.sessionRevision;
+    const revision = this.accountRevision;
     // The first upload can wake a worker that lost the in-memory pending flag.
     const recovery = this.isInitialized ? this.resumeOnboarding('upload') : this.initializationPromise;
     if (!recovery) return this.getAuthHeader();
@@ -119,7 +122,7 @@ export class JwtManager {
       await Promise.race([recovery, new Promise<void>(resolve => {
         timer = setTimeout(resolve, 2_000);
       })]);
-      return revision === this.sessionRevision ? this.getAuthHeader() : null;
+      return revision === this.accountRevision ? this.getAuthHeader() : null;
     } finally {
       clearTimeout(timer);
     }
@@ -144,7 +147,8 @@ export class JwtManager {
             this.authCookieValue === (authCookieValue ?? null) &&
             this.oauthRefreshToken === (oauthRefreshToken ?? null)) return;
 
-        this.forgetLocalSession();
+        const sameWebSession = !!token && !!authCookieValue && this.authCookieValue === authCookieValue;
+        this.forgetLocalSession(sameWebSession);
         this.jwtToken = token;
         this.expiresAt = expires;
         this.authCookieValue = authCookieValue ?? null;
@@ -657,8 +661,9 @@ export class JwtManager {
     return !!this.jwtToken && !this.isTokenExpired();
   }
 
-  private forgetLocalSession(): void {
+  private forgetLocalSession(sameWebSession = false): void {
     this.sessionRevision++;
+    if (!sameWebSession) this.accountRevision++;
     this.nextUploadCheck = 0;
     this.onboarding = undefined;
     this.jwtToken = null;
@@ -691,6 +696,11 @@ export class JwtManager {
    * @param refreshToken The OAuth refresh token for token renewal
    */
   public async setOAuthTokens(accessToken: string, expiresIn: number, refreshToken: string): Promise<void> {
+    this.accountRevision++;
+    await this.applyOAuthTokens(accessToken, expiresIn, refreshToken);
+  }
+
+  private async applyOAuthTokens(accessToken: string, expiresIn: number, refreshToken: string): Promise<void> {
     // Get the old claims to compare
     const oldClaims = this.getClaims();
 
@@ -775,7 +785,7 @@ export class JwtManager {
       });
 
       if (revision !== this.sessionRevision) return;
-      await this.setOAuthTokens(
+      await this.applyOAuthTokens(
         tokens.access_token,
         tokens.expires_in,
         tokens.refresh_token
