@@ -349,12 +349,14 @@ inspect the uploaded Playwright trace before changing any test.
 ### Switching tabs during the onboarding microphone test
 
 For #917, launch headed Chromium with a fresh profile, the local extension,
-fake media and external hosts blocked. Playwright can keep the guide visibly
-focused in the background, so verify `document.hidden` in the guide or use a
-direct CDP session. Start **Test your microphone** and open a blank tab. The
-test track should be `ended` as soon as the guide hides, even if permission
-arrives after switching away. Recheck after 12 seconds without focusing the
-guide. Returning should leave the test stopped until another explicit click.
+fake media and external hosts blocked. Start **Test your microphone** and open
+a blank tab. Check both `document.hidden` and the guide's own
+`chrome.tabs.getCurrent()` result. An inactive tab can still report visible.
+The test track should be `ended` as soon as the guide becomes inactive or
+hidden, even if permission arrives after switching away. Recheck after 12
+seconds without focusing the guide. Returning should leave the test stopped
+until another explicit click. A new test should stop automatically after
+ten seconds even if the browser suspends painting.
 
 ### Universal dictation on changing forms
 

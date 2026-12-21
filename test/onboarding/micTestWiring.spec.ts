@@ -141,6 +141,21 @@ describe("leaving the onboarding microphone test (#917)", () => {
     return { els, h, hidden, setHidden, dispose };
   }
 
+  it("honors the ten-second limit when a visible window stops painting", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => { vi.useRealTimers(); });
+    const release = vi.fn();
+    const { els, h } = setup(async () => ({ readLevel: () => 0.3, release }));
+    els.button.click();
+    await Promise.resolve();
+    vi.advanceTimersByTime(9_999);
+    expect(release).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(release).toHaveBeenCalledOnce();
+    expect(h.hasPending).toBe(false);
+    expect(els.meter.hidden).toBe(true);
+  });
+
   it("releases the live track without another animation frame and stays stopped on return", async () => {
     const release = vi.fn();
     const acquire = vi.fn(async () => ({ readLevel: () => 0.3, release }));

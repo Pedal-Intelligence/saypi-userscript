@@ -1,5 +1,22 @@
 import { test, expect } from "../fixtures/extension";
 
+test("switching tabs stops the guide's test even with visible background pages (#917)", async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html`);
+  // An inactive guide can report visible, including under browser automation.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { get: () => false });
+  });
+  const button = page.locator("#onboarding-mic-test-btn");
+  await button.click();
+  await expect(button).toHaveText("Stop test");
+  const blank = await context.newPage();
+  await blank.bringToFront();
+  await expect(button).toHaveText("Test your microphone", { timeout: 2000 });
+  await page.bringToFront();
+  await expect(page.locator("#onboarding-mic-meter")).toBeHidden();
+});
+
 test("the keyboard can stop a microphone test after a slow permission grant (#917)", async ({ context, extensionId }) => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/onboarding.html`);
