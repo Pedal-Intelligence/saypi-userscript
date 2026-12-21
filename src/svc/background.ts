@@ -727,12 +727,11 @@ async function pollAuthCookie() {
 // Use that session for proxied requests and for the status sent to tabs.
 browser.storage.onChanged.addListener(async (changes, areaName) => {
   if (areaName !== 'local' || !changes.jwtToken) return;
-  // Setting the cookie fallback can initialize an absent JWT key to null.
-  if (!changes.jwtToken.oldValue && !changes.jwtToken.newValue) return;
+  // Skip unchanged credentials, including absent → null when the cookie
+  // fallback initializes. A signed-in → signed-in change can switch users.
+  if ((changes.jwtToken.oldValue ?? null) === (changes.jwtToken.newValue ?? null)) return;
   await jwtManager.loadFromStorage('observe');
-  if (!!changes.jwtToken.oldValue !== !!changes.jwtToken.newValue) {
-    await broadcastAuthStatus();
-  }
+  await broadcastAuthStatus();
 });
 
 // Keep a minimal polling interval as a fallback for edge cases (e.g., cookie set without JWT update)

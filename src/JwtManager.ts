@@ -388,7 +388,10 @@ export class JwtManager {
   // A poll can discover a new website login after the browser missed the
   // cookie notification. Never pair its JWT with the old user's OAuth renewal.
   private reconcileWebIdentity(previous: JwtClaims | null, userId: unknown): boolean {
-    if (!previous?.userId || typeof userId !== 'string' || !userId || userId === previous.userId) return false;
+    if (typeof userId !== 'string' || !userId || userId === previous?.userId) return false;
+    // A silent 401 can leave a renewable login with no claims. Only retain
+    // that renewal if we can establish it belongs to the confirmed user.
+    if (!previous?.userId && !this.oauthRefreshToken) return false;
     const cookie = this.authCookieValue;
     this.forgetLocalSession();
     this.authCookieValue = cookie;
@@ -421,6 +424,8 @@ export class JwtManager {
     }
 
     let revision = this.sessionRevision;
+    const account = this.accountRevision;
+    const cookie = this.authCookieValue;
     try {
       // The correct endpoint path is /api/auth/refresh
       const refreshUrl = `${config.authServerUrl}/api/auth/refresh`;
@@ -502,9 +507,14 @@ export class JwtManager {
         }
       }
 
-      // Ignore successes and failures alike. A stale 401 must never clear
-      // credentials installed by a subsequent sign-in.
-      if (revision !== this.sessionRevision) return false;
+      if (revision !== this.sessionRevision) {
+        // Rotation can finish before a poll discovers a different website
+        // identity. Accept that lookup only for the same login and cookie.
+        // Never replay an error or cross a sign-out or a new login.
+        if (!respOk || account !== this.accountRevision || !cookie ||
+            cookie !== this.authCookieValue || !this.oauthRefreshToken) return false;
+        revision = this.sessionRevision;
+      }
       if (!respOk) {
         // Special handling for 403 responses during onboarding
         if (respStatus === 403) {
@@ -713,6 +723,9 @@ export class JwtManager {
    */
   public async setOAuthTokens(accessToken: string, expiresIn: number, refreshToken: string): Promise<void> {
     this.accountRevision++;
+    // Only an explicit sign-in replaces the website session. A background
+    // rotation must not discard a newly discovered cookie during a poll.
+    this.authCookieValue = null;
     await this.applyOAuthTokens(accessToken, expiresIn, refreshToken);
   }
 
@@ -725,9 +738,6 @@ export class JwtManager {
     this.jwtToken = accessToken;
     this.expiresAt = Date.now() + (expiresIn * 1000);
     this.oauthRefreshToken = refreshToken;
-
-    // Clear cookie-based auth when using OAuth
-    this.authCookieValue = null;
 
     await this.saveToStorage();
     if (revision !== this.sessionRevision) return;

@@ -6,6 +6,36 @@ type TestWorker = typeof self & {
   jwtManager: { isAuthenticated(): boolean };
 };
 
+test("open tabs get an auth update when one signed-in account replaces another (#913)", async ({
+  context, serviceWorker,
+}) => {
+  const page = await context.newPage();
+  await page.goto("about:blank");
+  const replaceAccount = async (userId: string) => serviceWorker.evaluate(async id => {
+    const claims = btoa(JSON.stringify({ userId: id }));
+    await chrome.storage.local.set({ jwtToken: `e30.${claims}.hermetic`, tokenExpiresAt: Date.now() + 900_000 });
+  }, userId);
+  await serviceWorker.evaluate(() => {
+    const updates = new Set<string>();
+    Object.assign(self, { updates });
+    const send = chrome.tabs.sendMessage.bind(chrome.tabs);
+    chrome.tabs.sendMessage = new Proxy(send, {
+      apply(target, receiver, args) {
+        if (args[1]?.type === "AUTH_STATUS_CHANGED") {
+          const worker = self as unknown as { jwtManager: { getClaims(): { userId: string } | null } };
+          updates.add(worker.jwtManager.getClaims()?.userId ?? "");
+        }
+        return Reflect.apply(target, receiver, args);
+      },
+    });
+  });
+  for (const id of ["first", "second"]) {
+    await replaceAccount(id);
+    await expect.poll(() => serviceWorker.evaluate(account =>
+      (self as unknown as { updates: Set<string> }).updates.has(account), id)).toBe(true);
+  }
+});
+
 for (const timing of ["before", "after"] as const) {
   test(`ChatGPT opened ${timing} signup sends its first turn as the new account (#913)`, async ({
     context, serviceWorker,

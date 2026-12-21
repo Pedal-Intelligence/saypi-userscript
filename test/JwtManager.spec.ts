@@ -254,27 +254,40 @@ describe('JwtManager', () => {
     expect(jwtManager.hasOAuthRefreshToken()).toBe(true);
   });
 
-  it.each(['pending', 'complete', 'unchanged'])('reconciles an OAuth login with a polled web profile (%s)', async state => {
+  it.each([
+    ['pending', 'poll'], ['complete', 'poll'], ['unchanged', 'poll'],
+    ['pending', 'renewal'], ['complete', 'renewal'], ['unchanged', 'renewal'],
+  ])('reconciles a %s web profile when the %s finishes first', async (state, first) => {
     const token = (userId: string) => 'header.' + btoa(JSON.stringify({ userId })) + '.test';
     await jwtManager.ensureInitialized();
     await jwtManager.setOAuthTokens(token('A'), 3600, 'refresh-A');
     await jwtManager.storeAuthCookieValue('discovered', 'poll');
     let reply!: (response: Response) => void;
     vi.mocked(fetch).mockReturnValueOnce(new Promise(resolve => { reply = resolve; }));
-    const oldRenewal = jwtManager.performRefresh();
+    const later = first === 'poll' ? jwtManager.performRefresh() : jwtManager.refresh(true);
     const next = state === 'unchanged' ? 'A' : 'B';
-    vi.mocked(fetch).mockResolvedValueOnce(Response.json(state === 'pending'
+    const web = Response.json(state === 'pending'
       ? { error: 'onboarding_incomplete', requiresOnboarding: true, userId: next }
-      : { token: token(next), expiresIn: '15m' }));
-    await jwtManager.refresh(true);
+      : { token: token(next), expiresIn: '15m' });
+    const renewal = Response.json({ access_token: token('A'), expires_in: 3600, refresh_token: 'rotated-A' });
+    vi.mocked(fetch).mockResolvedValueOnce(first === 'poll' ? web : renewal);
+    if (first === 'poll') {
+      await jwtManager.refresh(true);
+    } else {
+      await jwtManager.performRefresh();
+      reply(web);
+      await later;
+    }
     if (state === 'pending') {
       expect(jwtManager.getAuthHeader()).toBeNull();
       vi.mocked(fetch).mockResolvedValueOnce(Response.json({ token: token(next), expiresIn: '15m' }));
       await jwtManager.resumeOnboarding();
     }
     expect(jwtManager.hasOAuthRefreshToken()).toBe(next === 'A');
-    reply(Response.json({ access_token: token('A'), expires_in: 3600, refresh_token: 'rotated-A' }));
-    await oldRenewal;
+    if (first === 'poll') {
+      reply(renewal);
+      await later;
+    }
     expect(jwtManager.getClaims()?.userId).toBe(next);
     expect(jwtManager.hasOAuthRefreshToken()).toBe(next === 'A');
     if (next === 'B') {
@@ -282,6 +295,20 @@ describe('JwtManager', () => {
       await jwtManager.refresh(true);
       expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)?.[1]?.body))).toEqual({ auth_session: 'discovered' });
     }
+  });
+
+  it('does not attach a prior renewal to a new web account after a silent 401', async () => {
+    const token = (userId: string) => 'header.' + btoa(JSON.stringify({ userId })) + '.test';
+    await jwtManager.ensureInitialized();
+    await jwtManager.setOAuthTokens(token('A'), 3600, 'refresh-A');
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({}, { status: 401 }));
+    await jwtManager.refresh(true);
+    expect(jwtManager.hasOAuthRefreshToken()).toBe(true);
+    await jwtManager.storeAuthCookieValue('found', 'poll');
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ token: token('B'), expiresIn: '15m' }));
+    await jwtManager.refresh(true);
+    expect(jwtManager.getClaims()?.userId).toBe('B');
+    expect(jwtManager.hasOAuthRefreshToken()).toBe(false);
   });
 
   it('does not apply an older cookie-only snapshot after the login refresh succeeds', async () => {
