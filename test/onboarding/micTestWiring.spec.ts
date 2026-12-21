@@ -1,3 +1,6 @@
+import { journeyStep } from "../../src/journey/client";
+vi.mock("../../src/journey/client", () => ({journeyStep: vi.fn()}));
+
 import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
 import {
   micTestOutcomeKey,
@@ -54,6 +57,21 @@ describe("wireMicTest (#437)", () => {
   let els: MicTestElements;
   beforeEach(() => {
     els = buildEls();
+  });
+
+  it("only sends fixed guide events, never the meter or a voice win", async () => {
+    const h = harness();
+    const acquire = vi.fn().mockResolvedValue({readLevel: () => 0.3, release: vi.fn()});
+    const dispose = wireMicTest(els, { translate, acquire, ...h, durationMs: 200 });
+    vi.mocked(journeyStep).mockClear();
+    els.button.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    h.tick();
+    h.advance(201);
+    h.tick();
+    expect(vi.mocked(journeyStep).mock.calls).toEqual([["guide_mic_test"], ["guide_mic_heard"]]);
+    dispose();
   });
 
   it("starts metering on click: shows the meter and drives the fill width", async () => {

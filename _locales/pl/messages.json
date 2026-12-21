@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Kliknij, aby rozwinąć"
   },
+  "journeyChoice": {
+    "message": "Udostępniaj postępy konfiguracji"
+  },
+  "journeyPurpose": {
+    "message": "Przez 30 dni Say, Pi otrzymuje informacje o etapach konfiguracji, aplikacji, wersji, próbach i wynikach. Po zalogowaniu łączymy je z Twoim kontem. Bez tekstu, dźwięku ani adresów URL. Aby usunąć dane, wyłącz opcję tutaj lub w Ustawieniach w sekcji Prywatność. Administratorzy widzą raport i mogą go połączyć z krokami w serwisie, na których udostępnienie wyrażasz osobną zgodę. Usuwanie dotyczy tylko tej instalacji rozszerzenia."
+  },
   "analyticsPurpose": {
     "message": "W tej wersji wstrzymaliśmy korzystanie z Google Analytics. Zapamiętamy Twój wybór."
   },

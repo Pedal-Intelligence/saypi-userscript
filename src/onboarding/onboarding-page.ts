@@ -1,3 +1,6 @@
+import { journeyStep } from "../journey/client";
+import { JOURNEY_ENABLED } from "../journey/contract";
+import { mountJourneyChoice } from "../journey/choice";
 /**
  * First-run onboarding page logic (#437).
  *
@@ -105,6 +108,15 @@ function init(): void {
   document.getElementById("onboarding-account")?.addEventListener("click", () => openSettings("account"));
   setupMicTest(document);
   setupEnvironmentQuestion(document);
+  const main = document.querySelector("main");
+  if (JOURNEY_ENABLED && main) {
+    mountJourneyChoice(main, true);
+    for (const app of ["pi", "claude", "chatgpt"] as const) {
+      document.getElementById("onboarding-cta-" + app)?.closest("a")?.addEventListener("click", () => {
+        journeyStep("assistant_link", app);
+      });
+    }
+  }
 }
 
 if (typeof document !== "undefined") {

@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Kattintson a bővítéshez"
   },
+  "journeyChoice": {
+    "message": "Beállítási folyamat megosztása"
+  },
+  "journeyPurpose": {
+    "message": "A Say, Pi 30 napig megkapja a beállítás lépéseit, az alkalmazást, a verziót, a próbálkozásokat és az eredményeket. Bejelentkezéskor ezeket a fiókodhoz kapcsoljuk. Szöveg, hang és URL-ek nélkül. A törléshez kapcsold ki itt vagy a Beállítások Adatvédelem részében. Az adminisztrátorok látják a jelentést, és összekapcsolhatják a weboldalon külön jóváhagyással megosztott lépésekkel. A törlés csak a bővítmény ezen telepítésére vonatkozik."
+  },
   "analyticsPurpose": {
     "message": "A Google Analytics ebben a verzióban szünetel. Megjegyezzük a választásodat."
   },

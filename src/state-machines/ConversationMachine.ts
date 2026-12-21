@@ -1,3 +1,4 @@
+import { journeyStep } from "../journey/client";
 import { callLeftPiThread, clearPiCall, startPiCall } from "../chatbots/pi/CallRoute";
 import { callLeftChatGPTThread, clearMessagesPresentAtCallStart, startChatGPTCall } from "../chatbots/chatgpt/readAloudGating";
 import { callLeftClaudeThread, clearClaudeCall, startClaudeCall } from "../chatbots/claude/CallRoute";
@@ -334,6 +335,7 @@ const machine = setup({
       const e = event as ConversationSpeechStoppedEvent;
       const audioBlob = e.blob;
       if (audioBlob) {
+        journeyStep("speech_detected");
         uploadAudioWithRetry(
           audioBlob,
           e.duration,
@@ -371,6 +373,7 @@ const machine = setup({
       const transcriptions = { ...context.transcriptions };
 
       if (transcription && transcription.trim() !== "") {
+        journeyStep("transcribed");
         transcriptions[sequenceNumber] = transcription;
         TranscriptionErrorManager.recordAttempt(true); // Record success
       } else {
@@ -558,6 +561,7 @@ const machine = setup({
     },
 
     callIsStarting: () => {
+      journeyStep("call_started");
       // Bind before awaiting the microphone. The page can navigate during startup.
       const host = chatbot?.getID?.();
       if (host === "pi") {
@@ -568,7 +572,8 @@ const machine = setup({
       if (host === "claude") startClaudeCall();
       if (host === "chatgpt") startChatGPTCall();
     },
-    callFailedToStart: () => {
+    callFailedToStart: ({ event }) => {
+      journeyStep(event.type === "saypi:hangup" ? "stopped" : "mic_unavailable");
       audibleNotifications.callFailed();
     },
     callNotStarted: () => {
@@ -577,6 +582,7 @@ const machine = setup({
       clearMessagesPresentAtCallStart();
     },
     callHasStarted: () => {
+      journeyStep("mic_ready");
       // buttonModule.callActive();
       audibleNotifications.callStarted();
       EventBus.emit("session:started");
@@ -593,6 +599,7 @@ const machine = setup({
       // buttonModule.callActive();
     },
     callHasEnded: () => {
+      journeyStep("stopped");
       visualNotifications.listeningStopped();
       // buttonModule.callInactive();
       audibleNotifications.callEnded();
@@ -651,6 +658,7 @@ const machine = setup({
         app: ChatbotIdentifier.getAppId(),
         isMaintenance: !!context.isMaintainanceMessage,
       };
+      if (!pending.isMaintenance) journeyStep("submit_attempted");
       return { pendingTurnOutcome: pending };
     }),
     // The reply text has appeared but nothing is audible yet, so the resume window
@@ -659,6 +667,7 @@ const machine = setup({
     markResponseWriting: assign(({ context }) => {
       const pending = context.pendingTurnOutcome;
       if (!pending) return {};
+      if (!pending.isMaintenance) journeyStep("reply_seen");
       return {
         pendingTurnOutcome: { ...pending, writingStartedAt: Date.now() },
       };
@@ -692,6 +701,8 @@ const machine = setup({
           : params.kind === "response-written"
           ? pending.writingStartedAt ?? now
           : null;
+      if (params.kind === "response-started") journeyStep("reply_audio_started");
+      if (params.kind === "no-response") journeyStep("no_reply");
       postTurnOutcome({
         sessionId: pending.sessionId,
         lastSequenceNumber: pending.lastSequenceNumber,
@@ -775,7 +786,8 @@ const machine = setup({
     markSubmissionDue: assign({
       submissionDue: () => userPreferences.getCachedAutoSubmit(),
     }),
-    recordTranscriptionFailure: () => {
+    recordTranscriptionFailure: ({ event }) => {
+      journeyStep(event.type === "saypi:transcribedEmpty" ? "transcription_empty" : "transcription_failed");
       TranscriptionErrorManager.recordAttempt(false);
     },
     showOrSuppressAudioInputErrorHint: () => {
@@ -981,7 +993,10 @@ const machine = setup({
           "saypi:call": [
             {
               guard: () => hasUserDraft(),
-              actions: () => textualNotifications.showNotification(getMessage("callDraftPresent")),
+              actions: () => {
+                journeyStep("draft_blocked");
+                textualNotifications.showNotification(getMessage("callDraftPresent"));
+              },
             },
             { target: "#conversation.callStarting" },
           ],
@@ -1017,7 +1032,7 @@ const machine = setup({
             {
               guard: leftCallThread,
               target: "inactive",
-              actions: "stopRecording",
+              actions: ["stopRecording", () => journeyStep("stopped")],
             },
             {
               target: "#conversation.listening.recording",

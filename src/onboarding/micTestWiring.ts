@@ -1,3 +1,4 @@
+import { journeyStep } from "../journey/client";
 /**
  * Wires the onboarding "try it yourself" mic-test (#437).
  *
@@ -113,6 +114,7 @@ export function wireMicTest(els: MicTestElements, opts: MicTestWiringOptions): (
   }
 
   async function start(): Promise<void> {
+    journeyStep("guide_mic_test");
     const request = Symbol();
     currentRun = request;
     // Native disabled drops keyboard focus before the user can press Stop.
@@ -124,6 +126,7 @@ export function wireMicTest(els: MicTestElements, opts: MicTestWiringOptions): (
       src = await acquire();
     } catch (err) {
       if (currentRun !== request) return;
+      journeyStep("guide_mic_failed");
       const recovery = describeMicRecovery(classifyMicError((err as DOMException)?.name));
       reset("");
       // Show the recovery guidance instead of a generic failure (#437).
@@ -155,6 +158,7 @@ export function wireMicTest(els: MicTestElements, opts: MicTestWiringOptions): (
         window.clearTimeout(deadline);
         src.release();
         reset(micTestOutcomeKey(result));
+        if (result.samples > 0) journeyStep(isAudible(result.peakLevel) ? "guide_mic_heard" : "guide_mic_silent");
       },
       schedule,
       cancel,

@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Genişletmek için tıklayın"
   },
+  "journeyChoice": {
+    "message": "Kurulum ilerlemesini paylaş"
+  },
+  "journeyPurpose": {
+    "message": "Say, Pi 30 gün boyunca kurulum adımlarını, uygulamayı, sürümü, denemeleri ve sonuçları alır. Oturum açtığınızda bunları hesabınıza bağlarız. Metin, ses veya URL gönderilmez. Verileri silmek için buradan veya Ayarlar’daki Gizlilik bölümünden kapatın. Yöneticiler bu raporu görebilir ve web sitesinde paylaşımına ayrıca izin verdiğiniz adımlarla eşleştirebilir. Silme işlemi yalnızca bu eklenti kurulumunu kapsar."
+  },
   "analyticsPurpose": {
     "message": "Google Analytics bu sürümde duraklatıldı. Seçiminizi hatırlayacağız."
   },

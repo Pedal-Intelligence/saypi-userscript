@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Mag -click upang mapalawak"
   },
+  "journeyChoice": {
+    "message": "Ibahagi ang progreso ng pag-setup"
+  },
+  "journeyPurpose": {
+    "message": "Sa loob ng 30 araw, matatanggap ng Say, Pi ang mga hakbang sa pag-setup, app, bersyon, mga pagsubok at resulta. Iuugnay namin ang mga ito sa account mo kapag nag-sign in ka. Walang text, audio o URL. Para burahin ang data, i-off dito o sa Privacy sa Mga Setting. Makikita ng mga admin ang ulat at maiuugnay ito sa mga hakbang sa website na hiwalay mong pinayagang ibahagi. Ang pagbura ay para lang sa instalasyong ito ng extension."
+  },
   "analyticsPurpose": {
     "message": "Pansamantalang naka-pause ang Google Analytics sa bersyong ito. Tatandaan namin ang pinili mo."
   },

@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Klik for at udvide"
   },
+  "journeyChoice": {
+    "message": "Del fremskridt med opsætningen"
+  },
+  "journeyPurpose": {
+    "message": "I 30 dage modtager Say, Pi oplysninger om opsætningstrin, app, version, forsøg og resultater. Vi knytter dem til din konto, når du logger ind. Ingen tekst, lyd eller webadresser. Slå deling fra her eller under Privatliv i Indstillinger for at slette dataene. Administratorer kan se rapporten og knytte den til trin på websitet, som du særskilt har accepteret at dele. Sletning gælder kun denne installation af udvidelsen."
+  },
   "analyticsPurpose": {
     "message": "Google Analytics er sat på pause i denne version. Vi husker dit valg."
   },

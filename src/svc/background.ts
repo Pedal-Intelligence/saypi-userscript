@@ -1,3 +1,5 @@
+import { JOURNEY_ENABLED, JOURNEY_MESSAGE } from "../journey/contract";
+import { createJourneyWorker } from "../journey/worker";
 import { returnToSettings } from "./settingsReturn";
 import { browser, Browser } from "wxt/browser";
 import { isFirefox } from "../UserAgentModule";
@@ -132,6 +134,22 @@ const PERMISSIONS_PROMPT_PATH_HTML = 'permissions.html';
 
 // Get the JWT manager instance at startup
 const jwtManager = getJwtManagerSync();
+
+// No generic API proxy here. The optional report must never trigger auth
+// renewal or carry the page origin, cookies or arbitrary request fields.
+const journey = !browser.extension?.inIncognitoContext
+  ? createJourneyWorker({
+      enabled: JOURNEY_ENABLED,
+      storage: browser.storage.local,
+      id: browser.runtime.id,
+      root: browser.runtime.getURL(""),
+      version: JOURNEY_ENABLED ? browser.runtime.getManifest().version : "",
+      request: (url, init) => fetch(url, init),
+      owner: () => jwtManager.getClaims()?.userId,
+      auth: () => jwtManager.isAuthenticated() ? jwtManager.getAuthHeader() : null,
+    })
+  : undefined;
+if (JOURNEY_ENABLED && journey) browser.tabs.onRemoved.addListener(journey.closed);
 
 // Expose instances globally for popup access
 (self as any).jwtManager = jwtManager;
@@ -730,7 +748,9 @@ browser.storage.onChanged.addListener(async (changes, areaName) => {
   // Skip unchanged credentials, including absent → null when the cookie
   // fallback initializes. A signed-in → signed-in change can switch users.
   if ((changes.jwtToken.oldValue ?? null) === (changes.jwtToken.newValue ?? null)) return;
+  if (JOURNEY_ENABLED && journey && changes.jwtToken.oldValue && !changes.jwtToken.newValue) void journey.withdraw();
   await jwtManager.loadFromStorage('observe');
+  if (JOURNEY_ENABLED && journey && changes.jwtToken.newValue) void journey.connected();
   await broadcastAuthStatus();
 });
 
@@ -803,7 +823,7 @@ async function handleCheckAndRequestMicPermission(originalRequestId: string, ori
       }
     };
 
-    const sendFinalResponseToRequester = (granted: boolean, error?: string, recoveryShown = false) => {
+    const sendFinalResponseToRequester = (granted: boolean, error?: string, recoveryShown = false, denied = false) => {
       if (!handlingPrompt) { // If listeners already cleaned up (e.g. tab closed by user first)
         logger.debug(`[Background] Attempted to send final response for ${originalRequestId}, but already handled.`);
         return;
@@ -818,6 +838,7 @@ async function handleCheckAndRequestMicPermission(originalRequestId: string, ori
         requestId: originalRequestId,
         granted,
         recoveryShown,
+        ...(JOURNEY_ENABLED && denied ? { denied: true } : {}),
         error
       });
       cleanupPromptListeners();
@@ -826,7 +847,7 @@ async function handleCheckAndRequestMicPermission(originalRequestId: string, ori
     const messageListenerFromPromptTab = (msg: any, senderFromPrompt: any) => {
       if (senderFromPrompt.tab?.id === newTabId && msg.type === 'PERMISSION_PROMPT_RESULT') {
         logger.debug(`[Background] Received PERMISSION_PROMPT_RESULT from tab ${newTabId} for request ${originalRequestId}: granted=${msg.granted}`);
-        sendFinalResponseToRequester(msg.granted, msg.error, msg.recoveryShown === true);
+        sendFinalResponseToRequester(msg.granted, msg.error, msg.recoveryShown === true, msg.denied === true);
       }
     };
 
@@ -997,6 +1018,13 @@ async function handleApiRequest(message: any, sendResponse: (response: any) => v
 
 // Handle popup opening AND messages from Offscreen Document AND Error Reports AND Mic Permissions
 browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: any) => {
+  if (message?.type === JOURNEY_MESSAGE) {
+    // Before the general logger, including when a sender is rejected.
+    const result = journey?.receive(message, sender);
+    if (!result) return false;
+    void result.then(sendResponse);
+    return true;
+  }
   // Sanitize the message for logging
   const sanitizedMessage = sanitizeMessageForLogs(message);
   logger.debug(`[Background] onMessage received ${sanitizedMessage.type} from ${sender.tab?.title || sender.url}`);
@@ -1295,6 +1323,7 @@ browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: 
     })();
     return true; // Async sendResponse executes inside IIFE
   } else if (message.type === 'AUTHENTICATE_WITH_PKCE') {
+    if (JOURNEY_ENABLED) void journey?.receive({ type: JOURNEY_MESSAGE, action: "step", event: "signin_started" }, sender);
     // Handle PKCE authentication request
     (async () => {
       try {

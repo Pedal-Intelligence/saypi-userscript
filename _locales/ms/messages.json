@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Klik untuk berkembang"
   },
+  "journeyChoice": {
+    "message": "Kongsi kemajuan persediaan"
+  },
+  "journeyPurpose": {
+    "message": "Selama 30 hari, Say, Pi menerima langkah persediaan, aplikasi, versi, percubaan dan hasil. Kami memautkannya ke akaun anda apabila anda log masuk. Tiada teks, audio atau URL. Matikan di sini atau dalam Privasi di Tetapan untuk memadamkan data. Pentadbir boleh melihat laporan ini dan memadankannya dengan langkah laman web yang anda setuju untuk kongsi secara berasingan. Pemadaman hanya melibatkan pemasangan sambungan ini."
+  },
   "analyticsPurpose": {
     "message": "Google Analytics dijeda dalam versi ini. Kami akan mengingati pilihan anda."
   },

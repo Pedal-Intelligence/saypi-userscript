@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Haga clic para expandir"
   },
+  "journeyChoice": {
+    "message": "Compartir el progreso de configuración"
+  },
+  "journeyPurpose": {
+    "message": "Durante 30 días, Say, Pi recibe los pasos de configuración, la aplicación, la versión, los intentos y los resultados. Los vinculamos a tu cuenta al iniciar sesión. Sin texto, audio ni URL. Desactiva esta opción aquí o en Privacidad dentro de Ajustes para borrar los datos. Los administradores pueden ver el informe y vincularlo a los pasos del sitio web que aceptes compartir por separado. Solo se borran los datos de esta instalación de la extensión."
+  },
   "analyticsPurpose": {
     "message": "Google Analytics está en pausa en esta versión. Recordaremos tu elección."
   },

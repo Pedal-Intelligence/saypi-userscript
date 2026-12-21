@@ -1,6 +1,8 @@
+import { browser } from "wxt/browser";
+import { JOURNEY_ENABLED, JOURNEY_MESSAGE, JOURNEY_STORAGE } from "../../../../src/journey/contract";
 import { h } from 'preact';
 import { TabController } from '../../shared/types';
-import { getStoredValue, readStoredValue, setStoredValue } from '../../shared/storage';
+import { getStoredValue, setStoredValue } from '../../shared/storage';
 import { sendMessageToActiveTab } from '../../shared/messaging';
 import { mountInto, unmountFrom } from '../../../../src/ui/preact/mount';
 import {
@@ -167,7 +169,13 @@ export class GeneralTab implements TabController {
     const error = this.container.querySelector<HTMLElement>('#analytics-error')!;
     let saved: boolean;
     try {
-      saved = (await readStoredValue<boolean>('shareData', false)) === true;
+      // Same single settings read. After rollback, only a previous grant
+      // can trigger a key-only deletion. No grant ever comes from shareData.
+      const values = await browser.storage.local.get(["shareData", JOURNEY_STORAGE]);
+      saved = values.shareData === true;
+      if (!JOURNEY_ENABLED && values[JOURNEY_STORAGE] && !browser.extension?.inIncognitoContext) {
+        void browser.runtime.sendMessage({type:JOURNEY_MESSAGE,action:"revoke"}).catch(() => {});
+      }
     } catch {
       input.indeterminate = true;
       this.container.querySelector<HTMLElement>('#analytics-load-error')!.hidden = false;

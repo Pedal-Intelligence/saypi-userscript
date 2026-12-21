@@ -1,3 +1,6 @@
+import { journeyStep } from "../../src/journey/client";
+vi.mock("../../src/journey/client", () => ({journeyStep: vi.fn()}));
+
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createTestActor } from './support/testActor';
 
@@ -163,6 +166,25 @@ describe('ConversationMachine: turn-outcome emission', () => {
   afterEach(() => {
     try { service?.stop(); } catch {}
     vi.useRealTimers();
+  });
+
+  it('only counts a reply after an actual auto-submit, never at pickup or during maintenance', () => {
+    vi.mocked(journeyStep).mockClear();
+    driveToPiThinking(service);
+    expect(vi.mocked(journeyStep).mock.calls).toEqual([
+      ['call_started'], ['mic_ready'], ['speech_detected'], ['transcribed'], ['submit_attempted'],
+    ]);
+    service.send('saypi:piWriting');
+    service.send('saypi:piSpeaking');
+    expect(vi.mocked(journeyStep).mock.calls.slice(-2)).toEqual([['reply_seen'], ['reply_audio_started']]);
+    service.send('saypi:hangup');
+    knobs.capacity = 1;
+    knobs.discretionary = true;
+    vi.mocked(journeyStep).mockClear();
+    driveToPiThinking(service);
+    service.send('saypi:piSpeaking');
+    expect(journeyStep).not.toHaveBeenCalledWith('submit_attempted');
+    expect(journeyStep).not.toHaveBeenCalledWith('reply_audio_started');
   });
 
   it('holds the window open while the reply text streams, closing it at TTS start (#510)', () => {

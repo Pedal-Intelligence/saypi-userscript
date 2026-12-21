@@ -1,3 +1,5 @@
+import { JOURNEY_ENABLED } from "./journey/contract";
+import { journeyStep } from "./journey/client";
 import {
   createDictationMachine,
   DictationTranscribedEvent,
@@ -740,7 +742,10 @@ export class UniversalDictationModule {
         this.stopDictation();
         return;
       }
-      if (snapshot.context.startupFailed) this.notifyDictationStateChanged(false);
+      if (snapshot.context.startupFailed) {
+        journeyStep("mic_unavailable");
+        this.notifyDictationStateChanged(false);
+      }
       this.updateButtonForState(active, snapshot);
       this.updatePlaceholderForState(active, snapshot);
     });
@@ -804,6 +809,7 @@ export class UniversalDictationModule {
 
   private stopDictation(): void {
     if (!this.currentActiveTarget) return;
+    journeyStep("stopped");
 
     const currentTarget = this.currentActiveTarget;
     const { machine } = currentTarget;
@@ -1272,6 +1278,18 @@ export class UniversalDictationModule {
     on("dictation:phraseTooLong", ({ targetElement, phrase }) => {
       offerDictationCopy(targetElement, phrase, () => this.currentActiveTarget?.element);
     });
+
+    // Only the sequence-bearing terminal events identify whose request
+    // failed. An older dictation may have finished while this one started.
+    if (JOURNEY_ENABLED) {
+      for (const kind of ["empty", "failed"] as const) {
+        on("saypi:transcription:" + kind, ({ sequenceNumber }) => {
+          if (dictationService.getSnapshot().context.transcriptionTargets[sequenceNumber]) {
+            journeyStep(kind === "empty" ? "transcription_empty" : "transcription_failed");
+          }
+        });
+      }
+    }
 
     // Listen for transcription events
     on("saypi:transcription:completed", (detail: Omit<DictationTranscribedEvent, 'type'>) => {

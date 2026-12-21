@@ -617,3 +617,25 @@ dialog #nickname-preference .wraper {
   font:500 16px var(--sans);
   border-radius:2em;
 }
+
+#privacy-dialog .journey-choice {
+  padding-block: 1em;
+  border-bottom: 1px solid var(--line);
+}
+#privacy-dialog .journey-choice label {
+  display: flex;
+  gap: .6em;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+#privacy-dialog .journey-choice input {
+  width: 1.15em;
+  height: 1.15em;
+  accent-color: var(--accent);
+}
+#privacy-dialog #journey-purpose {
+  font-size: .9rem;
+  color: var(--muted);
+  margin-top: .5em;
+}

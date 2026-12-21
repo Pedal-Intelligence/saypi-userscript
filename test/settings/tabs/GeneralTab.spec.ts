@@ -186,6 +186,14 @@ describe('GeneralTab', () => {
     });
   });
 
+  it("a dark build only requests deletion when a prior extension consent exists",async()=>{
+    await chromeMock.storage.set({firstUseSharingV1:{ key:"private-synthetic" }});
+    chromeMock.runtime.sendMessage.mockResolvedValueOnce(false);
+    await generalTab.init();
+    expect(chromeMock.runtime.sendMessage).toHaveBeenCalledExactlyOnceWith({type:"SAYPI_JOURNEY_V1", action:"revoke"});
+    expect(container.querySelector("#journey-share")).toBeNull();
+  });
+
   describe('analytics toggle', () => {
     it('should load saved analytics preference', async () => {
       await chromeMock.storage.set({ shareData: true });

@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Bấm để mở rộng"
   },
+  "journeyChoice": {
+    "message": "Chia sẻ tiến trình thiết lập"
+  },
+  "journeyPurpose": {
+    "message": "Trong 30 ngày, Say, Pi nhận thông tin về các bước thiết lập, ứng dụng, phiên bản, lần thử và kết quả. Khi bạn đăng nhập, chúng tôi liên kết chúng với tài khoản của bạn. Không có văn bản, âm thanh hay URL. Để xóa dữ liệu, hãy tắt tại đây hoặc trong mục Quyền riêng tư của Cài đặt. Quản trị viên có thể xem báo cáo và liên kết với các bước trên trang web mà bạn đã đồng ý chia sẻ riêng. Chỉ dữ liệu của lần cài đặt tiện ích này bị xóa."
+  },
   "analyticsPurpose": {
     "message": "Google Analytics đang tạm dừng trong phiên bản này. Chúng tôi sẽ ghi nhớ lựa chọn của bạn."
   },

@@ -1,3 +1,4 @@
+import { journeyStep } from "../journey/client";
 import { setupInterceptors } from "../RequestInterceptor";
 import { convertToWavBlob } from "../audio/AudioEncoder";
 import { setup, assign, fromPromise } from "xstate";
@@ -268,6 +269,7 @@ function requestPermission(signal: AbortSignal): Promise<PermissionResult> {
     const cancel = () => finish("denied");
     const listener = (message: any) => {
       if (message.type === "MICROPHONE_PERMISSION_RESPONSE" && message.requestId === requestId) {
+        if (message.denied === true && !message.granted) journeyStep("mic_denied");
         if (message.granted === true) finish("granted");
         else finish(message.recoveryShown ? "recoveryShown" : "denied");
       }

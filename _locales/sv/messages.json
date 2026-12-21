@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Klicka för att expandera"
   },
+  "journeyChoice": {
+    "message": "Dela installationsförloppet"
+  },
+  "journeyPurpose": {
+    "message": "Under 30 dagar får Say, Pi uppgifter om installationssteg, app, version, försök och resultat. Vi kopplar dem till ditt konto när du loggar in. Ingen text, inget ljud och inga webbadresser. Stäng av här eller under Integritet i Inställningar för att radera uppgifterna. Administratörer kan se rapporten och koppla den till steg på webbplatsen som du separat godkänner att dela. Raderingen gäller bara denna installation av tillägget."
+  },
   "analyticsPurpose": {
     "message": "Google Analytics är pausat i den här versionen. Vi kommer ihåg ditt val."
   },
