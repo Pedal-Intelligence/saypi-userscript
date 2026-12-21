@@ -98,17 +98,12 @@ export function wireMicTest(els: MicTestElements, opts: MicTestWiringOptions): (
   const durationMs = opts.durationMs ?? 10_000;
   const t = opts.translate;
 
-  let source: MicSource | null = null;
   let meter: MicMeterHandle | null = null;
-  let running = false;
+  let pending: symbol | null = null;
 
   function reset(statusKey: string): void {
-    running = false;
+    pending = null;
     meter = null;
-    if (source) {
-      source.release();
-      source = null;
-    }
     els.meter.hidden = true;
     els.fill.style.width = "0%";
     els.button.disabled = false;
@@ -117,11 +112,15 @@ export function wireMicTest(els: MicTestElements, opts: MicTestWiringOptions): (
   }
 
   async function start(): Promise<void> {
+    const request = Symbol();
+    pending = request;
     els.button.disabled = true;
     els.status.textContent = t("onboarding_micTestRequesting");
+    let src: MicSource;
     try {
-      source = await acquire();
+      src = await acquire();
     } catch (err) {
+      if (pending !== request) return;
       const recovery = describeMicRecovery(classifyMicError((err as DOMException)?.name));
       reset("");
       // Show the recovery guidance instead of a generic failure (#437).
@@ -129,19 +128,27 @@ export function wireMicTest(els: MicTestElements, opts: MicTestWiringOptions): (
       return;
     }
 
-    running = true;
+    // getUserMedia can resolve after leaving the guide or starting a new test.
+    if (pending !== request || document.hidden) {
+      src.release();
+      if (pending === request) reset("onboarding_micTestStopped");
+      return;
+    }
+    pending = null;
     els.button.disabled = false;
     els.button.textContent = t("onboarding_micTestStop");
     els.meter.hidden = false;
     els.status.textContent = t("onboarding_micTestListening");
 
-    const src = source;
     meter = startMicMeter({
       readLevel: () => src.readLevel(),
       onLevel: (pct) => {
         els.fill.style.width = `${pct}%`;
       },
-      onDone: (result) => reset(micTestOutcomeKey(result)),
+      onDone: (result) => {
+        src.release();
+        reset(micTestOutcomeKey(result));
+      },
       schedule,
       cancel,
       now,
@@ -149,17 +156,28 @@ export function wireMicTest(els: MicTestElements, opts: MicTestWiringOptions): (
     });
   }
 
+  function stop(): void {
+    if (pending) reset("onboarding_micTestStopped");
+    meter?.stop();
+  }
+
+  function onVisibilityChange(): void {
+    // Hidden tabs can suspend the animation frames that time the meter.
+    if (document.hidden) stop();
+  }
+
   function onClick(): void {
-    if (running) {
-      meter?.stop();
-    } else {
-      void start();
-    }
+    if (meter) stop();
+    else if (!pending && !document.hidden) void start();
   }
 
   els.button.addEventListener("click", onClick);
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  window.addEventListener("pagehide", stop);
   return () => {
     els.button.removeEventListener("click", onClick);
-    meter?.stop();
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    window.removeEventListener("pagehide", stop);
+    stop();
   };
 }

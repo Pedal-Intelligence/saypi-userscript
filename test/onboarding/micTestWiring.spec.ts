@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
 import {
   micTestOutcomeKey,
   wireMicTest,
+  type MicSource,
   type MicTestElements,
 } from "../../src/onboarding/micTestWiring";
 
@@ -120,6 +121,86 @@ describe("wireMicTest (#437)", () => {
     expect(els.button.disabled).toBe(false);
     expect(els.meter.hidden).toBe(true);
     expect(els.status.textContent).toBe("t:permissions_recoveryDeniedBody");
+  });
+});
+
+describe("leaving the onboarding microphone test (#917)", () => {
+  function setup(acquire: () => Promise<MicSource>) {
+    const els = buildEls();
+    const h = harness();
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const dispose = wireMicTest(els, { translate, acquire, schedule: h.schedule, cancel: h.cancel, now: h.now });
+    onTestFinished(() => {
+      dispose();
+      hidden.mockRestore();
+    });
+    function setHidden(value: boolean) {
+      hidden.mockReturnValue(value);
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+    return { els, h, hidden, setHidden, dispose };
+  }
+
+  it("releases the live track without another animation frame and stays stopped on return", async () => {
+    const release = vi.fn();
+    const acquire = vi.fn(async () => ({ readLevel: () => 0.3, release }));
+    const { els, h, setHidden } = setup(acquire);
+    els.button.click();
+    await Promise.resolve();
+    h.tick();
+    expect(h.hasPending).toBe(true);
+
+    setHidden(true);
+    expect(release).toHaveBeenCalledOnce();
+    expect(h.hasPending).toBe(false);
+    expect(els.meter.hidden).toBe(true);
+    expect(els.button.textContent).toBe("t:onboarding_micTestButton");
+    setHidden(false);
+    expect(acquire).toHaveBeenCalledOnce();
+    els.button.click();
+    await Promise.resolve();
+    expect(els.meter.hidden).toBe(false);
+  });
+
+  it.each(["granted", "denied"])("ignores an old %s request after returning and restarting", async outcome => {
+    const oldRelease = vi.fn();
+    const newRelease = vi.fn();
+    let settle!: () => void;
+    const original = new Promise<MicSource>((resolve, reject) => {
+      settle = () => outcome === "granted"
+        ? resolve({ readLevel: () => 0, release: oldRelease })
+        : reject(new DOMException("Denied", "NotAllowedError"));
+    });
+    const acquire = vi.fn().mockReturnValueOnce(original).mockResolvedValueOnce({ readLevel: () => 0.3, release: newRelease });
+    const { els, setHidden } = setup(acquire);
+    els.button.click();
+    setHidden(true);
+    expect(els.button.disabled).toBe(false);
+    setHidden(false);
+    els.button.click();
+    await Promise.resolve();
+    settle();
+    await Promise.resolve();
+    expect(oldRelease).toHaveBeenCalledTimes(outcome === "granted" ? 1 : 0);
+    expect(newRelease).not.toHaveBeenCalled();
+    expect(els.status.textContent).toBe("t:onboarding_micTestListening");
+    els.button.click();
+    expect(newRelease).toHaveBeenCalledOnce();
+  });
+
+  it.each(["hidden", "hidden before event", "pagehide", "dispose"])("releases permission granted after %s", async event => {
+    const release = vi.fn();
+    const { els, h, hidden, setHidden, dispose } = setup(async () => ({ readLevel: () => 0.3, release }));
+    els.button.click();
+    if (event === "hidden") setHidden(true);
+    if (event === "hidden before event") hidden.mockReturnValue(true);
+    if (event === "pagehide") window.dispatchEvent(new Event("pagehide"));
+    if (event === "dispose") dispose();
+    await Promise.resolve();
+    expect(release).toHaveBeenCalledOnce();
+    expect(h.hasPending).toBe(false);
+    expect(els.button.disabled).toBe(false);
+    expect(els.meter.hidden).toBe(true);
   });
 });
 
