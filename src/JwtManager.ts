@@ -385,6 +385,16 @@ export class JwtManager {
     }
   }
 
+  // A poll can discover a new website login after the browser missed the
+  // cookie notification. Never pair its JWT with the old user's OAuth renewal.
+  private reconcileWebIdentity(previous: JwtClaims | null, userId: unknown): boolean {
+    if (!previous?.userId || typeof userId !== 'string' || !userId || userId === previous.userId) return false;
+    const cookie = this.authCookieValue;
+    this.forgetLocalSession();
+    this.authCookieValue = cookie;
+    return true;
+  }
+
   /**
    * Refreshes the JWT token using the auth_session cookie. Returns true only
    * when this attempt installed a fresh token. A previous token can remain valid.
@@ -410,7 +420,7 @@ export class JwtManager {
       return false;
     }
 
-    const revision = this.sessionRevision;
+    let revision = this.sessionRevision;
     try {
       // The correct endpoint path is /api/auth/refresh
       const refreshUrl = `${config.authServerUrl}/api/auth/refresh`;
@@ -540,7 +550,9 @@ export class JwtManager {
       // Verification issues the session cookie before the web wizard creates
       // a team. Keep the cookie for the next tab or normal worker poll.
       if (parsedBody?.requiresOnboarding === true && parsedBody.error === 'onboarding_incomplete') {
+        const switched = this.reconcileWebIdentity(this.getClaims(), parsedBody.userId);
         this.onboarding = 'pending';
+        if (switched) await this.saveToStorage();
         return false;
       }
       const { token, expiresIn } = parsedBody || {};
@@ -560,6 +572,8 @@ export class JwtManager {
       if (!Number.isSafeInteger(expiresAt) || expiresAt <= now) {
         throw new Error('Token refresh failed: invalid expiration time');
       }
+      const newClaims = this.readClaims(token);
+      if (this.reconcileWebIdentity(oldClaims, newClaims?.userId)) revision = this.sessionRevision;
       this.jwtToken = token;
       this.expiresAt = expiresAt;
       this.onboarding = undefined;
@@ -571,9 +585,6 @@ export class JwtManager {
       this.refreshFailureCount = 0;
 
       this.scheduleRefresh();
-
-      // Get the new claims
-      const newClaims = this.getClaims();
 
       // Check if features have changed
       if (this.haveClaimsChanged(oldClaims, newClaims)) {
@@ -636,10 +647,12 @@ export class JwtManager {
   }
 
   public getClaims(): JwtClaims | null {
-    if (!this.jwtToken) return null;
-    
+    return this.jwtToken ? this.readClaims(this.jwtToken) : null;
+  }
+
+  private readClaims(token: string): JwtClaims | null {
     try {
-      const base64Url = this.jwtToken.split('.')[1];
+      const base64Url = token.split('.')[1];
       const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
       const jsonPayload = decodeURIComponent(atob(base64).split('').map(c => 
         '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)

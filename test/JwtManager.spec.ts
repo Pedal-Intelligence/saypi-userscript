@@ -254,6 +254,36 @@ describe('JwtManager', () => {
     expect(jwtManager.hasOAuthRefreshToken()).toBe(true);
   });
 
+  it.each(['pending', 'complete', 'unchanged'])('reconciles an OAuth login with a polled web profile (%s)', async state => {
+    const token = (userId: string) => 'header.' + btoa(JSON.stringify({ userId })) + '.test';
+    await jwtManager.ensureInitialized();
+    await jwtManager.setOAuthTokens(token('A'), 3600, 'refresh-A');
+    await jwtManager.storeAuthCookieValue('discovered', 'poll');
+    let reply!: (response: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(new Promise(resolve => { reply = resolve; }));
+    const oldRenewal = jwtManager.performRefresh();
+    const next = state === 'unchanged' ? 'A' : 'B';
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json(state === 'pending'
+      ? { error: 'onboarding_incomplete', requiresOnboarding: true, userId: next }
+      : { token: token(next), expiresIn: '15m' }));
+    await jwtManager.refresh(true);
+    if (state === 'pending') {
+      expect(jwtManager.getAuthHeader()).toBeNull();
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({ token: token(next), expiresIn: '15m' }));
+      await jwtManager.resumeOnboarding();
+    }
+    expect(jwtManager.hasOAuthRefreshToken()).toBe(next === 'A');
+    reply(Response.json({ access_token: token('A'), expires_in: 3600, refresh_token: 'rotated-A' }));
+    await oldRenewal;
+    expect(jwtManager.getClaims()?.userId).toBe(next);
+    expect(jwtManager.hasOAuthRefreshToken()).toBe(next === 'A');
+    if (next === 'B') {
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({ token: token('B'), expiresIn: '15m' }));
+      await jwtManager.refresh(true);
+      expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)?.[1]?.body))).toEqual({ auth_session: 'discovered' });
+    }
+  });
+
   it('does not apply an older cookie-only snapshot after the login refresh succeeds', async () => {
     await jwtManager.ensureInitialized();
     await jwtManager.storeAuthCookieValue('login');
