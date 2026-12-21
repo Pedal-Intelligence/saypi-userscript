@@ -256,8 +256,8 @@ describe("audioInputMachine characterization", () => {
       const { audioInputMachine: offscreen } = await import("../../src/state-machines/AudioInputMachine");
       const actor = createTestActor(offscreen);
       actor.start();
-      const reply = (i: number, granted: boolean) => listeners.forEach(fn => fn({
-        type: "MICROPHONE_PERMISSION_RESPONSE", granted,
+      const reply = (i: number, granted: boolean, recoveryShown = false) => listeners.forEach(fn => fn({
+        type: "MICROPHONE_PERMISSION_RESPONSE", granted, recoveryShown,
         requestId: sendMessage.mock.calls[i][0].requestId,
       }));
       actor.send("acquire");
@@ -277,9 +277,21 @@ describe("audioInputMachine characterization", () => {
       expect(emitMock).toHaveBeenCalledWith("saypi:callFailed");
       expect(initializeMock).not.toHaveBeenCalled();
       expect(listeners.size).toBe(0);
+      expect(emitMock).toHaveBeenCalledWith("saypi:ui:show-notification", expect.anything());
+      emitMock.mockClear();
       actor.send("acquire");
       actor.send("start");
-      reply(2, true);
+      reply(2, false, true);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(actor.state.value).toBe("released");
+      expect(emitMock).toHaveBeenCalledWith("saypi:callFailed");
+      expect(emitMock).not.toHaveBeenCalledWith("saypi:ui:show-notification", expect.anything());
+      reply(2, true); // recovering the device must not restart this pickup
+      await vi.advanceTimersByTimeAsync(1);
+      expect(initializeMock).not.toHaveBeenCalled();
+      actor.send("acquire");
+      actor.send("start");
+      reply(3, true);
       await vi.advanceTimersByTimeAsync(1);
       expect(initializeMock).toHaveBeenCalledTimes(1);
       expect(startMock).toHaveBeenCalledTimes(1);

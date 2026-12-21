@@ -1069,6 +1069,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "Το μικρόφωνό σας είναι έτοιμο. Επιστρέψτε στην καρτέλα σας και πατήστε ξανά το κουμπί κλήσης ή υπαγόρευσης.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "Ευχαριστώ! \nΧορηγείται άδεια. \nΠεριτυλίξτε τα πράγματα ..."

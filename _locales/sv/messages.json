@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "Mikrofonen är redo. Gå tillbaka till fliken och tryck på knappen för samtal eller diktering igen.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "Tack! \nTillstånd beviljat. \nInpackning av saker ..."

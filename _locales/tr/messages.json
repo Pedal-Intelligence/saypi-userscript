@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "Mikrofonunuz hazır. Sekmenize dönüp arama veya dikte düğmesine tekrar basın.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "Teşekkürler! \nİzin verildi. \nİşleri tamamlamak ..."

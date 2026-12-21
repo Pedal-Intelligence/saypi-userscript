@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "마이크를 사용할 수 있습니다. 원래 탭으로 돌아가서 통화 또는 받아쓰기 버튼을 다시 누르세요.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "감사해요! \n허가가 부여되었습니다. \n마무리하는 것 ..."

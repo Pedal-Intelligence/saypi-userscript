@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "Micrô của bạn đã sẵn sàng. Hãy quay lại thẻ của bạn và nhấn lại nút gọi hoặc nhập liệu bằng giọng nói.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "Cảm ơn! \nCho phép được cấp. \nGói mọi thứ lên ..."

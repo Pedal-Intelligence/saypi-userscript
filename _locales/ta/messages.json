@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "உங்கள் மைக்ரோஃபோன் தயாராக உள்ளது. உங்கள் தாவலுக்குத் திரும்பி, அழைப்பு அல்லது குரல் உள்ளீட்டுப் பொத்தானை மீண்டும் அழுத்தவும்.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "நன்றி! \nஅனுமதி வழங்கப்பட்டது. \nவிஷயங்களை மடக்குதல் ..."

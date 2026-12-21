@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "A mikrofon készen áll. Térj vissza az eredeti lapra, és nyomd meg újra a hívás vagy a diktálás gombját.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "Köszönöm! \nEngedélyt adva. \nA dolgok csomagolása ..."

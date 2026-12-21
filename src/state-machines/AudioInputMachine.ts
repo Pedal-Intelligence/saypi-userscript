@@ -253,20 +253,23 @@ async function monitorAudioInputDevices() {
 // Call the function every 5 seconds
 setInterval(monitorAudioInputDevices, 5000);
 
+type PermissionResult = "granted" | "denied" | "recoveryShown";
+
 // The permission page can outlive the session that requested it. Cancelling
 // this actor removes the listener before a late grant can open the device.
-function requestPermission(signal: AbortSignal): Promise<boolean> {
+function requestPermission(signal: AbortSignal): Promise<PermissionResult> {
   return new Promise((resolve) => {
     const requestId = `mic-perm-check-${Date.now()}-${Math.random().toString(36).substring(7)}`;
-    const finish = (granted: boolean) => {
+    const finish = (result: PermissionResult) => {
       chrome.runtime.onMessage.removeListener(listener);
       signal.removeEventListener("abort", cancel);
-      resolve(granted);
+      resolve(result);
     };
-    const cancel = () => finish(false);
+    const cancel = () => finish("denied");
     const listener = (message: any) => {
       if (message.type === "MICROPHONE_PERMISSION_RESPONSE" && message.requestId === requestId) {
-        finish(message.granted === true);
+        if (message.granted === true) finish("granted");
+        else finish(message.recoveryShown ? "recoveryShown" : "denied");
       }
     };
     chrome.runtime.onMessage.addListener(listener);
@@ -275,7 +278,7 @@ function requestPermission(signal: AbortSignal): Promise<boolean> {
       type: "CHECK_AND_REQUEST_MICROPHONE_PERMISSION",
       requestId,
     }, response => {
-      if (chrome.runtime.lastError || response?.status === "error_before_prompt") finish(false);
+      if (chrome.runtime.lastError || response?.status === "error_before_prompt") finish("denied");
     });
   });
 }
@@ -369,7 +372,7 @@ export const audioInputMachine = setup({
     events: {} as AudioInputEvent,
   },
   actors: {
-    checkPermission: fromPromise<boolean>(({ signal }) => requestPermission(signal)),
+    checkPermission: fromPromise<PermissionResult>(({ signal }) => requestPermission(signal)),
     acquireMicrophone: fromPromise<void>(() => {
       return new Promise<void>((resolve, reject) => {
         setupRecording((success, error) => {
@@ -572,7 +575,10 @@ export const audioInputMachine = setup({
       invoke: {
         src: "checkPermission",
         onDone: [
-          { guard: ({ event }) => event.output, target: "acquiring" },
+          { guard: ({ event }) => event.output === "granted", target: "acquiring" },
+          // The recovery tab owns the next step. A second denial toast in
+          // the chat would outlive a successful retry (#914).
+          { guard: ({ event }) => event.output === "recoveryShown", target: "released", actions: "notifySetupFailed" },
           { target: "released", actions: ["notifyPermissionDenied", "notifySetupFailed"] },
         ],
         onError: { target: "released", actions: ["notifyPermissionDenied", "notifySetupFailed"] },

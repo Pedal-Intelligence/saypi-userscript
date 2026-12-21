@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "Микрофонът е готов. Върнете се в раздела и натиснете отново бутона за обаждане или диктовка.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "Благодаря! \nРазрешено разрешение. \nОпаковане на нещата ..."

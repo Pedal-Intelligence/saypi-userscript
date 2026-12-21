@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "Mikrofon je spreman. Vratite se na svoju karticu i ponovno pritisnite gumb za poziv ili diktiranje.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "Hvala! \nOdobrenje odobreno. \nOmotavanje stvari ..."

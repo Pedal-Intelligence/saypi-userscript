@@ -937,6 +937,10 @@
       }
     }
   },
+  "permissions_retryGranted": {
+    "message": "Mikrofon je připravený. Vraťte se na původní kartu a znovu stiskněte tlačítko hovoru nebo diktování.",
+    "description": "After a successful retry, a new click is needed to start a call or dictate."
+  },
   "permissions_statusPermissionGranted": {
     "description": "Status message shown when permission is granted.",
     "message": "Díky! \nUděleno povolení. \nZabalení věcí ..."
