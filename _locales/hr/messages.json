@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Kliknite za proširenje"
   },
+  "journeyChoice": {
+    "message": "Dijeli napredak postavljanja"
+  },
+  "journeyPurpose": {
+    "message": "Say, Pi tijekom 30 dana prima korake postavljanja, aplikaciju, verziju, pokušaje i rezultate. Pri prijavi ih povezujemo s vašim računom. Bez teksta, zvuka i URL-ova. Za brisanje podataka isključite opciju ovdje ili u Postavkama pod Privatnost. Administratori mogu pregledati izvješće i povezati ga s koracima na webu koje dijelite uz zasebnu privolu. Brisanje se odnosi samo na ovu instalaciju proširenja."
+  },
   "analyticsPurpose": {
     "message": "Google Analytics je pauziran u ovoj verziji. Zapamtit ćemo vaš odabir."
   },

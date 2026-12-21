@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "クリックして展開します"
   },
+  "journeyChoice": {
+    "message": "設定の進捗を共有"
+  },
+  "journeyPurpose": {
+    "message": "30 日間、Say, Pi は設定手順、アプリ、バージョン、試行と結果の情報を受け取ります。ログイン時にアカウントに関連付けます。テキスト、音声、URL は含まれません。データを削除するには、ここか「設定」の「プライバシー」でオフにします。 管理者はこのレポートを閲覧し、別途共有に同意したウェブサイトでの手順と関連付けられます。削除対象は今回インストールした拡張機能のデータのみです。"
+  },
   "analyticsPurpose": {
     "message": "このバージョンでは Google Analytics を一時停止しています。選択した設定は保存されます。"
   },

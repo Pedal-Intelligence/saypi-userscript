@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Klik untuk memperluas"
   },
+  "journeyChoice": {
+    "message": "Bagikan progres penyiapan"
+  },
+  "journeyPurpose": {
+    "message": "Selama 30 hari, Say, Pi menerima langkah penyiapan, aplikasi, versi, percobaan, dan hasil. Kami menautkannya ke akun Anda saat Anda masuk. Tanpa teks, audio, atau URL. Untuk menghapus data, nonaktifkan di sini atau di Privasi dalam Pengaturan. Admin dapat melihat laporan ini dan menghubungkannya dengan langkah di situs yang Anda setujui secara terpisah untuk dibagikan. Penghapusan hanya berlaku untuk instalasi ekstensi ini."
+  },
   "analyticsPurpose": {
     "message": "Google Analytics dijeda di versi ini. Kami akan mengingat pilihan Anda."
   },

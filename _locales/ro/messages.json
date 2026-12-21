@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Faceți clic pentru a extinde"
   },
+  "journeyChoice": {
+    "message": "Partajează progresul configurării"
+  },
+  "journeyPurpose": {
+    "message": "Timp de 30 de zile, Say, Pi primește pașii de configurare, aplicația, versiunea, încercările și rezultatele. Le asociem contului tău la conectare. Fără text, audio sau adrese URL. Pentru a șterge datele, dezactivează aici sau în Setări, la Confidențialitate. Administratorii pot vedea raportul și îl pot asocia pașilor de pe site pe care accepți separat să îi partajezi. Ștergerea se aplică numai acestei instalări a extensiei."
+  },
   "analyticsPurpose": {
     "message": "Google Analytics este întrerupt temporar în această versiune. Vom reține alegerea ta."
   },

@@ -1,3 +1,4 @@
+import { mountJourneyChoice } from "../../../src/journey/choice";
 import t from "../../../src/i18n";
 
 export function setupTheme() {
@@ -40,6 +41,7 @@ export function setupSheets(loadHelp: () => Promise<void>) {
     byId("quiet-mode-preference"),
     byId("sounds-effects-preference"),
   );
+  mountJourneyChoice(byId("privacy-dialog"));
   byId("privacy-dialog").append(byId("analytics-consent-preference-item"));
   byId("build-version").textContent =
     "Say, Pi · " + chrome.runtime.getManifest().version;
@@ -73,7 +75,7 @@ export function setupSheets(loadHelp: () => Promise<void>) {
     document.dispatchEvent(new Event("studio-stop"));
     dialog.showModal();
     if (name === "account") byId("auth-button").focus();
-    if (name === "privacy") byId("share-data").focus();
+    if (name === "privacy") (document.querySelector<HTMLInputElement>("#journey-share:enabled") ?? byId("share-data")).focus();
     if (name === "more") byId("assistant-nickname").focus();
     if (name === "help") {
       await loadHelp();

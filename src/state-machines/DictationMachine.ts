@@ -1,3 +1,4 @@
+import { journeyStep } from "../journey/client";
 import { setup, assign } from "xstate";
 import {
   uploadAudioWithRetry,
@@ -840,6 +841,7 @@ function uploadAudioSegment(
     captureTimestamp
   );
 
+  journeyStep("speech_detected");
   uploadAudioWithRetry(
     audioBlob,
     duration,
@@ -1203,10 +1205,12 @@ export const machine = setup({
   },
   actions: {
       setupRecording: () => {
+        journeyStep("dictation_started");
         EventBus.emit("audio:setupRecording");
       },
 
       startRecording: () => {
+        journeyStep("mic_ready");
         EventBus.emit("audio:startRecording");
       },
 
@@ -1288,7 +1292,9 @@ export const machine = setup({
             return;
           }
 
+          journeyStep("transcribed");
           if (!canDictateInto(originatingTarget)) {
+            journeyStep("write_stale");
             retireTarget(context, originatingTarget);
             return;
           }
@@ -1310,6 +1316,9 @@ export const machine = setup({
           const caretRange = context.caretRangeByTarget[targetId];
           const { text: finalText, caretOffset } = composeFinalTextAtCaret(original ?? "", caretRange, spoken);
           const result = setTextInTarget(context, finalText, originatingTarget, caretOffset, caretRange);
+          // A managed editor can render asynchronously. This means the
+          // write was accepted by our strategy, not that the host saved it.
+          journeyStep(result === "written" ? "write_accepted" : result === "too-long" ? "write_too_long" : "write_stale");
           if (result === "too-long") {
             // Recover only the spoken phrase, never any of the user's draft.
             self.send({ type: "saypi:limitReached", targetElement: originatingTarget });

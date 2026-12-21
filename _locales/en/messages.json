@@ -577,6 +577,12 @@
     "message": "Share analytics",
     "description": "Label for the checkbox to enable/disable sharing of analytics."
   },
+  "journeyChoice": {
+    "message": "Share setup progress"
+  },
+  "journeyPurpose": {
+    "message": "For 30 days, Say, Pi receives setup steps, app, version, attempts and outcomes. We link these to your account when you sign in. No text, audio or URLs. Turn this off here or in Settings under Privacy to delete the data. Admins can see this report and match it with website steps you separately agree to share. Deletion covers only this extension installation."
+  },
   "analyticsPurpose": {
     "message": "Google Analytics is paused in this version. We’ll remember your choice."
   },

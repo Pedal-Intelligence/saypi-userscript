@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Napsauta laajentaaksesi"
   },
+  "journeyChoice": {
+    "message": "Jaa käyttöönoton eteneminen"
+  },
+  "journeyPurpose": {
+    "message": "Say, Pi saa 30 päivän ajan tiedot käyttöönoton vaiheista, sovelluksesta, versiosta, yrityksistä ja tuloksista. Yhdistämme ne tiliisi, kun kirjaudut sisään. Ei tekstiä, ääntä tai URL-osoitteita. Poista tiedot kytkemällä jako pois tästä tai asetusten tietosuojaosiosta. Ylläpitäjät näkevät raportin ja voivat yhdistää sen erillisellä luvallasi jaettuihin sivuston vaiheisiin. Poisto koskee vain tätä laajennuksen asennusta."
+  },
   "analyticsPurpose": {
     "message": "Google Analytics on tässä versiossa tauolla. Valintasi säilyy tallessa."
   },

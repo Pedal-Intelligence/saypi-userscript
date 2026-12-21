@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Klik om uit te vouwen"
   },
+  "journeyChoice": {
+    "message": "Voortgang van de installatie delen"
+  },
+  "journeyPurpose": {
+    "message": "Say, Pi ontvangt 30 dagen lang de instelstappen, app, versie, pogingen en resultaten. We koppelen deze bij het inloggen aan je account. Zonder tekst, audio of URL’s. Zet dit hier of onder Privacy in Instellingen uit om de gegevens te verwijderen. Beheerders kunnen dit rapport bekijken en koppelen aan stappen op de website die je apart hebt goedgekeurd om te delen. Verwijderen geldt alleen voor deze installatie van de extensie."
+  },
   "analyticsPurpose": {
     "message": "Google Analytics is in deze versie gepauzeerd. We onthouden je keuze."
   },

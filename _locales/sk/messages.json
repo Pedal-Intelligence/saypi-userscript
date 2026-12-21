@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Kliknutím rozbaľte"
   },
+  "journeyChoice": {
+    "message": "Zdieľať priebeh nastavenia"
+  },
+  "journeyPurpose": {
+    "message": "Say, Pi počas 30 dní dostáva údaje o krokoch nastavenia, aplikácii, verzii, pokusoch a výsledkoch. Pri prihlásení ich prepojíme s vaším účtom. Bez textu, zvuku či adries URL. Údaje odstránite vypnutím tu alebo v Nastaveniach v časti Súkromie. Správcovia môžu vidieť prehľad a prepojiť ho s krokmi na webe, ktoré zdieľate so samostatným súhlasom. Odstránenie sa týka iba tejto inštalácie rozšírenia."
+  },
   "analyticsPurpose": {
     "message": "V tejto verzii je Google Analytics pozastavený. Vašu voľbu si zapamätáme."
   },

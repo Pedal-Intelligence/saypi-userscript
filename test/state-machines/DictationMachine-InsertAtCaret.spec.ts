@@ -1,3 +1,6 @@
+import { journeyStep } from "../../src/journey/client";
+vi.mock("../../src/journey/client", () => ({journeyStep: vi.fn()}));
+
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createTestActor } from './support/testActor';
 import EventBus from '../../src/events/EventBus.js';
@@ -103,6 +106,26 @@ describe('DictationMachine - Insert at Caret (#178)', () => {
 
   afterEach(() => {
     if (service) service.stop();
+  });
+
+  it.each(['written', 'stale', 'too_long', 'no_speech'])('only counts accepted writes as first-use wins (%s)', outcome => {
+    const field = document.createElement('input');
+    field.value = 'draft';
+    field.setSelectionRange(5, 5);
+    document.body.append(field);
+    try {
+      startOn(field);
+      expect(vi.mocked(journeyStep).mock.calls).toEqual([['dictation_started'], ['mic_ready']]);
+      if (outcome === 'stale') field.value = 'new draft';
+      if (outcome === 'too_long') field.maxLength = 6;
+      if (outcome !== 'no_speech') transcribe(field, 'private');
+      service.send('saypi:stopDictation');
+      expect(vi.mocked(journeyStep).mock.calls.filter(([e]) => e.startsWith('write_'))).toEqual(
+        outcome === 'no_speech' ? [] : [[outcome === 'written' ? 'write_accepted' : 'write_' + outcome]]
+      );
+      expect(field.value.includes('private')).toBe(outcome === 'written');
+      expect(JSON.stringify(vi.mocked(journeyStep).mock.calls)).not.toContain('private');
+    } finally {field.remove()}
   });
 
   it.each(['readonly', 'disabled', 'password', 'aria-readonly'])(

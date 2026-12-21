@@ -525,6 +525,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "Klicken Sie hier, um zu erweitern"
   },
+  "journeyChoice": {
+    "message": "Einrichtungsfortschritt teilen"
+  },
+  "journeyPurpose": {
+    "message": "Say, Pi erhält 30 Tage lang Angaben zu Einrichtungsschritten, App, Version, Versuchen und Ergebnissen. Bei der Anmeldung verknüpfen wir sie mit deinem Konto. Keine Texte, Audiodaten oder URLs. Zum Löschen hier oder in den Einstellungen unter Datenschutz ausschalten. Administratoren sehen den Bericht und können ihn mit separat freigegebenen Website-Schritten verknüpfen. Das Löschen betrifft nur diese Installation der Erweiterung."
+  },
   "analyticsPurpose": {
     "message": "Google Analytics ist in dieser Version pausiert. Wir merken uns deine Auswahl."
   },

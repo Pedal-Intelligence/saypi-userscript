@@ -1,0 +1,369 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createJourneyWorker } from "../../src/journey/worker";
+import { JOURNEY_ENABLED, JOURNEY_MESSAGE, JOURNEY_STORAGE } from "../../src/journey/contract";
+import { mountJourneyChoice } from "../../src/journey/choice";
+import { journeyStep } from "../../src/journey/client";
+
+const key = crypto.randomUUID();
+const root = "chrome-extension://synthetic/";
+const guide = {
+  id: "synthetic",
+  url: root + "onboarding.html",
+  tab: { id: 1, incognito: false },
+  frameId: 0,
+};
+const settings = { ...guide, url: root + "settings.html#general" };
+const chat = { ...guide, tab: { id: 2, incognito: false }, url: "https://chatgpt.com/c/PRIVATE_THREAD" };
+const field = {
+  ...guide,
+  tab: { id: 3, incognito: false },
+  url: "https://PRIVATE_COMPOSER.invalid/PRIVATE_URL",
+};
+const consent = { type: JOURNEY_MESSAGE, action: "start" };
+const revoke = { type: JOURNEY_MESSAGE, action: "revoke" };
+const status = { type: JOURNEY_MESSAGE, action: "status" };
+const step = (event: string) => ({ type: JOURNEY_MESSAGE, action: "step", event });
+
+function fixture(enabled = true) {
+  const values: Record<string, any> = { shareData: true };
+  const storage = {
+    get: vi.fn(async () => structuredClone(values)),
+    set: vi.fn(async (items: Record<string, unknown>) => {
+      Object.assign(values, structuredClone(items));
+    }),
+    remove: vi.fn(async (name: string) => {
+      delete values[name];
+    }),
+  };
+  const request = vi.fn(async (_url: string, options: RequestInit) =>
+    JSON.parse(String(options.body)).action === "start"
+      ? Response.json({ key })
+      : new Response(null, { status: 204 }),
+  );
+  const auth = vi.fn((): string | null => null);
+  const owner = vi.fn(() => "ACCOUNT_A");
+  const worker = createJourneyWorker({
+    enabled,
+    storage,
+    request,
+    auth,
+    owner,
+    id: "synthetic",
+    root,
+    version: "1.18.6",
+  });
+  const bodies = () => request.mock.calls.map(([, init]) => JSON.parse(String(init.body)));
+  const steps = () => bodies().filter((b) => b.action === "step");
+  return { worker, storage, request, auth, bodies, steps, values, owner };
+}
+
+describe("first-use sharing", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("is statically dark, including the setup UI and extension messaging", async () => {
+    expect(JOURNEY_ENABLED).toBe(false);
+    mountJourneyChoice(document.body);
+    expect(document.querySelector("#journey-share")).toBeNull();
+    journeyStep("call_started");
+    expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
+    const f = fixture(false);
+    for (const msg of [consent, status, step("guide_opened")]) await f.worker.receive(msg, guide);
+    expect(f.storage.get).not.toHaveBeenCalled();
+    expect(f.request).not.toHaveBeenCalled();
+    expect(f.auth).not.toHaveBeenCalled();
+  });
+
+  it("never inherits legacy consent, accepts no page grants and never replays pre-consent usage", async () => {
+    const f = fixture();
+    for (const sender of [
+      chat,
+      { ...guide, frameId: 2 },
+      { ...guide, id: "other" },
+      { ...guide, tab: { id: 4, incognito: true } },
+    ])
+      await f.worker.receive(consent, sender);
+    await f.worker.receive(step("call_started"), chat);
+    expect(f.request).not.toHaveBeenCalled();
+    expect(await f.worker.receive(consent, guide)).toBe(true);
+    await f.worker.receive(step("reply_seen"), chat);
+    expect(f.bodies()[0]).toEqual({ action: "start", source: "extension", consent: 1 });
+    expect(f.steps().map((b) => b.event)).toEqual(["install_confirmed"]);
+    await f.worker.receive(consent, settings);
+    expect(f.request).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps sender data, raw payloads and private frames out of the endpoint", async () => {
+    const f = fixture();
+    await f.worker.receive(consent, settings);
+    for (const msg of [
+      { ...step("call_started"), label: "PRIVATE" },
+      { ...step("call_started"), key },
+      step("PRIVATE"),
+      step("install_confirmed"),
+      step("connected"),
+      step("guide_mic_test"),
+      step("dictation_started"),
+    ])
+      await f.worker.receive(msg, chat);
+    await f.worker.receive(step("call_started"), { ...chat, tab: { id: 3, incognito: true } });
+    await f.worker.receive(step("call_started"), { ...chat, frameId: 1 });
+    await f.worker.receive(step("dictation_started"), field);
+    expect(f.steps().map((b) => b.event)).toEqual(["install_confirmed", "dictation_started"]);
+    expect(f.steps()[1]).toEqual({
+      action: "step",
+      key,
+      event: "dictation_started",
+      app: "dictation",
+      attempt: 1,
+      eventId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      version: "1.18.6",
+    });
+    expect(JSON.stringify(f.request.mock.calls)).not.toContain("PRIVATE");
+    expect(JSON.stringify(f.values)).not.toContain("PRIVATE");
+    for (const [url, init] of f.request.mock.calls) {
+      expect(url).toBe("https://www.saypi.ai/api/journey");
+      expect(init).toMatchObject({
+        method: "POST",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        redirect: "error",
+      });
+      expect(new Headers(init.headers).get("authorization")).toBeNull();
+    }
+  });
+
+  it("separates attempts, tabs and successful work from mere starts", async () => {
+    const f = fixture();
+    await f.worker.receive(consent, guide);
+    const emit = (event: string, sender = chat) => f.worker.receive(step(event), sender);
+    await Promise.all([emit("call_started"), emit("mic_denied"), emit("mic_unavailable"), emit("mic_ready")]);
+    await emit("call_started");
+    await emit("dictation_started", field);
+    for (const e of [
+      "mic_ready",
+      "speech_detected",
+      "speech_detected",
+      "transcribed",
+      "submit_attempted",
+      "reply_seen",
+      "reply_audio_started",
+      "stopped",
+      "no_reply",
+    ])
+      await emit(e);
+    for (const e of [
+      "mic_ready",
+      "speech_detected",
+      "transcribed",
+      "write_too_long",
+      "stopped",
+      "write_accepted",
+    ])
+      await emit(e, field);
+    const rows = f.steps();
+    expect(rows.filter((r) => r.attempt === 1).map((r) => r.event)).toEqual(["call_started", "mic_denied"]);
+    expect(rows.filter((r) => r.attempt === 2).map((r) => r.event)).toEqual([
+      "call_started",
+      "mic_ready",
+      "speech_detected",
+      "transcribed",
+      "submit_attempted",
+      "reply_seen",
+      "reply_audio_started",
+      "stopped",
+    ]);
+    expect(rows.filter((r) => r.attempt === 3).map((r) => r.event)).toEqual([
+      "dictation_started",
+      "mic_ready",
+      "speech_detected",
+      "transcribed",
+      "write_too_long",
+      "stopped",
+    ]);
+    expect(new Set(rows.map((r) => r.eventId)).size).toBe(rows.length);
+  });
+
+  it("links only through the worker's existing header then stops when the account disappears", async () => {
+    const f = fixture();
+    await f.worker.receive(consent, guide);
+    f.auth.mockReturnValue("Bearer SYNTHETIC");
+    await f.worker.connected();
+    expect(f.steps().at(-1).event).toBe("connected");
+    expect(new Headers(f.request.mock.calls.at(-1)![1].headers).get("authorization")).toBe(
+      "Bearer SYNTHETIC",
+    );
+    expect(JSON.stringify([f.values, f.bodies()])).not.toContain("SYNTHETIC");
+    f.auth.mockReturnValue(null);
+    await f.worker.withdraw();
+    await f.worker.receive(step("call_started"), chat);
+    expect(f.steps().at(-1).event).toBe("connected");
+    expect(await f.worker.receive(status, settings)).toBe(false);
+  });
+
+  it("allows only trusted withdrawal and expires without extending the 30 day window", async () => {
+    const f = fixture();
+    await f.worker.receive(consent, guide);
+    await f.worker.receive(revoke, chat);
+    expect(await f.worker.receive(status, settings)).toBe(true);
+    expect(await f.worker.receive(revoke, settings)).toBe(false);
+    expect(f.bodies().at(-1)).toEqual({ action: "revoke", key });
+    expect(f.values[JOURNEY_STORAGE]).toBeUndefined();
+    await f.worker.receive(consent, guide);
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(Date.now() + 30 * 86400000);
+      expect(await f.worker.receive(status, guide)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(f.values[JOURNEY_STORAGE]).toBeUndefined();
+  });
+
+  it("pauses on missing credentials until initialized, without erasing or sending anonymously", async () => {
+    const f = fixture();
+    f.auth.mockReturnValue("Bearer SYNTHETIC");
+    await f.worker.receive(consent, settings);
+    f.auth.mockReturnValue(null);
+    await f.worker.receive(step("guide_opened"), guide);
+    expect(f.values[JOURNEY_STORAGE].linked).toBe(true);
+    expect(f.bodies().some((b) => b.action === "revoke")).toBe(false);
+    expect(f.steps().map((b) => b.event)).not.toContain("guide_opened");
+  });
+
+  it("does not keep reporting if saving the pending deletion fails", async () => {
+    const f = fixture();
+    await f.worker.receive(consent, guide);
+    f.storage.set.mockRejectedValueOnce(Error("quota"));
+    await f.worker.receive(revoke, settings);
+    await f.worker.receive(step("call_started"), chat);
+    expect(f.bodies().at(-1)).toEqual({ action: "revoke", key });
+    expect(f.steps().map((b) => b.event)).toEqual(["install_confirmed"]);
+  });
+
+  it("distinguishes a refresh from switching accounts without storing the account", async () => {
+    const f = fixture();
+    f.auth.mockReturnValue("Bearer SYNTHETIC");
+    await f.worker.receive(consent, guide);
+    await f.worker.connected();
+    expect(await f.worker.receive(status, settings)).toBe(true);
+    f.owner.mockReturnValue("ACCOUNT_B");
+    await f.worker.connected();
+    expect(f.bodies().at(-1)).toEqual({ action: "revoke", key });
+    expect(JSON.stringify([f.values, f.bodies()])).not.toContain("ACCOUNT_");
+  });
+
+  it("observes assistant sign-in attempts without a voice pickup", async () => {
+    const f = fixture();
+    await f.worker.receive(consent, guide);
+    await f.worker.receive(step("signin_started"), chat);
+    expect(f.steps().at(-1)).toMatchObject({ event: "signin_started", app: "chatgpt" });
+  });
+
+  it("supports only deletion after a gate rollback", async () => {
+    const f = fixture(false);
+    f.values[JOURNEY_STORAGE] = { key, count: 5, until: Date.now() + 10000, linked: true };
+    await f.worker.connected();
+    await f.worker.receive(consent, guide);
+    await f.worker.receive(step("call_started"), chat);
+    await f.worker.receive(revoke, chat);
+    expect(f.request).not.toHaveBeenCalled();
+    await f.worker.receive(revoke, settings);
+    expect(f.bodies()).toEqual([{ action: "revoke", key }]);
+    expect(f.values[JOURNEY_STORAGE]).toBeUndefined();
+  });
+
+  it("stops sharing immediately, even if a failed withdrawal needs another try", async () => {
+    const f = fixture();
+    await f.worker.receive(consent, guide);
+    f.request.mockRejectedValueOnce(Error("offline"));
+    expect(await f.worker.receive(revoke, settings)).toBeNull();
+    await f.worker.connected();
+    await f.worker.receive(step("guide_opened"), guide);
+    expect(f.values[JOURNEY_STORAGE]).toMatchObject({ key, pendingRevoke: true });
+    await f.worker.receive(revoke, settings);
+    expect(f.bodies().slice(2)).toEqual([
+      { action: "revoke", key },
+      { action: "revoke", key },
+    ]);
+    expect(f.values[JOURNEY_STORAGE]).toBeUndefined();
+  });
+
+  it("drops queued results and cancels an active transmission before revoking", async () => {
+    const f = fixture();
+    await f.worker.receive(consent, guide);
+    let resolve!: () => void;
+    const sending = new Promise<void>((done) => {
+      resolve = done;
+    });
+    f.request.mockImplementationOnce(
+      async (_url, init) =>
+        new Promise((_, reject) => {
+          init.signal!.addEventListener("abort", () => reject(Error("cancelled")));
+          resolve();
+        }),
+    );
+    const first = f.worker.receive(step("call_started"), chat);
+    await sending;
+    const next = f.worker.receive(step("mic_ready"), chat);
+    await f.worker.receive(revoke, settings);
+    await Promise.all([first, next]);
+    expect(f.bodies().at(-1)).toEqual({ action: "revoke", key });
+    expect(f.steps().map((b) => b.event)).toEqual(["install_confirmed", "call_started"]);
+  });
+
+  it.each([401, 403, 409, 410])(
+    "forgets an invalid journey on %i and never starts another silently",
+    async (code) => {
+      const f = fixture();
+      await f.worker.receive(consent, guide);
+      f.request.mockResolvedValueOnce(new Response(null, { status: code }));
+      await f.worker.receive(step("guide_opened"), guide);
+      await f.worker.receive(step("guide_mic_test"), guide);
+      expect(f.request).toHaveBeenCalledTimes(4);
+      expect(f.bodies().at(-1)).toEqual({ action: "revoke", key });
+      expect(f.values[JOURNEY_STORAGE]).toBeUndefined();
+    },
+  );
+  it.each([429, 500, "offline"])(
+    "an interrupted guest link cannot bind to a different account after a worker restart (%s)",
+    async (failure) => {
+      const f = fixture();
+      await f.worker.receive(consent, guide);
+      f.auth.mockReturnValue("Bearer SYNTHETIC");
+      if (typeof failure === "string") f.request.mockRejectedValueOnce(Error("offline"));
+      else f.request.mockResolvedValueOnce(new Response(null, { status: failure }));
+      await f.worker.connected();
+      const restarted = fixture();
+      Object.assign(restarted.values, f.values);
+      restarted.auth.mockReturnValue("Bearer OTHER");
+      restarted.owner.mockReturnValue("ACCOUNT_B");
+      await restarted.worker.connected();
+      await restarted.worker.receive(step("call_started"), chat);
+      expect(restarted.steps()).toEqual([]);
+    },
+  );
+
+  it("keeps a memory-only deletion handle after quota and network failure", async () => {
+    const f = fixture();
+    await f.worker.receive(consent, settings);
+    f.storage.set.mockRejectedValueOnce(Error("quota"));
+    f.request.mockRejectedValueOnce(Error("offline"));
+    await f.worker.receive(revoke, settings);
+    await f.worker.receive(step("call_started"), chat);
+    await f.worker.receive(revoke, settings);
+    expect(f.bodies().slice(-2)).toEqual([
+      { action: "revoke", key },
+      { action: "revoke", key },
+    ]);
+  });
+
+  it("does not show sharing as active after a gate rejection and unsuccessful revoke", async () => {
+    const f = fixture();
+    f.request
+      .mockResolvedValueOnce(Response.json({ key }))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockRejectedValueOnce(Error("offline"));
+    expect(await f.worker.receive(consent, guide)).not.toBe(true);
+    expect(f.values[JOURNEY_STORAGE].pendingRevoke).toBe(true);
+  });
+});

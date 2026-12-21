@@ -393,6 +393,12 @@
     "description": "Text indicating user can click to show collapsed content.",
     "message": "单击以展开"
   },
+  "journeyChoice": {
+    "message": "分享设置进度"
+  },
+  "journeyPurpose": {
+    "message": "在 30 天内，Say, Pi 会接收设置步骤、应用、版本、尝试和结果。登录后，我们会将这些信息关联到您的账户。不含文字、音频或网址。要删除数据，请在此处或在设置的隐私选项中关闭此功能。 管理员可查看此报告，并与您另行同意分享的网站步骤关联。仅删除本次安装的扩展程序数据。"
+  },
   "analyticsPurpose": {
     "message": "此版本已暂停使用 Google Analytics。我们会保留你的选择。"
   },

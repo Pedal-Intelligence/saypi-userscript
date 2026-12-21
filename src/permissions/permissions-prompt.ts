@@ -1,3 +1,4 @@
+import { JOURNEY_ENABLED } from "../journey/contract";
 // src/permissions/permissions-prompt.ts
 import getMessage from '../i18n';
 import { classifyMicError } from './micPermissionRecovery';
@@ -120,6 +121,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         type: 'PERMISSION_PROMPT_RESULT',
         granted: false,
         recoveryShown: !!recoveryElement,
+        ...(JOURNEY_ENABLED && classifyMicError(err?.name) === "denied" ? { denied: true } : {}),
         error: err?.message || err?.name || getMessage('permissions_errorUnknownDuringRequest')
       }, () => {
         if (chrome.runtime.lastError) {
