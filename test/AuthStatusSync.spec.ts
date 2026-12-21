@@ -105,6 +105,35 @@ describe("handleAuthStatusUpdate (content-script AUTH_STATUS_CHANGED handler, #4
     await handleAuthStatusUpdate(true);
   }
 
+  it("ignores a late signed-out notification when another tab has finished signup (#913)", async () => {
+    await signInAs("initial");
+    const token = makeJwt({ userId: "new-user" });
+    seedStorage({ jwtToken: token, tokenExpiresAt: Date.now() + 900_000 });
+    const seen: boolean[] = [];
+    EventBus.on("saypi:auth:status-changed", (signedIn: boolean) => seen.push(signedIn));
+    await handleAuthStatusUpdate(false);
+    expect(storageState().jwtToken).toBe(token);
+    expect(getJwtManagerSync().getAuthHeader()).toBe(`Bearer ${token}`);
+    expect(seen).toEqual([true]);
+  });
+
+  it("a signed-out notification does not start a cookie refresh loop (#913)", async () => {
+    const refresh = vi.spyOn(getJwtManagerSync(), "refresh");
+    seedStorage({ authCookieValue: "local-only" });
+    await handleAuthStatusUpdate(false);
+    expect(refresh).not.toHaveBeenCalled();
+    refresh.mockRestore();
+  });
+
+  it("drops the previous local identity on a failed sign-out read without rewriting storage", async () => {
+    await signInAs("initial");
+    const read = vi.spyOn(browser.storage.local, "get").mockRejectedValueOnce(new Error("storage unavailable"));
+    await handleAuthStatusUpdate(false);
+    read.mockRestore();
+    expect(getJwtManagerSync().getAuthHeader()).toBeNull();
+    expect(storageState().jwtToken).toBeTruthy();
+  });
+
   it("refetches voices instead of serving the previous user's cache after a sign-out broadcast (#456)", async () => {
     // --- Signed-in session: user A's voice list is fetched and cached.
     await signInAs("user-a");
@@ -204,12 +233,8 @@ describe("handleAuthStatusUpdate (content-script AUTH_STATUS_CHANGED handler, #4
     // nulls jwtToken in storage WITHOUT clear(), deliberately preserving
     // authCookieValue/oauthRefreshToken as recovery credentials, and the
     // background broadcasts isAuthenticated:false off that storage write. A
-    // tab whose in-memory token is still LIVE then takes the clear() guard —
-    // which must not destroy the preserved credentials: for PKCE users the
-    // oauthRefreshToken is still valid, and after MV3 SW eviction the fresh
-    // service worker recovers the session from it (loadFromStorage →
-    // refreshWithOAuth). Wiping it turns a transient 401 into a silent
-    // permanent sign-out.
+    // tab with a still-live token should forget that local identity and
+    // preserve the recovery credentials for the next worker.
 
     // Signed-in session with both recovery credentials alongside the token.
     seedStorage({
@@ -243,11 +268,8 @@ describe("handleAuthStatusUpdate (content-script AUTH_STATUS_CHANGED handler, #4
     expect(broadcasts).toEqual([false]);
   });
 
-  it("does not resurrect credentials on a genuine sign-out (restore is a no-op when storage was already wiped)", async () => {
-    // Genuine sign-out: the background's own JwtManager.clear() removes ALL
-    // auth keys before broadcasting false. The snapshot taken before the
-    // content-side clear() is empty, so the restore must not bring the dead
-    // credentials back.
+  it("does not resurrect credentials on a genuine sign-out", async () => {
+    // The background removed all credentials before broadcasting sign-out.
     seedStorage({
       jwtToken: makeJwt({ userId: "user-a" }),
       tokenExpiresAt: Date.now() + 15 * 60_000,

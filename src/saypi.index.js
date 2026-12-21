@@ -148,10 +148,7 @@ import "./styles/pi.scss"; // scoped by chatbot flags, i.e. <body class="pi">
       if (message.type === "AUTH_STATUS_CHANGED") {
         logger.info("Received auth status change:", message.isAuthenticated);
 
-        // Reconcile the in-memory JwtManager with the broadcast state — on
-        // sign-out this drops the stale in-memory token, which loadFromStorage
-        // alone cannot do (#456) — then re-emit "saypi:auth:status-changed"
-        // on the EventBus.
+        // Read the latest session before notifying voice controls (#456, #913).
         handleAuthStatusUpdate(message.isAuthenticated).catch((error) => {
           logger.error("Failed to reconcile auth status change:", error);
         });

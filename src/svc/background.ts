@@ -636,7 +636,7 @@ async function refreshCookieSession(cookie: SessionCookie, source: 'startup' | '
     : undefined;
   if (source === 'startup' && !pending) return jwtManager.initialize();
 
-  await jwtManager.storeAuthCookieValue(cookie.value);
+  await jwtManager.storeAuthCookieValue(cookie.value, source);
   // Ordinary updates need no extra request for an already signed-in user.
   // A pending login does need a fresh response, even with an older valid JWT.
   if (notification && !pending && jwtManager.isAuthenticated()) return;
@@ -723,22 +723,15 @@ async function pollAuthCookie() {
   }
 }
 
-// Auth state change listener - reacts immediately when JWT token changes in storage
-// This replaces the old polling mechanism for much faster, event-driven updates
-browser.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName !== 'local') return;
-
-  // React to JWT token changes
-  if (changes.jwtToken) {
-    const hadToken = !!changes.jwtToken.oldValue;
-    const hasToken = !!changes.jwtToken.newValue;
-
-    if (hadToken !== hasToken) {
-      console.log(`Auth state changed via storage: ${hadToken ? 'signed out' : 'signed in'}`);
-      // Broadcast immediately to all tabs
-      broadcastAuthStatus();
-    }
-  }
+// The first chat tab can recover the session before the worker does.
+// Use that session for proxied requests and for the status sent to tabs.
+browser.storage.onChanged.addListener(async (changes, areaName) => {
+  if (areaName !== 'local' || !changes.jwtToken) return;
+  // Skip unchanged credentials, including absent → null when the cookie
+  // fallback initializes. A signed-in → signed-in change can switch users.
+  if ((changes.jwtToken.oldValue ?? null) === (changes.jwtToken.newValue ?? null)) return;
+  await jwtManager.loadFromStorage('observe');
+  await broadcastAuthStatus();
 });
 
 // Keep a minimal polling interval as a fallback for edge cases (e.g., cookie set without JWT update)
@@ -896,12 +889,14 @@ async function handleApiRequest(message: any, sendResponse: (response: any) => v
 
     // Add authorization header only for whitelisted SayPi hosts, excluding auth refresh
     try {
-      const hostname = new URL(url).hostname;
+      const { hostname, pathname } = new URL(url);
       const allowedHosts = new Set<string>(['api.saypi.ai', 'www.saypi.ai']);
       try { if (config?.apiServerUrl) allowedHosts.add(new URL(config.apiServerUrl).hostname); } catch {}
       try { if (config?.authServerUrl) allowedHosts.add(new URL(config.authServerUrl).hostname); } catch {}
       if (allowedHosts.has(hostname) && !isAuthRefreshRequest) {
-        const authHeader = jwtManager.getAuthHeader();
+        const authHeader = pathname === '/transcribe'
+          ? await jwtManager.getTranscriptionAuthHeader()
+          : jwtManager.getAuthHeader();
         if (authHeader) {
           headers.set('Authorization', authHeader);
         }
@@ -1030,6 +1025,7 @@ browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: 
     // content scripts will have sender.id as undefined, extension pages will have browser.runtime.id
     if (sender.id === browser.runtime.id || sender.url?.startsWith(getExtensionURL(''))) {
       logger.debug("[Background] Received CHECK_AND_REQUEST_MICROPHONE_PERMISSION from valid sender.");
+      void jwtManager.resumeOnboarding();
       handleCheckAndRequestMicPermission(message.requestId, sender);
       // Acknowledge the request. The actual result is sent asynchronously by handleCheckAndRequestMicPermission.
       sendResponse({ status: 'processing_permission_check_acknowledged' }); 
