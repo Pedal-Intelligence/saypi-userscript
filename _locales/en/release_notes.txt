@@ -1,3 +1,3 @@
-You can click and edit each digit of a PIN without the microphone getting in the way. Say, Pi keeps the mic out of single-character fields and very narrow boxes. If you move into one while dictating, Say, Pi stops listening.
+Just signed up? Say, Pi now checks for your new account when you start talking, even if your chat was already open. This fixes a problem where your first question could go through as a guest.
 
-In rich text editors, the mic now looks for a clear spot so you can select the last word on a line. If there’s no room, it hides until space opens up. You can still reach Stop while you’re dictating.
+The microphone test stops when you switch tabs or after ten seconds. If you blocked microphone access, you can try again. Once you allow access, press the call or dictation button when you’re ready to speak.

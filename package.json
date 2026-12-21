@@ -1,6 +1,6 @@
 {
   "name": "saypi-userscript",
-  "version": "1.18.5",
+  "version": "1.18.6",
   "type": "module",
   "engines": {
     "node": ">=22.0.0",
