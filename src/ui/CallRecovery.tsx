@@ -3,18 +3,13 @@ import { getCallButtonInstance } from "../buttons/CallButton";
 import { getDecoratedPrompt } from "../chatbots/PromptElement";
 import { chatGPTRoute } from "../chatbots/chatgpt/VoiceDraft";
 import EventBus from "../events/EventBus";
-import { phaseFor } from "../focus/motion";
-import type { FocusHost } from "../focus/palette";
-import { openCallProblemReport, type CallProblemReport } from "./CallProblemReport";
 import { CallRecoveryNotice } from "./CallRecoveryNotice";
 import { mountInto, unmountFrom } from "./preact/mount";
 
 type Actor = Pick<typeof service.conversationActor, "getSnapshot" | "send" | "subscribe">;
-type Reporting = { host: FocusHost; send: (details: CallProblemReport) => Promise<boolean> };
 
-// This binding has no reporting capability by default. Only the interruption
-// action can create a notice. A session ending alone is never evidence of loss.
-export function bindCallRecovery(actor: Actor, reporting?: Reporting) {
+// Only confirmed input loss offers recovery. A normal call ending stays quiet.
+export function bindCallRecovery(actor: Actor) {
   let clear: (() => void) | undefined;
 
   function interrupted() {
@@ -24,12 +19,9 @@ export function bindCallRecovery(actor: Actor, reporting?: Reporting) {
     // The same composer can be reused for a different thread. As in the
     // draft guard, compare the local route only for this notice's lifetime.
     const route = chatGPTRoute();
-    const phase = reporting ? phaseFor(actor.getSnapshot()) : undefined;
     const slot = document.createElement("div");
     slot.className = "saypi-call-recovery-slot";
     document.body.append(slot);
-    let reportStarted = false;
-    let dialog: (() => void) | undefined;
     const anchor = editor.closest<HTMLElement>(".saypi-prompt-container, form") ?? editor;
 
     function sameChat() {
@@ -73,7 +65,6 @@ export function bindCallRecovery(actor: Actor, reporting?: Reporting) {
       window.removeEventListener("scroll", position, true);
       window.removeEventListener("popstate", position);
       window.removeEventListener("pagehide", dismiss);
-      dialog?.();
       unmountFrom(slot);
       slot.remove();
     }
@@ -109,37 +100,12 @@ export function bindCallRecovery(actor: Actor, reporting?: Reporting) {
       }
       dismiss();
       // Same draft guard and microphone permission path as a fresh pickup.
-      // No restore point, queued utterance, host keyboard event or report.
+      // No restore point, queued utterance or host keyboard event.
       actor.send({ type: "saypi:call" });
     }
 
-    function show(sent = false) {
-      function report() {
-        if (!ready() || !reporting || reportStarted || !phase) return;
-        dialog?.();
-        dialog = openCallProblemReport({
-          phase, host: reporting.host,
-          send: async details => {
-            if (!ready() || reportStarted) return false;
-            // A closed preview or lost acknowledgement cannot prove that
-            // delivery failed. Never offer a second send for this incident.
-            reportStarted = true;
-            show();
-            return reporting.send(details);
-          },
-          onSent: () => {
-            if (!ready()) return;
-            show(true);
-            slot.querySelector<HTMLElement>(".saypi-call-recovery-retry")?.focus({ preventScroll: true });
-          },
-        });
-      }
-      mountInto(slot, <CallRecoveryNotice onRetry={retry} onDismiss={closeAndRestore}
-        onReport={reporting && !reportStarted ? report : undefined} sent={sent} />);
-    }
-
     clear = dismiss;
-    show();
+    mountInto(slot, <CallRecoveryNotice onRetry={retry} onDismiss={closeAndRestore} />);
     position();
   }
 

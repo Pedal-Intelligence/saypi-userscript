@@ -1,13 +1,8 @@
 import { options } from "preact";
-import { openCallProblemReport } from "../../src/ui/CallProblemReport";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import EventBus from "../../src/events/EventBus";
 import { bindCallRecovery } from "../../src/ui/CallRecovery";
 import { mountedCount } from "../../src/ui/preact/mount";
-
-vi.mock("../../src/ui/CallProblemReport", () => ({
-  openCallProblemReport: vi.fn(() => vi.fn()),
-}));
 
 vi.mock("../../src/buttons/CallButton", () => ({
   getCallButtonInstance: () => ({ owns: () => true }),
@@ -17,8 +12,6 @@ let release: () => void;
 let current: string;
 let publish: () => void;
 const send = vi.fn();
-const deliver = vi.fn(async () => true);
-const report = vi.mocked(openCallProblemReport);
 const actor = {
   send,
   getSnapshot: () => ({matches: (state: string) => current === state}),
@@ -59,9 +52,9 @@ function press(kind: string) {
   } finally { options.event = saved; }
 }
 
-it("offers no report without a sender, ignores synthetic clicks and requests just a fresh pickup", () => {
+it("ignores synthetic clicks and requests just a fresh pickup", () => {
   interrupt();
-  expect(button("report")).toBeNull();
+  expect(document.querySelectorAll(".saypi-call-recovery button")).toHaveLength(2);
   button("retry")!.click();
   expect(send).not.toHaveBeenCalled();
   press("retry");
@@ -91,30 +84,6 @@ it.each(["navigation", "pagehide", "normal restart", "dismiss", "replaced prompt
   }
 );
 
-it("does not compute a report on interruption, and closes a preview when the call restarts", () => {
-  release();
-  release = bindCallRecovery(actor as any, {host: "pi", send: deliver});
-  interrupt();
-  expect(report).not.toHaveBeenCalled();
-  press("report");
-  expect(report).toHaveBeenCalledWith(expect.objectContaining({ phase: "listening", host: "pi" }));
-  expect(send).not.toHaveBeenCalled();
-  current = "callStarting";
-  publish();
-  expect(report.mock.results[0].value).toHaveBeenCalledOnce();
-});
-
-it("rejects a stale confirmation immediately after a chat change, even before any observer", async () => {
-  release();
-  release = bindCallRecovery(actor as any, {host: "claude", send: deliver});
-  interrupt();
-  press("report");
-  window.history.pushState(null, "", "/chat/newthread");
-  const submit = report.mock.calls[0][0].send;
-  expect(await submit({problem: "unexpected_end", when: "listening"})).toBe(false);
-  expect(deliver).not.toHaveBeenCalled();
-});
-
 it("does not restart the microphone if the host hid the handset", () => {
   interrupt();
   document.querySelector<HTMLElement>("#saypi-callButton")!.style.display = "none";
@@ -131,19 +100,4 @@ it("rechecks the chat if restoring handset focus changes the route", () => {
   press("retry");
   expect(send).not.toHaveBeenCalled();
   expect(button("retry")).toBeNull();
-});
-
-it("consumes the report action when sending starts, even if the dialog is closed", async () => {
-  release();
-  release = bindCallRecovery(actor as any, {host: "pi", send: deliver});
-  interrupt();
-  press("report");
-  const submit = report.mock.calls[0][0].send;
-  const details = {problem: "unexpected_end", when: "listening"} as const;
-  const pending = submit(details);
-  expect(button("report")).toBeNull();
-  expect(await submit(details)).toBe(false);
-  expect(await pending).toBe(true);
-  expect(deliver).toHaveBeenCalledTimes(1);
-  expect(button("retry")).toBeTruthy();
 });

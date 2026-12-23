@@ -21,7 +21,8 @@ test("losing the voice connection ends an established call and only a customer c
   await expect(handset).toHaveAttribute("data-call-state", "inactive");
   await expect(notice).toBeVisible();
   await expect(notice.getByRole("alert")).toContainText("Your call ended unexpectedly");
-  await expect(notice.locator(".saypi-call-recovery-report")).toHaveCount(0);
+  await expect(notice.getByRole("button")).toHaveCount(2);
+  await expect(notice.getByRole("button", {name: "Dismiss call notice"})).toBeVisible();
   // A page-initiated activation must never start recording.
   await retry.evaluate((b: HTMLButtonElement) => b.click());
   await expect(notice).toBeVisible();

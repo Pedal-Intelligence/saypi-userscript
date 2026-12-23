@@ -40,13 +40,6 @@
     }
   }
 
-  &-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 12px;
-  }
-
   button {
     all: revert;
     box-sizing: border-box;
@@ -86,6 +79,7 @@
     &:hover { background: var(--recovery-rim); }
 
     &.saypi-call-recovery-retry {
+      margin-top: 12px;
       background: var(--recovery-action);
       color: var(--recovery-label);
       &:hover { filter: brightness(1.1); }

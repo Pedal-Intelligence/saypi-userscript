@@ -21,14 +21,14 @@ function activate(button: HTMLElement, mouseButton = 0) {
 }
 
 describe("Call recovery notice", () => {
-  it("announces the interruption without stealing focus or offering a disabled report path", () => {
+  it("announces the interruption without stealing focus", () => {
     const field = render(<input />).getByRole("textbox");
     field.focus();
-    const { getByRole, queryByRole } = render(<CallRecoveryNotice onRetry={vi.fn()} onDismiss={vi.fn()} />);
+    const { getByRole, getAllByRole } = render(<CallRecoveryNotice onRetry={vi.fn()} onDismiss={vi.fn()} />);
     expect(document.activeElement).toBe(field);
     expect(getByRole("alert").textContent).toContain("callRecoveryTitle");
     expect(getByRole("alert").textContent).toContain("callRecoveryHint");
-    expect(queryByRole("button", { name: "callRecoveryReport" })).toBeNull();
+    expect(getAllByRole("button")).toHaveLength(2);
     expect(getByRole("button", { name: "callRecoveryRetry" })).toBeTruthy();
     expect(getByRole("button", { name: "callRecoveryDismiss" })).toBeTruthy();
   });
@@ -36,7 +36,7 @@ describe("Call recovery notice", () => {
   it("rejects page-generated and non-primary clicks on every control", () => {
     const action = vi.fn();
     const { getAllByRole } = render(
-      <CallRecoveryNotice onRetry={action} onReport={action} onDismiss={action} />
+      <CallRecoveryNotice onRetry={action} onDismiss={action} />
     );
     for (const button of getAllByRole("button")) {
       button.click();
@@ -46,18 +46,16 @@ describe("Call recovery notice", () => {
     expect(action).not.toHaveBeenCalled();
   });
 
-  it("keeps retry, report and dismissal independent and out of the host form", () => {
-    const onRetry = vi.fn(), onReport = vi.fn(), onDismiss = vi.fn(), host = vi.fn();
+  it("keeps retry and dismissal independent and out of the host form", () => {
+    const onRetry = vi.fn(), onDismiss = vi.fn(), host = vi.fn();
     const { getByRole } = render(
       <form onSubmit={host} onClick={host} onKeyDown={host} onKeyUp={host}>
-        <CallRecoveryNotice {...{ onRetry, onReport, onDismiss }} />
+        <CallRecoveryNotice {...{ onRetry, onDismiss }} />
       </form>
     );
     const retry = getByRole("button", { name: "callRecoveryRetry" });
-    const report = getByRole("button", { name: "callRecoveryReport" });
     const dismiss = getByRole("button", { name: "callRecoveryDismiss" });
-    expect(report.getAttribute("aria-haspopup")).toBe("dialog");
-    for (const button of [retry, report, dismiss]) {
+    for (const button of [retry, dismiss]) {
       expect(button.getAttribute("type")).toBe("button");
       for (const key of ["Enter", " "]) {
         expect(fireEvent.keyDown(button, { key })).toBe(true);
@@ -66,26 +64,19 @@ describe("Call recovery notice", () => {
     }
     activate(retry);
     expect(onRetry).toHaveBeenCalledOnce();
-    expect(onReport).not.toHaveBeenCalled();
-    expect(onDismiss).not.toHaveBeenCalled();
-    activate(report);
-    expect(onReport).toHaveBeenCalledOnce();
     expect(onDismiss).not.toHaveBeenCalled();
     activate(dismiss);
     expect(onDismiss).toHaveBeenCalledOnce();
     expect(onRetry).toHaveBeenCalledOnce();
-    expect(onReport).toHaveBeenCalledOnce();
     expect(host).not.toHaveBeenCalled();
   });
 
-  it("confirms a sent report once and keeps retry available", () => {
-    const onRetry = vi.fn();
-    const { getByRole, queryByRole } = render(
-      <CallRecoveryNotice sent onReport={vi.fn()} onRetry={onRetry} onDismiss={vi.fn()} />
+  it("only offers a fresh call and dismissal even with unexpected extra props", () => {
+    const extra = { onReport: vi.fn(), sent: true };
+    const { getByRole, getAllByRole } = render(
+      <CallRecoveryNotice {...extra} onRetry={vi.fn()} onDismiss={vi.fn()} />
     );
-    expect(getByRole("status").textContent).toContain("callRecoveryThanks");
-    expect(queryByRole("button", { name: "callRecoveryReport" })).toBeNull();
-    activate(getByRole("button", { name: "callRecoveryRetry" }));
-    expect(onRetry).toHaveBeenCalledOnce();
+    expect(getByRole("alert").textContent).toContain("callRecoveryTitle");
+    expect(getAllByRole("button")).toHaveLength(2);
   });
 });

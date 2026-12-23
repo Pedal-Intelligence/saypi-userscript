@@ -122,11 +122,6 @@ export function keyboardDialog() {
     if (dialog.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return dialog;
   }
 
-  // Re-entering the page from browser chrome can leave focus on body.
-  // The modal still owns Tab and Escape while the chat is inert.
-  const report = document.querySelector("dialog.saypi-call-report[open]");
-  if (report?.matches(":modal")) return report;
-
   // The soft prompt opens without moving focus. The full prompt can also
   // lose it when the host reclaims the editor or someone clicks modal text.
   const prompt = document.querySelector('.saypi-auth-modal.visible[aria-modal="true"]');

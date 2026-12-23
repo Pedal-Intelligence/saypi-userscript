@@ -355,87 +355,9 @@
     "message": "Try again",
     "description": "Recovery notice after an unexpected interruption to a hands-free call."
   },
-  "callRecoveryReport": {
-    "message": "Report a problem",
-    "description": "Recovery notice after an unexpected interruption to a hands-free call."
-  },
   "callRecoveryDismiss": {
     "message": "Dismiss call notice",
     "description": "Recovery notice after an unexpected interruption to a hands-free call."
-  },
-  "callRecoveryThanks": {
-    "message": "Thanks for reporting this problem.",
-    "description": "Recovery notice after an unexpected interruption to a hands-free call."
-  },
-  "callReportIntro": {
-    "message": "Send these details once so the Say, Pi team can read them and investigate the problem.",
-    "description": "Explains one-time permission for staff to read the exact call problem details shown."
-  },
-  "callReportProblem": {
-    "message": "Problem",
-    "description": "Call report preview field."
-  },
-  "callReportEnded": {
-    "message": "Call ended unexpectedly",
-    "description": "Call report preview value."
-  },
-  "callReportWhen": {
-    "message": "When",
-    "description": "Call stage, never a timestamp."
-  },
-  "callReportListening": {
-    "message": "While listening",
-    "description": "The microphone was listening when the call ended."
-  },
-  "callReportWaiting": {
-    "message": "While waiting for a reply",
-    "description": "The assistant was preparing a reply."
-  },
-  "callReportSpokenReply": {
-    "message": "During a spoken reply",
-    "description": "The assistant was speaking when the call ended."
-  },
-  "callReportDuringCall": {
-    "message": "During the call",
-    "description": "General fallback if the precise call stage is unclear."
-  },
-  "callReportAssistant": {
-    "message": "Assistant",
-    "description": "Optional assistant field in the report."
-  },
-  "callReportInclude": {
-    "message": "Include the assistant’s name ($assistant$)",
-    "description": "Unchecked option to add a named assistant to one problem report.",
-    "placeholders": {
-      "assistant": {
-        "content": "$1",
-        "example": "ChatGPT"
-      }
-    }
-  },
-  "callReportPrivacy": {
-    "message": "No audio, messages, page addresses or account details are included in this report.",
-    "description": "Explains what the proposed report leaves out."
-  },
-  "callReportClose": {
-    "message": "Close report",
-    "description": "Close the one-time report dialog."
-  },
-  "callReportCancel": {
-    "message": "Cancel",
-    "description": "Dismiss the report without sending it."
-  },
-  "callReportSend": {
-    "message": "Send report",
-    "description": "Explicit one-time confirmation to send the details shown."
-  },
-  "callReportSending": {
-    "message": "Sending…",
-    "description": "The single report submission is in progress."
-  },
-  "callReportFailed": {
-    "message": "We couldn’t confirm delivery. We won’t try again automatically.",
-    "description": "Delivery was unsuccessful or uncertain. No automatic retries."
   },
   "callDraftPresent": {
     "message": "Send or clear your draft before starting a call.",
