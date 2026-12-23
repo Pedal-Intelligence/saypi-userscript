@@ -27,6 +27,17 @@ The local lab ran the extension's real notice and preview against a test actor. 
 * The test planted a cookie and a fake thread address. Neither appeared on the intercepted submission. There was no authorization header, chat origin or referrer. The simulated recipient received no user headers and incremented only in-memory counters.
 * The relay and recipient were simulated in the same process. This tests the message format and UI. It cannot establish independent control, how real services handle metadata, or anonymity for a rare report. An encrypted body alone is insufficient.
 
+## Zero-cost recommendation
+
+Keep the report sender disconnected and test failures ourselves. A second server under the same team would still let that team correlate both sides. [Open OHTTP Relay](https://orelay.dev/) is for development. [Oblivious Network](https://oblivious.network/pricing) lists paid plans, and the [Cloudflare setup guide](https://developers.cloudflare.com/ohttp/relay/get-started/) requires onboarding. None of those public offers established a free, independent production path that meets this project's standard. A trial is insufficient.
+
+For the next internal checks use a disposable profile, local host fixtures and synthetic speech. Run the existing recovery spec as the regression suite. Then vary these two journeys on the same build. Record the build, controls used, observed outcome and last successful action with no account, text or recording. A new failure restarts the clean-round count.
+
+* **Broken connection.** After a successful turn, interrupt the worker while listening, while waiting for an answer, and while changing threads. Check the real microphone track, interruption notice, preserved draft, absence of automatic resend and ability to retry by keyboard. Compare with a deliberate hang-up and an ordinary pause.
+* **Changing owner.** Open a second chat and start a call during speech. Close the first tab before and after the transfer. Also cancel the second start before the worker confirms its ownership. Check which tab holds the single live track, which receives the next phrase, whether buffered speech was discarded and whether the last hang-up releases the device.
+
+These checks can find defects in our build. They cannot reveal which problem a particular customer experienced or why someone stopped using the extension.
+
 ## Before enabling reporting or releasing
 
 1. **Separate the two roles.** An independent relay should see a connection and opaque, equally sized requests. The receiver should see only a relay connection and the allowed fields. Keep accounts, existing analytics and the authenticated API out of the path. Review any shared hosting, CDN, logging, operational access and subprocessors. If the relay or key is unavailable, fail closed. Never fall back to a direct POST.

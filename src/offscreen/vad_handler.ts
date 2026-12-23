@@ -46,26 +46,40 @@ let currentVadTabId: number | null = null;
 // as listening, even when both the tab and the worker disappear together.
 type MicOwner = { id: string; tabId: number; port: chrome.runtime.Port };
 let owner: MicOwner | undefined;
-let pendingOwner: MicOwner | undefined;
+let pendingOwner: (MicOwner & { cancel: () => void }) | undefined;
+
+// STOP can overtake the worker's ownership check. Cancel the request without
+// touching a different tab that is still legitimately using the microphone.
+function cancelHandoff(tabId: number, id: string) {
+  if (!pendingOwner || pendingOwner.id !== id || pendingOwner.tabId !== tabId) return false;
+  pendingOwner.cancel();
+  return true;
+}
 
 async function bindMicOwner(tabId: number, id: string): Promise<boolean> {
   if (!id) return false;
   if (owner?.id === id && owner.tabId === tabId) return true;
   const port = chrome.runtime.connect({ name: "vad-owner" });
-  const next = { id, tabId, port };
-  pendingOwner = next;
+  pendingOwner?.cancel();
   return new Promise(resolve => {
+    const next = {
+      id, tabId, port,
+      cancel() {
+        if (pendingOwner !== next) return;
+        pendingOwner = undefined;
+        port.disconnect();
+        resolve(false);
+      },
+    };
+    pendingOwner = next;
     port.onDisconnect.addListener(() => {
       if (pendingOwner === next) pendingOwner = undefined;
       if (owner === next) destroyVAD();
       resolve(false);
     });
     port.onMessage.addListener(({ active }) => {
-      if (pendingOwner !== next || !active) {
-        port.disconnect();
-        resolve(false);
-        return;
-      }
+      if (pendingOwner !== next) return;
+      if (!active) return next.cancel();
       pendingOwner = undefined;
       const previous = owner;
       owner = next;
@@ -594,11 +608,13 @@ function registerVadHandlersOnce() {
   });
 
   registerMessageHandler("VAD_STOP_REQUEST", (message, sourceTabId) => {
+    if (cancelHandoff(sourceTabId, message.ownerId)) return { success: true };
     if (owner && owner.id !== message.ownerId) return { success: true, ignored: true };
     return stopVAD(sourceTabId);
   });
 
   registerMessageHandler("VAD_DESTROY_REQUEST", (message, sourceTabId) => {
+    if (cancelHandoff(sourceTabId, message.ownerId)) return { success: true };
     if (owner && owner.id !== message.ownerId) return { success: true, ignored: true };
     return destroyVAD(sourceTabId);
   });

@@ -103,6 +103,29 @@ describe("#655 offscreen VAD owns its mic + AudioContext and builds the graph at
     expect(fakeVad.destroy).toHaveBeenCalledOnce();
   });
 
+  it.each(["VAD_STOP_REQUEST", "VAD_DESTROY_REQUEST"])(
+    "%s cancels a pending handoff before the new owner has been confirmed", async command => {
+      const firstDisconnect = lease();
+      const start = handlers.get("VAD_START_REQUEST")!;
+      await start({ ownerId: "first", messageId: "a" }, 1);
+      lease();
+      const next = chrome.runtime.connect();
+      vi.mocked(next.postMessage).mockImplementation(() => {});
+      const pending = start({ ownerId: "second", messageId: "b" }, 2);
+      await handlers.get(command)!({ ownerId: "second" }, 2);
+      // Even if an acknowledgement is already on its way, the first tab
+      // still owns the mic. The cancelled tab must never begin recording.
+      vi.mocked(next.onMessage.addListener).mock.calls[0][0]({active: true}, next);
+      expect((await pending).success).toBe(false);
+      expect(micVadNew).toHaveBeenCalledOnce();
+      expect(chrome.runtime.sendMessage).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: "VAD_PREEMPTED" }),
+      );
+      firstDisconnect();
+      expect(track.stop).toHaveBeenCalledOnce();
+    },
+  );
+
   it("a delayed disconnect cannot stop another tab's recording", async () => {
     const first = lease();
     const start = handlers.get("VAD_START_REQUEST")!;
