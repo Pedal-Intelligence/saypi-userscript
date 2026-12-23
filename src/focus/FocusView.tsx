@@ -55,6 +55,9 @@ function focusControls(dialog: Element | null) {
     document.getElementById("saypi-themeToggleButton"),
     document.getElementById("saypi-lockButton"),
     document.getElementById("saypi-callButton"),
+    // Put recovery directly after the handset even if a status panel
+    // was inserted earlier and is about to disappear.
+    ...document.querySelectorAll<HTMLElement>(".saypi-call-recovery button"),
     ...document.querySelectorAll<HTMLElement>(
       ".saypi-auth-toast button, #saypi-notification.active button, .saypi-vad-status-indicator button"
     ),

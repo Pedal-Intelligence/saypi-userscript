@@ -37,7 +37,7 @@ vi.mock("../../src/themes/ThemeManagerModule.ts", () => ({
   ThemeManager: { getInstance: () => ({ applyTheme: applyThemeMock }) },
 }));
 
-import { ImmersionService } from "../../src/ImmersionService.js";
+import { ImmersionService, keyboardDialog } from "../../src/ImmersionService.js";
 import { ImmersionStateChecker } from "../../src/ImmersionServiceLite";
 
 function setHost(host: string) {
@@ -175,4 +175,17 @@ describe("Immersive emergency escape", () => {
     expect(cssText).toContain("html.immersive-view body.chatgpt #saypi-exit-button");
     expect(cssText).toContain("right: 16px;");
   });
+});
+
+it("keeps the active report modal in the keyboard loop when focus leaves its buttons", () => {
+  const dialog = document.createElement("dialog");
+  dialog.className = "saypi-call-report";
+  dialog.open = true;
+  dialog.matches = selector => selector === ":modal";
+  document.body.append(dialog);
+  try {
+    expect(keyboardDialog()).toBe(dialog);
+  } finally {
+    dialog.remove();
+  }
 });
