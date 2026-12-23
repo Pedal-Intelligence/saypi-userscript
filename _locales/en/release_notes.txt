@@ -1,3 +1,5 @@
-Just signed up? Say, Pi now checks for your new account when you start talking, even if your chat was already open. This fixes a problem where your first question could go through as a guest.
+If Say, Pi loses the microphone during a call, you’ll see a notice in your chat or in Focus. Choose Try again to start a new call without resending your last message, or dismiss the notice. Closing the tab that’s listening also releases the microphone.
 
-The microphone test stops when you switch tabs or after ten seconds. If you blocked microphone access, you can try again. Once you allow access, press the call or dictation button when you’re ready to speak.
+In Chrome and Edge, you can choose Report a problem without leaving the chat. Check or change the details and add a short note if you like. Only Send report shares those details with the Say, Pi team. No audio, chat messages or account ID are attached.
+
+In Firefox and private windows, you can retry or dismiss the notice without sharing a report.
