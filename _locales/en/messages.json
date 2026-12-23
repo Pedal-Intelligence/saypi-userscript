@@ -359,6 +359,126 @@
     "message": "Dismiss call notice",
     "description": "Recovery notice after an unexpected interruption to a hands-free call."
   },
+  "callProblemThanks": {
+    "message": "Thanks for letting us know.",
+    "description": "Say, Pi received the one-time report."
+  },
+  "callProblemUnconfirmed": {
+    "message": "We couldn’t confirm delivery.",
+    "description": "The server did not acknowledge a report."
+  },
+  "callProblemNoResend": {
+    "message": "We won’t send it again automatically. You can still start a new call.",
+    "description": "Trying a call again never retries a report."
+  },
+  "callProblemTitle": {
+    "message": "Report a problem",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemDescription": {
+    "message": "You can change any of these details.",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemProblem": {
+    "message": "Problem",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemEnded": {
+    "message": "Call ended unexpectedly",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemStart": {
+    "message": "Call wouldn’t start",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemSilent": {
+    "message": "I couldn’t hear the reply",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemMissing": {
+    "message": "My words didn’t appear",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemOther": {
+    "message": "Something else",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemAssistant": {
+    "message": "Assistant",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemLeaveOut": {
+    "message": "Leave out",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemWhen": {
+    "message": "When",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemReply": {
+    "message": "During a spoken reply",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemListening": {
+    "message": "While listening",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemTranscribing": {
+    "message": "While transcribing",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemWaiting": {
+    "message": "Waiting for a reply",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemBefore": {
+    "message": "Before the first reply",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemOne": {
+    "message": "After one reply",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemSeveral": {
+    "message": "After a few replies",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemNote": {
+    "message": "Anything else?",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemOptional": {
+    "message": "Optional",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemExample": {
+    "message": "For example, I’d just switched to headphones.",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemUnavailable": {
+    "message": "The optional note is unavailable. You can still send the details above.",
+    "description": "A private note editor could not open or respond. The user can submit the structured report alone."
+  },
+  "callProblemHint": {
+    "message": "Please leave out names and private details.",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemPrivacy": {
+    "message": "By sending, you agree the Say, Pi team can read these details and your note to fix call problems. No audio or chat messages are attached.",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemCancel": {
+    "message": "Cancel",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemSend": {
+    "message": "Send report",
+    "description": "Shown in the optional hands-free call problem report."
+  },
+  "callProblemSending": {
+    "message": "Sending…",
+    "description": "Shown in the optional hands-free call problem report."
+  },
   "callDraftPresent": {
     "message": "Send or clear your draft before starting a call.",
     "description": "Shown when an unsent draft prevents a hands-free call from starting."

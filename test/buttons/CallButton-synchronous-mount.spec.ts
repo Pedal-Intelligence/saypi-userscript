@@ -9,6 +9,7 @@ vi.mock("../../src/AnimationModule", () => ({
 }));
 vi.mock("../../src/StateMachineService", () => ({ default: { actor: null } }));
 
+import { registerReport } from "../../src/ui/reportFocus";
 import { CallButton } from "../../src/buttons/CallButton";
 
 /**
@@ -56,6 +57,29 @@ describe("CallButton.createButton — synchronous mount (#593)", () => {
     type Click = Parameters<NonNullable<HTMLButtonElement["onclick"]>>[0];
     button.onclick?.call(button, { isTrusted: true, button: 0 } as Click);
   }
+
+  it("does not pick up a second tap through a closing report in Focus", async () => {
+    const cb = buildCallButton();
+    const transition = watchCall(cb);
+    const button: HTMLButtonElement = await cb.createButton(container);
+    const clock = vi.spyOn(performance, "now").mockReturnValue(2000);
+    const tap = () => button.onclick?.call(button, { isTrusted: true, button: 0, detail: 1 } as PointerEvent);
+    try {
+      const close = registerReport(container);
+      close();
+      tap();
+      expect(cb.sayPiActor.send).not.toHaveBeenCalled();
+      activate(button); // keyboard activation is still available
+      expect(cb.sayPiActor.send).toHaveBeenCalledWith({ type: "saypi:call" });
+      transition("listening");
+      tap(); // never block hang-up
+      expect(cb.sayPiActor.send).toHaveBeenCalledWith({ type: "saypi:hangup" });
+      transition("inactive");
+      clock.mockReturnValue(2600);
+      tap();
+      expect(cb.sayPiActor.send).toHaveBeenCalledTimes(3);
+    } finally { clock.mockRestore(); }
+  });
 
   it("ignores page clicks on idle and active handsets (#861)", async () => {
     const cb = buildCallButton();

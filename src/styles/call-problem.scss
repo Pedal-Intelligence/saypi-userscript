@@ -1,0 +1,205 @@
+// The report is mounted in its own root. Keep the consent text and its
+// controls independent of host resets, theme variables and overlay rules.
+dialog.saypi-call-problem {
+  --ink: #113e32;
+  --muted: #486358;
+  --line: #ccded4;
+  --action: #0d654e;
+  --on-action: white;
+  --mist: #f4f9f6;
+  --paper: white;
+  color-scheme: light;
+
+  position: fixed;
+  inset: auto auto auto max(9px, 50vw - 245px);
+  width: min(490px, 100vw - 18px);
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+  pointer-events: auto;
+  border: 1px solid var(--line);
+  border-radius: 23px;
+  box-shadow: 0 18px 54px #102e2226, 0 2px 6px #0f33251c;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 400 14px/1.42 system-ui, sans-serif;
+
+  &.dark {
+    --ink: #e6f4eb;
+    --muted: #c3d6c9;
+    --line: #466b5e;
+    --action: #99e5bd;
+    --on-action: #0b3427;
+    --mist: #203a34;
+    --paper: #142823;
+    color-scheme: dark;
+  }
+
+  &, * { box-sizing: border-box; }
+  &::backdrop { background: #122c211f; }
+  form { position: relative; margin: 0; padding: 21px 23px 20px; }
+  h2 {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    font: 700 21px/1.22 system-ui, sans-serif;
+    letter-spacing: -.55px;
+    margin: 0 0 5px;
+    padding-inline-end: 30px;
+    outline: none;
+    img { width: 1.18em; height: 1.18em; background: white; border-radius: 50%; }
+  }
+  p { margin: 0; color: var(--muted); }
+  svg {
+    display: block;
+    flex: none;
+    width: 17px;
+    height: 17px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  :is(button, select) {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    background: var(--paper);
+    &:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+    &:disabled { opacity: .7; cursor: default; }
+  }
+  button {
+    border: 1px solid var(--line);
+    min-height: 44px;
+    padding: 7px 15px;
+    border-radius: 20px;
+    font-weight: 600;
+    &:enabled:hover { background: var(--mist); }
+    &.close {
+      position: absolute;
+      inset-block-start: 10px;
+      inset-inline-end: 10px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: none;
+      min-height: 40px;
+      width: 40px;
+      color: var(--muted);
+    }
+  }
+
+  .choices {
+    margin: 16px 0;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: var(--mist);
+    padding: 0 14px;
+  }
+  .choice {
+    position: relative;
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+    color: var(--muted);
+    & + .choice { border-top: 1px solid var(--line); }
+    svg { position: absolute; inset-inline-end: 0; pointer-events: none; width: 15px; color: var(--action); }
+  }
+  select {
+    appearance: none;
+    width: 100%;
+    border: none;
+    border-radius: 5px;
+    height: 44px;
+    font-weight: 550;
+    color: var(--ink);
+    background: transparent;
+    padding: 0;
+    padding-inline-end: 20px;
+    text-align-last: end;
+    &:enabled:hover { color: var(--action); text-decoration: underline; text-underline-offset: 3px; }
+    option { color: var(--ink); background: var(--paper); }
+  }
+
+  .note {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-weight: 600;
+    margin: 0 0 7px;
+    span { color: var(--muted); font-weight: 400; font-size: 13px; }
+    span:last-child { margin-inline-start: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  }
+  iframe {
+    display: block;
+    width: 100%;
+    height: 89px;
+    border: 0;
+    border-radius: 13px;
+    background: var(--mist);
+    &[tabindex="-1"] { pointer-events: none; }
+  }
+  .hint { margin-top: 6px; font-size: 13px; }
+  .privacy {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 13px 0;
+    font-size: 13px;
+    svg { color: var(--action); margin-top: 1px; }
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+    button:last-child {
+      background: var(--action);
+      color: var(--on-action);
+      border-color: transparent;
+      &:enabled:hover { filter: brightness(1.1); }
+    }
+  }
+
+  @media (max-width: 500px) {
+    border-radius: 19px;
+    form { padding: 17px 15px 16px; }
+    h2 { font-size: 19px; gap: 8px; }
+    button.close { inset-block-start: 7px; inset-inline-end: 5px; }
+    .choices { margin: 13px 0; padding: 0 10px; }
+    .choice { grid-template-columns: 68px minmax(0, 1fr); gap: 4px; font-size: 13px; }
+    select { letter-spacing: -.2px; padding-inline-end: 17px; }
+  }
+
+  @media (max-width: 370px) {
+    form { padding: 14px 12px; }
+    h2 { font-size: 18px; }
+    p { font-size: 13px; }
+    .choices { margin: 9px 0 12px; padding: 0 8px; }
+    .choice { grid-template-columns: 58px minmax(0, 1fr); gap: 2px; font-size: 12px; }
+    select { letter-spacing: -.25px; padding-inline-end: 16px; height: 40px; }
+    .note { margin-bottom: 5px; }
+    iframe { height: 68px; }
+    .hint, .privacy { font-size: 12px; }
+    .privacy { margin: 10px 0; }
+  }
+  @media (max-width: 315px) {
+    .choice { display: block; padding-block-start: 6px; }
+    .choice svg { inset-block-end: 12px; }
+    .note { flex-wrap: wrap; }
+  }
+  @media (forced-colors: active) {
+    select { appearance: auto; }
+    .choice svg { display: none; }
+    .actions button:last-child { border-color: ButtonText; }
+  }
+}

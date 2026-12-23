@@ -1,3 +1,4 @@
+import { reportHost } from "./ui/reportFocus";
 import { enterFullscreen, exitFullscreen } from "./FullscreenModule.ts";
 import { UserPreferenceModule } from "./prefs/PreferenceModule.ts";
 import { addChild, createSVGElement } from "./dom/DOMModule.ts";
@@ -109,6 +110,8 @@ function removeEmergencyExitButton() {
 // Hosts leave dialog portals mounted underneath Focus. Only the dialog
 // receiving keys above the scene should suspend its keyboard guards.
 export function keyboardDialog() {
+  const report = reportHost();
+  if (report) return report;
   const hidden = '[inert], [hidden], [aria-hidden="true"]';
   const focused = document.activeElement;
   const dialog = focused?.closest('dialog[open], [role="dialog"], [role="alertdialog"]');

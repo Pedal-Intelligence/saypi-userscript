@@ -231,10 +231,11 @@ it poses security risks and may cause issues with minification.
 ## Compliance & Security
 
 ### Data Privacy
-- No user data is sent to third parties
-- All voice processing happens locally using WebAssembly
+- Speech detection runs locally. Recognizing speech uses the configured transcription service.
+- On Chrome and Edge, a customer may choose to report an interrupted call. The report contains a problem category and any assistant, stage or free-text note they include. Treat notes as potentially personal. No recording, conversation transcript or account identifier is attached.
+- A packaged note editor isolates typed text from the host page. Only the existing chat sites can embed it. Firefox offers local recovery only.
 - Authentication tokens are stored securely in extension storage
-- See [Privacy Policy](https://www.saypi.ai/privacy) for details
+- See [Privacy Policy](https://www.saypi.ai/legal/privacy) for details
 
 ### Code Review
 - All source code is available on GitHub
@@ -255,4 +256,4 @@ For security audits, reviewers can:
 - [Browser Compatibility Matrix](BROWSER_COMPATIBILITY.md) - Feature support across browsers
 - [VAD (Voice Activity Detection) Documentation](../src/vad/README.md) - WASM model details
 - [Architecture Overview](../CLAUDE.md#architecture-overview) - System architecture
-- [Privacy Policy](https://www.saypi.ai/privacy) - Data handling practices
+- [Privacy Policy](https://www.saypi.ai/legal/privacy) - Data handling practices

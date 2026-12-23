@@ -1,3 +1,6 @@
+import { REPORT_PORT } from "../feedback/CallProblem";
+import { canReport } from "../feedback/availability";
+import { receiveProblem } from "../feedback/receiver";
 import { JOURNEY_ENABLED, JOURNEY_MESSAGE } from "../journey/contract";
 import { createJourneyWorker } from "../journey/worker";
 import { returnToSettings } from "./settingsReturn";
@@ -761,6 +764,11 @@ setInterval(pollAuthCookie, pollingInterval);
 
 // Handle VAD communication via Offscreen Document
 browser.runtime.onConnect.addListener((port: any) => {
+  if ((import.meta.env.CHROME || import.meta.env.EDGE) && port.name === REPORT_PORT) {
+    receiveProblem(port, browser.runtime.id, async () =>
+      canReport(browser.runtime.getURL(""), port.sender?.tab?.incognito));
+    return;
+  }
   // Handle connections from content scripts for VAD and audio
   if (port.name === "vad-content-script-connection" || port.name === "media-content-script-connection" || port.name === "vad-owner") {
     logger.debug(`[Background] Port connection established: ${port.name} from tab ${port.sender?.tab?.id}`);

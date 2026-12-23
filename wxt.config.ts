@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "wxt";
+import { CHAT_APP_HOSTNAMES } from "./src/chatbots/ChatbotIdentifier";
 import type { ConfigEnv, Entrypoint, UserConfig } from "wxt";
 import type { InlineConfig as ViteInlineConfig } from "vite";
 
@@ -438,6 +439,15 @@ const configFactory = (
         // Add downloads permission only in dev mode when keepSegments is enabled
         if (isDev && keepSegments && Array.isArray(manifest.permissions) && !manifest.permissions.includes("downloads")) {
           manifest.permissions.push("downloads");
+        }
+
+        // The extension-owned text field prevents the host's document
+        // listeners from seeing a note as it is typed, including on Cancel.
+        if (targetBrowser === "chrome" || targetBrowser === "edge") {
+          manifest.web_accessible_resources.push({
+            resources: ["call-note.html"],
+            matches: CHAT_APP_HOSTNAMES.map(host => `https://${host}/*`),
+          });
         }
 
         if (targetBrowser === "safari") {
