@@ -36,6 +36,12 @@ function visible(element: HTMLElement | null): element is HTMLElement {
   return !!element && element.getClientRects().length > 0 && getComputedStyle(element).visibility === "visible";
 }
 
+// The recovery notice scrolls within its own fixed slot at high zoom.
+// Let the browser reveal the focused action without moving the host chat.
+function focusControl(control: HTMLElement) {
+  control.focus({ preventScroll: !control.closest(".saypi-call-recovery-slot") });
+}
+
 // The call and screen lock buttons live outside the canvas container. Keep
 // Tab off the obscured chat while leaving dialogs their own keyboard handling.
 function cycleControls(event: KeyboardEvent, controls: HTMLElement[]) {
@@ -44,7 +50,7 @@ function cycleControls(event: KeyboardEvent, controls: HTMLElement[]) {
   if (event.shiftKey) controls.reverse();
   const index = controls.findIndex(button => button === document.activeElement);
   event.preventDefault();
-  controls[(index + 1) % controls.length].focus({preventScroll: true});
+  focusControl(controls[(index + 1) % controls.length]);
 }
 
 function focusControls(dialog: Element | null) {
@@ -76,7 +82,7 @@ function keepFocusOnControls() {
     const controls = focusControls(dialog);
     if (controls.some(control => control === document.activeElement)) return;
     const target = previous && controls.includes(previous) ? previous : controls[0];
-    target?.focus({preventScroll: true});
+    if (target) focusControl(target);
   }
   function onFocus(event: FocusEvent) {
     if (!(event.target instanceof HTMLElement)) return;

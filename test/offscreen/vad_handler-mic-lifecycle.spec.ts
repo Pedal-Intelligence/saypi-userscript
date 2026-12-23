@@ -37,18 +37,12 @@ vi.mock("@ricky0123/vad-web/dist/real-time-vad.js", () => ({ MicVAD: { new: micV
 vi.mock("../../src/LoggingModule.js", () => ({
   logger: { log: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), reportError: vi.fn() },
 }));
-vi.mock("../../src/offscreen/media_coordinator", () => ({
-  incrementUsage: vi.fn(),
-  decrementUsage: vi.fn(),
-  resetUsageCounter: vi.fn(),
-  registerMessageHandler: vi.fn(),
-}));
-
 import { startVAD, stopVAD, destroyVAD } from "../../src/offscreen/vad_handler";
-import { registerMessageHandler } from "../../src/offscreen/media_coordinator";
 import { VAD_CONFIGS } from "../../src/vad/VADConfigs";
 
-const handlers = new Map(vi.mocked(registerMessageHandler).mock.calls);
+// The real idle counter must follow the recording even across async handoffs.
+const coordinator = window.saypiMediaCoordinator!;
+const handlers = coordinator.messageHandlers;
 const lastOptions = () => micVadNew.mock.calls.at(-1)![0] as any;
 
 describe("#655 offscreen VAD owns its mic + AudioContext and builds the graph at initialize", () => {
@@ -136,6 +130,41 @@ describe("#655 offscreen VAD owns its mic + AudioContext and builds the graph at
     expect(track.stop).not.toHaveBeenCalled();
     second();
     expect(track.stop).toHaveBeenCalledOnce();
+  });
+
+  it.each(["start", "pause"])("a late %s cannot arm idle shutdown for a new owner", async phase => {
+    const start = handlers.get("VAD_START_REQUEST")!;
+    const disconnect = lease();
+    let finish!: () => void;
+    if (phase === "pause") {
+      await start({ ownerId: "first" }, 1);
+      fakeVad.pause.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    } else {
+      micVadNew.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(fakeVad); }));
+    }
+    const pending = phase === "pause" ? stopVAD(1) : start({ ownerId: "first" }, 1);
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    disconnect();
+    lease();
+    expect((await start({ ownerId: "second" }, 2)).success).toBe(true);
+    finish();
+    await pending;
+    expect(coordinator.usageCounter.vad).toBe(1);
+    expect(coordinator.autoShutdownTimer).toBeNull();
+    await stopVAD(2);
+    expect(coordinator.usageCounter.vad).toBe(0);
+    expect(coordinator.autoShutdownTimer).not.toBeNull();
+  });
+
+  it("keeps a single active usage count across a live handoff", async () => {
+    const start = handlers.get("VAD_START_REQUEST")!;
+    lease();
+    await start({ ownerId: "one" }, 1);
+    lease();
+    await start({ ownerId: "two" }, 2);
+    expect(coordinator.usageCounter.vad).toBe(1);
+    await stopVAD(2);
+    expect(coordinator.usageCounter.vad).toBe(0);
   });
 
   it("isolates speech when a new page in the same tab takes over a live mic", async () => {

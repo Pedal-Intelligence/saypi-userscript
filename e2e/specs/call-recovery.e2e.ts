@@ -85,12 +85,16 @@ for (const [site, url, fixture] of [
     const retry = page.locator(".saypi-call-recovery-retry");
     const dismiss = page.locator(".saypi-call-recovery-dismiss");
     await expect(retry).toBeInViewport();
+    // A zoomed window may only have room for part of the notice.
+    await page.setViewportSize({ width: 320, height: 180 });
     await call.focus();
     await expect(call).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(retry).toBeFocused();
+    await expect(retry).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Tab");
     await expect(dismiss).toBeFocused();
+    await expect(dismiss).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Space");
     await expect(retry).toHaveCount(0);
     await expect(call).toBeFocused();

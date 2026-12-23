@@ -425,12 +425,6 @@ export async function startVAD(tabId: number, initOptions: { preset?: VADPreset 
   // Last-tab-wins: if a DIFFERENT tab currently owns the shared VAD, it is being
   // displaced. Notify it (VAD_PREEMPTED) so it can cleanly exit its call instead
   // of silently losing voice input. (#320)
-  //
-  // Usage-counting note: this takeover still increments below, while the displaced
-  // tab's owner-guarded stop/destroy no-op (no matching decrement) — a deliberate
-  // asymmetry. It is safe: the count can only stay too HIGH (which never triggers
-  // auto-shutdown early), and the new owner's destroyVAD resetUsageCounter('vad')
-  // zeroes it, so the imbalance can't accumulate across calls.
   const preemption = computePreemption(currentVadTabId, tabId, vadInstance !== null);
   if (preemption) {
     logger.log(
@@ -448,6 +442,9 @@ export async function startVAD(tabId: number, initOptions: { preset?: VADPreset 
   // open device on takeover, but discard its former listener's buffered speech,
   // including pre-roll, even for a replacement document in the same tab.
   const takeover = preemption || (recording && recording.owner !== owner);
+  // Only one recording can keep this detector alive. A displaced owner's
+  // stop is deliberately ignored, so retire its usage here on handoff.
+  if (recording) resetUsageCounter("vad");
   if (takeover) retireDetector();
   sampleFocusLevel = undefined;
   recording?.unwatch?.();
@@ -458,6 +455,7 @@ export async function startVAD(tabId: number, initOptions: { preset?: VADPreset 
   
   if (!vadInstance) {
     const initResult = await initializeVAD(initOptions, takeover ? vadAudio : null);
+    if (recording !== attempt) return { success: false };
     if (!initResult.success) {
       decrementUsage('vad');
       return initResult;
@@ -501,14 +499,16 @@ export async function stopVAD(sourceTabId?: number) {
     return { success: true, ignored: true };
   }
   sampleFocusLevel = undefined;
-  if (recording) {
-    recording.stopped = true;
-    recording.unwatch?.();
+  const attempt = recording;
+  if (attempt) {
+    attempt.stopped = true;
+    attempt.unwatch?.();
   }
   if (vadInstance) {
     try {
       logger.log("[SayPi VAD Handler] Stopping VAD...");
       await vadInstance.pause(); // keeps the mic open (heldAudioOptions); destroy releases it
+      if (recording !== attempt) return { success: true, ignored: true };
       // #420 — pause() with submitUserSpeechOnPause:false fires no callback, so reset
       // the tracker here to keep it idle between segments if a call stops mid-utterance.
       segmentStats.reset();
