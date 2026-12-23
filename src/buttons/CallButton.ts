@@ -1,3 +1,4 @@
+import { isReportFollowupTap } from "../ui/reportFocus";
 import { Chatbot } from "../chatbots/Chatbot";
 import { guestForm } from "../chatbots/chatgpt/ComposerSelectors";
 import { UserPreferenceModule } from "../prefs/PreferenceModule";
@@ -326,6 +327,7 @@ export class CallButton {
         // Host pages share this DOM. Only a browser-delivered activation may
         // change a call, even when microphone permission is already granted.
         callButton.onclick = onClick && (event => {
+            if (stateKey === "inactive" && isReportFollowupTap(event)) return;
             if (event.isTrusted && event.button === 0) onClick();
         });
         callButton.classList.toggle("active", isActiveState);

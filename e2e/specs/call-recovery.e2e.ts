@@ -122,6 +122,21 @@ for (const [site, url, fixture] of [
     const trigger = page.getByRole("button",{name:"Report a problem"});
     await expect(trigger).toBeFocused();
     await expect(trigger).toBeInViewport({ratio:1});
+    if (site === "ChatGPT") {
+      // Cancel sits directly above the inactive handset in short Focus windows.
+      await page.setViewportSize({ width: 400, height: 400 });
+      await trigger.press("Enter");
+      const editor = await noteField(page, extensionId);
+      for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+      await expect(editor).toBeFocused();
+      await page.keyboard.press("Tab");
+      const box = (await call.boundingBox())!;
+      await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 30 });
+      await expect.poll(() => page.frames().some(frame => frame.url().includes("/call-note.html#"))).toBe(false);
+      await expect(call).toHaveAttribute("data-call-state", "inactive");
+      await expect(trigger).toBeVisible();
+      expect(await reports()).toEqual([]);
+    }
     await page.setViewportSize({width:390,height:844});
     await trigger.press("Enter");
     // Focus sees only a closed shadow host. Move through Close, the three

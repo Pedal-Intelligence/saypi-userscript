@@ -7,7 +7,7 @@ import { phaseFor } from "../focus/motion";
 import type { FocusHost } from "../focus/palette";
 import { initialProblem, type CallProblem } from "../feedback/CallProblem";
 import { CallProblemDialog } from "./CallProblemDialog";
-import { registerReport } from "./reportFocus";
+import { isReportFollowupTap, registerReport } from "./reportFocus";
 import { CallRecoveryNotice } from "./CallRecoveryNotice";
 import { mountInto, unmountFrom } from "./preact/mount";
 
@@ -94,12 +94,8 @@ export function bindCallRecovery(actor: Actor, reporting?: Reporting) {
       if (ownedFocus) document.getElementById("saypi-callButton")?.focus({ preventScroll: true });
     }
 
-    let closedAt = -Infinity;
     function retry(event: MouseEvent) {
-      // The panel may have closed directly over the handset. A quick
-      // second tap on Cancel or Send must not start a fresh recording.
-      if (event.detail > 0 && performance.now() - closedAt < 500) return;
-      if (closePreview || !ready()) return;
+      if (isReportFollowupTap(event) || closePreview || !ready()) return;
       const handset = document.getElementById("saypi-callButton");
       if (!handset || !getCallButtonInstance()?.owns(handset)) return dismiss();
       // Restoring focus can synchronously navigate, start another call or
@@ -143,7 +139,6 @@ export function bindCallRecovery(actor: Actor, reporting?: Reporting) {
       function close() {
         if (closePreview !== close) return;
         closePreview = undefined;
-        closedAt = performance.now();
         removal.disconnect();
         slot.classList.remove("saypi-previewing");
         release();
