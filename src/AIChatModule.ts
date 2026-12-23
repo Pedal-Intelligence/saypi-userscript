@@ -10,6 +10,8 @@ import { ChatbotService } from "./chatbots/ChatbotService";
 import { logger } from "./LoggingModule";
 import StateMachineService from "./StateMachineService";
 import type { FocusHost } from "./focus/palette";
+import { bindCallRecovery } from "./ui/CallRecovery";
+import { isSafari } from "./UserAgentModule";
 import { bindFocus } from "./focus/FocusView";
 import { ThemeManager } from "./themes/ThemeManagerModule";
 
@@ -17,6 +19,7 @@ export class AIChatModule {
   private static instance: AIChatModule;
   private audioModule: AudioModule;
   private isLoaded = false;
+  private releaseRecovery?: () => void;
   private releaseFocus?: () => void;
 
   private constructor() {
@@ -46,6 +49,7 @@ export class AIChatModule {
       if (host === "pi" || host === "chatgpt" || host === "claude") {
         this.addVisualisations(host, chatbot.getName());
         this.addLockButtons();
+        if (!isSafari()) this.releaseRecovery = bindCallRecovery(StateMachineService.conversationActor);
       }
 
       submitErrorHandler.initAudioOutputListener();
@@ -105,6 +109,7 @@ export class AIChatModule {
   }
 
   public destroy(): void {
+    this.releaseRecovery?.();
     this.releaseFocus?.();
   }
 }

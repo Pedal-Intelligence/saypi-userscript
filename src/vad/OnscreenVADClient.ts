@@ -1,5 +1,5 @@
 import type { MicVAD, RealTimeVADOptions } from "@ricky0123/vad-web";
-import { createWarmMicVad, destroyMicVad, openVadAudio, releaseVadAudio, type VadAudio } from "./micStreamLifecycle";
+import { createWarmMicVad, destroyMicVad, openVadAudio, releaseVadAudio, watchMicTrack, type VadAudio } from "./micStreamLifecycle";
 import { configureSingleThreadedOrt } from "./ortRuntime";
 import { createFocusLevelSampler, hasFocusLevelListeners, reportFocusLevel } from "./focusLevel";
 import { logger } from '../LoggingModule';
@@ -89,6 +89,9 @@ export class OnscreenVADClient implements VADClientInterface {
   private speechStartTime: number = 0;
   private isInitialized: boolean = false;
   private isStarted: boolean = false;
+  private recording?: symbol;
+  private detectorTransition?: Promise<void>;
+  private unwatchTrack?: () => void;
   private sampleFocusLevel = createFocusLevelSampler(reportFocusLevel);
   private preset: VADPreset = "balanced";
 
@@ -98,8 +101,8 @@ export class OnscreenVADClient implements VADClientInterface {
 
   // Debounced sender for VAD frame events, max once per 100ms
   private debouncedSendFrameProcessed = debounce(
-    (probabilities: { isSpeech: number; notSpeech: number }) => {
-      this.callbacks.onFrameProcessed?.(probabilities);
+    (recording: symbol, probabilities: { isSpeech: number; notSpeech: number }) => {
+      if (this.recording === recording) this.callbacks.onFrameProcessed?.(probabilities);
     },
     100
   );
@@ -109,16 +112,14 @@ export class OnscreenVADClient implements VADClientInterface {
     this.statusIndicator = new VADStatusIndicator();
   }
 
-  /**
-   * The VAD event callbacks, shared by all three init strategies (primary / fallback /
-   * minimal) which previously each carried an identical copy — the triplication was a
-   * standing drift hazard and, after #420, the one place per-segment accumulation +
-   * the admission gate must live. The strategies now differ ONLY in their asset-path /
-   * model options.
-   */
   private buildSegmentCallbacks(): Partial<RealTimeVADOptions> {
+    // A pending frame can finish after a pause or even a full restart. Only
+    // the live graph can update the current recording's segment or send it.
+    const audio = this.vadAudio;
+    const active = () => this.isStarted && this.vadAudio === audio;
     return {
       onSpeechStart: () => {
+        if (!active()) return;
         logger.debug("[SayPi OnscreenVADClient] Speech started.");
         this.speechStartTime = Date.now();
         this.statsTracker.beginSegment();
@@ -126,6 +127,7 @@ export class OnscreenVADClient implements VADClientInterface {
         this.callbacks.onSpeechStart?.();
       },
       onSpeechEnd: (rawAudioData: Float32Array) => {
+        if (!active()) return;
         const speechStopTime = Date.now();
         const speechDuration = speechStopTime - this.speechStartTime;
         // #420 — summarise the segment and run the admission gate before uploading.
@@ -176,15 +178,17 @@ export class OnscreenVADClient implements VADClientInterface {
         });
       },
       onVADMisfire: () => {
+        if (!active()) return;
         logger.debug("[SayPi OnscreenVADClient] VAD misfire.");
         this.statsTracker.reset();
         this.statusIndicator.updateStatus(getMessage('vadStatusMisfire'), getMessage('vadDetailNonSpeechAudioDetected'), 'ready');
         this.callbacks.onVADMisfire?.();
       },
       onFrameProcessed: (probabilities, samples) => {
+        if (!active() || !this.recording) return;
         this.statsTracker.observe(probabilities.isSpeech);
-        this.debouncedSendFrameProcessed(probabilities);
-        if (this.isStarted && hasFocusLevelListeners()) this.sampleFocusLevel(samples);
+        this.debouncedSendFrameProcessed(this.recording, probabilities);
+        if (hasFocusLevelListeners()) this.sampleFocusLevel(samples);
       },
     };
   }
@@ -254,8 +258,22 @@ export class OnscreenVADClient implements VADClientInterface {
     }
   }
 
+  // MicVAD reconnects the source after awaiting resumeStream and pauses its
+  // processor after awaiting pauseStream. Running those operations in parallel
+  // can leave a source connected or a successful resume with no frames.
+  private async transition(detector: MicVAD, command: "start" | "pause"): Promise<void> {
+    const run = () => this.vadInstance === detector ? detector[command]() : undefined;
+    const pending = this.detectorTransition?.then(run) ?? Promise.resolve(run());
+    this.detectorTransition = pending;
+    try {
+      await pending;
+    } finally {
+      if (this.detectorTransition === pending) this.detectorTransition = undefined;
+    }
+  }
+
   public async start(): Promise<{ success: boolean, error?: string }> {
-    if (!this.vadInstance || !this.isInitialized) {
+    if (!this.vadInstance || !this.vadAudio || !this.isInitialized) {
       const error = "VAD not initialized. Call initialize() first.";
       this.callbacks.onStarted?.(false, error);
       return { success: false, error };
@@ -269,11 +287,14 @@ export class OnscreenVADClient implements VADClientInterface {
 
     this.statusIndicator.updateStatus(getMessage('vadStatusStarting'), getMessage('vadDetailActivatingMicrophone'));
     
+    const recording = this.recording = Symbol();
     try {
       logger.log("[SayPi OnscreenVADClient] Starting VAD...");
       // The graph was built at initialize (createWarmMicVad), so this only reconnects the held
       // stream; it is async since vad-web 0.0.27, so await it to catch a failure.
-      await this.vadInstance.start();
+      await this.transition(this.vadInstance, "start");
+      if (recording !== this.recording) return { success: false };
+      this.unwatchTrack = watchMicTrack(this.vadAudio, () => this.callbacks.onInputLost?.());
       this.isStarted = true;
       
       this.statusIndicator.updateStatus(getMessage('vadStatusReady'), getMessage('vadDetailWaitingForSpeech'));
@@ -283,6 +304,7 @@ export class OnscreenVADClient implements VADClientInterface {
       
       return { success: true };
     } catch (error: any) {
+      if (recording !== this.recording) return { success: false };
       logger.reportError(error, { function: 'OnscreenVADClient.start' }, "Error starting VAD");
       // Don't keep an instance that failed to start; the next initialize() rebuilds it.
       this.releaseInstance();
@@ -304,22 +326,25 @@ export class OnscreenVADClient implements VADClientInterface {
       return { success: false, error };
     }
 
-    if (!this.isStarted) {
+    // The warmed detector begins listening before start() resolves. Its
+    // recording token also covers this interval, unlike isStarted.
+    if (!this.recording) {
       logger.debug("[SayPi OnscreenVADClient] VAD already stopped.");
       this.callbacks.onStopped?.(true);
       return { success: true };
     }
 
+    const detector = this.vadInstance;
+    this.stopWatching();
+    this.isStarted = false;
+    // Pausing drops any speech in progress. Never carry it into a new start.
+    this.statsTracker.reset();
     this.statusIndicator.updateStatus(getMessage('vadStatusStopping'), getMessage('vadDetailDeactivatingMicrophone'));
     
     try {
       logger.log("[SayPi OnscreenVADClient] Stopping VAD...");
-      await this.vadInstance.pause(); // keeps the mic open (heldAudioOptions); destroy releases it
-      // #420 — pause() with submitUserSpeechOnPause:false fires no callback, so an
-      // in-flight segment's tracker state would otherwise persist; reset it so the
-      // "idle between segments" invariant holds even if a call stops mid-utterance.
-      this.statsTracker.reset();
-      this.isStarted = false;
+      await this.transition(detector, "pause");
+      if (this.recording || this.vadInstance !== detector) return { success: true };
       
       this.statusIndicator.updateStatus(getMessage('vadStatusStopped'), getMessage('vadDetailVADProcessingStopped'), 'hide');
       
@@ -328,6 +353,7 @@ export class OnscreenVADClient implements VADClientInterface {
       
       return { success: true };
     } catch (error: any) {
+      if (this.recording || this.vadInstance !== detector) return { success: false };
       logger.reportError(error, { function: 'OnscreenVADClient.stop' }, "Error stopping VAD");
       
       const detail = getMessage('vadDetailStopError', error.message || "Unknown error");
@@ -340,8 +366,18 @@ export class OnscreenVADClient implements VADClientInterface {
     }
   }
 
+  private stopWatching(): void {
+    this.recording = undefined;
+    this.unwatchTrack?.();
+    this.unwatchTrack = undefined;
+  }
+
   /** Destroy the VAD instance and release the mic and AudioContext it ran on. */
   private releaseInstance(): void {
+    this.stopWatching();
+    // A hangup releases the device immediately. A fresh call never waits
+    // for a previous detector's outstanding start or pause.
+    this.detectorTransition = undefined;
     if (this.vadInstance) {
       void destroyMicVad(this.vadInstance, (error) =>
         logger.warn("[SayPi OnscreenVADClient] MicVAD.destroy failed", error)

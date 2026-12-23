@@ -4,6 +4,7 @@ import { logger } from "../LoggingModule.js";
 export const OFFSCREEN_DOCUMENT_PATH = "offscreen.html";
 
 class OffscreenManager {
+  private readonly ownerIds = new WeakMap<browser.runtime.Port, string>();
   private creating?: Promise<void>;
   private portMap: Map<number, browser.runtime.Port> = new Map(); // tabId to Port
   private lastOffscreenExistsLog = 0;
@@ -297,7 +298,31 @@ class OffscreenManager {
     }
   }
 
+  // Mirror the lifetime of the exact requesting port into the offscreen document.
+  // Losing the worker itself disconnects this port even if the tab also vanished.
+  private bindVadOwner(port: browser.runtime.Port): void {
+    if (port.sender?.url !== chrome.runtime.getURL(OFFSCREEN_DOCUMENT_PATH)) {
+      port.disconnect();
+      return;
+    }
+    const bind = (request: object) => {
+      const { tabId, ownerId } = request as { tabId: number; ownerId: string };
+      port.onMessage.removeListener(bind);
+      const source = this.portMap.get(tabId);
+      if (!source || !ownerId || this.ownerIds.get(source) !== ownerId) {
+        port.disconnect();
+        return;
+      }
+      const release = () => port.disconnect();
+      source.onDisconnect.addListener(release);
+      port.onDisconnect.addListener(() => source.onDisconnect.removeListener(release));
+      port.postMessage({ active: true });
+    };
+    port.onMessage.addListener(bind);
+  }
+
   public registerContentScriptConnection(port: browser.runtime.Port): void {
+    if (port.name === "vad-owner") return this.bindVadOwner(port);
     // Accept both the old VAD connection name and the new media connection name
     if (port.name !== "vad-content-script-connection" && port.name !== "media-content-script-connection") {
       return;
@@ -318,6 +343,7 @@ class OffscreenManager {
     });
 
     port.onMessage.addListener(async (message: any) => {
+      if (this.portMap.get(tabId) !== port) return;
       // Add specific logging for audio messages
       if (message.type && typeof message.type === 'string' && message.type.includes('AUDIO_')) {
         logger.debug(`[OffscreenManager] Port received audio message: ${message.type}`, {
@@ -340,11 +366,18 @@ class OffscreenManager {
       ) {
          await this.setupOffscreenDocument(); // Ensure document is active
       }
-      // Forward message to offscreen document, including the source tabId
+      if (this.portMap.get(tabId) !== port) return;
+      // A new document in the same tab must never inherit an old mic request.
+      if (message.type?.startsWith("VAD_")) {
+        const ownerId = this.ownerIds.get(port) ?? crypto.randomUUID();
+        this.ownerIds.set(port, ownerId);
+        message = { ...message, ownerId };
+      }
       this.sendMessageToOffscreenDocument({ ...message, sourceTabId: tabId, origin: "content-script" });
     });
 
     port.onDisconnect.addListener(() => {
+      if (this.portMap.get(tabId) !== port) return;
       const remainingTabs = Array.from(this.portMap.keys()).filter(id => id !== tabId);
       logger.debug(`[OffscreenManager] Content script connection from tab ${tabId} disconnected; evaluating teardown.`, {
         tabName: tabTitle,
@@ -361,6 +394,7 @@ class OffscreenManager {
   public forwardMessageToContentScript(tabId: number, message: any): void {
     const port = this.portMap.get(tabId);
     if (port) {
+      if (message?.ownerId && this.ownerIds.get(port) !== message.ownerId) return;
       if (typeof message?.type === "string" && message.type.startsWith("VAD_SPEECH_")) {
         const now = Date.now();
         const last = this.lastVadEventByTab.get(tabId);

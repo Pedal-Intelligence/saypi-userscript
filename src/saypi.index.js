@@ -15,6 +15,7 @@ import "./styles/desktop.scss";
 import "./styles/mobile.scss";
 import "./styles/rectangles.css";
 import "./styles/agent-notice.scss";
+import "./styles/call-recovery.scss";
 import "./styles/compat-notice.scss";
 import "./styles/auth-prompt.scss";
 import "./styles/speed-notice.scss";

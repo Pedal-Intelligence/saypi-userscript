@@ -48,6 +48,6 @@ describe("#655 OffscreenVADClient sends its preset with every START", () => {
     void client.start();
 
     const start = port.postMessage.mock.calls.map((c: any[]) => c[0]).find((m: any) => m.type === "VAD_START_REQUEST");
-    expect(start).toEqual({ type: "VAD_START_REQUEST", options: { preset: "highSensitivity" } });
+    expect(start).toEqual({ type: "VAD_START_REQUEST", messageId: expect.any(String), options: { preset: "highSensitivity" } });
   });
 });

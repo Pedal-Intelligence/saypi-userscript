@@ -33,6 +33,8 @@ export interface VADClientCallbacks {
   // so a dropped-real-speech regression is distinguishable from genuine non-speech.
   onVADMisfire?: (info?: VADMisfireInfo) => void;
   onError?: (error: string) => void;
+  // A definite loss of the current input. Never transmit the cause or device details.
+  onInputLost?: () => void;
   // Fired when another tab claims the single shared offscreen mic, displacing
   // this tab's VAD session. Offscreen VAD only — onscreen VAD is per-tab. (#320)
   onPreempted?: () => void;

@@ -1,0 +1,132 @@
+// The mount controls placement above the composer or inside Focus.
+.saypi-call-recovery {
+  --recovery-paper: #f5faf6;
+  --recovery-ink: var(--saypi-ink, #0d3c26);
+  --recovery-rim: #cbded2;
+  --recovery-action: #106650;
+  --recovery-label: #fff;
+
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--recovery-rim);
+  border-radius: 20px;
+  padding: 14px;
+  background: var(--recovery-paper);
+  color: var(--recovery-ink);
+  font: 400 14px/1.45 system-ui, sans-serif;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+
+  &-title {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding-inline-end: 30px;
+    margin-bottom: 8px;
+    font-size: 16px;
+    font-weight: 650;
+    line-height: 1.35;
+
+    img {
+      flex: none;
+      width: 21px;
+      height: 21px;
+      background: #fff;
+      border-radius: 50%;
+    }
+  }
+
+  button {
+    all: revert;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 42px;
+    max-width: 100%;
+    padding: 8px 11px;
+    border: 1px solid transparent;
+    border-radius: 20px;
+    background: transparent;
+    color: var(--recovery-action);
+    font: inherit;
+    font-weight: 600;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+
+    svg {
+      width: 16px;
+      height: 16px;
+      flex: none;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--recovery-action);
+      outline-offset: 2px;
+    }
+
+    &:hover { background: var(--recovery-rim); }
+
+    &.saypi-call-recovery-retry {
+      margin-top: 12px;
+      background: var(--recovery-action);
+      color: var(--recovery-label);
+      &:hover { filter: brightness(1.1); }
+    }
+
+    &.saypi-call-recovery-dismiss {
+      position: absolute;
+      inset-block-start: 4px;
+      inset-inline-end: 4px;
+      width: 40px;
+      min-height: 40px;
+      color: var(--recovery-ink);
+    }
+  }
+}
+
+// Focus has an independent theme choice, even when the host is dark.
+html:not(.immersive-view).dark body:is(.pi, .chatgpt) .saypi-call-recovery,
+html:not(.immersive-view)[data-mode="dark"] body.claude .saypi-call-recovery,
+html.immersive-view[data-saypi-theme="dark"] .saypi-call-recovery {
+  --recovery-paper: #142823;
+  --recovery-ink: #e6f4eb;
+  --recovery-rim: #35584c;
+  --recovery-action: #99e5bd;
+  --recovery-label: #0b3427;
+}
+
+.saypi-call-recovery-slot {
+  position: fixed;
+  z-index: 9901;
+  top: var(--recovery-top, auto);
+  bottom: var(--recovery-bottom, 12px);
+  left: var(--recovery-left, 12px);
+  width: min(440px, 100vw - 24px);
+  max-height: min(var(--recovery-available, 100dvh), 100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 20px;
+}
+html.immersive-view .saypi-call-recovery-slot {
+  top: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--focus-foot) + var(--focus-call-size) + 12px);
+  max-height: max(66px, 100dvh - var(--focus-foot) - var(--focus-call-size) - 76px);
+}
+html.immersive-view body:has(.saypi-call-recovery-slot) .saypi-focus-status {
+  visibility: hidden;
+}
+body.locked .saypi-call-recovery-slot { display: none; }

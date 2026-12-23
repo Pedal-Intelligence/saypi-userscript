@@ -9,7 +9,7 @@ import {
   DEFAULT_ADMISSION_CONFIG,
 } from "../vad/segmentAdmission";
 import { resolveVadStream, type SyntheticAudioLatch } from "./synthetic-audio";
-import { createWarmMicVad, destroyMicVad, openVadAudio, releaseVadAudio, type VadAudio } from "../vad/micStreamLifecycle";
+import { createWarmMicVad, destroyMicVad, openVadAudio, releaseVadAudio, watchMicTrack, type VadAudio } from "../vad/micStreamLifecycle";
 import { configureSingleThreadedOrt } from "../vad/ortRuntime";
 import { createFocusLevelSampler, FOCUS_LEVEL_BATCH_SIZE } from "../vad/focusLevel";
 
@@ -41,6 +41,64 @@ function logMessageDelay(captureTimestamp: number, description: string = "messag
 }
 
 let currentVadTabId: number | null = null;
+// The worker confirms the requesting content port is still connected *before*
+// opening the mic. This link covers permission, graph warm-up and pauses as well
+// as listening, even when both the tab and the worker disappear together.
+type MicOwner = { id: string; tabId: number; port: chrome.runtime.Port };
+let owner: MicOwner | undefined;
+let pendingOwner: (MicOwner & { cancel: () => void }) | undefined;
+
+// STOP can overtake the worker's ownership check. Cancel the request without
+// touching a different tab that is still legitimately using the microphone.
+function cancelHandoff(tabId: number, id: string) {
+  if (!pendingOwner || pendingOwner.id !== id || pendingOwner.tabId !== tabId) return false;
+  pendingOwner.cancel();
+  return true;
+}
+
+async function bindMicOwner(tabId: number, id: string): Promise<boolean> {
+  if (!id) return false;
+  if (owner?.id === id && owner.tabId === tabId) return true;
+  const port = chrome.runtime.connect({ name: "vad-owner" });
+  pendingOwner?.cancel();
+  return new Promise(resolve => {
+    const next = {
+      id, tabId, port,
+      cancel() {
+        if (pendingOwner !== next) return;
+        pendingOwner = undefined;
+        port.disconnect();
+        resolve(false);
+      },
+    };
+    pendingOwner = next;
+    port.onDisconnect.addListener(() => {
+      if (pendingOwner === next) pendingOwner = undefined;
+      if (owner === next) destroyVAD();
+      resolve(false);
+    });
+    port.onMessage.addListener(({ active }) => {
+      if (pendingOwner !== next) return;
+      if (!active) return next.cancel();
+      pendingOwner = undefined;
+      const previous = owner;
+      owner = next;
+      previous?.port.disconnect();
+      // Only a fully acquired stream can pass to the next owner. An unfinished
+      // graph must close even if the new permission never arrives.
+      if (!vadInstance && vadAudio) {
+        releaseVadAudio(vadAudio);
+        vadAudio = null;
+      }
+      resolve(true);
+    });
+    port.postMessage({ tabId, ownerId: id });
+  });
+}
+
+type Recording = { owner?: MicOwner; messageId?: string; unwatch?: () => void; stopped?: boolean };
+let recording: Recording | undefined;
+let activeGraph: symbol | undefined;
 let sampleFocusLevel: ReturnType<typeof createFocusLevelSampler> | undefined;
 let vadInstance: MicVAD | null = null;
 // The mic (or DEV synthetic) stream and AudioContext the VAD runs on. We open and release
@@ -63,8 +121,8 @@ let syntheticAudioLatch: SyntheticAudioLatch = { enabled: false, clipUrl: "", lo
 
 // Debounced sender for VAD frame events, max once per 100ms
 const debouncedSendFrameProcessed = debounce(
-  (probabilities: { isSpeech: number; notSpeech: number }) => {
-    if (currentVadTabId !== null) {
+  (graph: symbol, probabilities: { isSpeech: number; notSpeech: number }) => {
+    if (activeGraph === graph && currentVadTabId !== null && !recording?.stopped) {
       chrome.runtime.sendMessage({
         type: "VAD_FRAME_PROCESSED",
         probabilities,
@@ -76,9 +134,22 @@ const debouncedSendFrameProcessed = debounce(
   100
 );
 
+// A tab ID outlives both its document and an individual microphone session.
+// Check the former in the worker and the latter on the receiving client.
+function speechDestination() {
+  return {
+    targetTabId: currentVadTabId,
+    ownerId: recording?.owner?.id,
+    requestMessageId: recording?.messageId,
+    origin: "offscreen-document",
+  };
+}
+
 // Callback-only portion of the VAD options (no tuning parameters)
-const vadCallbackOptions: Partial<RealTimeVADOptions> = {
+// A retired detector can finish processing a frame after the next one starts.
+const vadCallbackOptions = (graph: symbol): Partial<RealTimeVADOptions> => ({
   onSpeechStart: () => {
+    if (activeGraph !== graph || recording?.stopped) return;
     logger.debug("[SayPi VAD Handler] Speech started.");
     speechStartTime = Date.now();
     segmentStats.beginSegment();
@@ -86,8 +157,7 @@ const vadCallbackOptions: Partial<RealTimeVADOptions> = {
       const confidence = lastFrameProbabilities?.isSpeech ?? null;
       chrome.runtime.sendMessage({
         type: "VAD_SPEECH_START",
-        targetTabId: currentVadTabId,
-        origin: "offscreen-document",
+        ...speechDestination(),
         confidence,
         preset: activePreset,
         thresholds: {
@@ -98,6 +168,7 @@ const vadCallbackOptions: Partial<RealTimeVADOptions> = {
     }
   },
   onSpeechEnd: (rawAudioData: Float32Array) => {
+    if (activeGraph !== graph || recording?.stopped) return;
     const speechStopTime = Date.now();
     const speechDuration = speechStopTime - speechStartTime;
     const frameCount = rawAudioData.length;
@@ -127,8 +198,7 @@ const vadCallbackOptions: Partial<RealTimeVADOptions> = {
           peakSpeechProb: stats.peakSpeechProb,
           meanSpeechProb: stats.meanSpeechProb,
           speechFrameCount: stats.speechFrameCount,
-          targetTabId: currentVadTabId,
-          origin: "offscreen-document",
+          ...speechDestination(),
         });
         return;
       }
@@ -148,8 +218,7 @@ const vadCallbackOptions: Partial<RealTimeVADOptions> = {
         peakSpeechProb: stats.peakSpeechProb,
         meanSpeechProb: stats.meanSpeechProb,
         speechFrameCount: stats.speechFrameCount,
-        targetTabId: currentVadTabId,
-        origin: "offscreen-document",
+        ...speechDestination(),
       });
 
       // Log message sending delays if they exceed thresholds
@@ -157,23 +226,24 @@ const vadCallbackOptions: Partial<RealTimeVADOptions> = {
     }
   },
   onVADMisfire: () => {
+    if (activeGraph !== graph || recording?.stopped) return;
     logger.debug("[SayPi VAD Handler] VAD misfire.");
     segmentStats.reset();
     if (currentVadTabId !== null) {
       chrome.runtime.sendMessage({
         type: "VAD_MISFIRE",
-        targetTabId: currentVadTabId,
-        origin: "offscreen-document",
+        ...speechDestination(),
       });
     }
   },
   onFrameProcessed: (probabilities, samples) => {
+    if (activeGraph !== graph || recording?.stopped) return;
     lastFrameProbabilities = probabilities;
     segmentStats.observe(probabilities.isSpeech);
-    debouncedSendFrameProcessed(probabilities);
+    debouncedSendFrameProcessed(graph, probabilities);
     sampleFocusLevel?.(samples);
   },
-};
+});
 
 // https://docs.vad.ricky0123.com/user-guide/browser/#bundling
 const EXTENSION_ASSET_BASE = (() => {
@@ -248,30 +318,38 @@ async function withOrtWarningRollup<T>(operation: () => Promise<T>): Promise<T> 
  * idle is re-created by the next VAD_START_REQUEST, which is why that request carries the
  * preset too (#655).
  */
-async function initializeVAD(initOptions: { preset?: VADPreset } = {}) {
+async function initializeVAD(initOptions: { preset?: VADPreset } = {}, retainedAudio?: VadAudio | null) {
   if (vadInstance) {
     logger.log("[SayPi VAD Handler] VAD already initialized.");
     return { success: true, mode: "existing" };
   }
   // This init's own audio: on failure, release exactly what this attempt opened, even if a
   // destroy + re-init replaced the module-level `vadAudio` meanwhile.
-  let audio: VadAudio | null = null;
+  const acquiredFor = owner;
+  const graph = Symbol();
+  let audio = retainedAudio ?? null;
   try {
     logger.log("[SayPi VAD Handler] Initializing VAD with default options...");
     const preset: VADPreset = initOptions.preset && VAD_CONFIGS[initOptions.preset] ? initOptions.preset : "balanced";
-    const mergedOptions = { ...vadCallbackOptions, ...VAD_CONFIGS[preset], ...vadBundleOptions };
+    const mergedOptions = { ...vadCallbackOptions(graph), ...VAD_CONFIGS[preset], ...vadBundleOptions };
     // #420 — count speech frames against the active preset's positive threshold.
     segmentStats.setPositiveSpeechThreshold(VAD_CONFIGS[preset].positiveSpeechThreshold!);
 
     mergedOptions.ortConfig = configureSingleThreadedOrt;
 
-    // DEV-only: when armed, a synthetic stream stands in for the mic.
-    const syntheticStream = import.meta.env.DEV ? await resolveVadStream(syntheticAudioLatch) : undefined;
-    if (syntheticStream) {
-      logger.log("[SayPi VAD Handler] Using synthetic audio stream (DEV — no live mic)");
+    if (!audio) {
+      // DEV-only: when armed, a synthetic stream stands in for the mic.
+      const syntheticStream = import.meta.env.DEV ? await resolveVadStream(syntheticAudioLatch) : undefined;
+      if (syntheticStream) {
+        logger.log("[SayPi VAD Handler] Using synthetic audio stream (DEV — no live mic)");
+      }
+      audio = await openVadAudio(syntheticStream);
+      if (owner !== acquiredFor || vadAudio) {
+        releaseVadAudio(audio);
+        return { success: false };
+      }
+      vadAudio = audio;
     }
-    audio = await openVadAudio(syntheticStream);
-    vadAudio = audio;
 
     const optionSummary = Object.fromEntries(
       Object.entries({
@@ -290,14 +368,22 @@ async function initializeVAD(initOptions: { preset?: VADPreset } = {}) {
 
     logger.debug("[SayPi VAD Handler] VAD option summary", optionSummary);
     const openedAudio = audio;
-    vadInstance = await withOrtWarningRollup(() => createWarmMicVad(mergedOptions, openedAudio));
+    const instance = await withOrtWarningRollup(() => createWarmMicVad(mergedOptions, openedAudio));
+    if (owner !== acquiredFor || vadAudio !== audio) {
+      void destroyMicVad(instance);
+      return { success: false };
+    }
+    vadInstance = instance;
+    activeGraph = graph;
     segmentStats.reset(); // drop any frames observed while warming the audio graph
     logger.log("[SayPi VAD Handler] MicVAD instance created with preset: " + preset);
     activePreset = preset;
     return { success: true, mode: preset };
   } catch (error: any) {
-    releaseVadAudio(audio);
-    if (vadAudio === audio) vadAudio = null;
+    if (vadAudio === audio) {
+      releaseVadAudio(audio);
+      vadAudio = null;
+    }
     logger.reportError(error, { function: 'initializeVAD' }, "VAD initialization failed");
     return { success: false, error: error.message || "VAD initialization error", mode: "failed" };
   }
@@ -335,16 +421,10 @@ export function isTeardownFromOwner(
   return sourceTabId === currentOwner;
 }
 
-export async function startVAD(tabId: number, initOptions: { preset?: VADPreset } = {}) {
+export async function startVAD(tabId: number, initOptions: { preset?: VADPreset } = {}, messageId?: string) {
   // Last-tab-wins: if a DIFFERENT tab currently owns the shared VAD, it is being
   // displaced. Notify it (VAD_PREEMPTED) so it can cleanly exit its call instead
   // of silently losing voice input. (#320)
-  //
-  // Usage-counting note: this takeover still increments below, while the displaced
-  // tab's owner-guarded stop/destroy no-op (no matching decrement) — a deliberate
-  // asymmetry. It is safe: the count can only stay too HIGH (which never triggers
-  // auto-shutdown early), and the new owner's destroyVAD resetUsageCounter('vad')
-  // zeroes it, so the imbalance can't accumulate across calls.
   const preemption = computePreemption(currentVadTabId, tabId, vadInstance !== null);
   if (preemption) {
     logger.log(
@@ -352,33 +432,56 @@ export async function startVAD(tabId: number, initOptions: { preset?: VADPreset 
     );
     chrome.runtime.sendMessage({
       type: "VAD_PREEMPTED",
+      requestMessageId: recording?.messageId,
       targetTabId: preemption.targetTabId,
       origin: "offscreen-document",
     });
   }
 
+  // MicVAD.start() is a no-op on an already listening detector. Reuse the
+  // open device on takeover, but discard its former listener's buffered speech,
+  // including pre-roll, even for a replacement document in the same tab.
+  const takeover = preemption || (recording && recording.owner !== owner);
+  // Only one recording can keep this detector alive. A displaced owner's
+  // stop is deliberately ignored, so retire its usage here on handoff.
+  if (recording) resetUsageCounter("vad");
+  if (takeover) retireDetector();
   sampleFocusLevel = undefined;
+  recording?.unwatch?.();
+  const attempt: Recording = { owner, messageId };
+  recording = attempt;
   currentVadTabId = tabId;
   incrementUsage('vad');
   
   if (!vadInstance) {
-    const initResult = await initializeVAD(initOptions);
+    const initResult = await initializeVAD(initOptions, takeover ? vadAudio : null);
+    if (recording !== attempt) return { success: false };
     if (!initResult.success) {
       decrementUsage('vad');
       return initResult;
     }
   }
   try {
-    if (vadInstance) {
+    if (recording !== attempt || attempt.stopped) return { success: false };
+    if (vadInstance && vadAudio) {
       logger.log("[SayPi VAD Handler] Starting VAD...");
       // The graph was built at initialize (createWarmMicVad), so this only reconnects the
       // held stream; it is async since vad-web 0.0.27, so await it to catch a failure.
       await vadInstance.start();
+      if (recording !== attempt || attempt.stopped) return { success: false };
+      attempt.unwatch = watchMicTrack(vadAudio, () => {
+        if (recording !== attempt || attempt.stopped) return;
+        destroyVAD(tabId);
+        chrome.runtime.sendMessage({
+          type: "VAD_INPUT_LOST", origin: "offscreen-document", targetTabId: tabId, requestMessageId: messageId,
+        });
+      });
       return { success: true };
     }
     decrementUsage('vad');
     return { success: false, error: "VAD instance not available after init attempt." };
   } catch (error: any) {
+    if (recording !== attempt || attempt.stopped) return { success: false };
     logger.reportError(error, { function: 'startVAD', tabId }, "Error starting VAD");
     // Don't keep an instance that failed to start: the next start re-initializes it.
     releaseVadInstance();
@@ -396,10 +499,16 @@ export async function stopVAD(sourceTabId?: number) {
     return { success: true, ignored: true };
   }
   sampleFocusLevel = undefined;
+  const attempt = recording;
+  if (attempt) {
+    attempt.stopped = true;
+    attempt.unwatch?.();
+  }
   if (vadInstance) {
     try {
       logger.log("[SayPi VAD Handler] Stopping VAD...");
       await vadInstance.pause(); // keeps the mic open (heldAudioOptions); destroy releases it
+      if (recording !== attempt) return { success: true, ignored: true };
       // #420 — pause() with submitUserSpeechOnPause:false fires no callback, so reset
       // the tracker here to keep it idle between segments if a call stops mid-utterance.
       segmentStats.reset();
@@ -413,9 +522,14 @@ export async function stopVAD(sourceTabId?: number) {
   return { success: false, error: "VAD not initialized or already stopped." };
 }
 
-/** Destroy the VAD instance and release the mic and AudioContext it ran on. */
-function releaseVadInstance() {
+function retireDetector() {
+  activeGraph = undefined;
+  recording?.unwatch?.();
+  recording = undefined;
   sampleFocusLevel = undefined;
+  lastFrameProbabilities = null;
+  speechStartTime = 0;
+  segmentStats.observe(0);
   segmentStats.reset(); // #420 — don't carry segment state across a destroy
   if (vadInstance) {
     void destroyMicVad(vadInstance, (error) =>
@@ -423,6 +537,14 @@ function releaseVadInstance() {
     );
     vadInstance = null;
   }
+}
+
+/** Destroy the VAD instance and release the mic and AudioContext it ran on. */
+function releaseVadInstance() {
+  const previous = owner;
+  owner = undefined;
+  previous?.port.disconnect();
+  retireDetector();
   releaseVadAudio(vadAudio);
   vadAudio = null;
 }
@@ -449,12 +571,15 @@ function registerVadHandlersOnce() {
     return;
   }
 
-  registerMessageHandler("VAD_INITIALIZE_REQUEST", (message, sourceTabId) => {
+  registerMessageHandler("VAD_INITIALIZE_REQUEST", async (message, sourceTabId) => {
+    // An idle second tab may prepare to start, but only START takes over a live call.
+    if (!vadInstance && !await bindMicOwner(sourceTabId, message.ownerId)) return { success: false };
     return initializeVAD(message.options || {});
   });
 
-  registerMessageHandler("VAD_START_REQUEST", (message, sourceTabId) => {
-    return startVAD(sourceTabId, message.options || {});
+  registerMessageHandler("VAD_START_REQUEST", async (message, sourceTabId) => {
+    if (!await bindMicOwner(sourceTabId, message.ownerId)) return { success: false };
+    return startVAD(sourceTabId, message.options || {}, message.messageId);
   });
 
   // Only the active owner can request levels. Capture its id at opt-in so a delayed
@@ -483,10 +608,14 @@ function registerVadHandlersOnce() {
   });
 
   registerMessageHandler("VAD_STOP_REQUEST", (message, sourceTabId) => {
+    if (cancelHandoff(sourceTabId, message.ownerId)) return { success: true };
+    if (owner && owner.id !== message.ownerId) return { success: true, ignored: true };
     return stopVAD(sourceTabId);
   });
 
   registerMessageHandler("VAD_DESTROY_REQUEST", (message, sourceTabId) => {
+    if (cancelHandoff(sourceTabId, message.ownerId)) return { success: true };
+    if (owner && owner.id !== message.ownerId) return { success: true, ignored: true };
     return destroyVAD(sourceTabId);
   });
 

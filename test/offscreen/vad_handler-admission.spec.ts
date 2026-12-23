@@ -183,6 +183,26 @@ describe("#420 vad_handler admission gate", () => {
     expect(messagesOfType("VAD_MISFIRE")).toHaveLength(0);
   });
 
+  it("discards the previous tab's buffered speech and late callbacks on takeover", async () => {
+    const first = activeCallbacks();
+    first.onFrameProcessed(frame(0.9));
+    first.onSpeechStart();
+    await startVAD(2);
+    first.onSpeechEnd(new Float32Array([0.75]));
+    expect(messagesOfType("VAD_SPEECH_END")).toHaveLength(0);
+    expect(messagesOfType("VAD_MISFIRE")).toHaveLength(0);
+
+    const second = activeCallbacks();
+    second.onFrameProcessed(frame(0.95));
+    second.onSpeechStart();
+    first.onVADMisfire();
+    second.onSpeechEnd(new Float32Array([0.25]));
+    expect(messagesOfType("VAD_SPEECH_END")).toEqual([
+      expect.objectContaining({ targetTabId: 2, audioData: [0.25], speechFrameCount: 1 }),
+    ]);
+    expect(messagesOfType("VAD_MISFIRE")).toHaveLength(0);
+  });
+
   it("drops a low-confidence segment as VAD_MISFIRE without ever sending the audio", () => {
     const cb = activeCallbacks();
     // A segment that opened at the 0.4 bar but only ever reached 0.43 (< floor 0.45).

@@ -70,6 +70,172 @@ describe("#420 OnscreenVADClient admission gate + stat forwarding", () => {
     delete (global as any).chrome;
   });
 
+  it("reports a device ending once, even after a pause and resume, and detaches on release", async () => {
+    const client = new OnscreenVADClient();
+    const track = Object.assign(new window.EventTarget(), { kind: "audio", readyState: "live", stop: vi.fn() });
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValueOnce({ getTracks: () => [track] } as unknown as MediaStream);
+    const lost = vi.fn();
+    client.on("onInputLost", lost);
+    await client.initialize();
+    await client.start();
+    await client.stop();
+    track.dispatchEvent(new Event("ended"));
+    expect(lost).not.toHaveBeenCalled();
+    await client.start();
+    track.dispatchEvent(new Event("mute"));
+    expect(lost).not.toHaveBeenCalled();
+    track.dispatchEvent(new Event("ended"));
+    track.dispatchEvent(new Event("ended"));
+    expect(lost).toHaveBeenCalledExactlyOnceWith();
+    client.destroy();
+    await client.initialize();
+    await client.start();
+    track.dispatchEvent(new Event("ended"));
+    expect(lost).toHaveBeenCalledTimes(1);
+    client.destroy();
+  });
+
+  it("fails a resume when the paused track has actually ended", async () => {
+    const client = new OnscreenVADClient();
+    const track = Object.assign(new window.EventTarget(), { kind: "audio", readyState: "live", stop: vi.fn() });
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValueOnce({ getTracks: () => [track] } as unknown as MediaStream);
+    await client.initialize();
+    await client.start();
+    await client.stop();
+    track.readyState = "ended";
+    expect((await client.start()).success).toBe(false);
+    expect(track.stop).toHaveBeenCalledOnce();
+  });
+
+  it("a rejected start from an abandoned recording cannot destroy the next one", async () => {
+    const client = new OnscreenVADClient();
+    await client.initialize();
+    let fail!: (error: Error) => void;
+    fakeVad.start.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    const previous = client.start();
+    client.destroy();
+    await client.initialize();
+    await client.start();
+    fakeVad.destroy.mockClear();
+    fail(new Error("late rejection"));
+    await previous;
+    expect(fakeVad.destroy).not.toHaveBeenCalled();
+    client.destroy();
+  });
+
+  it("resumes processing after a stop and start in the same turn", async () => {
+    const client = new OnscreenVADClient();
+    await client.initialize();
+    await client.start();
+    // MicVAD.pause() finishes pausing the processor *after* awaiting
+    // pauseStream(), while start() resumes the processor synchronously.
+    let processing = true;
+    fakeVad.pause.mockImplementationOnce(async () => {
+      await Promise.resolve();
+      processing = false;
+    });
+    fakeVad.start.mockImplementationOnce(async () => { processing = true; });
+    const results = await Promise.all([client.stop(), client.start()]);
+    expect(results.every(result => result.success)).toBe(true);
+    expect(processing).toBe(true);
+    client.destroy();
+  });
+
+  it("disconnects the new source if a stop arrives while the detector is connecting", async () => {
+    const client = new OnscreenVADClient();
+    await client.initialize();
+    const connected = new Set<number>();
+    let source = 0;
+    // Mirroring MicVAD, start publishes the source after awaiting resumeStream.
+    // pause captures the source to disconnect at the time pause is called.
+    fakeVad.start.mockImplementationOnce(async () => {
+      await Promise.resolve();
+      connected.add(++source);
+    });
+    fakeVad.pause.mockImplementationOnce(async () => {
+      const current = source;
+      await Promise.resolve();
+      connected.delete(current);
+    });
+    const [started, stopped] = await Promise.all([client.start(), client.stop()]);
+    expect(started.success).toBe(false);
+    expect(stopped.success).toBe(true);
+    expect(connected.size).toBe(0);
+    client.destroy();
+  });
+
+  it("pauses a detector that began listening before start settled", async () => {
+    const client = new OnscreenVADClient();
+    await client.initialize();
+    fakeVad.pause.mockClear();
+    let finish!: () => void;
+    fakeVad.start.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+    const starting = client.start();
+    const stopping = client.stop();
+    finish();
+    expect((await starting).success).toBe(false);
+    expect((await stopping).success).toBe(true);
+    expect(fakeVad.pause).toHaveBeenCalledOnce();
+    client.destroy();
+  });
+
+  it("cannot pause a new recording when an abandoned start succeeds", async () => {
+    const client = new OnscreenVADClient();
+    await client.initialize();
+    let finish!: () => void;
+    fakeVad.start.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+    fakeVad.pause.mockClear();
+    const starting = client.start();
+    const stopping = client.stop();
+    const restarting = client.start();
+    finish();
+    expect((await starting).success).toBe(false);
+    expect((await stopping).success).toBe(true);
+    expect((await restarting).success).toBe(true);
+    expect(fakeVad.pause).toHaveBeenCalledOnce();
+    expect(fakeVad.pause.mock.invocationCallOrder[0]).toBeLessThan(fakeVad.start.mock.invocationCallOrder.at(-1)!);
+    client.destroy();
+  });
+
+  it("ignores speech from a paused or replaced detector and accepts fresh speech", async () => {
+    vi.useFakeTimers();
+    const client = new OnscreenVADClient();
+    const sent = vi.fn();
+    const misfire = vi.fn();
+    const heard = vi.fn();
+    const level = vi.fn();
+    client.on("onSpeechEnd", sent);
+    client.on("onVADMisfire", misfire);
+    client.on("onSpeechStart", heard);
+    client.on("onFrameProcessed", level);
+    await client.initialize();
+    await client.start();
+    const old = lastOptions();
+    old.onFrameProcessed(frame(0.9));
+    await client.stop();
+    old.onSpeechStart();
+    old.onVADMisfire();
+    client.destroy();
+    await client.initialize();
+    await client.start();
+    vi.advanceTimersByTime(110);
+    expect(level).not.toHaveBeenCalled();
+    old.onFrameProcessed(frame(0.9));
+    old.onSpeechStart();
+    old.onSpeechEnd(new Float32Array([0.75]));
+    expect(heard).not.toHaveBeenCalled();
+    expect(sent).not.toHaveBeenCalled();
+    expect(misfire).not.toHaveBeenCalled();
+    const current = lastOptions();
+    current.onFrameProcessed(frame(0.9));
+    current.onSpeechStart();
+    current.onSpeechEnd(new Float32Array([0.25]));
+    expect(heard).toHaveBeenCalledOnce();
+    expect(sent).toHaveBeenCalledOnce();
+    expect(new Float32Array(sent.mock.calls[0][0].audioBuffer)[0]).toBe(0.25);
+    client.destroy();
+  });
+
   it("meters only subscribed, running frames while leaving speech probabilities untouched", async () => {
     vi.useFakeTimers();
     const client = new OnscreenVADClient();
@@ -114,6 +280,7 @@ describe("#420 OnscreenVADClient admission gate + stat forwarding", () => {
   it("forwards peak/mean/speechFrameCount on a confident segment", async () => {
     const client = new OnscreenVADClient();
     await client.initialize({ preset: "balanced" });
+    await client.start();
     const opts = lastOptions();
     const onSpeechEnd = vi.fn();
     const onVADMisfire = vi.fn();
@@ -137,6 +304,7 @@ describe("#420 OnscreenVADClient admission gate + stat forwarding", () => {
   it("drops a low-confidence segment as a misfire (no onSpeechEnd, no upload)", async () => {
     const client = new OnscreenVADClient();
     await client.initialize({ preset: "balanced" });
+    await client.start();
     const opts = lastOptions();
     const onSpeechEnd = vi.fn();
     const onVADMisfire = vi.fn();

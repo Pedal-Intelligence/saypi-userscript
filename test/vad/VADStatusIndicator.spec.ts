@@ -19,11 +19,17 @@ vi.mock("../../src/prefs/PreferenceModule", () => ({
 
 describe("VAD feedback between phrases (#711)", () => {
   let receive: (message: object) => void;
+  let requestMessageId: string;
   let disconnect: () => void;
   let client: OffscreenVADClient;
   let indicator: HTMLElement;
-  const send = (type: string) =>
-    receive({ origin: "offscreen-document", type, duration: 840, payload: { success: true } });
+  const send = (type: string) => {
+    receive({ origin: "offscreen-document", type, requestMessageId, duration: 840, payload: { success: true } });
+  };
+  function startListening() {
+    void client.start();
+    send("OFFSCREEN_VAD_START_REQUEST_RESPONSE");
+  }
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -33,7 +39,7 @@ describe("VAD feedback between phrases (#711)", () => {
           onMessage: { addListener: (listener: typeof receive) => { receive = listener; } },
           onDisconnect: { addListener: (listener: () => void) => { disconnect = listener; } },
           disconnect: vi.fn(),
-          postMessage: vi.fn(),
+          postMessage: ({ messageId }: {messageId: string}) => { requestMessageId = messageId; },
         }),
       },
     });
@@ -50,6 +56,7 @@ describe("VAD feedback between phrases (#711)", () => {
   it.each(["VAD_SPEECH_END", "VAD_MISFIRE", "OFFSCREEN_VAD_STOP_REQUEST_RESPONSE"])(
     "does not replace new speech after %s",
     (type) => {
+      startListening();
       send(type);
       vi.advanceTimersByTime(116);
       send("VAD_SPEECH_START");
@@ -60,6 +67,7 @@ describe("VAD feedback between phrases (#711)", () => {
   );
 
   it("uses the full delay of the latest phrase, then returns to Ready", () => {
+    startListening();
     send("VAD_MISFIRE");
     vi.advanceTimersByTime(900);
     send("VAD_SPEECH_END");
@@ -70,6 +78,7 @@ describe("VAD feedback between phrases (#711)", () => {
   });
 
   it("does not clear an error or announce a stopped mic as waiting", () => {
+    startListening();
     send("VAD_SPEECH_END");
     send("VAD_ERROR");
     vi.advanceTimersByTime(2500);

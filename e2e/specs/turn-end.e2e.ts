@@ -21,6 +21,18 @@ test("a discarded sound after speech lets the original voice turn send once", as
     window.dispatchEvent(new CustomEvent("saypi:dev-feed-speech", { detail: { loop: false } }));
   });
   await expect.poll(() => hasOffscreenDocument(serviceWorker)).toBe(true);
+  // Capture just the routing fields for this real turn. A tab ID alone
+  // could deliver a delayed sound to a different recording in the same tab.
+  type Routing = { targetTabId: number; ownerId: string; requestMessageId: string };
+  type TestWorker = typeof globalThis & { turnRouting?: Routing };
+  await serviceWorker.evaluate(() => {
+    chrome.runtime.onMessage.addListener(function heard(message) {
+      if (message.origin !== "offscreen-document" || message.type !== "VAD_SPEECH_START") return;
+      const { targetTabId, ownerId, requestMessageId } = message;
+      (globalThis as TestWorker).turnRouting = { targetTabId, ownerId, requestMessageId };
+      chrome.runtime.onMessage.removeListener(heard);
+    });
+  });
   await page.click("#saypi-callButton");
   await expect(page.locator("#saypi-prompt")).toHaveAttribute("placeholder", DEFAULT_TRANSCRIPT, { timeout: 30000 });
 
@@ -30,6 +42,8 @@ test("a discarded sound after speech lets the original voice turn send once", as
     (await chrome.tabs.query({ url: "https://pi.ai/*" }))[0].id,
   );
   expect(tabId).toBeDefined();
+  const routing = await serviceWorker.evaluate(() => (globalThis as TestWorker).turnRouting);
+  expect(routing).toEqual({ targetTabId: tabId, ownerId: expect.any(String), requestMessageId: expect.any(String) });
   const cdp = await context.newCDPSession(page);
   try {
     const { targetInfos } = await cdp.send("Target.getTargets");
@@ -37,7 +51,7 @@ test("a discarded sound after speech lets the original voice turn send once", as
     const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: offscreen.targetId });
     const expression = `(async () => {
       for (const type of ["VAD_SPEECH_START", "VAD_MISFIRE"]) {
-        await chrome.runtime.sendMessage({type, origin:"offscreen-document", targetTabId:${tabId}});
+        await chrome.runtime.sendMessage({type, origin:"offscreen-document", ...${JSON.stringify(routing)}});
       }
     })()`;
     const reply = new Promise<void>((resolve, reject) => {

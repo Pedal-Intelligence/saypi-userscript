@@ -343,6 +343,22 @@
     "message": "Tap to interrupt",
     "description": "The tooltip to display on the call button when a call is in progress and manual interruption is possible."
   },
+  "callRecoveryTitle": {
+    "message": "Your call ended unexpectedly.",
+    "description": "Recovery notice after an unexpected interruption to a hands-free call."
+  },
+  "callRecoveryHint": {
+    "message": "Start a new call without resending your last message.",
+    "description": "Recovery notice after an unexpected interruption to a hands-free call."
+  },
+  "callRecoveryRetry": {
+    "message": "Try again",
+    "description": "Recovery notice after an unexpected interruption to a hands-free call."
+  },
+  "callRecoveryDismiss": {
+    "message": "Dismiss call notice",
+    "description": "Recovery notice after an unexpected interruption to a hands-free call."
+  },
   "callDraftPresent": {
     "message": "Send or clear your draft before starting a call.",
     "description": "Shown when an unsent draft prevents a hands-free call from starting."

@@ -95,6 +95,14 @@ export async function createWarmMicVad(
   return vad;
 }
 
+/** Watch only the current recording. A mute is temporary, an ended track cannot resume. */
+export function watchMicTrack(audio: VadAudio, onLost: () => void): () => void {
+  const track = audio.stream.getTracks().find(track => track.kind === "audio");
+  if (track?.readyState === "ended") throw new Error("Microphone track ended");
+  track?.addEventListener("ended", onLost, { once: true });
+  return () => track?.removeEventListener("ended", onLost);
+}
+
 /** Stop the tracks and close the AudioContext. Safe to call with null. */
 export function releaseVadAudio(audio: VadAudio | null | undefined): void {
   if (!audio) return;

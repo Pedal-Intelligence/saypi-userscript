@@ -15,7 +15,7 @@ const { micVadNew, fakeVad, track, getUserMedia, contexts } = vi.hoisted(() => {
   (globalThis as any).chrome = {
     runtime: { getURL: (p: string) => `chrome-extension://test/${p}`, sendMessage: vi.fn() },
   };
-  const track = { stop: vi.fn() };
+  const track = Object.assign(new window.EventTarget(), { kind: "audio", readyState: "live", stop: vi.fn() });
   const micStream = { getTracks: () => [track] };
   const getUserMedia = vi.fn(async (_constraints?: MediaStreamConstraints) => micStream);
   Object.defineProperty(globalThis.navigator, "mediaDevices", {
@@ -37,16 +37,12 @@ vi.mock("@ricky0123/vad-web/dist/real-time-vad.js", () => ({ MicVAD: { new: micV
 vi.mock("../../src/LoggingModule.js", () => ({
   logger: { log: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), reportError: vi.fn() },
 }));
-vi.mock("../../src/offscreen/media_coordinator", () => ({
-  incrementUsage: vi.fn(),
-  decrementUsage: vi.fn(),
-  resetUsageCounter: vi.fn(),
-  registerMessageHandler: vi.fn(),
-}));
-
 import { startVAD, stopVAD, destroyVAD } from "../../src/offscreen/vad_handler";
 import { VAD_CONFIGS } from "../../src/vad/VADConfigs";
 
+// The real idle counter must follow the recording even across async handoffs.
+const coordinator = window.saypiMediaCoordinator!;
+const handlers = coordinator.messageHandlers;
 const lastOptions = () => micVadNew.mock.calls.at(-1)![0] as any;
 
 describe("#655 offscreen VAD owns its mic + AudioContext and builds the graph at initialize", () => {
@@ -54,6 +50,204 @@ describe("#655 offscreen VAD owns its mic + AudioContext and builds the graph at
     destroyVAD();
     vi.clearAllMocks();
     contexts.length = 0;
+  });
+
+  it("routes an ended track to the current owner only, never on a pause or deliberate release", async () => {
+    const start = handlers.get("VAD_START_REQUEST")!;
+    lease();
+    await start({ ownerId: "one", messageId: "first" }, 1);
+    await stopVAD(1);
+    track.dispatchEvent(new Event("ended"));
+    expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
+    await start({ ownerId: "one", messageId: "second" }, 1);
+    lease();
+    await start({ ownerId: "two", messageId: "third" }, 2);
+    vi.mocked(chrome.runtime.sendMessage).mockClear();
+    track.dispatchEvent(new Event("ended"));
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledExactlyOnceWith({
+      type: "VAD_INPUT_LOST", origin: "offscreen-document", targetTabId: 2, requestMessageId: "third",
+    });
+    destroyVAD(2);
+    track.dispatchEvent(new Event("ended"));
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  function lease() {
+    const port = {
+      onMessage: { addListener: vi.fn() },
+      onDisconnect: { addListener: vi.fn() },
+      postMessage: vi.fn(() => port.onMessage.addListener.mock.calls[0][0]({ active: true })),
+      disconnect: vi.fn(),
+    };
+    chrome.runtime.connect = vi.fn(() => port) as any;
+    return () => port.onDisconnect.addListener.mock.calls[0][0]();
+  }
+
+  it.each(["acquired", "listening", "paused"])("releases a %s mic even if the worker vanishes before the tab can respond", async (phase) => {
+    const disconnect = lease();
+    const init = handlers.get("VAD_INITIALIZE_REQUEST")!;
+    const start = handlers.get("VAD_START_REQUEST")!;
+    const request = { ownerId: "owner", messageId: "recording" };
+    await init(request, 1);
+    if (phase !== "acquired") await start(request, 1);
+    if (phase === "paused") await stopVAD(1);
+    disconnect();
+    expect(track.stop).toHaveBeenCalledOnce();
+    expect(contexts[0].close).toHaveBeenCalledOnce();
+    expect(fakeVad.destroy).toHaveBeenCalledOnce();
+  });
+
+  it.each(["VAD_STOP_REQUEST", "VAD_DESTROY_REQUEST"])(
+    "%s cancels a pending handoff before the new owner has been confirmed", async command => {
+      const firstDisconnect = lease();
+      const start = handlers.get("VAD_START_REQUEST")!;
+      await start({ ownerId: "first", messageId: "a" }, 1);
+      lease();
+      const next = chrome.runtime.connect();
+      vi.mocked(next.postMessage).mockImplementation(() => {});
+      const pending = start({ ownerId: "second", messageId: "b" }, 2);
+      await handlers.get(command)!({ ownerId: "second" }, 2);
+      // Even if an acknowledgement is already on its way, the first tab
+      // still owns the mic. The cancelled tab must never begin recording.
+      vi.mocked(next.onMessage.addListener).mock.calls[0][0]({active: true}, next);
+      expect((await pending).success).toBe(false);
+      expect(micVadNew).toHaveBeenCalledOnce();
+      expect(chrome.runtime.sendMessage).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: "VAD_PREEMPTED" }),
+      );
+      firstDisconnect();
+      expect(track.stop).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("a delayed disconnect cannot stop another tab's recording", async () => {
+    const first = lease();
+    const start = handlers.get("VAD_START_REQUEST")!;
+    await start({ ownerId: "first" }, 1);
+    const second = lease();
+    await start({ ownerId: "second" }, 2);
+    first();
+    expect(track.stop).not.toHaveBeenCalled();
+    second();
+    expect(track.stop).toHaveBeenCalledOnce();
+  });
+
+  it.each(["start", "pause"])("a late %s cannot arm idle shutdown for a new owner", async phase => {
+    const start = handlers.get("VAD_START_REQUEST")!;
+    const disconnect = lease();
+    let finish!: () => void;
+    if (phase === "pause") {
+      await start({ ownerId: "first" }, 1);
+      fakeVad.pause.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    } else {
+      micVadNew.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(fakeVad); }));
+    }
+    const pending = phase === "pause" ? stopVAD(1) : start({ ownerId: "first" }, 1);
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    disconnect();
+    lease();
+    expect((await start({ ownerId: "second" }, 2)).success).toBe(true);
+    finish();
+    await pending;
+    expect(coordinator.usageCounter.vad).toBe(1);
+    expect(coordinator.autoShutdownTimer).toBeNull();
+    await stopVAD(2);
+    expect(coordinator.usageCounter.vad).toBe(0);
+    expect(coordinator.autoShutdownTimer).not.toBeNull();
+  });
+
+  it("keeps a single active usage count across a live handoff", async () => {
+    const start = handlers.get("VAD_START_REQUEST")!;
+    lease();
+    await start({ ownerId: "one" }, 1);
+    lease();
+    await start({ ownerId: "two" }, 2);
+    expect(coordinator.usageCounter.vad).toBe(1);
+    await stopVAD(2);
+    expect(coordinator.usageCounter.vad).toBe(0);
+  });
+
+  it("isolates speech when a new page in the same tab takes over a live mic", async () => {
+    lease();
+    const start = handlers.get("VAD_START_REQUEST")!;
+    await start({ ownerId: "previous", messageId: "original" }, 1);
+    const previous = lastOptions();
+    previous.onFrameProcessed({ isSpeech: 0.9, notSpeech: 0.1 });
+    previous.onSpeechStart();
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "VAD_SPEECH_START", requestMessageId: "original" }),
+    );
+    lease();
+    await start({ ownerId: "replacement" }, 1);
+    previous.onSpeechEnd(new Float32Array([0.75]));
+    expect(chrome.runtime.sendMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "VAD_SPEECH_END" }),
+    );
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    expect(micVadNew).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not keep a track that is granted after its worker dies", async () => {
+    const disconnect = lease();
+    let grant!: () => void;
+    getUserMedia.mockImplementationOnce(() => new Promise(resolve => {
+      grant = () => resolve({ getTracks: () => [track] });
+    }));
+    const pending = handlers.get("VAD_INITIALIZE_REQUEST")!({ ownerId: "owner" }, 1);
+    await vi.waitFor(() => expect(getUserMedia).toHaveBeenCalledOnce());
+    disconnect();
+    grant();
+    expect((await pending).success).toBe(false);
+    expect(track.stop).toHaveBeenCalledOnce();
+    expect(micVadNew).not.toHaveBeenCalled();
+  });
+
+  it("never opens the mic until the requesting tab is confirmed", async () => {
+    const disconnect = lease();
+    const port = chrome.runtime.connect();
+    vi.mocked(port.postMessage).mockImplementation(() => {});
+    const pending = handlers.get("VAD_INITIALIZE_REQUEST")!({ ownerId: "owner" }, 1);
+    expect(port.postMessage).toHaveBeenCalledWith({ tabId: 1, ownerId: "owner" });
+    disconnect();
+    expect((await pending).success).toBe(false);
+    expect(getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it("releases a warming graph immediately and never reuses it on a retry", async () => {
+    const disconnect = lease();
+    let finish!: () => void;
+    micVadNew.mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve(fakeVad);
+    }));
+    const pending = handlers.get("VAD_INITIALIZE_REQUEST")!({ ownerId: "owner" }, 1);
+    await vi.waitFor(() => expect(micVadNew).toHaveBeenCalledOnce());
+    disconnect();
+    expect(track.stop).toHaveBeenCalledOnce();
+    expect(contexts[0].close).toHaveBeenCalledOnce();
+    finish();
+    expect((await pending).success).toBe(false);
+    expect(fakeVad.destroy).toHaveBeenCalledOnce();
+    lease();
+    expect((await handlers.get("VAD_START_REQUEST")!({ ownerId: "retry" }, 1)).success).toBe(true);
+    expect(micVadNew).toHaveBeenCalledTimes(2);
+  });
+
+  it("releases a displaced warming mic without waiting on the new tab's permission", async () => {
+    lease();
+    let finish!: () => void;
+    micVadNew.mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve(fakeVad);
+    }));
+    const init = handlers.get("VAD_INITIALIZE_REQUEST")!;
+    const pending = init({ ownerId: "first" }, 1);
+    await vi.waitFor(() => expect(micVadNew).toHaveBeenCalledOnce());
+    lease();
+    getUserMedia.mockRejectedValueOnce(new Error("second acquisition failed"));
+    expect((await init({ ownerId: "second" }, 2)).success).toBe(false);
+    finish();
+    expect((await pending).success).toBe(false);
+    expect(track.stop).toHaveBeenCalledOnce();
+    expect(contexts[0].close).toHaveBeenCalledOnce();
   });
 
   it("opens the mic (vad-web's constraints) and an AudioContext, and hands both to MicVAD", async () => {
