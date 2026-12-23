@@ -80,3 +80,21 @@ describe("Call recovery notice", () => {
     expect(getAllByRole("button")).toHaveLength(2);
   });
 });
+
+it("opens preview from a deliberate primary click and replaces it with the outcome", () => {
+  const preview = vi.fn();
+  const props = {onRetry:vi.fn(), onDismiss:vi.fn(), preview};
+  const {getByRole,queryByRole,rerender} = render(<CallRecoveryNotice {...props} />);
+  const button = getByRole("button", {name:"callProblemTitle"});
+  button.click();
+  activate(button, 1);
+  expect(preview).not.toHaveBeenCalled();
+  activate(button);
+  expect(preview).toHaveBeenCalledOnce();
+  for (const result of ["sent","uncertain"] as const) {
+    rerender(<CallRecoveryNotice {...props} result={result} />);
+    expect(queryByRole("button",{name:"callProblemTitle"})).toBeNull();
+    expect(getByRole("status").textContent).toContain(result === "sent" ? "callProblemThanks" : "callProblemUnconfirmed");
+    expect(getByRole("button",{name:"callRecoveryRetry"})).toBeTruthy();
+  }
+});

@@ -40,6 +40,13 @@
     }
   }
 
+  &-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 12px;
+  }
+
   button {
     all: revert;
     box-sizing: border-box;
@@ -79,7 +86,6 @@
     &:hover { background: var(--recovery-rim); }
 
     &.saypi-call-recovery-retry {
-      margin-top: 12px;
       background: var(--recovery-action);
       color: var(--recovery-label);
       &:hover { filter: brightness(1.1); }
@@ -129,4 +135,11 @@ html.immersive-view .saypi-call-recovery-slot {
 html.immersive-view body:has(.saypi-call-recovery-slot) .saypi-focus-status {
   visibility: hidden;
 }
+.saypi-call-recovery-slot.saypi-previewing .saypi-call-recovery { opacity: 0; }
 body.locked .saypi-call-recovery-slot { display: none; }
+
+// On a confirmed interruption, don't let the fading connection error
+// recommend a reload over the fresh retry and draft-preservation controls.
+body:has(> .saypi-call-recovery-slot) > .saypi-vad-status-indicator {
+  display: none !important;
+}

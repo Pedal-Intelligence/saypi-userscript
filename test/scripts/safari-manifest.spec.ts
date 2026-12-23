@@ -41,3 +41,12 @@ describe("Safari’s Pi-only package", () => {
     expect(manifest.permissions.includes("offscreen")).toBe(browser !== "firefox");
   });
 });
+
+it.each(["chrome","edge","firefox","safari"])("exposes the note editor only for approved chat pages on Chromium (%s)", browser => {
+  const {manifest} = build(browser);
+  const scopes = manifest.web_accessible_resources.filter((r: any) => r.resources.includes("call-note.html"));
+  expect(scopes).toEqual(["chrome","edge"].includes(browser) ? [{
+    matches: ["https://pi.ai/*", "https://claude.ai/*", "https://chatgpt.com/*", "https://chat.com/*", "https://chat.openai.com/*"],
+    resources: ["call-note.html"],
+  }] : []);
+});

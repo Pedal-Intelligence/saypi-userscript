@@ -55,6 +55,7 @@ function extractAudioContentType(body: Buffer): string | null {
 
 export async function startMockServers(): Promise<MockServers> {
   let hits = 0;
+  let callReports: {clean: boolean; body: string}[] = [];
   let lastAudioContentType: string | null = null;
 
   // One page server backs both decorated hosts; the Host header picks the page.
@@ -79,6 +80,21 @@ export async function startMockServers(): Promise<MockServers> {
   });
 
   const apiServer = https.createServer(tls, (req, res) => {
+    if (req.method === "GET" && req.url === "/__call-reports") {
+      res.writeHead(200, {"content-type": "application/json", "cache-control": "no-store"});
+      res.end(JSON.stringify(callReports));
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/call-problems") {
+      let body = "";
+      req.on("data", chunk => { body += chunk; });
+      req.on("end", () => {
+        callReports.push({body, clean: !req.headers.cookie && !req.headers.authorization && !req.headers.referer});
+        res.writeHead(body.includes("Simulate failure") ? 503 : 204);
+        res.end();
+      });
+      return;
+    }
     // Diagnostic route: how many times has /transcribe been hit so far. The
     // browser fetches the /transcribe upload from the extension SW/offscreen
     // context (not the page), so page.on("response") can't see it — specs read
@@ -97,6 +113,7 @@ export async function startMockServers(): Promise<MockServers> {
     // earlier CI retry's) traffic — isolation by construction (#462).
     if (req.method === "POST" && req.url && req.url.startsWith("/__transcribe-hits/reset")) {
       hits = 0;
+      callReports = [];
       lastAudioContentType = null;
       res.writeHead(200, {
         "content-type": "application/json",

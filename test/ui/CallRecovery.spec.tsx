@@ -101,3 +101,60 @@ it("rechecks the chat if restoring handset focus changes the route", () => {
   expect(send).not.toHaveBeenCalled();
   expect(button("retry")).toBeNull();
 });
+
+it("offers an editable report only on interruption and never exposes the note to page queries", async () => {
+  release();
+  const post = vi.fn(async () => true);
+  release = bindCallRecovery(actor as any, {host:"chatgpt", send:post});
+  const attach = vi.spyOn(HTMLElement.prototype,"attachShadow");
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  window.HTMLDialogElement.prototype.close = function () { this.open = false; };
+  try {
+    interrupt();
+    button("report")!.click();
+    expect(attach).not.toHaveBeenCalled();
+    press("report");
+    expect(attach).toHaveBeenCalledWith({mode:"closed"});
+    const root = attach.mock.results[0].value as ShadowRoot;
+    expect(root.querySelector("dialog")).toBeTruthy();
+    expect(document.querySelectorAll("textarea")).toHaveLength(1);
+    expect(root.querySelectorAll("select")[1].value).toBe("chatgpt");
+    expect(root.querySelectorAll("select")[2].value).toBe("listening");
+    expect(post).not.toHaveBeenCalled();
+    window.history.pushState(null, "", "/c/second");
+    window.dispatchEvent(new window.Event("popstate"));
+    expect(root.querySelector("dialog")).toBeNull();
+    expect(post).not.toHaveBeenCalled();
+  } finally {
+    attach.mockRestore();
+    Reflect.deleteProperty(window.HTMLDialogElement.prototype,"showModal");
+    Reflect.deleteProperty(window.HTMLDialogElement.prototype,"close");
+  }
+});
+
+it("does not turn a second tap on the closed report into a call", () => {
+  release();
+  release = bindCallRecovery(actor as any,{host:"pi",send:vi.fn()});
+  const attach = vi.spyOn(HTMLElement.prototype,"attachShadow");
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  window.HTMLDialogElement.prototype.close = function () { this.open = false; };
+  const saved = options.event;
+  try {
+    interrupt();
+    press("report");
+    const root = attach.mock.results[0].value as ShadowRoot;
+    options.event = e => ({isTrusted:true, button:0, detail:1, timeStamp:e.timeStamp, currentTarget:e.currentTarget,
+      stopPropagation(){},preventDefault(){}});
+    root.querySelector<HTMLButtonElement>(".actions button")!.click();
+    button("retry")!.click();
+    expect(send).not.toHaveBeenCalled();
+    options.event=saved;
+    press("retry");
+    expect(send).toHaveBeenCalledOnce();
+  } finally {
+    options.event=saved;
+    attach.mockRestore();
+    Reflect.deleteProperty(window.HTMLDialogElement.prototype,"showModal");
+    Reflect.deleteProperty(window.HTMLDialogElement.prototype,"close");
+  }
+});

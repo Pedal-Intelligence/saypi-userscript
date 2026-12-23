@@ -1,3 +1,5 @@
+import { sendProblem } from "./feedback/client";
+import { canReport } from "./feedback/availability";
 import AudioModule from "./audio/AudioModule.js";
 import EventBus from "./events/EventBus.js";
 import { buttonModule } from "./ButtonModule.js";
@@ -49,7 +51,12 @@ export class AIChatModule {
       if (host === "pi" || host === "chatgpt" || host === "claude") {
         this.addVisualisations(host, chatbot.getName());
         this.addLockButtons();
-        if (!isSafari()) this.releaseRecovery = bindCallRecovery(StateMachineService.conversationActor);
+        if (!isSafari()) {
+          const enabled = (import.meta.env.CHROME || import.meta.env.EDGE) &&
+            canReport(chrome.runtime.getURL(""), chrome.extension?.inIncognitoContext);
+          this.releaseRecovery = bindCallRecovery(StateMachineService.conversationActor,
+            enabled ? { host, send: sendProblem } : undefined);
+        }
       }
 
       submitErrorHandler.initAudioOutputListener();
