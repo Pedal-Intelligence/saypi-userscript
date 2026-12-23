@@ -104,6 +104,7 @@ type ConversationEvent =
   | { type: "saypi:call" }
   | { type: "saypi:callReady" }
   | { type: "saypi:callFailed" }
+  | { type: "saypi:inputLost" }
   | { type: "saypi:hangup" }
   | { type: "saypi:visible" }
   | ConversationAudioConnectedEvent
@@ -246,6 +247,15 @@ const stopIfLeftThread = {
   target: "#conversation.inactive",
   actions: endListening,
 } as const;
+
+// A failed reacquisition can arrive as callFailed during an established call.
+// Keep expected exits (including a simultaneous route change) on normal cleanup.
+const interrupted = {
+  target: "#conversation.inactive",
+  actions: [...endListening, "offerCallRecovery"],
+} as const;
+const listeningLoss = [stopIfLeftThread, interrupted];
+const replyLoss = [stopIfLeftThread, { ...interrupted, guard: "wasListening" }] as const;
 
 // Playback can also start outside a call. Only return to listening if we
 // were listening before the audio began, whether it stopped or finished.
@@ -604,6 +614,9 @@ const machine = setup({
       // buttonModule.callInactive();
       audibleNotifications.callEnded();
       EventBus.emit("session:ended");
+    },
+    offerCallRecovery: () => {
+      EventBus.emit("saypi:callInterrupted");
     },
     callHasErrors: () => {
       // buttonModule.callError();
@@ -1119,6 +1132,7 @@ const machine = setup({
                 on: {
                   "saypi:userFinishedSpeaking": {
                     target: "#conversation.inactive",
+                    actions: endListening,
                   },
                   "saypi:userSpeaking": [
                     stopIfLeftThread,
@@ -1383,6 +1397,8 @@ const machine = setup({
           },
         },
         on: {
+          "saypi:inputLost": listeningLoss,
+          "saypi:callFailed": listeningLoss,
           "saypi:piThinking": {
             target: "#conversation.responding.piThinking",
             actions: [
@@ -1448,6 +1464,8 @@ const machine = setup({
         // before any DOM mutations have reached the observer.
         always: stopIfLeftThread,
         on: {
+          "saypi:inputLost": replyLoss,
+          "saypi:callFailed": replyLoss,
           "saypi:hangup": {
             target: "inactive",
             actions: [

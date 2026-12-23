@@ -62,6 +62,109 @@ describe("OffscreenVADClient port disconnect", () => {
     listener();
   };
 
+  it("signals active port loss once and ignores a replaced port after retry", async () => {
+    const client = new OffscreenVADClient();
+    const lost = vi.fn();
+    client.on("onInputLost", lost);
+    const start = client.start();
+    triggerDisconnect();
+    expect(lost).toHaveBeenCalledExactlyOnceWith();
+    await expect(start).resolves.toMatchObject({ success: false });
+    void client.initialize();
+    void client.start();
+    triggerDisconnect(0);
+    expect(lost).toHaveBeenCalledTimes(1);
+    triggerDisconnect(1);
+    expect(lost).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["stop", "destroy", "preempt"])("does not report port loss after %s", action => {
+    const client = new OffscreenVADClient();
+    const lost = vi.fn();
+    client.on("onInputLost", lost);
+    void client.start();
+    if (action === "stop") void client.stop();
+    else if (action === "destroy") client.destroy();
+    else ports[0].onMessage.addListener.mock.calls[0][0]({ origin: "offscreen-document", type: "VAD_PREEMPTED" });
+    triggerDisconnect();
+    expect(lost).not.toHaveBeenCalled();
+  });
+
+  it("does not let a previous start failure or old track end kill a new start on the same port", async () => {
+    const client = new OffscreenVADClient();
+    const lost = vi.fn();
+    client.on("onInputLost", lost);
+    const port = ports[0];
+    const receive = (message: object) =>
+      port.onMessage.addListener.mock.calls[0][0]({ origin: "offscreen-document", ...message });
+    void client.start();
+    const first = port.postMessage.mock.calls[0][0].messageId;
+    void client.stop();
+    const second = client.start();
+    const current = port.postMessage.mock.calls[2][0].messageId;
+    expect(first).toBeTruthy();
+    expect(current).not.toBe(first);
+    receive({ type: "OFFSCREEN_VAD_START_REQUEST_ERROR", requestMessageId: first, payload: { error: "late" } });
+    receive({ type: "VAD_INPUT_LOST", requestMessageId: first });
+    receive({ type: "OFFSCREEN_VAD_START_REQUEST_RESPONSE", requestMessageId: current, payload: { success: true } });
+    await expect(second).resolves.toMatchObject({ success: true });
+    expect(lost).not.toHaveBeenCalled();
+    receive({ type: "VAD_INPUT_LOST", requestMessageId: current });
+    triggerDisconnect();
+    expect(lost).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it("rejects speech in transit from a previous call or document even on the current port", () => {
+    const client = new OffscreenVADClient();
+    const start = vi.fn(), end = vi.fn(), misfire = vi.fn();
+    client.on("onSpeechStart", start);
+    client.on("onSpeechEnd", end);
+    client.on("onVADMisfire", misfire);
+    const port = ports[0];
+    const receive = (requestMessageId?: string) => {
+      for (const type of ["VAD_SPEECH_START", "VAD_SPEECH_END", "VAD_MISFIRE"]) {
+        port.onMessage.addListener.mock.calls[0][0]({
+          origin: "offscreen-document", type, requestMessageId, duration: 100, audioData: [0.1],
+        });
+      }
+    };
+    void client.start();
+    const first = port.postMessage.mock.calls[0][0].messageId;
+    void client.stop();
+    receive(first);
+    void client.start();
+    receive(first);
+    receive();
+    for (const cb of [start, end, misfire]) expect(cb).not.toHaveBeenCalled();
+    receive(port.postMessage.mock.calls[2][0].messageId);
+    for (const cb of [start, end, misfire]) expect(cb).toHaveBeenCalledTimes(1);
+  });
+
+  it("settles a start whose port cannot post its request", async () => {
+    const client = new OffscreenVADClient();
+    ports[0].postMessage.mockImplementationOnce(() => { throw new Error("disconnected"); });
+    await expect(client.start()).resolves.toMatchObject({ success: false });
+  }, 500);
+
+  it("ignores an older initialization response forwarded to a retry in the same tab", async () => {
+    const client = new OffscreenVADClient();
+    void client.initialize();
+    const previous = ports[0].postMessage.mock.calls[0][0].messageId;
+    triggerDisconnect();
+    const retry = client.initialize();
+    const current = ports[1].postMessage.mock.calls[0][0].messageId;
+    const respond = (requestMessageId: string, success: boolean) =>
+      ports[1].onMessage.addListener.mock.calls[0][0]({
+        origin: "offscreen-document", type: "OFFSCREEN_VAD_INITIALIZE_REQUEST_RESPONSE",
+        requestMessageId, payload: { success },
+      });
+    respond(previous, false);
+    respond(current, true);
+    await expect(retry).resolves.toMatchObject({ success: true });
+    expect(current).toBeTruthy();
+    expect(current).not.toBe(previous);
+  });
+
   it("settles interrupted initialization so a new activation can retry", async () => {
     const client = new OffscreenVADClient();
     const settled = vi.fn();

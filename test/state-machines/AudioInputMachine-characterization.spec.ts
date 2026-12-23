@@ -25,6 +25,7 @@ import { createTestActor } from "./support/testActor";
 // hoisted vi.mock factories run (which reference them).
 const {
   vadBehavior,
+  vadCallbacks,
   initializeMock,
   startMock,
   stopMock,
@@ -142,7 +143,7 @@ vi.mock("../../src/prefs/PreferenceModule", () => ({
 
 vi.mock("../../src/chatbots/ChatbotIdentifier", () => ({
   ChatbotIdentifier: {
-    isInDictationMode: () => false,
+    isInDictationMode: vi.fn(() => false),
   },
 }));
 
@@ -155,6 +156,7 @@ beforeEach(() => {
 });
 
 // System under test (imported after mocks are declared).
+import { ChatbotIdentifier } from "../../src/chatbots/ChatbotIdentifier";
 import { audioInputMachine } from "../../src/state-machines/AudioInputMachine";
 
 // v5: the machine updates context via assign(...), so each interpreted actor
@@ -394,6 +396,67 @@ describe("audioInputMachine characterization", () => {
       (c) => c[0] === "saypi:ui:show-notification"
     );
     expect(notifEmits.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("reports a rejected or unsuccessful active start exactly once without sharing error details", async () => {
+    await acquire(service);
+    startMock.mockRejectedValueOnce(new Error("details"));
+    emitMock.mockReturnValue(true);
+    try {
+      service.send("start");
+      await vi.runAllTimersAsync();
+      expect(emitMock.mock.calls.filter(([name]) => name === "saypi:inputLost")).toEqual([["saypi:inputLost"]]);
+      expect(emitMock).not.toHaveBeenCalledWith("saypi:ui:show-notification", expect.anything());
+      service.send("stop");
+      startMock.mockResolvedValueOnce({ success: false, error: "details" });
+      service.send("start");
+      await vi.runAllTimersAsync();
+      expect(emitMock.mock.calls.filter(([name]) => name === "saypi:inputLost")).toHaveLength(2);
+    } finally {
+      emitMock.mockReset();
+    }
+  });
+
+  it("forwards a lost live input once and ignores callbacks from the previous recording", async () => {
+    await acquire(service);
+    service.send("start");
+    const previous = vadCallbacks.onInputLost;
+    service.send("stop");
+    service.send("start");
+    previous();
+    expect(emitMock).not.toHaveBeenCalledWith("saypi:inputLost");
+    vadCallbacks.onInputLost();
+    vadCallbacks.onInputLost();
+    expect(emitMock.mock.calls.filter(([name]) => name === "saypi:inputLost")).toEqual([["saypi:inputLost"]]);
+  });
+
+  it("ignores a late VAD start failure after a rapid hangup and retry", async () => {
+    await acquire(service);
+    let fail!: (value: { success: boolean }) => void;
+    startMock.mockImplementationOnce(() => new Promise(resolve => { fail = resolve; }));
+    service.send("start");
+    service.send("release");
+    await acquire(service);
+    service.send("start");
+    fail({ success: false });
+    await vi.runAllTimersAsync();
+    expect(emitMock).not.toHaveBeenCalledWith("saypi:inputLost");
+    expect(emitMock).not.toHaveBeenCalledWith("saypi:ui:show-notification", expect.anything());
+  });
+
+  it("never signals a dropped conversation for dictation", async () => {
+    vi.mocked(ChatbotIdentifier.isInDictationMode).mockReturnValue(true);
+    try {
+      await acquire(service);
+      startMock.mockResolvedValueOnce({ success: false });
+      service.send("start");
+      await vi.runAllTimersAsync();
+      vadCallbacks.onInputLost?.();
+      expect(emitMock).not.toHaveBeenCalledWith("saypi:inputLost");
+      expect(emitMock).toHaveBeenCalledWith("saypi:ui:show-notification", expect.anything());
+    } finally {
+      vi.mocked(ChatbotIdentifier.isInDictationMode).mockReturnValue(false);
+    }
   });
 
   it("acquired.idle ignores start-flow events other than start/acquire (stop/stopRequested/dataAvailable are no-ops)", async () => {

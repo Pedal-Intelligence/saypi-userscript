@@ -58,11 +58,12 @@ describe("#420 OffscreenVADClient forwards admission stats", () => {
 
   const deliver = (message: any, portIndex = 0) => {
     const listener = ports[portIndex].onMessage.addListener.mock.calls[0][0];
-    listener(message);
+    listener({requestMessageId: ports[portIndex].postMessage.mock.calls[0][0].messageId, ...message});
   };
 
   it("passes peakSpeechProb / meanSpeechProb / speechFrameCount to onSpeechEnd", () => {
     const client = new OffscreenVADClient();
+    void client.start();
     const onSpeechEnd = vi.fn();
     client.on("onSpeechEnd", onSpeechEnd);
 
@@ -91,6 +92,7 @@ describe("#420 OffscreenVADClient forwards admission stats", () => {
 
   it("forwards admission-gate-drop detail through onVADMisfire (distinguishable from a library misfire)", () => {
     const client = new OffscreenVADClient();
+    void client.start();
     const onVADMisfire = vi.fn();
     client.on("onVADMisfire", onVADMisfire);
 
@@ -126,6 +128,7 @@ describe("#420 OffscreenVADClient forwards admission stats", () => {
 
   it("a plain library misfire forwards undefined gate detail and keeps the non-speech status", () => {
     const client = new OffscreenVADClient();
+    void client.start();
     const onVADMisfire = vi.fn();
     client.on("onVADMisfire", onVADMisfire);
 

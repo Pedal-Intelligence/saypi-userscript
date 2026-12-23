@@ -198,6 +198,52 @@ describe('ConversationMachine characterization', () => {
   // -------------------------------------------------------------------------
   // inactive state
   // -------------------------------------------------------------------------
+  describe('interrupted calls', () => {
+    it.each(['listening', 'transcribing', 'reply', 'reconnect'])('ends once during %s and accepts a fresh call', phase => {
+      const emitted = captureEmits();
+      if (phase === 'transcribing') driveToTranscribing(service);
+      else driveToRecording(service);
+      if (phase === 'reply') service.send('saypi:piSpeaking');
+      service.send(phase === 'reconnect' ? 'saypi:callFailed' : 'saypi:inputLost');
+      service.send('saypi:inputLost');
+      expect(service.state.matches('inactive')).toBe(true);
+      for (const signal of ['audio:tearDownRecording', 'session:ended', 'saypi:callInterrupted']) {
+        expect(emitted.filter(e => e === signal)).toHaveLength(1);
+      }
+      expect(emitted.indexOf('session:ended')).toBeLessThan(emitted.indexOf('saypi:callInterrupted'));
+      expect(releaseWakeLock).toHaveBeenCalledOnce();
+      driveToRecording(service);
+      service.send({ type: 'saypi:transcribed', text: 'old message', sequenceNumber: 1 });
+      vi.advanceTimersByTime(11000);
+      expect(service.state.matches('listening')).toBe(true);
+      expect(spyPrompt.setFinal).not.toHaveBeenCalled();
+      expect(emitted).not.toContain('session:message-sent');
+    });
+
+    it('never offers recovery for startup, cancellation, deliberate hangup or standalone playback', () => {
+      const emitted = captureEmits();
+      service.send('saypi:call');
+      service.send('saypi:inputLost');
+      service.send('saypi:callFailed');
+      expect(service.state.matches('inactive')).toBe(true);
+      driveToRecording(service);
+      service.send('saypi:hangup');
+      service.send('saypi:inputLost');
+      service.send('saypi:piSpeaking');
+      service.send('saypi:inputLost');
+      expect(service.state.matches({ responding: 'piSpeaking' })).toBe(true);
+      expect(emitted).not.toContain('saypi:callInterrupted');
+    });
+
+    it('releases the microphone on a terminal speech event', () => {
+      const emitted = captureEmits();
+      driveToRecording(service);
+      service.send('saypi:userFinishedSpeaking');
+      expect(emitted).toContain('audio:tearDownRecording');
+      expect(emitted).toContain('session:ended');
+    });
+  });
+
   describe('inactive (initial state)', () => {
     it('starts in inactive with default context', () => {
       expect(service.state.matches('inactive')).toBe(true);

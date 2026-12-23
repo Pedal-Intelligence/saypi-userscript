@@ -1,7 +1,7 @@
 import { journeyStep } from "../journey/client";
 import { setupInterceptors } from "../RequestInterceptor";
 import { convertToWavBlob } from "../audio/AudioEncoder";
-import { setup, assign, fromPromise } from "xstate";
+import { setup, assign, fromCallback, fromPromise } from "xstate";
 import EventBus from "../events/EventBus.js";
 import getMessage from "../i18n";
 import { OffscreenVADClient } from '../vad/OffscreenVADClient';
@@ -374,6 +374,31 @@ export const audioInputMachine = setup({
     events: {} as AudioInputEvent,
   },
   actors: {
+    // A failed start can arrive after a hangup, a deliberate pause or a new
+    // recording. Only the recording that requested it can end the current call.
+    recordInput: fromCallback(() => {
+      let active = true;
+      const lost = () => {
+        if (!active) return;
+        active = false;
+        if (!ChatbotIdentifier.isInDictationMode() && EventBus.emit("saypi:inputLost")) return;
+        EventBus.emit("saypi:ui:show-notification", {
+          message: getMessage("errorVoiceRecordingStartFailed"),
+          type: "text",
+          seconds: 10,
+          icon: "microphone-muted",
+        });
+      };
+      if (!vadClient) {
+        lost();
+        return;
+      }
+      vadClient.on("onInputLost", lost);
+      void vadClient.start().then(result => {
+        if (!result.success) lost();
+      }, lost);
+      return () => { active = false; };
+    }),
     checkPermission: fromPromise<PermissionResult>(({ signal }) => requestPermission(signal)),
     acquireMicrophone: fromPromise<void>(() => {
       return new Promise<void>((resolve, reject) => {
@@ -390,41 +415,7 @@ export const audioInputMachine = setup({
     }),
   },
   actions: {
-    // v5: recordingStartTime is updated via assign (immutably) rather than
-    // mutating the shared definition context in place, so each interpreted
-    // actor is isolated (no cross-actor leak). The VAD side-effect (starting
-    // the client + surfacing notifications) is kept as a fire-and-forget call.
-    startRecording: assign({
-      recordingStartTime: () => {
-        if (!vadClient) {
-          console.error("[AudioInputMachine] VAD client not available - cannot start recording");
-          EventBus.emit("saypi:ui:show-notification", {
-            message: getMessage("errorVoiceRecordingUnavailable"),
-            type: "text",
-            seconds: 10,
-            icon: "microphone-muted",
-          });
-          return Date.now();
-        }
-
-        logger.debug("[AudioInputMachine] Starting VAD client...");
-        void vadClient.start().then((result) => {
-          if (!result.success) {
-            console.error("[AudioInputMachine] Failed to start VAD:", result.error);
-            EventBus.emit("saypi:ui:show-notification", {
-              message: getMessage("errorVoiceRecordingStartFailed"),
-              type: "text",
-              seconds: 10,
-              icon: "microphone-muted",
-            });
-            return;
-          }
-          logger.debug("[AudioInputMachine] VAD started successfully");
-        });
-
-        return Date.now();
-      },
-    }),
+    startRecording: assign({ recordingStartTime: () => Date.now() }),
 
     stopRecording: () => {
       if (!vadClient) {
@@ -654,6 +645,7 @@ export const audioInputMachine = setup({
 
         recording: {
           entry: ["startRecording", "clearWaitingToStart"],
+          invoke: { src: "recordInput" },
           on: {
             stopRequested: {
               target: "pendingStop",

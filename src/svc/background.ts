@@ -762,7 +762,7 @@ setInterval(pollAuthCookie, pollingInterval);
 // Handle VAD communication via Offscreen Document
 browser.runtime.onConnect.addListener((port: any) => {
   // Handle connections from content scripts for VAD and audio
-  if (port.name === "vad-content-script-connection" || port.name === "media-content-script-connection") {
+  if (port.name === "vad-content-script-connection" || port.name === "media-content-script-connection" || port.name === "vad-owner") {
     logger.debug(`[Background] Port connection established: ${port.name} from tab ${port.sender?.tab?.id}`);
     offscreenManager.registerContentScriptConnection(port);
   } else {

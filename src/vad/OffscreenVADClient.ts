@@ -23,6 +23,9 @@ function logTransferDelay(captureTimestamp: number, receiveTimestamp: number, de
   }
 }
 
+// Only used for request/response matching on the extension's internal channel.
+const requestId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+
 export class OffscreenVADClient implements VADClientInterface {
   private port: chrome.runtime.Port;
   private callbacks: VADClientCallbacks = {};
@@ -30,6 +33,10 @@ export class OffscreenVADClient implements VADClientInterface {
   // Whether a VAD session is currently active (between start() and stop()/destroy()).
   // Used to tell a genuine mid-call port loss apart from a routine idle recycle.
   private isActive: boolean = false;
+  // Offscreen replies route by tab, which can outlive a call. Match the exact
+  // recording, even across a pause/resume on the same connection.
+  private initMessageId?: string;
+  private startMessageId?: string;
   private stopWatchingLevels?: () => void;
   private levelsUntilRenewal = 0;
   // The options (preset) of the last initialize(), re-sent with every start: the offscreen
@@ -47,7 +54,16 @@ export class OffscreenVADClient implements VADClientInterface {
   }
 
   private setupListeners(): void {
-    this.port.onMessage.addListener((message: any) => {
+    const port = this.port;
+    port.onMessage.addListener((message: any) => {
+      if (port !== this.port || !this.isPortConnected) return;
+      if ((message.type === "VAD_SPEECH_START" || message.type === "VAD_SPEECH_END" || message.type === "VAD_MISFIRE") &&
+          (!this.isActive || !this.startMessageId || message.requestMessageId !== this.startMessageId)) return;
+      if (message.requestMessageId && message.requestMessageId !== this.initMessageId &&
+          message.type.startsWith("OFFSCREEN_VAD_INITIALIZE_REQUEST_")) return;
+      if (message.requestMessageId && message.requestMessageId !== this.startMessageId &&
+          (message.type === "VAD_INPUT_LOST" || message.type === "VAD_PREEMPTED" ||
+           message.type.startsWith("OFFSCREEN_VAD_START_REQUEST_"))) return;
       const receiveTimestamp = Date.now();
       
       if(message.type !== "VAD_FRAME_PROCESSED") {
@@ -141,6 +157,12 @@ export class OffscreenVADClient implements VADClientInterface {
             reportFocusLevel(message.focusLevel);
           }
           break;
+        case "VAD_INPUT_LOST":
+          if (this.isActive && message.requestMessageId === this.startMessageId) {
+            this.endSession();
+            this.callbacks.onInputLost?.();
+          }
+          break;
         case "VAD_ERROR":
           this.statusIndicator.updateStatus(getMessage('vadStatusError'), message.error || getMessage('vadDetailUnknownVADError'));
           this.callbacks.onError?.(message.error || getMessage('vadDetailUnknownVADError'));
@@ -207,7 +229,8 @@ export class OffscreenVADClient implements VADClientInterface {
       }
     });
 
-    this.port.onDisconnect.addListener(() => {
+    port.onDisconnect.addListener(() => {
+      if (port !== this.port || !this.isPortConnected) return;
       this.isPortConnected = false;
       // No response can arrive on this port now. Let a pending acquisition
       // settle so the next attempt can connect to a new worker.
@@ -221,6 +244,7 @@ export class OffscreenVADClient implements VADClientInterface {
         logger.warn("[SayPi OffscreenVADClient] Port disconnected during an active VAD session.");
         this.statusIndicator.updateStatus(getMessage('vadStatusError'), getMessage('vadDetailVADServiceDisconnected'));
         this.callbacks.onError?.(getMessage('vadDetailVADServiceDisconnected'));
+        this.callbacks.onInputLost?.();
       } else {
         // Idle disconnect: Chrome recycled the MV3 service worker / offscreen
         // document while no call was active. This is expected and self-healing —
@@ -245,15 +269,17 @@ export class OffscreenVADClient implements VADClientInterface {
 
   private endSession(): void {
     this.isActive = false;
+    this.callbacks.onStarted?.(false);
     this.levelsUntilRenewal = 0;
     this.stopWatchingLevels?.();
     this.stopWatchingLevels = undefined;
   }
 
-  private sendMessage(message: any): void {
+  private sendMessage(message: any): boolean {
     if (this.isPortConnected && this.port) {
       try {
         this.port.postMessage(message);
+        return true;
       } catch (error: any) {
         logger.error("[SayPi OffscreenVADClient] Error posting message to port:", error, message);
         this.statusIndicator.updateStatus(getMessage('vadStatusError'), getMessage('vadDetailCommLinkFailed'));
@@ -267,10 +293,13 @@ export class OffscreenVADClient implements VADClientInterface {
       this.statusIndicator.updateStatus(getMessage('vadStatusError'), getMessage('vadDetailVADServiceNotConnected'));
       this.callbacks.onError?.(getMessage('vadDetailVADServiceNotConnected'));
     }
+    return false;
   }
 
   public initialize(options: any = {}): Promise<{ success: boolean, error?: string, mode?: string }> {
     this.initOptions = options;
+    this.initMessageId = requestId();
+    this.startMessageId = undefined;
     // If port is not connected or doesn't exist, establish a new connection
     if (!this.port || !this.isPortConnected) {
       logger.debug("[SayPi OffscreenVADClient] Port was disconnected or not initialized. Reconnecting...");
@@ -293,29 +322,36 @@ export class OffscreenVADClient implements VADClientInterface {
         this.callbacks.onInitialized = undefined;
         resolve({ success, error, mode });
       };
-      this.sendMessage({ type: "VAD_INITIALIZE_REQUEST", options });
+      if (!this.sendMessage({ type: "VAD_INITIALIZE_REQUEST", messageId: this.initMessageId, options })) {
+        this.callbacks.onInitialized?.(false, getMessage("vadDetailVADServiceDisconnected"));
+      }
     });
   }
 
   public start(): Promise<{ success: boolean, error?: string }> {
+    this.startMessageId = requestId();
     this.isActive = true;
     this.statusIndicator.updateStatus(getMessage('vadStatusStarting'), getMessage('vadDetailActivatingMicrophone'));
     return new Promise((resolve) => {
       this.callbacks.onStarted = (success, error) => {
+        this.callbacks.onStarted = undefined;
         // If the start never succeeded, the session isn't really active. Clear the
         // flag so a later idle port recycle isn't misreported as a mid-call failure.
-        if (!success) this.endSession();
+        if (!success && this.isActive) this.endSession();
         else if (this.isActive) {
           this.stopWatchingLevels = watchFocusLevelDemand(enabled => this.requestFocusLevels(enabled));
         }
         resolve({ success, error });
       };
-      this.sendMessage({ type: "VAD_START_REQUEST", options: this.initOptions });
+      if (!this.sendMessage({ type: "VAD_START_REQUEST", options: this.initOptions, messageId: this.startMessageId })) {
+        this.callbacks.onStarted?.(false, getMessage("vadDetailVADServiceDisconnected"));
+      }
     });
   }
 
   public stop(): Promise<{ success: boolean, error?: string }> {
     this.endSession();
+    if (!this.isPortConnected) return Promise.resolve({ success: true });
     this.statusIndicator.updateStatus(getMessage('vadStatusStopping'), getMessage('vadDetailDeactivatingMicrophone'));
     return new Promise((resolve) => {
       this.callbacks.onStopped = (success, error) => resolve({ success, error });

@@ -70,6 +70,7 @@ export default class EventModule {
     [
       CALL_READY,
       CALL_FAILED,
+      "saypi:inputLost",
       PI_THINKING,
       PI_WRITING,
       "saypi:tts:tool-use:start",
