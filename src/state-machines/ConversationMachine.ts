@@ -105,6 +105,7 @@ type ConversationEvent =
   | { type: "saypi:callReady" }
   | { type: "saypi:callFailed" }
   | { type: "saypi:inputLost" }
+  | { type: "saypi:callForgotten" }
   | { type: "saypi:hangup" }
   | { type: "saypi:visible" }
   | ConversationAudioConnectedEvent
@@ -255,6 +256,15 @@ const interrupted = {
   actions: [...endListening, "offerCallRecovery"],
 } as const;
 const listeningLoss = [stopIfLeftThread, interrupted];
+// Nobody has spoken for a long time. Never cut off speech or its transcript.
+const forgotten = [
+  stopIfLeftThread,
+  {
+    guard: ({ context }: { context: ConversationContext }) => !context.userIsSpeaking && !context.isTranscribing,
+    target: "#conversation.inactive",
+    actions: [...endListening, "offerCallResume"],
+  },
+] as const;
 const replyLoss = [stopIfLeftThread, { ...interrupted, guard: "wasListening" }] as const;
 
 // Playback can also start outside a call. Only return to listening if we
@@ -617,6 +627,9 @@ const machine = setup({
     },
     offerCallRecovery: () => {
       EventBus.emit("saypi:callInterrupted");
+    },
+    offerCallResume: () => {
+      EventBus.emit("saypi:callForgotten");
     },
     callHasErrors: () => {
       // buttonModule.callError();
@@ -1399,6 +1412,7 @@ const machine = setup({
         on: {
           "saypi:inputLost": listeningLoss,
           "saypi:callFailed": listeningLoss,
+          "saypi:callForgotten": forgotten,
           "saypi:piThinking": {
             target: "#conversation.responding.piThinking",
             actions: [

@@ -1,0 +1,101 @@
+import { expect, it, vi } from "vitest";
+import { createMicBadge } from "../../src/svc/micBadge";
+
+const OFFSCREEN = "chrome-extension://saypi/offscreen.html";
+
+function port(sender: object) {
+  let gone!: () => void;
+  let receive: (message: object) => void = () => {};
+  return {
+    sender, disconnect: vi.fn(),
+    onDisconnect: { addListener: (fn: () => void) => { gone = fn; } },
+    onMessage: { addListener: (fn: (message: object) => void) => { receive = fn; } },
+    drop: () => gone(),
+    say: (message: object) => receive(message),
+  } as any;
+}
+
+function setup(tabs: Record<number, object> = {}) {
+  const shown = { text: "stale", title: "stale" };
+  const onAssistant = vi.fn();
+  const badge = createMicBadge({
+    action: {
+      setBadgeText: ({ text }) => { shown.text = text; },
+      setTitle: ({ title }) => { shown.title = title; },
+    },
+    getTab: async id => { if (!tabs[id]) throw new Error("no tab"); return tabs[id] as any; },
+    offscreenUrl: OFFSCREEN,
+    title: site => `on:${site}`,
+    idleTitle: "Say, Pi",
+    onAssistant,
+  });
+  return { badge, shown, onAssistant };
+}
+
+it("clears whatever a stopped worker left behind", async () => {
+  const { shown } = setup();
+  await vi.waitFor(() => expect(shown).toEqual({ text: "", title: "Say, Pi" }));
+});
+
+it("names the assistant while the offscreen document records for its tab, then clears", async () => {
+  const { badge, shown, onAssistant } = setup({ 7: { url: "https://claude.ai/chat/1", incognito: false } });
+  const offscreen = port({ url: OFFSCREEN });
+  badge.connect(offscreen);
+  expect(shown.text).toBe("");
+  offscreen.say({ tabId: 7 });
+  await vi.waitFor(() => expect(shown).toEqual({ text: "●", title: "on:Claude" }));
+  expect(onAssistant).toHaveBeenCalledWith("claude");
+  offscreen.drop();
+  await vi.waitFor(() => expect(shown).toEqual({ text: "", title: "Say, Pi" }));
+});
+
+it("names the site for dictation, using the page's own tab", async () => {
+  const { badge, shown, onAssistant } = setup({ 3: { url: "https://docs.example.com/a?b", incognito: false } });
+  badge.connect(port({ tab: { id: 3 } }));
+  await vi.waitFor(() => expect(shown.title).toBe("on:docs.example.com"));
+  expect(onAssistant).not.toHaveBeenCalled();
+});
+
+it("never names a private page or remembers its assistant", async () => {
+  const { badge, shown, onAssistant } = setup({ 3: { url: "https://claude.ai/new", incognito: true } });
+  badge.connect(port({ tab: { id: 3 } }));
+  await vi.waitFor(() => expect(shown).toEqual({ text: "●", title: "on:" }));
+  expect(onAssistant).not.toHaveBeenCalled();
+});
+
+it("stays lit until the last microphone closes", async () => {
+  const { badge, shown } = setup({ 1: { url: "https://pi.ai/talk" }, 2: { url: "https://claude.ai/new" } });
+  const first = port({ tab: { id: 1 } });
+  const second = port({ tab: { id: 2 } });
+  badge.connect(first);
+  badge.connect(second);
+  await vi.waitFor(() => expect(shown.title).toBe("on:Claude"));
+  second.drop();
+  await vi.waitFor(() => expect(shown).toEqual({ text: "●", title: "on:Pi" }));
+  first.drop();
+  await vi.waitFor(() => expect(shown.text).toBe(""));
+});
+
+it("a slow tab lookup cannot restore the tooltip after the microphone closed", async () => {
+  const { badge, shown } = setup({ 1: { url: "https://pi.ai/talk" } });
+  const mic = port({ tab: { id: 1 } });
+  badge.connect(mic);
+  mic.drop();
+  await new Promise(resolve => setTimeout(resolve, 10));
+  expect(shown).toEqual({ text: "", title: "Say, Pi" });
+});
+
+it("turns away any other extension page", () => {
+  const { badge, shown } = setup();
+  const other = port({ url: "chrome-extension://saypi/settings.html" });
+  badge.connect(other);
+  expect(other.disconnect).toHaveBeenCalledOnce();
+  expect(shown.text).toBe("");
+});
+
+it("does without a toolbar button", () => {
+  const badge = createMicBadge({
+    action: undefined, getTab: vi.fn(), offscreenUrl: OFFSCREEN, title: String, idleTitle: "", onAssistant: vi.fn(),
+  });
+  expect(() => badge.connect(port({ tab: { id: 1 } }))).not.toThrow();
+});

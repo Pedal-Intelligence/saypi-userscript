@@ -50,3 +50,16 @@ it.each(["chrome","edge","firefox","safari"])("exposes the note editor only for 
     resources: ["call-note.html"],
   }] : []);
 });
+
+it.each(["chrome", "edge", "firefox"])("offers the call shortcut on %s without asking for a new permission", browser => {
+  const { manifest } = build(browser);
+  expect(Object.keys(manifest.commands)).toEqual(["toggle-call"]);
+  expect(manifest.commands["toggle-call"].description).toBe("__MSG_commandToggleCall__");
+  expect(manifest.permissions).not.toContain("commands");
+  // MV3 rejects a manifest that suggests more than four keys.
+  expect(Object.values<any>(manifest.commands).filter(c => c.suggested_key).length).toBeLessThanOrEqual(4);
+});
+
+it("leaves the shortcut out of the Safari pilot, which cannot handle it", () => {
+  expect(build("safari").manifest.commands).toBeUndefined();
+});

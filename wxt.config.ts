@@ -456,6 +456,8 @@ const configFactory = (
           for (const group of manifest.web_accessible_resources) group.matches = [SAFARI_SITE];
           delete manifest.options_ui.open_in_tab;
           delete manifest.browser_specific_settings;
+          // The Safari pilot has no command handling to back these.
+          delete manifest.commands;
         }
 
         if (targetBrowser.startsWith("firefox") && Array.isArray(manifest.permissions)) {
@@ -483,6 +485,17 @@ const configFactory = (
       homepage_url: "https://www.saypi.ai",
       action: {
         default_title: "Say, Pi",
+      },
+      // Browser keyboard shortcuts, routed by src/svc/commands/router.ts. MV3
+      // allows four suggested keys at most. Alt+Shift+M keeps clear of browser
+      // and system shortcuts, and of Ctrl+Alt, which types characters on many
+      // European keyboards. On a Mac, Option+Shift types characters and
+      // Command+Shift+M is taken, so use Control. People can change both.
+      commands: {
+        "toggle-call": {
+          suggested_key: { default: "Alt+Shift+M", mac: "MacCtrl+Shift+M" },
+          description: "__MSG_commandToggleCall__",
+        },
       },
       // Register settings.html as the browser-level options page, opened as a
       // full tab (the standard pattern for rich extension configuration).

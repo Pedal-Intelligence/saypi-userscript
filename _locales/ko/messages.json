@@ -2291,5 +2291,71 @@
   "webAssemblyMemoryUnavailable": {
     "description": "브라우저가 음성 감지 모델을 실행하는 데 필요한 초기 WebAssembly 메모리를 제공하지 않을 때 발생하는 오류.",
     "message": "음성 감지를 시작할 수 없어요: 이 브라우저에서는 WebAssembly 메모리를 사용할 수 없어요."
+  },
+  "commandToggleCall": {
+    "message": "통화 시작 또는 종료",
+    "description": "Keyboard shortcut name, shown in Settings and on the browser's own shortcuts page."
+  },
+  "shortcutNotSet": {
+    "message": "설정 안 됨",
+    "description": "Shown in Settings in place of the keys when the browser has assigned no shortcut."
+  },
+  "shortcutChange": {
+    "message": "변경",
+    "description": "Settings button that opens the browser's page for changing extension shortcuts."
+  },
+  "shortcutHelp": {
+    "message": "브라우저의 어느 탭에서나 사용할 수 있습니다.",
+    "description": "Settings explanation of the call shortcut."
+  },
+  "shortcutChangeFirefox": {
+    "message": "변경하려면 about:addons를 열고 톱니바퀴 메뉴에서 확장 기능 단축키를 찾으세요.",
+    "description": "Settings instruction for older Firefox, which can't open its shortcuts page for us. Keep about:addons as it is."
+  },
+  "micLiveTitle": {
+    "message": "Say, Pi: $site$에서 마이크가 켜져 있습니다",
+    "description": "Toolbar button tooltip while the microphone is on for a call or dictation. The site is an assistant's name or a web address.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "micLiveTitlePrivate": {
+    "message": "Say, Pi: 마이크가 켜져 있습니다",
+    "description": "Toolbar button tooltip while the microphone is on in a private window, or on a page we can't name."
+  },
+  "callForgottenTitle": {
+    "message": "마이크를 껐습니다.",
+    "description": "Title of the notice after a hands-free call was ended because nobody had spoken for a long time."
+  },
+  "callForgottenHint": {
+    "message": "$minutes$분 동안 아무 말이 없었습니다. 원하실 때 다시 시작하세요.",
+    "description": "Explanation under callForgottenTitle. The number is currently always 10.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "10"
+      }
+    }
+  },
+  "callForgottenResume": {
+    "message": "통화 다시 시작",
+    "description": "Button that starts the call again after it was ended for being quiet."
+  },
+  "callShortcutReady": {
+    "message": "준비되었습니다. $shortcut$ 또는 통화 버튼을 눌러 말하기 시작하세요.",
+    "description": "Shown on a chat page that the call shortcut opened, once it can take a call.",
+    "placeholders": {
+      "shortcut": {
+        "content": "$1",
+        "example": "Alt+Shift+M"
+      }
+    }
+  },
+  "callShortcutReadyNoKeys": {
+    "message": "준비되었습니다. 통화 버튼을 눌러 말하기 시작하세요.",
+    "description": "As callShortcutReady, for when no shortcut is assigned."
   }
 }

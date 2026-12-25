@@ -119,6 +119,10 @@ import { config } from "../ConfigModule";
 import { getJwtManagerSync, JwtManager } from "../JwtManager";
 import { offscreenManager, OFFSCREEN_DOCUMENT_PATH } from "../offscreen/offscreen_manager";
 import { logger } from "../LoggingModule.js";
+import { installCallControls } from "./callControls";
+
+// Keyboard commands and the live-microphone badge. Must run synchronously.
+const callControls = installCallControls();
 
 // Handle JWT refresh alarm
 browser.alarms.onAlarm.addListener((alarm) => {
@@ -769,6 +773,7 @@ browser.runtime.onConnect.addListener((port: any) => {
       canReport(browser.runtime.getURL(""), port.sender?.tab?.incognito));
     return;
   }
+  if (callControls.connect(port)) return;
   // Handle connections from content scripts for VAD and audio
   if (port.name === "vad-content-script-connection" || port.name === "media-content-script-connection" || port.name === "vad-owner") {
     logger.debug(`[Background] Port connection established: ${port.name} from tab ${port.sender?.tab?.id}`);
@@ -1033,6 +1038,7 @@ browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: 
     void result.then(sendResponse);
     return true;
   }
+  if (callControls.message(message, sender, sendResponse)) return true;
   // Sanitize the message for logging
   const sanitizedMessage = sanitizeMessageForLogs(message);
   logger.debug(`[Background] onMessage received ${sanitizedMessage.type} from ${sender.tab?.title || sender.url}`);

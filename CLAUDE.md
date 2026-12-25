@@ -46,6 +46,7 @@ The layout is discoverable (`src/chatbots/`, `src/audio/`, `src/vad/`, `src/tts/
 - **Dictation transcription** uses a dual-phase approach (live streaming + refinement) — see [doc/DUAL_PHASE_TRANSCRIPTION.md](doc/DUAL_PHASE_TRANSCRIPTION.md).
 - **Offscreen documents exist to bypass the host page's CSP** — that is the entire reason for `src/offscreen/` and `OffscreenAudioBridge.js`, and why audio/VAD are Chrome/Edge-only.
 - **Auth** handles both direct JWT tokens (`JwtManager.ts`, with refresh) and a cookie-based fallback; the background script monitors auth cookies and broadcasts status. Firefox needs its own path because it can't access those cookies the same way.
+- **Browser commands and the mic badge**: `src/svc/callControls.ts` routes keyboard commands and lights the toolbar badge from open microphone ports. Read [doc/call-controls.md](doc/call-controls.md) before adding a command.
 - **Messaging**: `OffscreenManager` routes VAD events **port-based** and audio **message-based**, deliberately separated to prevent cross-contamination.
 
 ### Build System

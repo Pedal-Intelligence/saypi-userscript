@@ -235,6 +235,28 @@ describe('ConversationMachine characterization', () => {
       expect(emitted).not.toContain('saypi:callInterrupted');
     });
 
+    it('releases the microphone of a forgotten call and offers to resume, not to report', () => {
+      const emitted = captureEmits();
+      driveToRecording(service);
+      service.send('saypi:callForgotten');
+      expect(service.state.matches('inactive')).toBe(true);
+      expect(emitted).toContain('audio:tearDownRecording');
+      expect(emitted.filter(e => e === 'saypi:callForgotten')).toHaveLength(1);
+      expect(emitted).not.toContain('saypi:callInterrupted');
+      expect(releaseWakeLock).toHaveBeenCalledOnce();
+    });
+
+    it.each(['speaking', 'transcribing', 'reply'])('never cuts off a call while %s', phase => {
+      const emitted = captureEmits();
+      if (phase === 'transcribing') driveToTranscribing(service);
+      else driveToRecording(service);
+      if (phase === 'speaking') service.send('saypi:userSpeaking');
+      if (phase === 'reply') service.send('saypi:piSpeaking');
+      service.send('saypi:callForgotten');
+      expect(service.state.matches('inactive')).toBe(false);
+      expect(emitted).not.toContain('audio:tearDownRecording');
+    });
+
     it('releases the microphone on a terminal speech event', () => {
       const emitted = captureEmits();
       driveToRecording(service);

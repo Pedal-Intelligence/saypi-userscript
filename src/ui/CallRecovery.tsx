@@ -2,6 +2,7 @@ import type service from "../StateMachineService";
 import { getCallButtonInstance } from "../buttons/CallButton";
 import { getDecoratedPrompt } from "../chatbots/PromptElement";
 import { chatGPTRoute } from "../chatbots/chatgpt/VoiceDraft";
+import { FORGOTTEN_CALL_MS } from "../commands/forgottenCall";
 import EventBus from "../events/EventBus";
 import { phaseFor } from "../focus/motion";
 import type { FocusHost } from "../focus/palette";
@@ -13,13 +14,18 @@ import { mountInto, unmountFrom } from "./preact/mount";
 
 type Actor = Pick<typeof service.conversationActor, "getSnapshot" | "send" | "subscribe">;
 
-// Only confirmed input loss offers recovery. A normal call ending stays quiet.
+// Offer recovery after a confirmed input loss, or after we ended a call that had
+// gone quiet. A normal call ending stays quiet.
 type Reporting = {host: FocusHost; send: (details: CallProblem) => Promise<boolean>};
 
 export function bindCallRecovery(actor: Actor, reporting?: Reporting) {
   let clear: (() => void) | undefined;
 
-  function interrupted() {
+  const interrupted = () => offer(reporting);
+  // Ending a forgotten call is what we meant to do, so there's no problem to report.
+  const forgotten = () => offer(undefined, FORGOTTEN_CALL_MS / 60_000);
+
+  function offer(reporting?: Reporting, quietMinutes?: number) {
     clear?.();
     const editor = getDecoratedPrompt();
     if (!editor) return;
@@ -119,7 +125,7 @@ export function bindCallRecovery(actor: Actor, reporting?: Reporting) {
     let result: "sent" | "uncertain" | undefined;
     function showNotice() {
       mountInto(slot, <CallRecoveryNotice onRetry={retry} onDismiss={closeAndRestore}
-        preview={reporting && !result ? preview : undefined} result={result} />);
+        preview={reporting && !result ? preview : undefined} result={result} quietMinutes={quietMinutes} />);
     }
 
     function preview(event: MouseEvent) {
@@ -180,11 +186,13 @@ export function bindCallRecovery(actor: Actor, reporting?: Reporting) {
   }
 
   EventBus.on("saypi:callInterrupted", interrupted);
+  EventBus.on("saypi:callForgotten", forgotten);
   const subscription = actor.subscribe(state => {
     if (clear && !state.matches("inactive")) clear();
   });
   return () => {
     EventBus.off("saypi:callInterrupted", interrupted);
+    EventBus.off("saypi:callForgotten", forgotten);
     subscription.unsubscribe();
     clear?.();
   };

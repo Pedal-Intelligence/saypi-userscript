@@ -2291,5 +2291,71 @@
   "webAssemblyMemoryUnavailable": {
     "description": "குரல்-கண்டறிதல் மாதிரியை இயக்க தேவையான ஆரம்ப WebAssembly நினைவகத்தை உலாவி வழங்காதபோது ஏற்படும் பிழை.",
     "message": "குரல் கண்டறிதல் தொடங்க முடியாது: இந்த உலாவியில் WebAssembly நினைவகம் கிடைக்கவில்லை."
+  },
+  "commandToggleCall": {
+    "message": "அழைப்பைத் தொடங்கு அல்லது முடி",
+    "description": "Keyboard shortcut name, shown in Settings and on the browser's own shortcuts page."
+  },
+  "shortcutNotSet": {
+    "message": "அமைக்கப்படவில்லை",
+    "description": "Shown in Settings in place of the keys when the browser has assigned no shortcut."
+  },
+  "shortcutChange": {
+    "message": "மாற்று",
+    "description": "Settings button that opens the browser's page for changing extension shortcuts."
+  },
+  "shortcutHelp": {
+    "message": "உங்கள் உலாவியின் எந்தத் தாவலிலிருந்தும் செயல்படும்.",
+    "description": "Settings explanation of the call shortcut."
+  },
+  "shortcutChangeFirefox": {
+    "message": "இதை மாற்ற, about:addons ஐத் திறந்து, பற்சக்கர மெனுவில் நீட்டிப்புக் குறுக்குவழிகளைத் தேடுங்கள்.",
+    "description": "Settings instruction for older Firefox, which can't open its shortcuts page for us. Keep about:addons as it is."
+  },
+  "micLiveTitle": {
+    "message": "Say, Pi: $site$ க்காக உங்கள் மைக்ரோஃபோன் இயக்கத்தில் உள்ளது",
+    "description": "Toolbar button tooltip while the microphone is on for a call or dictation. The site is an assistant's name or a web address.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "micLiveTitlePrivate": {
+    "message": "Say, Pi: உங்கள் மைக்ரோஃபோன் இயக்கத்தில் உள்ளது",
+    "description": "Toolbar button tooltip while the microphone is on in a private window, or on a page we can't name."
+  },
+  "callForgottenTitle": {
+    "message": "உங்கள் மைக்ரோஃபோனை அணைத்துவிட்டோம்.",
+    "description": "Title of the notice after a hands-free call was ended because nobody had spoken for a long time."
+  },
+  "callForgottenHint": {
+    "message": "$minutes$ நிமிடங்களாக யாரும் பேசவில்லை. விரும்பும்போது மீண்டும் தொடருங்கள்.",
+    "description": "Explanation under callForgottenTitle. The number is currently always 10.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "10"
+      }
+    }
+  },
+  "callForgottenResume": {
+    "message": "அழைப்பைத் தொடரவும்",
+    "description": "Button that starts the call again after it was ended for being quiet."
+  },
+  "callShortcutReady": {
+    "message": "எல்லாம் தயார். பேசத் தொடங்க $shortcut$ அல்லது அழைப்புப் பொத்தானை அழுத்துங்கள்.",
+    "description": "Shown on a chat page that the call shortcut opened, once it can take a call.",
+    "placeholders": {
+      "shortcut": {
+        "content": "$1",
+        "example": "Alt+Shift+M"
+      }
+    }
+  },
+  "callShortcutReadyNoKeys": {
+    "message": "எல்லாம் தயார். பேசத் தொடங்க அழைப்புப் பொத்தானை அழுத்துங்கள்.",
+    "description": "As callShortcutReady, for when no shortcut is assigned."
   }
 }

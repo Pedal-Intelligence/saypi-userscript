@@ -5,6 +5,7 @@ import { createFocusLevelSampler, hasFocusLevelListeners, reportFocusLevel } fro
 import { logger } from '../LoggingModule';
 import { VADStatusIndicator } from '../ui/VADStatusIndicator';
 import getMessage from '../i18n';
+import { createMicPort } from "../commands/micPort";
 import { debounce } from "../utils/debounce";
 import { VADClientInterface, VADClientCallbacks } from './VADClientInterface';
 import { getBrowserInfo, isFirefox } from '../UserAgentModule';
@@ -84,6 +85,7 @@ export class OnscreenVADClient implements VADClientInterface {
   // Mic stream + AudioContext, opened at initialize and held until destroy, as before
   // vad-web 0.0.27 (see micStreamLifecycle).
   private vadAudio: VadAudio | null = null;
+  private readonly micPort = createMicPort();
   private callbacks: VADClientCallbacks = {};
   private statusIndicator: VADStatusIndicator;
   private speechStartTime: number = 0;
@@ -234,6 +236,7 @@ export class OnscreenVADClient implements VADClientInterface {
     try {
       logger.log("[SayPi OnscreenVADClient] Initializing VAD...");
       this.vadAudio = await openVadAudio();
+      this.micPort.hold();
       this.vadInstance = await createWarmMicVad(this.getVADOptions(), this.vadAudio);
       this.statsTracker.reset(); // drop any frames observed while warming the audio graph
       this.isInitialized = true;
@@ -386,6 +389,7 @@ export class OnscreenVADClient implements VADClientInterface {
     }
     releaseVadAudio(this.vadAudio);
     this.vadAudio = null;
+    this.micPort.release();
     this.statsTracker.reset(); // #420 — don't carry segment state across a destroy
     this.isInitialized = false;
     this.isStarted = false;
