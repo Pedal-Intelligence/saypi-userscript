@@ -1,14 +1,23 @@
 import { browser } from "wxt/browser";
 import { logger } from "../LoggingModule.js";
 import EventBus from "../events/EventBus.js";
-import { isFirefox, isSafari, isMobileChromium, likelySupportsOffscreen, getBrowserInfo } from "../UserAgentModule.ts";
+import {
+  getBrowserInfo,
+  hostBlocksSpeechMedia,
+  likelySupportsOffscreen,
+  playsSpeechInBackgroundPage,
+} from "../UserAgentModule.ts";
+import { ChatbotIdentifier } from "../chatbots/ChatbotIdentifier.ts";
 import { UserPreferenceModule } from "../prefs/PreferenceModule.ts";
 import { resolveTtsVolume } from "../tts/quietVolume.ts";
+import { SPEECH_PLAYBACK_PORT } from "./remotePlayback.ts";
 
 /**
- * Bridge class that connects the content script to the offscreen document for audio playback
+ * Bridge class that connects the content script to the player outside the page: the
+ * offscreen document in Chrome/Edge, the background page in Firefox. Both answer the
+ * same messages, so "offscreen" below covers either.
  * This class is responsible for:
- * - Detecting if the browser supports offscreen documents
+ * - Detecting if the browser has a player outside the page
  * - Establishing a connection to the background script
  * - Sending audio commands to the offscreen document
  * - Receiving audio events from the offscreen document
@@ -52,6 +61,14 @@ export default class OffscreenAudioBridge {
    * @returns {Promise<boolean>} Promise that resolves to true if offscreen is supported
    */
   async _checkOffscreenSupport() {
+    // Firefox has no offscreen API, but its background page is a document that
+    // can play audio. That holds for every Firefox build, so there's no need to
+    // ask the background, which may still be starting when a tab is restored.
+    if (playsSpeechInBackgroundPage()) {
+      logger.debug("[OffscreenAudioBridge] Speech can play in the background page");
+      return true;
+    }
+
     // Quick fail for known unsupported browsers
     if (!likelySupportsOffscreen()) {
       const browserInfo = getBrowserInfo();
@@ -319,7 +336,10 @@ export default class OffscreenAudioBridge {
       // Create a promise that resolves when the message is sent
       const sendPromise = (async () => {
         try {
-          await browser.runtime.sendMessage(message);
+          const response = await browser.runtime.sendMessage(message);
+          // Only the background page answers for the player itself. Chrome's
+          // reply just says that the message was passed on.
+          if (response?.success === false) throw new Error(response.error);
         } catch (error) {
           const err = error instanceof Error ? error : new Error(String(error));
           throw new Error(`Failed to send message: ${err.message}`);
@@ -399,6 +419,8 @@ export default class OffscreenAudioBridge {
    * @returns {Promise<boolean>} Promise that resolves to true if message was sent successfully
    */
   async loadAudio(url, autoPlay = true) {
+    // One player: whoever was using it from this page has now lost it.
+    EventBus.emit("audio:offscreen:loadrequested", { url });
     if (!url) {
       logger.error("[OffscreenAudioBridge] No URL provided for loadAudio");
       this._emitAudioErrorEvent("AUDIO_LOAD_REQUEST", "No URL provided");
@@ -415,7 +437,42 @@ export default class OffscreenAudioBridge {
       quietMode: preferences.getCachedQuietMode(),
     });
     const playbackRate = preferences.getCachedTtsPlaybackRate();
+    if (playsSpeechInBackgroundPage()) this._holdPlaybackLifetime();
     return await this._sendMessageToOffscreen("AUDIO_LOAD_REQUEST", { url, autoPlay, volume, playbackRate });
+  }
+
+  /**
+   * Hold a port open so the background page notices when this document goes away.
+   *
+   * The background player outlives every tab. Closing the tab, navigating away and
+   * a crashed content process all drop the port, and the player then stops. Without
+   * it, speech would carry on with no page left to pause it.
+   */
+  _holdPlaybackLifetime() {
+    if (this.playbackPort) return;
+    let port;
+    try {
+      port = browser.runtime.connect({ name: SPEECH_PLAYBACK_PORT });
+    } catch (error) {
+      // The extension was updated under this page. The load itself fails too,
+      // and reports it.
+      logger.warn("[OffscreenAudioBridge] Could not reach the background page", error);
+      return;
+    }
+    const release = () => {
+      window.removeEventListener("pagehide", onPageHide);
+      if (this.playbackPort === port) this.playbackPort = null;
+    };
+    const onPageHide = (event) => {
+      release();
+      port.disconnect();
+      // The page may come back from the back/forward cache. Its reply has
+      // stopped for good, so it mustn't return believing it is still speaking.
+      if (event.persisted) EventBus.emit("audio:offscreen:ended", {});
+    };
+    window.addEventListener("pagehide", onPageHide);
+    port.onDisconnect.addListener(release);
+    this.playbackPort = port;
   }
 
   /**
@@ -459,13 +516,27 @@ export default class OffscreenAudioBridge {
   }
   
   /**
-   * Check if offscreen documents are supported
-   * @returns {Promise<boolean>} Promise that resolves to true if supported
+   * Whether this browser has a player outside the page, on any site.
+   * @returns {Promise<boolean>}
    */
-  async isSupported() {
+  async canPlayOutsidePage() {
     if (this.offscreenSupported === null) {
       this.offscreenSupported = await this._checkOffscreenSupport();
     }
     return this.offscreenSupported;
+  }
+
+  /**
+   * Whether replies on this chat site should play outside the page.
+   *
+   * Always in Chrome/Edge. In Firefox only where the site's CSP leaves no choice:
+   * elsewhere the page's own player works, and Pi's voice handover relies on it.
+   * @returns {Promise<boolean>}
+   */
+  async isSupported() {
+    if (playsSpeechInBackgroundPage() && !hostBlocksSpeechMedia(ChatbotIdentifier.identifyChatbot())) {
+      return false;
+    }
+    return this.canPlayOutsidePage();
   }
 } 

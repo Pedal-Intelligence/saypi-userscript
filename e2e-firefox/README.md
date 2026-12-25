@@ -1,6 +1,6 @@
-# e2e-firefox — advisory Firefox MV2 smoke lane
+# e2e-firefox — advisory Firefox MV2 lane
 
-The first landed slice of the **Firefox coverage decision** (#527) — see
+Began as the first slice of the **Firefox coverage decision** (#527) — see
 [doc/specs/2026-07-07-firefox-coverage-decision.md](../doc/specs/2026-07-07-firefox-coverage-decision.md)
 for the full evaluation (MV2 smoke lane vs MV3 migration) and why this lane
 exists. It is deliberately **separate from `e2e/`** (the Chromium Layer-3
@@ -10,7 +10,7 @@ dependency-free harness rather than sharing the Playwright one.
 
 ## What it proves (and doesn't)
 
-One smoke, one assertion chain: the exact `.output/firefox-mv2-dev` artifact
+`smoke.mjs` is one assertion chain: the exact `.output/firefox-mv2-dev` artifact
 (same MV2 shape we ship to AMO, built in development mode like the Chromium
 harness's static dev build) **temporary-installs into a real headless Firefox**,
 the background starts, the universal dictation content script
@@ -34,16 +34,35 @@ The rapid refocus check observes the result directly, without recovery.
   two vad-web 0.0.31 regressions before they shipped.
 - Manifest rejection, bundle-load errors, content-script injection breakage on
   Gecko, decoration regressions and in-page VAD startup failures all fail the smoke.
-- **Not covered (yet):** chat-host decoration (needs the mock-Pi slice —
-  `network.dns.localDomains` + `acceptInsecureCerts`, slice 2 in the decision
-  doc), and speech detection → STT. The fake mic plays a tone, not speech, so
+- **Not covered (yet):** decoration on Pi, and speech detection → STT. The fake mic plays a tone, not speech, so
   the VAD starting is as far as this goes.
+
+### Say, Pi voices on Claude
+
+`claude-voice.mjs` serves a Claude chat page with claude.ai's `media-src`, signs
+in, writes a reply and follows its speech into the extension's background page.
+It checks that:
+
+- the page's own `<audio>` is blocked, so the test page is as strict as Claude
+- the reply starts playing with no click, while it is still arriving, and plays
+  to its end
+- the background page refuses audio that isn't ours
+- leaving the page or closing the tab stops the sound and closes the connection
+- no notice says that voices are unavailable
+
+Firefox is pointed at a proxy that sends claude.ai, api.saypi.ai and
+www.saypi.ai to a local HTTPS mock and refuses every other host.
+
+The machine needs no sound card. Without one Gecko gives up partway through, so
+the test mutes the player just after `play()` has been allowed. Set
+`SAYPI_E2E_AUDIBLE=1` to hear it.
 
 ## Run it locally
 
 ```bash
 npm run e2e:build:firefox   # wxt build -b firefox --mv2 -m development → .output/firefox-mv2-dev
 npm run test:e2e:firefox    # node e2e-firefox/smoke.mjs
+npm run test:e2e:firefox:voice   # node e2e-firefox/claude-voice.mjs
 ```
 
 Needs a Firefox install (set `FIREFOX_BIN=/path/to/firefox` to pick a specific

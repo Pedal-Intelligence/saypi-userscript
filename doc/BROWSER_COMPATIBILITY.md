@@ -7,9 +7,9 @@ This document provides a comprehensive overview of Say, Pi extension compatibili
 ### ✅ Fully Supported
 - **Chrome Desktop** (v116+) - All features on all sites
 - **Edge Desktop** (v116+) - All features on all sites
+- **Firefox Desktop/Mobile** - Voice input and spoken replies on all sites. Claude.ai replies play in the extension's background page
 
 ### ⚠️ Partially Supported
-- **Firefox Desktop/Mobile** - VAD/STT works, TTS blocked on Claude.ai only
 - **Safari Desktop/Mobile** - VAD/STT works, TTS blocked on Claude.ai only
 - **Mobile Chromium (Kiwi, etc.)** - Limited support, site-dependent issues
 
@@ -24,8 +24,8 @@ This document provides a comprehensive overview of Say, Pi extension compatibili
 |---------|-----------|---------------|-------------|-----------|---------------|-------------|-------|
 | **Chrome Desktop** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Full support via offscreen |
 | **Edge Desktop** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Full support via offscreen |
-| **Firefox Desktop** | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | Lack of offscreen support and CSP blocking prevents TTS on Claude.ai |
-| **Firefox Mobile** | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | Lack of offscreen support and CSP blocking prevents TTS on Claude.ai |
+| **Firefox Desktop** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Claude.ai TTS plays in the background page |
+| **Firefox Mobile** | ✅ | ✅ (untested on a device) | ✅ | ✅ | ✅ | ✅ | Same code as desktop; see [Firefox's background page](#firefoxs-background-page) |
 | **Safari Desktop** | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | Unsupported |
 | **Safari Mobile** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Old version of Say, Pi (v1.5.9) |
 | **Kiwi Browser** | ✅ | ❌ | ✅ | ✅ | ❌ | ❓ | Total voice incompatibility on Claude - VAD notice shown |
@@ -43,7 +43,7 @@ This document provides a comprehensive overview of Say, Pi extension compatibili
 
 #### The Offscreen Documents API
 
-Text-to-speech (TTS) playback on CSP-restrictive sites requires the [Chrome Offscreen Documents API](https://developer.chrome.com/docs/extensions/reference/offscreen/):
+Text-to-speech (TTS) playback on CSP-restrictive sites needs a document outside the page. Chrome and Edge provide one through the [Offscreen Documents API](https://developer.chrome.com/docs/extensions/reference/offscreen/):
 
 - **Available on**: Chrome Desktop (v116+), Edge Desktop (v116+)
 - **Not available on**: Firefox, Safari, Mobile browsers
@@ -58,6 +58,23 @@ Text-to-speech (TTS) playback on CSP-restrictive sites requires the [Chrome Offs
 - Detection: [`UserAgentModule.ts:69-82`](../src/UserAgentModule.ts#L69-L82) (`likelySupportsOffscreen()`)
 - Bridge: [`OffscreenAudioBridge.js:49-82`](../src/audio/OffscreenAudioBridge.js#L49-L82)
 - Offscreen handler: [`audio_handler.ts:127-191`](../src/offscreen/audio_handler.ts#L127-L191)
+
+#### Firefox's background page
+
+Firefox has no offscreen documents, but our Firefox build is MV2 and its background page is an ordinary document outside the host page's CSP. On Claude.ai the reply plays there, in one `<audio>` element shared by all tabs ([`backgroundAudioPlayer.ts`](../src/svc/backgroundAudioPlayer.ts)). It takes the same `AUDIO_*` messages as the offscreen document and reports the same events, so `AudioModule` and the state machines don't know the difference.
+
+- **Autoplay:** Firefox lets extension background pages play sound without a click (`media.autoplay.allow-extension-background-pages`, on by default), even when the user has blocked autoplay on websites.
+- **Streaming:** the element loads the speech URL itself, so a reply starts before it has finished arriving. Fetching it in the background and handing the page a blob URL would also satisfy Claude's CSP, but the page would have to wait for the whole reply.
+- **Leaving the page:** the background page outlives every tab. The page holds a `speech-playback` port open, and playback stops when that port closes, whether through navigation, a closed tab or a crash.
+- **Allowed URLs:** only speech and voice samples on our own API ([`speechUrl.ts`](../src/audio/speechUrl.ts)).
+- **Other sites:** Pi.ai and ChatGPT keep the page's own player in Firefox, because it works there.
+- **What users may notice:** the sound doesn't belong to a tab, so Firefox shows no speaker icon on the Claude tab and muting the tab doesn't mute the voice. Use the call controls or the volume setting.
+- **Firefox for Android:** the same code runs, but we haven't tried it on a phone. Android may pause it when Firefox is in the background or the screen locks.
+- **If we move Firefox to MV3:** its background scripts become an event page, which Firefox can shut down when idle. Playback would need something to keep it awake.
+
+`npm run test:e2e:firefox:voice` checks all of this except Android in a real Firefox, against a local page that serves Claude's `media-src`. See [e2e-firefox/README.md](../e2e-firefox/README.md).
+
+**Playing speech from a new feature:** use [`playSpeechUrl()`](../src/audio/playSpeechUrl.ts). It works on any site in Chrome, Edge and Firefox, and throws `SpeechPlaybackUnavailableError` elsewhere.
 
 #### Content Security Policy (CSP) Restrictions
 
@@ -83,11 +100,11 @@ Uses ChatGPT's built-in "Read Aloud" feature
 → See: https://www.saypi.ai/chatgpt
 
 **Fallback Strategy:**
-- Browsers without offscreen fall back to in-page `<audio>` element
+- Browsers with neither an offscreen document nor a background page that can play audio fall back to in-page `<audio>` element
 - In-page audio subject to host page's CSP
 - CSP blocks media from api.saypi.ai → TTS fails
 
-**Console error** (Firefox/Safari on Claude.ai):
+**Console error** (Safari on Claude.ai):
 ```
 Content-Security-Policy: The page's settings blocked the loading of a resource
 (media-src) at https://api.saypi.ai/speak/.../stream?voice_id=...
@@ -161,7 +178,7 @@ The TTS unavailability notification is shown **once per page load** when specifi
 
 **Trigger Conditions:**
 1. ✅ User visits a **CSP-restrictive site** (Claude.ai)
-2. ✅ Using a **browser without offscreen support** (Firefox, Safari, or mobile browsers)
+2. ✅ Using a **browser that can only play audio inside the page** (Safari or mobile Chromium; not Firefox)
 
 **Note:** ChatGPT never triggers this notification because it uses native Read Aloud TTS that works on all browsers.
 
@@ -178,11 +195,11 @@ Page Load → Extension Init → AudioModule.start() → showTTSUnavailableNotif
 - **Dismissal**: Click anywhere on notification to dismiss immediately
 - **Position**: Standard notification area (top-right or as defined by CSS)
 
-**Example Message** (Firefox Mobile + Claude.ai):
+**Example Message** (Safari + Claude.ai):
 ```
 ┌─────────────────────────────────────────────────────┐
 │ ℹ️  Heads up! Speech playback isn't available on   │
-│    Firefox Mobile with Claude yet. The good news?  │
+│    Safari with Claude yet. The good news?          │
 │    Voice input works great! For TTS, try Chrome    │
 │    or Edge on desktop.                              │
 └─────────────────────────────────────────────────────┘
@@ -225,7 +242,7 @@ Page Load → Extension Init → AudioModule.start() → showTTSUnavailableNotif
 
 ## User Recommendations by Scenario
 
-### Scenario 1: Firefox/Safari User on Claude.ai
+### Scenario 1: Safari User on Claude.ai
 **Symptoms:** Voice input works, but no speech playback
 
 **Recommendation:**
@@ -233,9 +250,9 @@ Page Load → Extension Init → AudioModule.start() → showTTSUnavailableNotif
 
 **Why:** Browser lacks offscreen API, host page CSP blocks in-page audio from api.saypi.ai
 
-**Workaround:** Use Chrome or Edge on desktop for full features
+**Workaround:** Use Chrome, Edge or Firefox on desktop for full features
 
-### Scenario 2: Mobile User (Any Browser) on Claude.ai
+### Scenario 2: Mobile User (Any Browser but Firefox) on Claude.ai
 **Symptoms:** Voice input works, but no speech playback
 
 **Recommendation:**
@@ -243,7 +260,7 @@ Page Load → Extension Init → AudioModule.start() → showTTSUnavailableNotif
 
 **Why:** Mobile browsers don't support offscreen API, CSP blocks fallback
 
-**Workaround:** Use desktop Chrome/Edge for full features
+**Workaround:** Use Chrome, Edge or Firefox on desktop for full features
 
 ### Scenario 3: Kiwi Browser User on Claude.ai
 **Symptoms:** Neither voice input nor speech playback work
@@ -308,13 +325,13 @@ Enable debug logging by opening browser console and checking for:
 
 ```
 [AudioModule] Using offscreen audio: false
-[OffscreenAudioBridge] Firefox detected - offscreen documents not supported
+[OffscreenAudioBridge] Safari detected - offscreen documents not supported
 [SayPi Audio Handler] Audio playback started successfully
 ```
 
 **Key indicators:**
-- `Using offscreen audio: false` → TTS may fail on CSP-restrictive sites
-- `Firefox/Safari detected` → Browser lacks offscreen support
+- `Using offscreen audio: false` → TTS may fail on CSP-restrictive sites. In Firefox on Claude.ai this reads `true`, because the background page stands in
+- `Safari detected` → Browser lacks offscreen support
 - CSP error → Site blocks api.saypi.ai media
 
 ---
@@ -330,7 +347,7 @@ The extension follows a **progressive enhancement** philosophy:
    - Gracefully degrade when unavailable
 
 2. **Fallback Chains**
-   - TTS: Offscreen → In-page → Fail gracefully with notification
+   - TTS: Offscreen (Chrome/Edge) or background page (Firefox, where CSP blocks the page) → In-page → Fail gracefully with notification
    - VAD: Offscreen → Onscreen → Fail gracefully with error message
 
 3. **User Communication**
@@ -351,9 +368,11 @@ The extension follows a **progressive enhancement** philosophy:
 
 ## Future Compatibility Improvements
 
-### Potential Solutions for TTS on Non-Chromium Browsers
+### Potential Solutions for TTS on Safari and Mobile Chromium
 
-1. **Background Service Worker Audio Proxy** (Firefox/Safari)
+Firefox is solved; see [Firefox's background page](#firefoxs-background-page).
+
+1. **Background Service Worker Audio Proxy**
    - Fetch audio in background worker
    - Convert to blob/data URL
    - Pass to content script
@@ -400,6 +419,10 @@ The extension follows a **progressive enhancement** philosophy:
 
 ## Changelog
 
+### 2026-12-25
+- Say, Pi voices now play on Claude.ai in Firefox, in the background page
+- The "speech playback isn't available" notice no longer appears there
+
 ### 2025-10-05 (Second Update)
 - Clarified Kiwi Browser + Claude.ai has BOTH VAD and TTS incompatibility
 - Updated compatibility matrix notes for Kiwi Browser row
@@ -428,5 +451,4 @@ The extension follows a **progressive enhancement** philosophy:
 ---
 
 **Maintained by:** Say, Pi Team
-**Last Updated:** 2025-10-05
-**Version:** 1.10.4
+**Last Updated:** 2026-12-25

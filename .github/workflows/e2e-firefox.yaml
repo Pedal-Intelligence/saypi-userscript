@@ -66,6 +66,13 @@ jobs:
           CI: "true"
           FIREFOX_BIN: ${{ steps.firefox.outputs.firefox-path }}
 
+      - name: Check that Say, Pi voices play on Claude
+        if: ${{ !cancelled() }}
+        run: npm run test:e2e:firefox:voice
+        env:
+          CI: "true"
+          FIREFOX_BIN: ${{ steps.firefox.outputs.firefox-path }}
+
       - name: Upload smoke artifacts on failure
         if: failure()
         uses: actions/upload-artifact@v4
