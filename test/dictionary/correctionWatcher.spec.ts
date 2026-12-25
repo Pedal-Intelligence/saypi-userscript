@@ -330,6 +330,43 @@ describe("staying out of the way", () => {
     expect(offer()).toBeNull();
   });
 
+  describe("when Edit with your voice changes the field", () => {
+    const voiceEdit = (value: string) => {
+      EventBus.emit("voice-edit:writing", { field, writing: true });
+      edit(field, value);
+      field.dispatchEvent(new window.Event("blur"));
+      EventBus.emit("voice-edit:writing", { field, writing: false });
+    };
+
+    it("offers nothing for the edit or its undo", async () => {
+      dictate(field, "Ask Cadigan today");
+      voiceEdit("Ask Cadogan today");
+      await settle();
+      expect(offer()).toBeNull();
+      voiceEdit("Ask Cadigan today");
+      await settle();
+      expect(offer()).toBeNull();
+    });
+
+    it("doesn't take the edit for part of a change made by hand just before", async () => {
+      dictate(field, "Ask Cadigan today");
+      edit(field, "Ask Cadigan today ");
+      voiceEdit("Ask Cadogan today ");
+      await settle();
+      field.dispatchEvent(new window.Event("blur"));
+      await settle();
+      expect(offer()).toBeNull();
+    });
+
+    it("still offers for a word fixed by hand afterwards", async () => {
+      dictate(field, "Ask Cadigan today");
+      voiceEdit("Please ask Cadigan today");
+      edit(field, "Please ask Cadogan today");
+      await settle();
+      expect(offer()).toBe("Remember “Cadogan”?");
+    });
+  });
+
   it("cleans up when dictation is torn down", async () => {
     await correct();
     stop();

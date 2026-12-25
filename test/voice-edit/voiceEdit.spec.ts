@@ -134,6 +134,23 @@ it("goes from the shortcut to the edited text and back again", async () => {
   expect(panel()).toBeNull();
 });
 
+it("says when it is writing, so that nothing takes its words for the user's", async () => {
+  const seen: unknown[] = [];
+  const listener = (event: { field: HTMLElement; writing: boolean }) => {
+    expect(event.field).toBe(field);
+    seen.push(event.writing, field.value);
+  };
+  EventBus.on("voice-edit:writing", listener);
+  await start();
+  await speak();
+  await settle();
+  button("voiceEditUndo").click();
+  await settle();
+  EventBus.off("voice-edit:writing", listener);
+  const [before, after] = ["one two three", "one NEW three"];
+  expect(seen).toEqual([true, before, false, after, true, after, false, before]);
+});
+
 it("only listens to the worker", async () => {
   unbind = bindVoiceEdit();
   deliver({ type: EDIT_SELECTION }, { id: "ext", tab: { id: 1 } });

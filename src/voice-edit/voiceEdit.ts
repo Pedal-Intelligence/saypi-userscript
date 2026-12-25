@@ -170,12 +170,22 @@ function startSession(selected: SelectedText, host: VoiceEditHost, microphoneBlo
     },
   };
 
+  /** Tell the dictionary, which learns only from what people fix by hand. */
+  async function writing(write: () => Promise<boolean>): Promise<boolean> {
+    EventBus.emit("voice-edit:writing", { field: selected.field, writing: true });
+    try {
+      return await write();
+    } finally {
+      EventBus.emit("voice-edit:writing", { field: selected.field, writing: false });
+    }
+  }
+
   const actor = createActor(voiceEditMachine.provide({
     actors: {
       transcribe: fromPromise(({ input, signal }) => transcribe(input, signal)),
       edit: fromPromise(({ input }) => edit({ text, ...input })),
-      apply: fromPromise(async ({ input }) => !host.isDictating?.() && selected.replace(input)),
-      undo: fromPromise(() => selected.undo()),
+      apply: fromPromise(async ({ input }) => !host.isDictating?.() && writing(() => selected.replace(input))),
+      undo: fromPromise(() => writing(() => selected.undo())),
       copy: fromPromise(({ input }) => navigator.clipboard.writeText(input.offer === "result" ? input.result : text)),
     },
     guards: { isUnchanged: (_, result) => sameText(result, text) },

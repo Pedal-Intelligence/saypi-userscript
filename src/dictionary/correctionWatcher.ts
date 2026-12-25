@@ -23,6 +23,8 @@ interface Watched {
   spoken: Set<string>;
   before: string;
   edited: boolean;
+  /** Edit with your voice is changing the field, or taking its change back. */
+  voiceEditing?: boolean;
   expires: ReturnType<typeof setTimeout>;
   settle?: ReturnType<typeof setTimeout>;
   release: () => void;
@@ -122,7 +124,7 @@ export function watchCorrections(): () => void {
     };
     const input = () => {
       const entry = watched.get(field);
-      if (!entry || beingWritten(field)) return;
+      if (!entry || entry.voiceEditing || beingWritten(field)) return;
       entry.edited = true;
       if (open?.field === field) {
         const now = findCorrection({
@@ -186,13 +188,24 @@ export function watchCorrections(): () => void {
     }, 0);
   };
 
+  const onVoiceEdit = ({ field, writing }: { field: HTMLElement; writing: boolean }) => {
+    const entry = watched.get(field);
+    if (!entry) return;
+    clearTimeout(entry.settle);
+    entry.voiceEditing = writing;
+    // Whatever is fixed by hand later is compared with the text as it is then.
+    entry.edited = false;
+  };
+
   const stopAll = () => {
     for (const field of [...watched.keys()]) stop(field);
   };
   EventBus.on("dictation:contentUpdated", onDictated);
+  EventBus.on("voice-edit:writing", onVoiceEdit);
   window.addEventListener("pagehide", stopAll);
   return () => {
     EventBus.off("dictation:contentUpdated", onDictated);
+    EventBus.off("voice-edit:writing", onVoiceEdit);
     window.removeEventListener("pagehide", stopAll);
     stopAll();
     dismissRememberWord();
