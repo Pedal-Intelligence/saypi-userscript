@@ -1,5 +1,9 @@
-If Say, Pi loses the microphone during a call, you’ll see a notice in your chat or in Focus. Choose Try again to start a new call without resending your last message, or dismiss the notice. Closing the tab that’s listening also releases the microphone.
+Start or end a call from any tab. Press Alt+Shift+M, or Control+Shift+M on a Mac. A red dot on the Say, Pi button shows when your microphone is on, and a call you’ve forgotten about ends by itself after 10 minutes.
 
-In Chrome and Edge, you can choose Report a problem without leaving the chat. Check or change the details and add a short note if you like. Only Send report shares those details with the Say, Pi team. No audio, chat messages or account ID are attached.
+Edit with your voice. Select text in any text box, press Alt+Shift+E (Control+Shift+E on a Mac) and say what to change. Shorter, Friendlier and Fix grammar work without speaking. You can undo any edit. You need to be signed in, and the text you select is sent to Say, Pi only when you ask for a change.
 
-In Firefox and private windows, you can retry or dismiss the notice without sharing a report.
+Teach Say, Pi your words. Add names and terms to your dictionary in Settings, and Say, Pi uses them to spell what you say.
+
+In Firefox on a computer, Say, Pi voices now work on Claude.
+
+You can see or change the shortcuts under More options in Settings.
