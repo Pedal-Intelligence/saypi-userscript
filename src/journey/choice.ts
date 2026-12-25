@@ -4,8 +4,11 @@ import { JOURNEY_ENABLED, JOURNEY_MESSAGE, type JourneyStatus } from "./contract
 import { journeyStep } from "./client";
 
 const recheck = 60000;
+const slow = 1000;
+const doubleClick = 500;
+type Action = "status" | "start" | "revoke";
 
-async function ask(action: "status" | "start" | "revoke"): Promise<JourneyStatus> {
+async function ask(action: Action): Promise<JourneyStatus> {
   const result: unknown = await browser.runtime.sendMessage({ type: JOURNEY_MESSAGE, action });
   if (typeof result === "boolean" || result === "stopped" || result === "deleting") return result;
   throw Error();
@@ -25,13 +28,14 @@ function reportNotice(remove: () => void) {
   return {
     status,
     button,
+    // An unknown state may hide a report, so it can always be deleted.
     show(state?: JourneyStatus) {
       const text =
         state === "stopped" ? getMessage("journeyStopped") :
         state === "deleting" ? getMessage("journeyDeleting") : "";
       // Don't announce the same news again on every check.
       if (status.textContent !== text) status.textContent = text;
-      button.hidden = !text;
+      button.hidden = typeof state === "boolean";
     },
   };
 }
@@ -64,14 +68,20 @@ export function mountJourneyChoice(parent: HTMLElement, guide = false) {
   // Undefined until the worker answers, and again if it stops answering.
   let state: JourneyStatus | undefined;
   let seen = false;
+  // The request being waited for. A withdrawal overtakes anything else, and
+  // the answer it overtook is ignored.
+  let pending: Action | undefined;
+  let since = 0;
+  let turn = 0;
 
   function render(next?: JourneyStatus) {
+    const focused = document.activeElement;
     state = next;
     checkbox.disabled = checkbox.indeterminate = state === undefined;
     checkbox.checked = state === true;
-    const focused = document.activeElement === notice.button;
     notice.show(state);
-    if (focused && notice.button.hidden) checkbox.focus();
+    if (focused === notice.button && notice.button.hidden) checkbox.focus();
+    if (focused === checkbox && checkbox.disabled) notice.button.focus();
     if (state !== true) seen = false;
     else if (guide && !seen && !document.hidden) {
       seen = true;
@@ -79,33 +89,51 @@ export function mountJourneyChoice(parent: HTMLElement, guide = false) {
     }
   }
 
-  async function update(action: "status" | "start" | "revoke") {
-    if (checkbox.hasAttribute("aria-busy")) return;
-    checkbox.setAttribute("aria-busy", "true");
+  async function update(action: Action) {
+    if (pending && (pending === "revoke" || action === "status" || pending === action)) return;
+    const mine = ++turn;
+    pending = action;
+    since = Date.now();
+    // A check happens in the background and never holds up a choice.
+    if (action !== "status") checkbox.setAttribute("aria-busy", "true");
     alert.hidden = true;
     let failed = "";
+    const waiting = setTimeout(() => {
+      if (state === undefined && mine === turn) notice.show();
+    }, slow);
     try {
       const result = await ask(action);
+      if (mine !== turn) return;
       if (action !== "status" && result !== (action === "start")) throw Error();
       render(result);
     } catch {
+      if (mine !== turn) return;
       failed = action === "status" ? "analyticsLoadError" : "analyticsSaveError";
       // Show where things really stand. After a failed withdrawal the
       // report is waiting to be deleted, not still being added to.
-      const current = action === "status" ? undefined : await ask("status").catch(() => undefined);
+      // A failed check changes nothing, so sharing can still be turned off.
+      const current = action !== "status" ? await ask("status").catch(() => undefined) :
+        state === true || undefined;
+      if (mine !== turn) return;
       render(current);
       if (action === "revoke" && (current === false || current === "deleting")) failed = "";
     } finally {
-      if (failed) {
-        alert.textContent = getMessage(failed);
-        alert.hidden = false;
+      clearTimeout(waiting);
+      if (mine === turn) {
+        if (failed) {
+          alert.textContent = getMessage(failed);
+          alert.hidden = false;
+        }
+        pending = undefined;
+        checkbox.removeAttribute("aria-busy");
       }
-      checkbox.removeAttribute("aria-busy");
     }
   }
 
   checkbox.addEventListener("click", (event) => {
-    if (checkbox.hasAttribute("aria-busy")) event.preventDefault();
+    // A second click soon after the first is an accident. Later it is a
+    // change of mind, however long the start takes.
+    if (pending === "revoke" || (pending === "start" && Date.now() - since < doubleClick)) event.preventDefault();
   });
   checkbox.addEventListener("change", () => void update(checkbox.checked ? "start" : "revoke"));
   const refresh = () => {

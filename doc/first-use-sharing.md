@@ -25,16 +25,22 @@ Signing in never carries a choice over. The person has to turn sharing on again,
 | --- | --- | --- |
 | Turned off, signed out, switched account, or refused by the service | Stops at once | Deleted. If that fails, deletion stays pending and is retried each time the choice is shown |
 | Two hours as a guest, or sign-in on a guest choice | Stops | Kept until its 30 days are up or it is deleted |
-| Browser restart, extension update, or a clock set back past the choice | Stops | Kept until its 30 days are up or it is deleted |
+| Browser restart, extension update, or a clock set back by more than a minute | Stops | Kept until its 30 days are up or it is deleted |
 | 30 days | Stops | Deleted by the service |
+
+Switching account deletes a report that had already stopped, too. It never waits there for the next person to find.
 
 The worker checks all of these itself before a request. The service checks its own deadline and account rules independently.
 
 The receipt on disk is only a deletion handle. Sending also needs a marker in the browser's in-memory session storage. That marker survives a suspended worker but not a browser restart. The reason is a withdrawal made offline while the disk is failing. Nothing durable can record it, so a receipt found on disk after a restart is never enough to resume. Where session storage is missing, sharing ends with the worker that started it.
 
-The choice shows one of four states: on, off, stopped with a report that can still be deleted, or off with a deletion that has not gone through yet. It checks again on focus and once a minute while sharing is on or a deletion is pending. Clearing preferences deletes the report first, and keeps only the deletion handle if that could not be confirmed.
+The choice shows one of four states: on, off, stopped with a report that can still be deleted, or off with a deletion that has not gone through yet. It checks again on focus and once a minute while sharing is on or a deletion is pending. Clearing preferences deletes the report first, and keeps only the deletion handle if that could not be confirmed. It asks for the deletion even when the receipt can't be read. If the deletion then fails and the receipt still can't be read, clearing removes the handle.
 
-If the worker is killed between the service creating a report and the receipt being saved, the extension has no handle for it. That report holds no steps. The service expires it, and `revoke_account` on the website removes it if it was linked.
+Turning sharing off never waits for anything else. It overtakes a check, a slow start and a step that is waiting for sign-in. The choice itself gives sign-in half a second, then shows what it knows. If the choice can't be loaded, **Delete report** stays available. A failed check leaves the switch on and usable. Only a second click within half a second of turning sharing on is ignored, as a double-click.
+
+If a withdrawal can't be saved to disk or confirmed, and the browser then restarts, the report shows as stopped, not as waiting for deletion. Nothing is sent and it can still be deleted. If neither store can record a withdrawal at all, the worker removes the receipt, because losing the handle is better than sharing again.
+
+If the worker is killed, or the service's answer breaks off, between the service creating a report and the receipt being saved, the extension has no handle for it. That report holds no steps. The service expires it, and `revoke_account` on the website removes it if it was linked.
 
 ## With collection closed
 

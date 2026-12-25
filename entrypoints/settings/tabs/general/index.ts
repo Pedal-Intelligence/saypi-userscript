@@ -225,16 +225,16 @@ export class GeneralTab implements TabController {
 
   // Returns what a later visit needs to retry an unconfirmed deletion.
   private async withdrawJourney(): Promise<object | undefined> {
-    try {
-      const report = (await browser.storage.local.get(JOURNEY_STORAGE))[JOURNEY_STORAGE];
-      if (!report) return;
-      // The worker takes no requests from private windows. Retry later.
-      const result = browser.extension?.inIncognitoContext ? null : await browser.runtime
-        .sendMessage({ type: JOURNEY_MESSAGE, action: "revoke" })
-        .catch(() => null);
-      return result === false ? undefined : { ...report, stopped: true, pendingRevoke: true };
-    } catch {
-      return;
-    }
+    const read = async () => (await browser.storage.local.get(JOURNEY_STORAGE))[JOURNEY_STORAGE];
+    // Null means there may be a report that we couldn't read.
+    let report = await read().catch(() => null);
+    if (report === undefined) return;
+    // The worker takes no requests from private windows. Retry later.
+    const result = browser.extension?.inIncognitoContext ? null : await browser.runtime
+      .sendMessage({ type: JOURNEY_MESSAGE, action: "revoke" })
+      .catch(() => null);
+    if (result === false) return;
+    report ??= await read().catch(() => undefined);
+    return report && { ...report, stopped: true, pendingRevoke: true };
   }
 }

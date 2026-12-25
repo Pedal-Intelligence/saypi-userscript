@@ -632,6 +632,122 @@ describe("first-use sharing", () => {
       expect(f.values[JOURNEY_STORAGE]).toBeUndefined();
     });
 
+    // A restart, an update or a deadline leaves a stopped report behind.
+    it.each(["at once", "after the first account came back", "offline"])(
+      "deletes a stopped account report when another account signs in (%s)",
+      async (when) => {
+        const f = fixture();
+        signIn(f, "ACCOUNT_A");
+        await f.worker.receive(consent, guide);
+        const next = f.restart({ browser: true });
+        signIn(next, "ACCOUNT_A");
+        if (when !== "at once") {
+          await next.worker.receive(step("call_started"), chat);
+          expect(await next.worker.receive(status, settings)).toBe("stopped");
+          expect(next.bodies()).toEqual([]);
+        }
+        signIn(next, "ACCOUNT_B");
+        if (when === "offline") next.request.mockRejectedValueOnce(Error("offline"));
+        await next.worker.connected();
+        expect(next.bodies()).toEqual([{ action: "revoke", key }]);
+        expect(await next.worker.receive(status, settings)).toBe(false);
+        expect(signedInCalls(next)).toEqual([]);
+        expect(next.values[JOURNEY_STORAGE]).toBeUndefined();
+      },
+    );
+
+    it("deletes rather than stops when the account changes past the deadline", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const f = fixture();
+      signIn(f, "ACCOUNT_A");
+      await f.worker.receive(consent, guide);
+      vi.setSystemTime(Date.now() - hours(1));
+      signIn(f, "ACCOUNT_B");
+      await f.worker.connected();
+      expect(f.bodies().at(-1)).toEqual({ action: "revoke", key });
+    });
+
+    it.each([false, true])("distrusts a clock set back within the two hours (restarted: %s)", async (restarted) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const f = fixture();
+      const began = Date.now();
+      await f.worker.receive(consent, guide);
+      vi.setSystemTime(began + hours(2) - 60000);
+      await f.worker.receive(step("guide_opened"), guide);
+      // An ordinary correction of a few seconds is fine.
+      vi.setSystemTime(began + hours(2) - 65000);
+      await f.worker.receive(step("guide_mic_test"), guide);
+      expect(f.steps()).toHaveLength(3);
+      const later = restarted ? f.restart() : f;
+      vi.setSystemTime(began + 60000);
+      const sent = later.request.mock.calls.length;
+      await later.worker.receive(step("call_started"), chat);
+      expect(later.request).toHaveBeenCalledTimes(sent);
+      expect(await later.worker.receive(status, settings)).toBe("stopped");
+    });
+
+    it.each([false, true])(
+      "stays withdrawn when the receipt can't be read or the withdrawal marked (disk recovers: %s)",
+      async (removable) => {
+        const f = fixture();
+        await f.worker.receive(consent, guide);
+        const woken = f.restart();
+        woken.storage.get.mockRejectedValue(Error("unreadable"));
+        woken.session.set.mockRejectedValue(Error("full"));
+        if (!removable) woken.session.remove.mockRejectedValue(Error("full"));
+        woken.request.mockRejectedValue(Error("offline"));
+        expect(await woken.worker.receive(revoke, settings)).toBeNull();
+        const next = f.restart();
+        await next.worker.receive(step("call_started"), chat);
+        expect(next.steps()).toEqual([]);
+        // The deletion handle goes only if nothing else could stop it.
+        expect(!!next.values[JOURNEY_STORAGE]).toBe(removable);
+      },
+    );
+
+    it("keeps the deletion handle when only the withdrawal marker can be removed", async () => {
+      const f = fixture();
+      await f.worker.receive(consent, guide);
+      f.session.set.mockRejectedValue(Error("full"));
+      f.storage.set.mockRejectedValue(Error("full"));
+      f.request.mockRejectedValue(Error("offline"));
+      await f.worker.receive(revoke, settings);
+      const next = f.restart();
+      await next.worker.receive(step("call_started"), chat);
+      expect(next.steps()).toEqual([]);
+      expect(await next.worker.receive(revoke, settings)).toBe(false);
+      expect(next.bodies()).toEqual([{ action: "revoke", key }]);
+    });
+
+    it("leaves nothing on the device after a confirmed deletion", async () => {
+      const f = fixture(true, {});
+      await f.worker.receive(consent, guide);
+      await f.worker.receive(step("guide_opened"), guide);
+      expect(await f.worker.receive(revoke, settings)).toBe(false);
+      expect([f.values, f.memory]).toEqual([{}, {}]);
+    });
+
+    it("doesn't let an unfinished answer to a start hold up a withdrawal", async () => {
+      vi.useFakeTimers();
+      const f = fixture();
+      f.request.mockImplementationOnce(
+        async (_url, init) =>
+          new Response(
+            new ReadableStream({
+              start: (body) => init.signal!.addEventListener("abort", () => body.error(Error("cancelled"))),
+            }),
+          ),
+      );
+      const starting = f.worker.receive(consent, guide);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.bodies()).toHaveLength(1);
+      let stopped: unknown = "waiting";
+      void f.worker.receive(revoke, settings)!.then((result) => (stopped = result));
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(stopped).toBe(false);
+      expect(await starting).not.toBe(true);
+    });
+
     it("lets no other surface or private window withdraw, read or revive a choice", async () => {
       const f = fixture();
       await f.worker.receive(consent, guide);
