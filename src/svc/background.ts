@@ -456,13 +456,7 @@ function updateContextMenuTitle(tabId: number, isDictationActive: boolean) {
   } catch {}
 }
 
-// Context menu setup for dictation + first-run onboarding tab
-browser.runtime.onInstalled.addListener((details) => {
-  // Voice migration is independent of context menu support.
-  void restorePiVoiceOnce(details.reason, browser.storage.local).catch(() => {
-    console.warn("[SayPi] Could not restore Pi playback on update.");
-  });
-
+function addMenuItems() {
   try {
     if (!browser.contextMenus || typeof browser.contextMenus.create !== 'function') return;
     const appName = getMessage("appName");
@@ -477,6 +471,23 @@ browser.runtime.onInstalled.addListener((details) => {
       ]
     });
     voiceEdit.addMenuItem();
+  } catch {}
+}
+// Chrome remembers menu items, so add them once per version. Firefox forgets the
+// items of a persistent background page like ours whenever that page goes away,
+// and a restart of the browser is not an install.
+if (isFirefox()) addMenuItems();
+
+// Context menu setup for dictation + first-run onboarding tab
+browser.runtime.onInstalled.addListener((details) => {
+  // Voice migration is independent of context menu support.
+  void restorePiVoiceOnce(details.reason, browser.storage.local).catch(() => {
+    console.warn("[SayPi] Could not restore Pi playback on update.");
+  });
+
+  try {
+    if (!browser.contextMenus || typeof browser.contextMenus.create !== 'function') return;
+    if (!isFirefox()) addMenuItems();
   } catch {}
 
   // On a fresh install, open the onboarding tab once to guide the user to
