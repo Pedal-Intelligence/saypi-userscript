@@ -58,6 +58,10 @@ it.each(["chrome", "edge", "firefox"])("offers the call shortcut on %s without a
     suggested_key: { default: "Alt+Shift+M", mac: "MacCtrl+Shift+M", chromeos: "Alt+Shift+H" },
     description: "__MSG_commandToggleCall__",
   });
+  expect(manifest.commands["edit-selection"]).toEqual({
+    suggested_key: { default: "Alt+Shift+E", mac: "MacCtrl+Shift+E" },
+    description: "__MSG_commandEditSelection__",
+  });
   expect(manifest.permissions).not.toContain("commands");
   // MV3 rejects a manifest that suggests more than four keys.
   expect(Object.values<any>(manifest.commands).filter(c => c.suggested_key).length).toBeLessThanOrEqual(4);

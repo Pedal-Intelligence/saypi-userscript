@@ -10,11 +10,16 @@ const KEYS: Record<string, string | undefined> = {
   shortcutChangeFirefox: undefined, micLiveTitle: "site", micLiveTitlePrivate: undefined,
   callForgottenTitle: undefined, callForgottenHint: "minutes", callForgottenResume: undefined,
   callShortcutReady: "shortcut", callShortcutReadyNoKeys: undefined,
+  commandEditSelection: undefined, ...Object.fromEntries([
+    "Title", "Starting", "Listening", "Working", "Quick", "Shorter", "Friendlier", "Grammar", "Cancel", "Done", "Undo",
+    "Undone", "Copy", "NotReplaced", "NotUndone", "Retry", "NoSelection", "Sensitive", "Unreachable", "ChatBusy",
+    "NoMicrophone", "NoSpeech", "LongInstruction", "Limit", "Failed",
+  ].map(name => [`voiceEdit${name}`, undefined])), voiceEditTooMuchText: "limit",
 };
 const locales = readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
 
 // The microphone notices matter most to someone who can't read the English ones.
-it.each(locales)("%s has every call control string, translated, with its value", locale => {
+it.each(locales)("%s has every call control and voice edit string, translated, with its value", locale => {
   const messages = read(locale);
   for (const [key, placeholder] of Object.entries(KEYS)) {
     const entry = messages[key];

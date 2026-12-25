@@ -29,7 +29,9 @@ The handset only trusts real clicks (#865), so the shortcut doesn't click it. Th
 
 1. Add the name to `CommandName` in `src/commands/contract.ts`.
 2. Declare it under `commands` in `wxt.config.ts` with a description in every locale. This file needs founder approval. MV3 allows four suggested keys in total; a command can also ship without one.
-3. Register it in `src/svc/callControls.ts` with `router.on(name, tab => …)`. Registration has to happen while the worker's script is first evaluated, because the key press may be what starts the worker. The handler receives the tab in front.
+3. Register it with `router.on(name, tab => …)`, in `src/svc/callControls.ts` or a module installed next to it, as `src/svc/voiceEditCommand.ts` is. Registration has to happen while the worker's script is first evaluated, because the key press may be what starts the worker. The handler receives the tab in front.
+
+The other command is [Edit with your voice](voice-edit.md).
 
 `router.ts` drops repeats while a handler runs and logs failures.
 

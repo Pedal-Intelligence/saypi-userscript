@@ -2357,5 +2357,119 @@
   "callShortcutReadyNoKeys": {
     "message": "Sedia apabila anda sedia. Tekan butang panggilan untuk mula bercakap.",
     "description": "As callShortcutReady, for when no shortcut is assigned."
+  },
+  "commandEditSelection": {
+    "message": "Sunting teks yang dipilih dengan suara anda",
+    "description": "The browser's list of keyboard shortcuts, and Settings: what the shortcut does to the text selected in a text box."
+  },
+  "voiceEditTitle": {
+    "message": "Sunting dengan suara anda",
+    "description": "Context menu item shown in text boxes, and the title of the small panel it opens. Say an instruction and the selected text is rewritten."
+  },
+  "voiceEditStarting": {
+    "message": "Menghidupkan mikrofon…",
+    "description": "Edit panel: shown while the microphone is opening."
+  },
+  "voiceEditListening": {
+    "message": "Sebut apa yang perlu diubah, contohnya “jadikan ini lebih pendek dan lebih mesra”.",
+    "description": "Edit panel: shown while listening. The example is something the user could say about their text."
+  },
+  "voiceEditWorking": {
+    "message": "Sedang diusahakan…",
+    "description": "Edit panel: shown while the text is being rewritten."
+  },
+  "voiceEditQuick": {
+    "message": "Suntingan pantas",
+    "description": "Accessible name of the group of one-tap buttons: Shorter, Friendlier, Fix grammar."
+  },
+  "voiceEditShorter": {
+    "message": "Lebih pendek",
+    "description": "One-tap button that makes the selected text shorter. Keep it very short."
+  },
+  "voiceEditFriendlier": {
+    "message": "Lebih mesra",
+    "description": "One-tap button that makes the selected text friendlier. Keep it very short."
+  },
+  "voiceEditGrammar": {
+    "message": "Betulkan tatabahasa",
+    "description": "One-tap button that fixes grammar, spelling and punctuation. Keep it short."
+  },
+  "voiceEditCancel": {
+    "message": "Batal",
+    "description": "Edit panel: button that stops listening or working and leaves the text alone."
+  },
+  "voiceEditDone": {
+    "message": "Selesai. Teks anda telah dikemas kini.",
+    "description": "Edit panel: the selected text was replaced. An Undo button follows."
+  },
+  "voiceEditUndo": {
+    "message": "Buat asal",
+    "description": "Edit panel: button that brings back the text as it was before the edit."
+  },
+  "voiceEditUndone": {
+    "message": "Teks asal anda telah kembali.",
+    "description": "Edit panel: shown briefly after Undo."
+  },
+  "voiceEditCopy": {
+    "message": "Salin teks",
+    "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."
+  },
+  "voiceEditNotReplaced": {
+    "message": "Teks anda berubah sementara itu atau tidak dapat diganti di sini, jadi ia tidak disentuh. Anda boleh menyalin versi baharu.",
+    "description": "Edit panel: the new text was not put in, because the text box changed while we were working or doesn't allow it. A Copy button follows."
+  },
+  "voiceEditNotUndone": {
+    "message": "Teks anda telah berubah sejak itu, jadi ia tidak disentuh. Anda boleh menyalin teks asal.",
+    "description": "Edit panel: Undo did nothing because the user has typed since. A Copy button follows."
+  },
+  "voiceEditRetry": {
+    "message": "Cuba lagi",
+    "description": "Edit panel: button that listens for the instruction again."
+  },
+  "voiceEditNoSelection": {
+    "message": "Pilih teks yang anda mahu ubah, kemudian cuba lagi.",
+    "description": "Edit panel: the shortcut or menu item was used without any text selected."
+  },
+  "voiceEditTooMuchText": {
+    "message": "Teks terlalu banyak. Pilih paling banyak $limit$ aksara pada satu masa.",
+    "description": "Edit panel: the selection is too long. The number is currently always 8,000.",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "8,000"
+      }
+    }
+  },
+  "voiceEditSensitive": {
+    "message": "Say, Pi tidak menyunting kata laluan, butiran pembayaran atau kod.",
+    "description": "Edit panel: shown in password, payment and verification code boxes, and in code editors."
+  },
+  "voiceEditUnreachable": {
+    "message": "Say, Pi tidak dapat menyunting teks di bahagian halaman ini.",
+    "description": "Edit panel: the text is in an embedded frame that the extension can't read."
+  },
+  "voiceEditChatBusy": {
+    "message": "Say, Pi sedang sibuk dalam sembang ini. Tamatkan panggilan atau tunggu balasan, kemudian cuba lagi.",
+    "description": "Edit panel: a voice call is in progress on this page, or the assistant is replying."
+  },
+  "voiceEditNoMicrophone": {
+    "message": "Say, Pi tidak dapat menggunakan mikrofon anda. Cuba lagi, atau pilih suntingan pantas.",
+    "description": "Edit panel: the microphone couldn't be opened, or was lost. Quick edits are one-tap buttons that don't need it."
+  },
+  "voiceEditNoSpeech": {
+    "message": "Say, Pi tidak dapat menangkapnya. Cuba lagi, atau pilih suntingan pantas.",
+    "description": "Edit panel: no words were heard. Quick edits are one-tap buttons that don't need the microphone."
+  },
+  "voiceEditLongInstruction": {
+    "message": "Itu terlalu panjang. Cuba dengan arahan yang lebih pendek.",
+    "description": "Edit panel: the spoken instruction was too long."
+  },
+  "voiceEditLimit": {
+    "message": "Anda telah mencapai had buat masa ini. Cuba lagi nanti.",
+    "description": "Edit panel: too many edits in a short time."
+  },
+  "voiceEditFailed": {
+    "message": "Tidak berjaya, dan teks anda tidak berubah. Cuba lagi.",
+    "description": "Edit panel: the server or the connection failed."
   }
 }

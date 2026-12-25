@@ -2794,5 +2794,119 @@
   "callShortcutReadyNoKeys": {
     "message": "Ready when you are. Press the call button to start talking.",
     "description": "As callShortcutReady, for when no shortcut is assigned."
+  },
+  "commandEditSelection": {
+    "message": "Edit the selected text with your voice",
+    "description": "The browser's list of keyboard shortcuts, and Settings: what the shortcut does to the text selected in a text box."
+  },
+  "voiceEditTitle": {
+    "message": "Edit with your voice",
+    "description": "Context menu item shown in text boxes, and the title of the small panel it opens. Say an instruction and the selected text is rewritten."
+  },
+  "voiceEditStarting": {
+    "message": "Turning on your microphone…",
+    "description": "Edit panel: shown while the microphone is opening."
+  },
+  "voiceEditListening": {
+    "message": "Say what to change, such as “make this shorter and friendlier”.",
+    "description": "Edit panel: shown while listening. The example is something the user could say about their text."
+  },
+  "voiceEditWorking": {
+    "message": "Working on it…",
+    "description": "Edit panel: shown while the text is being rewritten."
+  },
+  "voiceEditQuick": {
+    "message": "Quick edits",
+    "description": "Accessible name of the group of one-tap buttons: Shorter, Friendlier, Fix grammar."
+  },
+  "voiceEditShorter": {
+    "message": "Shorter",
+    "description": "One-tap button that makes the selected text shorter. Keep it very short."
+  },
+  "voiceEditFriendlier": {
+    "message": "Friendlier",
+    "description": "One-tap button that makes the selected text friendlier. Keep it very short."
+  },
+  "voiceEditGrammar": {
+    "message": "Fix grammar",
+    "description": "One-tap button that fixes grammar, spelling and punctuation. Keep it short."
+  },
+  "voiceEditCancel": {
+    "message": "Cancel",
+    "description": "Edit panel: button that stops listening or working and leaves the text alone."
+  },
+  "voiceEditDone": {
+    "message": "Done. Your text is updated.",
+    "description": "Edit panel: the selected text was replaced. An Undo button follows."
+  },
+  "voiceEditUndo": {
+    "message": "Undo",
+    "description": "Edit panel: button that brings back the text as it was before the edit."
+  },
+  "voiceEditUndone": {
+    "message": "Your original text is back.",
+    "description": "Edit panel: shown briefly after Undo."
+  },
+  "voiceEditCopy": {
+    "message": "Copy",
+    "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."
+  },
+  "voiceEditNotReplaced": {
+    "message": "Your text changed in the meantime, or can’t be replaced here, so it was left alone. You can copy the new version instead.",
+    "description": "Edit panel: the new text was not put in, because the text box changed while we were working or doesn't allow it. A Copy button follows."
+  },
+  "voiceEditNotUndone": {
+    "message": "Your text has changed since, so it was left alone. You can copy the original instead.",
+    "description": "Edit panel: Undo did nothing because the user has typed since. A Copy button follows."
+  },
+  "voiceEditRetry": {
+    "message": "Try again",
+    "description": "Edit panel: button that listens for the instruction again."
+  },
+  "voiceEditNoSelection": {
+    "message": "Select the text you want to change, then try again.",
+    "description": "Edit panel: the shortcut or menu item was used without any text selected."
+  },
+  "voiceEditTooMuchText": {
+    "message": "That’s too much text. Select up to $limit$ characters at a time.",
+    "description": "Edit panel: the selection is too long. The number is currently always 8,000.",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "8,000"
+      }
+    }
+  },
+  "voiceEditSensitive": {
+    "message": "Say, Pi doesn’t edit passwords, payment details or code.",
+    "description": "Edit panel: shown in password, payment and verification code boxes, and in code editors."
+  },
+  "voiceEditUnreachable": {
+    "message": "Say, Pi can’t edit text in this part of the page.",
+    "description": "Edit panel: the text is in an embedded frame that the extension can't read."
+  },
+  "voiceEditChatBusy": {
+    "message": "Say, Pi is busy in this chat. End the call or wait for the reply, then try again.",
+    "description": "Edit panel: a voice call is in progress on this page, or the assistant is replying."
+  },
+  "voiceEditNoMicrophone": {
+    "message": "Say, Pi couldn’t use your microphone. Try again, or choose a quick edit.",
+    "description": "Edit panel: the microphone couldn't be opened, or was lost. Quick edits are one-tap buttons that don't need it."
+  },
+  "voiceEditNoSpeech": {
+    "message": "Say, Pi didn’t catch that. Try again, or choose a quick edit.",
+    "description": "Edit panel: no words were heard. Quick edits are one-tap buttons that don't need the microphone."
+  },
+  "voiceEditLongInstruction": {
+    "message": "That was too long. Try again with a shorter instruction.",
+    "description": "Edit panel: the spoken instruction was too long."
+  },
+  "voiceEditLimit": {
+    "message": "You’ve reached the limit for now. Please try again later.",
+    "description": "Edit panel: too many edits in a short time."
+  },
+  "voiceEditFailed": {
+    "message": "That didn’t work, and your text hasn’t changed. Please try again.",
+    "description": "Edit panel: the server or the connection failed."
   }
 }

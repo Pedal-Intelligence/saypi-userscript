@@ -2357,5 +2357,119 @@
   "callShortcutReadyNoKeys": {
     "message": "Spremni smo kad i vi. Pritisnite gumb za poziv i počnite govoriti.",
     "description": "As callShortcutReady, for when no shortcut is assigned."
+  },
+  "commandEditSelection": {
+    "message": "Uredi odabrani tekst glasom",
+    "description": "The browser's list of keyboard shortcuts, and Settings: what the shortcut does to the text selected in a text box."
+  },
+  "voiceEditTitle": {
+    "message": "Uredi glasom",
+    "description": "Context menu item shown in text boxes, and the title of the small panel it opens. Say an instruction and the selected text is rewritten."
+  },
+  "voiceEditStarting": {
+    "message": "Uključivanje mikrofona…",
+    "description": "Edit panel: shown while the microphone is opening."
+  },
+  "voiceEditListening": {
+    "message": "Recite što treba promijeniti, na primjer „skrati ovo i napiši prijaznije”.",
+    "description": "Edit panel: shown while listening. The example is something the user could say about their text."
+  },
+  "voiceEditWorking": {
+    "message": "Uređivanje u tijeku…",
+    "description": "Edit panel: shown while the text is being rewritten."
+  },
+  "voiceEditQuick": {
+    "message": "Brze izmjene",
+    "description": "Accessible name of the group of one-tap buttons: Shorter, Friendlier, Fix grammar."
+  },
+  "voiceEditShorter": {
+    "message": "Kraće",
+    "description": "One-tap button that makes the selected text shorter. Keep it very short."
+  },
+  "voiceEditFriendlier": {
+    "message": "Prijaznije",
+    "description": "One-tap button that makes the selected text friendlier. Keep it very short."
+  },
+  "voiceEditGrammar": {
+    "message": "Ispravi gramatiku",
+    "description": "One-tap button that fixes grammar, spelling and punctuation. Keep it short."
+  },
+  "voiceEditCancel": {
+    "message": "Odustani",
+    "description": "Edit panel: button that stops listening or working and leaves the text alone."
+  },
+  "voiceEditDone": {
+    "message": "Gotovo. Vaš je tekst ažuriran.",
+    "description": "Edit panel: the selected text was replaced. An Undo button follows."
+  },
+  "voiceEditUndo": {
+    "message": "Poništi",
+    "description": "Edit panel: button that brings back the text as it was before the edit."
+  },
+  "voiceEditUndone": {
+    "message": "Vaš je izvorni tekst vraćen.",
+    "description": "Edit panel: shown briefly after Undo."
+  },
+  "voiceEditCopy": {
+    "message": "Kopiraj tekst",
+    "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."
+  },
+  "voiceEditNotReplaced": {
+    "message": "Tekst se u međuvremenu promijenio ili se ovdje ne može zamijeniti, pa nije diran. Umjesto toga možete kopirati novu verziju.",
+    "description": "Edit panel: the new text was not put in, because the text box changed while we were working or doesn't allow it. A Copy button follows."
+  },
+  "voiceEditNotUndone": {
+    "message": "Tekst se otad promijenio, pa nije diran. Umjesto toga možete kopirati izvornik.",
+    "description": "Edit panel: Undo did nothing because the user has typed since. A Copy button follows."
+  },
+  "voiceEditRetry": {
+    "message": "Pokušaj ponovno",
+    "description": "Edit panel: button that listens for the instruction again."
+  },
+  "voiceEditNoSelection": {
+    "message": "Odaberite tekst koji želite promijeniti i pokušajte ponovno.",
+    "description": "Edit panel: the shortcut or menu item was used without any text selected."
+  },
+  "voiceEditTooMuchText": {
+    "message": "To je previše teksta. Odaberite najviše $limit$ znakova odjednom.",
+    "description": "Edit panel: the selection is too long. The number is currently always 8,000.",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "8,000"
+      }
+    }
+  },
+  "voiceEditSensitive": {
+    "message": "Say, Pi ne uređuje lozinke, podatke o plaćanju ni kodove.",
+    "description": "Edit panel: shown in password, payment and verification code boxes, and in code editors."
+  },
+  "voiceEditUnreachable": {
+    "message": "Say, Pi ne može uređivati tekst u ovom dijelu stranice.",
+    "description": "Edit panel: the text is in an embedded frame that the extension can't read."
+  },
+  "voiceEditChatBusy": {
+    "message": "Say, Pi je zauzet u ovom razgovoru. Završite poziv ili pričekajte odgovor pa pokušajte ponovno.",
+    "description": "Edit panel: a voice call is in progress on this page, or the assistant is replying."
+  },
+  "voiceEditNoMicrophone": {
+    "message": "Say, Pi nije mogao upotrijebiti mikrofon. Pokušajte ponovno ili odaberite brzu izmjenu.",
+    "description": "Edit panel: the microphone couldn't be opened, or was lost. Quick edits are one-tap buttons that don't need it."
+  },
+  "voiceEditNoSpeech": {
+    "message": "Say, Pi to nije razumio. Pokušajte ponovno ili odaberite brzu izmjenu.",
+    "description": "Edit panel: no words were heard. Quick edits are one-tap buttons that don't need the microphone."
+  },
+  "voiceEditLongInstruction": {
+    "message": "To je bilo predugo. Pokušajte s kraćom uputom.",
+    "description": "Edit panel: the spoken instruction was too long."
+  },
+  "voiceEditLimit": {
+    "message": "Zasad ste dosegnuli ograničenje. Pokušajte ponovno kasnije.",
+    "description": "Edit panel: too many edits in a short time."
+  },
+  "voiceEditFailed": {
+    "message": "Nije uspjelo i vaš se tekst nije promijenio. Pokušajte ponovno.",
+    "description": "Edit panel: the server or the connection failed."
   }
 }

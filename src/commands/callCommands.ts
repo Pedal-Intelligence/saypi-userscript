@@ -6,6 +6,7 @@ import EventBus from "../events/EventBus";
 import getMessage from "../i18n";
 import { logger } from "../LoggingModule";
 import { likelySupportsOffscreen } from "../UserAgentModule";
+import { voiceEditActivity } from "../voice-edit/activity";
 import {
   CALL_COMMAND, CALL_PAGE_READY,
   type CallCommand, type CallPageReply, type CallStatus,
@@ -44,7 +45,7 @@ export function bindCallCommands(actor: Actor): () => void {
     const snapshot = actor.getSnapshot();
     const state = isInCall(snapshot) ? "live"
       : hasHandset()
-        ? snapshot.matches("inactive") && !document.body.classList.contains("locked") ? "ready" : "busy"
+        ? snapshot.matches("inactive") && !voiceEditActivity.isRecording() && !document.body.classList.contains("locked") ? "ready" : "busy"
         : Date.now() - loaded < COMPOSER_TIMEOUT_MS ? "starting" : "unavailable";
     return {
       state,

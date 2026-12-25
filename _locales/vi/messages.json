@@ -2357,5 +2357,119 @@
   "callShortcutReadyNoKeys": {
     "message": "Sẵn sàng khi bạn sẵn sàng. Nhấn nút gọi để bắt đầu nói.",
     "description": "As callShortcutReady, for when no shortcut is assigned."
+  },
+  "commandEditSelection": {
+    "message": "Chỉnh sửa văn bản đã chọn bằng giọng nói",
+    "description": "The browser's list of keyboard shortcuts, and Settings: what the shortcut does to the text selected in a text box."
+  },
+  "voiceEditTitle": {
+    "message": "Chỉnh sửa bằng giọng nói",
+    "description": "Context menu item shown in text boxes, and the title of the small panel it opens. Say an instruction and the selected text is rewritten."
+  },
+  "voiceEditStarting": {
+    "message": "Đang bật micrô…",
+    "description": "Edit panel: shown while the microphone is opening."
+  },
+  "voiceEditListening": {
+    "message": "Hãy nói điều cần thay đổi, ví dụ “viết ngắn hơn và thân thiện hơn”.",
+    "description": "Edit panel: shown while listening. The example is something the user could say about their text."
+  },
+  "voiceEditWorking": {
+    "message": "Đang xử lý…",
+    "description": "Edit panel: shown while the text is being rewritten."
+  },
+  "voiceEditQuick": {
+    "message": "Chỉnh sửa nhanh",
+    "description": "Accessible name of the group of one-tap buttons: Shorter, Friendlier, Fix grammar."
+  },
+  "voiceEditShorter": {
+    "message": "Ngắn hơn",
+    "description": "One-tap button that makes the selected text shorter. Keep it very short."
+  },
+  "voiceEditFriendlier": {
+    "message": "Thân thiện hơn",
+    "description": "One-tap button that makes the selected text friendlier. Keep it very short."
+  },
+  "voiceEditGrammar": {
+    "message": "Sửa ngữ pháp",
+    "description": "One-tap button that fixes grammar, spelling and punctuation. Keep it short."
+  },
+  "voiceEditCancel": {
+    "message": "Hủy",
+    "description": "Edit panel: button that stops listening or working and leaves the text alone."
+  },
+  "voiceEditDone": {
+    "message": "Xong. Văn bản của bạn đã được cập nhật.",
+    "description": "Edit panel: the selected text was replaced. An Undo button follows."
+  },
+  "voiceEditUndo": {
+    "message": "Hoàn tác",
+    "description": "Edit panel: button that brings back the text as it was before the edit."
+  },
+  "voiceEditUndone": {
+    "message": "Văn bản gốc của bạn đã được khôi phục.",
+    "description": "Edit panel: shown briefly after Undo."
+  },
+  "voiceEditCopy": {
+    "message": "Sao chép văn bản",
+    "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."
+  },
+  "voiceEditNotReplaced": {
+    "message": "Văn bản đã thay đổi trong lúc đó hoặc không thể thay thế ở đây nên được giữ nguyên. Bạn có thể sao chép phiên bản mới.",
+    "description": "Edit panel: the new text was not put in, because the text box changed while we were working or doesn't allow it. A Copy button follows."
+  },
+  "voiceEditNotUndone": {
+    "message": "Văn bản đã thay đổi từ lúc đó nên được giữ nguyên. Bạn có thể sao chép bản gốc.",
+    "description": "Edit panel: Undo did nothing because the user has typed since. A Copy button follows."
+  },
+  "voiceEditRetry": {
+    "message": "Thử lại",
+    "description": "Edit panel: button that listens for the instruction again."
+  },
+  "voiceEditNoSelection": {
+    "message": "Hãy chọn văn bản bạn muốn thay đổi rồi thử lại.",
+    "description": "Edit panel: the shortcut or menu item was used without any text selected."
+  },
+  "voiceEditTooMuchText": {
+    "message": "Văn bản quá dài. Hãy chọn tối đa $limit$ ký tự mỗi lần.",
+    "description": "Edit panel: the selection is too long. The number is currently always 8,000.",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "8,000"
+      }
+    }
+  },
+  "voiceEditSensitive": {
+    "message": "Say, Pi không chỉnh sửa mật khẩu, thông tin thanh toán hoặc mã.",
+    "description": "Edit panel: shown in password, payment and verification code boxes, and in code editors."
+  },
+  "voiceEditUnreachable": {
+    "message": "Say, Pi không thể chỉnh sửa văn bản ở phần này của trang.",
+    "description": "Edit panel: the text is in an embedded frame that the extension can't read."
+  },
+  "voiceEditChatBusy": {
+    "message": "Say, Pi đang bận trong cuộc trò chuyện này. Hãy kết thúc cuộc gọi hoặc chờ câu trả lời rồi thử lại.",
+    "description": "Edit panel: a voice call is in progress on this page, or the assistant is replying."
+  },
+  "voiceEditNoMicrophone": {
+    "message": "Say, Pi không dùng được micrô của bạn. Hãy thử lại hoặc chọn một chỉnh sửa nhanh.",
+    "description": "Edit panel: the microphone couldn't be opened, or was lost. Quick edits are one-tap buttons that don't need it."
+  },
+  "voiceEditNoSpeech": {
+    "message": "Say, Pi chưa nghe rõ. Hãy thử lại hoặc chọn một chỉnh sửa nhanh.",
+    "description": "Edit panel: no words were heard. Quick edits are one-tap buttons that don't need the microphone."
+  },
+  "voiceEditLongInstruction": {
+    "message": "Câu đó quá dài. Hãy thử lại với yêu cầu ngắn hơn.",
+    "description": "Edit panel: the spoken instruction was too long."
+  },
+  "voiceEditLimit": {
+    "message": "Tạm thời bạn đã đạt giới hạn. Vui lòng thử lại sau.",
+    "description": "Edit panel: too many edits in a short time."
+  },
+  "voiceEditFailed": {
+    "message": "Chưa thành công, văn bản của bạn không thay đổi. Vui lòng thử lại.",
+    "description": "Edit panel: the server or the connection failed."
   }
 }

@@ -37,6 +37,18 @@ it("shows the keys the browser assigned and refreshes them on return", async () 
   await vi.waitFor(() => expect(keys.textContent).toBe("Ctrl+Shift+9"));
 });
 
+it("lists the voice edit shortcut where the browser has it", async () => {
+  const { row } = await show({ getAll: async () => [
+    { name: "toggle-call", shortcut: "Alt+Shift+M" }, { name: "edit-selection", shortcut: "Alt+Shift+E" },
+  ] });
+  const edit = row.querySelector<HTMLElement>("#edit-shortcut")!;
+  expect(edit.hidden).toBe(false);
+  expect(edit.querySelector("kbd")!.textContent).toBe("Alt+Shift+E");
+  cleanup();
+  const without = await show(assigned("Alt+Shift+M"));
+  expect(without.row.querySelector<HTMLElement>("#edit-shortcut")!.hidden).toBe(true);
+});
+
 it("says when nothing is assigned", async () => {
   const { keys } = await show(assigned(""));
   expect(keys.textContent).toBe("shortcutNotSet");

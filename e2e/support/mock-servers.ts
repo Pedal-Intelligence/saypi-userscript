@@ -208,6 +208,18 @@ export async function startMockServers(): Promise<MockServers> {
       });
       return;
     }
+    // Voice edit. The reply spells out what was asked, so a spec can check it.
+    if (req.method === "POST" && req.url === "/edit") {
+      const chunks: Buffer[] = [];
+      req.on("data", c => chunks.push(c));
+      req.on("end", () => {
+        const { text, instruction } = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        const signedIn = /^Bearer \S+$/.test(req.headers.authorization ?? "");
+        res.writeHead(signedIn ? 200 : 403, { "content-type": "application/json", "access-control-allow-origin": "*" });
+        res.end(JSON.stringify(signedIn ? { text: `[${text}|${instruction}]` } : { detail: "Not authenticated" }));
+      });
+      return;
+    }
     // Catch-all: absorb any other POST (e.g. the GA beacon to /debug/mp/collect)
     // so the harness stays hermetic. Drain the body, then return an empty 200.
     if (req.method === "POST") {

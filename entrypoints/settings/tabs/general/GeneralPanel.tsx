@@ -41,8 +41,8 @@ export function GeneralPanel() {
         </label>
       </div>
 
-      {/* Shown once the browser reports a shortcut. #call-shortcut-keys holds a
-        live value, so like the readouts below it carries no `data-i18n`. */}
+      {/* Shown once the browser reports a shortcut. Each kbd holds a live
+        value, so like the readouts below it carries no `data-i18n`. */}
       <div
         class="user-preference-item w-full max-w-lg"
         id="call-shortcut-preference"
@@ -62,6 +62,14 @@ export function GeneralPanel() {
         <p id="call-shortcut-help" data-i18n="shortcutHelp">
           Works from any tab in your browser.
         </p>
+        <div class="wraper" id="edit-shortcut" hidden>
+          <span class="label-text" data-i18n="commandEditSelection">
+            Edit the selected text with your voice
+          </span>
+          <div class="control">
+            <kbd id="edit-shortcut-keys"></kbd>
+          </div>
+        </div>
         <p id="call-shortcut-firefox" data-i18n="shortcutChangeFirefox" hidden>
           To change it, open about:addons and look for extension shortcuts in the gear menu.
         </p>

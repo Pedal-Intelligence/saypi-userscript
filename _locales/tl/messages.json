@@ -2357,5 +2357,119 @@
   "callShortcutReadyNoKeys": {
     "message": "Handa na kapag handa ka na. Pindutin ang button ng tawag para magsimulang magsalita.",
     "description": "As callShortcutReady, for when no shortcut is assigned."
+  },
+  "commandEditSelection": {
+    "message": "I-edit ang piniling teksto gamit ang boses mo",
+    "description": "The browser's list of keyboard shortcuts, and Settings: what the shortcut does to the text selected in a text box."
+  },
+  "voiceEditTitle": {
+    "message": "I-edit gamit ang boses mo",
+    "description": "Context menu item shown in text boxes, and the title of the small panel it opens. Say an instruction and the selected text is rewritten."
+  },
+  "voiceEditStarting": {
+    "message": "Binubuksan ang mikropono mo…",
+    "description": "Edit panel: shown while the microphone is opening."
+  },
+  "voiceEditListening": {
+    "message": "Sabihin kung ano ang babaguhin, gaya ng “paikliin ito at gawing mas palakaibigan”.",
+    "description": "Edit panel: shown while listening. The example is something the user could say about their text."
+  },
+  "voiceEditWorking": {
+    "message": "Ginagawa na…",
+    "description": "Edit panel: shown while the text is being rewritten."
+  },
+  "voiceEditQuick": {
+    "message": "Mabilisang pag-edit",
+    "description": "Accessible name of the group of one-tap buttons: Shorter, Friendlier, Fix grammar."
+  },
+  "voiceEditShorter": {
+    "message": "Mas maikli",
+    "description": "One-tap button that makes the selected text shorter. Keep it very short."
+  },
+  "voiceEditFriendlier": {
+    "message": "Mas palakaibigan",
+    "description": "One-tap button that makes the selected text friendlier. Keep it very short."
+  },
+  "voiceEditGrammar": {
+    "message": "Ayusin ang gramatika",
+    "description": "One-tap button that fixes grammar, spelling and punctuation. Keep it short."
+  },
+  "voiceEditCancel": {
+    "message": "Kanselahin",
+    "description": "Edit panel: button that stops listening or working and leaves the text alone."
+  },
+  "voiceEditDone": {
+    "message": "Tapos na. Na-update na ang teksto mo.",
+    "description": "Edit panel: the selected text was replaced. An Undo button follows."
+  },
+  "voiceEditUndo": {
+    "message": "I-undo",
+    "description": "Edit panel: button that brings back the text as it was before the edit."
+  },
+  "voiceEditUndone": {
+    "message": "Naibalik na ang orihinal mong teksto.",
+    "description": "Edit panel: shown briefly after Undo."
+  },
+  "voiceEditCopy": {
+    "message": "Kopyahin",
+    "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."
+  },
+  "voiceEditNotReplaced": {
+    "message": "Nagbago ang teksto mo habang ginagawa ito, o hindi ito mapapalitan dito, kaya hindi ito ginalaw. Puwede mong kopyahin ang bagong bersyon.",
+    "description": "Edit panel: the new text was not put in, because the text box changed while we were working or doesn't allow it. A Copy button follows."
+  },
+  "voiceEditNotUndone": {
+    "message": "Nagbago na ang teksto mo mula noon, kaya hindi ito ginalaw. Puwede mong kopyahin ang orihinal.",
+    "description": "Edit panel: Undo did nothing because the user has typed since. A Copy button follows."
+  },
+  "voiceEditRetry": {
+    "message": "Subukan ulit",
+    "description": "Edit panel: button that listens for the instruction again."
+  },
+  "voiceEditNoSelection": {
+    "message": "Piliin ang tekstong gusto mong baguhin, saka subukan ulit.",
+    "description": "Edit panel: the shortcut or menu item was used without any text selected."
+  },
+  "voiceEditTooMuchText": {
+    "message": "Masyadong mahaba ang teksto. Pumili ng hanggang $limit$ character sa bawat pagkakataon.",
+    "description": "Edit panel: the selection is too long. The number is currently always 8,000.",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "8,000"
+      }
+    }
+  },
+  "voiceEditSensitive": {
+    "message": "Hindi nag-e-edit ang Say, Pi ng mga password, detalye ng pagbabayad o code.",
+    "description": "Edit panel: shown in password, payment and verification code boxes, and in code editors."
+  },
+  "voiceEditUnreachable": {
+    "message": "Hindi ma-edit ng Say, Pi ang teksto sa bahaging ito ng page.",
+    "description": "Edit panel: the text is in an embedded frame that the extension can't read."
+  },
+  "voiceEditChatBusy": {
+    "message": "Abala ang Say, Pi sa chat na ito. Tapusin ang tawag o hintayin ang sagot, saka subukan ulit.",
+    "description": "Edit panel: a voice call is in progress on this page, or the assistant is replying."
+  },
+  "voiceEditNoMicrophone": {
+    "message": "Hindi nagamit ng Say, Pi ang mikropono mo. Subukan ulit, o pumili ng mabilisang pag-edit.",
+    "description": "Edit panel: the microphone couldn't be opened, or was lost. Quick edits are one-tap buttons that don't need it."
+  },
+  "voiceEditNoSpeech": {
+    "message": "Hindi iyon naintindihan ng Say, Pi. Subukan ulit, o pumili ng mabilisang pag-edit.",
+    "description": "Edit panel: no words were heard. Quick edits are one-tap buttons that don't need the microphone."
+  },
+  "voiceEditLongInstruction": {
+    "message": "Masyadong mahaba iyon. Subukan ang mas maikling utos.",
+    "description": "Edit panel: the spoken instruction was too long."
+  },
+  "voiceEditLimit": {
+    "message": "Naabot mo na ang limitasyon sa ngayon. Subukan ulit mamaya.",
+    "description": "Edit panel: too many edits in a short time."
+  },
+  "voiceEditFailed": {
+    "message": "Hindi iyon gumana, at hindi nagbago ang teksto mo. Subukan ulit.",
+    "description": "Edit panel: the server or the connection failed."
   }
 }

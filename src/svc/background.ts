@@ -120,9 +120,11 @@ import { getJwtManagerSync, JwtManager } from "../JwtManager";
 import { offscreenManager, OFFSCREEN_DOCUMENT_PATH } from "../offscreen/offscreen_manager";
 import { logger } from "../LoggingModule.js";
 import { installCallControls } from "./callControls";
+import { installVoiceEdit } from "./voiceEditCommand";
 
 // Keyboard commands and the live-microphone badge. Must run synchronously.
 const callControls = installCallControls();
+const voiceEdit = installVoiceEdit(callControls.router);
 
 // Handle JWT refresh alarm
 browser.alarms.onAlarm.addListener((alarm) => {
@@ -450,6 +452,7 @@ browser.runtime.onInstalled.addListener((details) => {
         "https://*/*"
       ]
     });
+    voiceEdit.addMenuItem();
   } catch {}
 
   // On a fresh install, open the onboarding tab once to guide the user to
@@ -479,6 +482,7 @@ browser.runtime.onInstalled.addListener((details) => {
 try {
   if (browser.contextMenus && typeof browser.contextMenus.onClicked?.addListener === 'function') {
     browser.contextMenus.onClicked.addListener((info: any, tab: any) => {
+      if (voiceEdit.menuClicked(info, tab)) return;
       if (info.menuItemId === "start-dictation" && tab?.id) {
         const tabId = tab.id;
         const isDictationActive = dictationStates.get(tabId) || false;
@@ -1039,6 +1043,7 @@ browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: 
     return true;
   }
   if (callControls.message(message, sender, sendResponse)) return true;
+  if (voiceEdit.message(message, sender)) return false;
   // Sanitize the message for logging
   const sanitizedMessage = sanitizeMessageForLogs(message);
   logger.debug(`[Background] onMessage received ${sanitizedMessage.type} from ${sender.tab?.title || sender.url}`);

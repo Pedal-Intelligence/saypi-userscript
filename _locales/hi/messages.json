@@ -2357,5 +2357,119 @@
   "callShortcutReadyNoKeys": {
     "message": "जब आप तैयार हों, हम भी तैयार हैं। बात शुरू करने के लिए कॉल बटन दबाएं।",
     "description": "As callShortcutReady, for when no shortcut is assigned."
+  },
+  "commandEditSelection": {
+    "message": "चुने हुए टेक्स्ट को अपनी आवाज़ से बदलें",
+    "description": "The browser's list of keyboard shortcuts, and Settings: what the shortcut does to the text selected in a text box."
+  },
+  "voiceEditTitle": {
+    "message": "अपनी आवाज़ से बदलें",
+    "description": "Context menu item shown in text boxes, and the title of the small panel it opens. Say an instruction and the selected text is rewritten."
+  },
+  "voiceEditStarting": {
+    "message": "आपका माइक्रोफ़ोन चालू हो रहा है…",
+    "description": "Edit panel: shown while the microphone is opening."
+  },
+  "voiceEditListening": {
+    "message": "बताएँ कि क्या बदलना है, जैसे “इसे छोटा और दोस्ताना बना दो”।",
+    "description": "Edit panel: shown while listening. The example is something the user could say about their text."
+  },
+  "voiceEditWorking": {
+    "message": "काम चल रहा है…",
+    "description": "Edit panel: shown while the text is being rewritten."
+  },
+  "voiceEditQuick": {
+    "message": "झटपट बदलाव",
+    "description": "Accessible name of the group of one-tap buttons: Shorter, Friendlier, Fix grammar."
+  },
+  "voiceEditShorter": {
+    "message": "छोटा करें",
+    "description": "One-tap button that makes the selected text shorter. Keep it very short."
+  },
+  "voiceEditFriendlier": {
+    "message": "ज़्यादा दोस्ताना",
+    "description": "One-tap button that makes the selected text friendlier. Keep it very short."
+  },
+  "voiceEditGrammar": {
+    "message": "व्याकरण सुधारें",
+    "description": "One-tap button that fixes grammar, spelling and punctuation. Keep it short."
+  },
+  "voiceEditCancel": {
+    "message": "रद्द करें",
+    "description": "Edit panel: button that stops listening or working and leaves the text alone."
+  },
+  "voiceEditDone": {
+    "message": "हो गया। आपका टेक्स्ट बदल दिया गया है।",
+    "description": "Edit panel: the selected text was replaced. An Undo button follows."
+  },
+  "voiceEditUndo": {
+    "message": "पहले जैसा करें",
+    "description": "Edit panel: button that brings back the text as it was before the edit."
+  },
+  "voiceEditUndone": {
+    "message": "आपका मूल टेक्स्ट वापस आ गया है।",
+    "description": "Edit panel: shown briefly after Undo."
+  },
+  "voiceEditCopy": {
+    "message": "कॉपी करें",
+    "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."
+  },
+  "voiceEditNotReplaced": {
+    "message": "इस बीच आपका टेक्स्ट बदल गया या उसे यहाँ बदला नहीं जा सकता, इसलिए उसे वैसा ही छोड़ दिया गया। आप नया रूप कॉपी कर सकते हैं।",
+    "description": "Edit panel: the new text was not put in, because the text box changed while we were working or doesn't allow it. A Copy button follows."
+  },
+  "voiceEditNotUndone": {
+    "message": "आपका टेक्स्ट तब से बदल गया है, इसलिए उसे वैसा ही छोड़ दिया गया। आप मूल टेक्स्ट कॉपी कर सकते हैं।",
+    "description": "Edit panel: Undo did nothing because the user has typed since. A Copy button follows."
+  },
+  "voiceEditRetry": {
+    "message": "फिर से कोशिश करें",
+    "description": "Edit panel: button that listens for the instruction again."
+  },
+  "voiceEditNoSelection": {
+    "message": "जिस टेक्स्ट को बदलना है उसे चुनें, फिर दोबारा कोशिश करें।",
+    "description": "Edit panel: the shortcut or menu item was used without any text selected."
+  },
+  "voiceEditTooMuchText": {
+    "message": "टेक्स्ट बहुत ज़्यादा है। एक बार में ज़्यादा से ज़्यादा $limit$ अक्षर चुनें।",
+    "description": "Edit panel: the selection is too long. The number is currently always 8,000.",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "8,000"
+      }
+    }
+  },
+  "voiceEditSensitive": {
+    "message": "Say, Pi पासवर्ड, भुगतान की जानकारी या कोड नहीं बदलता।",
+    "description": "Edit panel: shown in password, payment and verification code boxes, and in code editors."
+  },
+  "voiceEditUnreachable": {
+    "message": "Say, Pi पेज के इस हिस्से का टेक्स्ट नहीं बदल सकता।",
+    "description": "Edit panel: the text is in an embedded frame that the extension can't read."
+  },
+  "voiceEditChatBusy": {
+    "message": "Say, Pi इस चैट में व्यस्त है। कॉल खत्म करें या जवाब का इंतज़ार करें, फिर दोबारा कोशिश करें।",
+    "description": "Edit panel: a voice call is in progress on this page, or the assistant is replying."
+  },
+  "voiceEditNoMicrophone": {
+    "message": "Say, Pi आपका माइक्रोफ़ोन इस्तेमाल नहीं कर सका। फिर से कोशिश करें या कोई झटपट बदलाव चुनें।",
+    "description": "Edit panel: the microphone couldn't be opened, or was lost. Quick edits are one-tap buttons that don't need it."
+  },
+  "voiceEditNoSpeech": {
+    "message": "Say, Pi समझ नहीं पाया। फिर से कोशिश करें या कोई झटपट बदलाव चुनें।",
+    "description": "Edit panel: no words were heard. Quick edits are one-tap buttons that don't need the microphone."
+  },
+  "voiceEditLongInstruction": {
+    "message": "यह बहुत लंबा था। छोटा निर्देश देकर फिर कोशिश करें।",
+    "description": "Edit panel: the spoken instruction was too long."
+  },
+  "voiceEditLimit": {
+    "message": "फ़िलहाल आपकी सीमा पूरी हो गई है। बाद में फिर कोशिश करें।",
+    "description": "Edit panel: too many edits in a short time."
+  },
+  "voiceEditFailed": {
+    "message": "यह नहीं हो पाया और आपका टेक्स्ट नहीं बदला है। फिर से कोशिश करें।",
+    "description": "Edit panel: the server or the connection failed."
   }
 }

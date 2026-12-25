@@ -5,7 +5,7 @@ import type { ChatbotId } from "../chatbots/ChatbotIdentifier";
  * keeps its own literal because it is a founder-gated file. MV3 accepts at
  * most four suggested keys, so spend them carefully.
  */
-export type CommandName = "toggle-call";
+export type CommandName = "toggle-call" | "edit-selection";
 
 /** Worker → chat page. A page's own scripts cannot send or receive these. */
 export const CALL_COMMAND = "saypi:call-command";
@@ -21,7 +21,8 @@ export interface CallCommand {
 /**
  * - `live`: a call is starting, listening or waiting for its reply.
  * - `ready`: the handset is showing and could start one.
- * - `busy`: it can't right now. The screen is locked or a reply is playing.
+ * - `busy`: it can't right now. The screen is locked, a reply is playing or
+ *   voice edit has the microphone.
  * - `starting`: the page loaded moments ago and has no handset yet.
  * - `unavailable`: there is nowhere to talk here, such as a sign-in page.
  */

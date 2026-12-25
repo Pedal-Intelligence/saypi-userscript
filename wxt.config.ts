@@ -497,6 +497,12 @@ const configFactory = (
           suggested_key: { default: "Alt+Shift+M", mac: "MacCtrl+Shift+M", chromeos: "Alt+Shift+H" },
           description: "__MSG_commandToggleCall__",
         },
+        // The same reasoning as above. No common browser or system shortcut
+        // uses these keys, and the browser leaves them unassigned if taken.
+        "edit-selection": {
+          suggested_key: { default: "Alt+Shift+E", mac: "MacCtrl+Shift+E" },
+          description: "__MSG_commandEditSelection__",
+        },
       },
       // Register settings.html as the browser-level options page, opened as a
       // full tab (the standard pattern for rich extension configuration).

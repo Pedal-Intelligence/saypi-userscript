@@ -2357,5 +2357,119 @@
   "callShortcutReadyNoKeys": {
     "message": "نحن جاهزون متى كنت جاهزًا. اضغط على زر الاتصال لبدء التحدث.",
     "description": "As callShortcutReady, for when no shortcut is assigned."
+  },
+  "commandEditSelection": {
+    "message": "تحرير النص المحدد بصوتك",
+    "description": "The browser's list of keyboard shortcuts, and Settings: what the shortcut does to the text selected in a text box."
+  },
+  "voiceEditTitle": {
+    "message": "التحرير بصوتك",
+    "description": "Context menu item shown in text boxes, and the title of the small panel it opens. Say an instruction and the selected text is rewritten."
+  },
+  "voiceEditStarting": {
+    "message": "جارٍ تشغيل الميكروفون…",
+    "description": "Edit panel: shown while the microphone is opening."
+  },
+  "voiceEditListening": {
+    "message": "قل ما تريد تغييره، مثل \"اجعل هذا أقصر وأكثر ودًّا\".",
+    "description": "Edit panel: shown while listening. The example is something the user could say about their text."
+  },
+  "voiceEditWorking": {
+    "message": "جارٍ العمل على ذلك…",
+    "description": "Edit panel: shown while the text is being rewritten."
+  },
+  "voiceEditQuick": {
+    "message": "تعديلات سريعة",
+    "description": "Accessible name of the group of one-tap buttons: Shorter, Friendlier, Fix grammar."
+  },
+  "voiceEditShorter": {
+    "message": "أقصر",
+    "description": "One-tap button that makes the selected text shorter. Keep it very short."
+  },
+  "voiceEditFriendlier": {
+    "message": "أكثر ودًّا",
+    "description": "One-tap button that makes the selected text friendlier. Keep it very short."
+  },
+  "voiceEditGrammar": {
+    "message": "تصحيح القواعد",
+    "description": "One-tap button that fixes grammar, spelling and punctuation. Keep it short."
+  },
+  "voiceEditCancel": {
+    "message": "إلغاء",
+    "description": "Edit panel: button that stops listening or working and leaves the text alone."
+  },
+  "voiceEditDone": {
+    "message": "تم. حُدِّث نصك.",
+    "description": "Edit panel: the selected text was replaced. An Undo button follows."
+  },
+  "voiceEditUndo": {
+    "message": "تراجع",
+    "description": "Edit panel: button that brings back the text as it was before the edit."
+  },
+  "voiceEditUndone": {
+    "message": "عاد نصك الأصلي.",
+    "description": "Edit panel: shown briefly after Undo."
+  },
+  "voiceEditCopy": {
+    "message": "نسخ النص",
+    "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."
+  },
+  "voiceEditNotReplaced": {
+    "message": "تغيّر نصك في هذه الأثناء، أو لا يمكن استبداله هنا، لذلك تُرك كما هو. يمكنك نسخ النسخة الجديدة بدلًا من ذلك.",
+    "description": "Edit panel: the new text was not put in, because the text box changed while we were working or doesn't allow it. A Copy button follows."
+  },
+  "voiceEditNotUndone": {
+    "message": "تغيّر نصك منذ ذلك الحين، لذلك تُرك كما هو. يمكنك نسخ النص الأصلي بدلًا من ذلك.",
+    "description": "Edit panel: Undo did nothing because the user has typed since. A Copy button follows."
+  },
+  "voiceEditRetry": {
+    "message": "إعادة المحاولة",
+    "description": "Edit panel: button that listens for the instruction again."
+  },
+  "voiceEditNoSelection": {
+    "message": "حدِّد النص الذي تريد تغييره، ثم حاول مرة أخرى.",
+    "description": "Edit panel: the shortcut or menu item was used without any text selected."
+  },
+  "voiceEditTooMuchText": {
+    "message": "هذا النص طويل جدًا. حدِّد ما لا يزيد على $limit$ حرف في المرة الواحدة.",
+    "description": "Edit panel: the selection is too long. The number is currently always 8,000.",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "8,000"
+      }
+    }
+  },
+  "voiceEditSensitive": {
+    "message": "لا يحرّر Say, Pi كلمات المرور أو بيانات الدفع أو الرموز.",
+    "description": "Edit panel: shown in password, payment and verification code boxes, and in code editors."
+  },
+  "voiceEditUnreachable": {
+    "message": "لا يمكن لـ Say, Pi تحرير النص في هذا الجزء من الصفحة.",
+    "description": "Edit panel: the text is in an embedded frame that the extension can't read."
+  },
+  "voiceEditChatBusy": {
+    "message": "Say, Pi مشغول في هذه المحادثة. أنهِ المكالمة أو انتظر الرد، ثم حاول مرة أخرى.",
+    "description": "Edit panel: a voice call is in progress on this page, or the assistant is replying."
+  },
+  "voiceEditNoMicrophone": {
+    "message": "تعذّر على Say, Pi استخدام الميكروفون. حاول مرة أخرى، أو اختر تعديلًا سريعًا.",
+    "description": "Edit panel: the microphone couldn't be opened, or was lost. Quick edits are one-tap buttons that don't need it."
+  },
+  "voiceEditNoSpeech": {
+    "message": "لم يفهم Say, Pi ما قلته. حاول مرة أخرى، أو اختر تعديلًا سريعًا.",
+    "description": "Edit panel: no words were heard. Quick edits are one-tap buttons that don't need the microphone."
+  },
+  "voiceEditLongInstruction": {
+    "message": "كان ذلك طويلًا جدًا. حاول بتعليمات أقصر.",
+    "description": "Edit panel: the spoken instruction was too long."
+  },
+  "voiceEditLimit": {
+    "message": "بلغت الحد المسموح به حاليًا. حاول مرة أخرى لاحقًا.",
+    "description": "Edit panel: too many edits in a short time."
+  },
+  "voiceEditFailed": {
+    "message": "لم ينجح ذلك، ولم يتغيّر نصك. حاول مرة أخرى.",
+    "description": "Edit panel: the server or the connection failed."
   }
 }

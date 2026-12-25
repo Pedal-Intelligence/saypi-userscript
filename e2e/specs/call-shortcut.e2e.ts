@@ -146,7 +146,8 @@ test("More options shows the assigned keys and opens the browser's shortcuts pag
   await page.getByRole("button", { name: "More options" }).click();
   const row = page.getByRole("dialog").locator("#call-shortcut-preference");
   await expect(row).toBeVisible();
-  await expect(row.locator("kbd")).toHaveText(/M$/);
+  await expect(row.locator("#call-shortcut-keys")).toHaveText(/M$/);
+  await expect(row.locator("#edit-shortcut-keys")).toHaveText(/E$/);
   await row.getByRole("button", { name: "Change" }).click();
   await expect.poll(() => context.pages().map(tab => tab.url())).toContain("chrome://extensions/shortcuts");
 });

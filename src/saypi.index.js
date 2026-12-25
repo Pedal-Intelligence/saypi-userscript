@@ -4,7 +4,7 @@ import { logger } from "./LoggingModule.js";
 import { getJwtManager } from "./JwtManager.ts";
 import { handleAuthStatusUpdate } from "./AuthStatusSync.ts";
 import telemetryModule from "./TelemetryModule.ts";
-import { addUserAgentFlags } from "./UserAgentModule.ts";
+import { addUserAgentFlags, isSafari } from "./UserAgentModule.ts";
 import { stampBuildOnDocument } from "./build-stamp.ts";
 import { installDevReloadBridge, installDevFeedSpeechBridge } from "./dev/devReload.ts";
 
@@ -20,6 +20,7 @@ import "./styles/compat-notice.scss";
 import "./styles/auth-prompt.scss";
 import "./styles/speed-notice.scss";
 import "./styles/survey-notice.scss";
+import "./styles/voice-edit.scss";
 
 import { ChatbotService } from "./chatbots/ChatbotService.ts";
 import { ChatbotIdentifier } from "./chatbots/ChatbotIdentifier.ts";
@@ -28,6 +29,8 @@ import { ChatbotIdentifier } from "./chatbots/ChatbotIdentifier.ts";
 import { UniversalDictationModule } from "./UniversalDictationModule.ts";
 import { AIChatModule } from "./AIChatModule.ts";
 import { initTooltip } from "./ui/Tooltip.ts";
+import { bindVoiceEdit } from "./voice-edit/voiceEdit.ts";
+import StateMachineService from "./StateMachineService.js";
 
 // Conditional style imports
 import "./styles/claude.scss"; // scoped by chatbot flags, i.e. <body class="claude">
@@ -163,6 +166,16 @@ import "./styles/pi.scss"; // scoped by chatbot flags, i.e. <body class="pi">
   async function initializeChatMode() {
     const aiChatModule = AIChatModule.getInstance();
     await aiChatModule.initialize();
+    if (!isSafari()) {
+      const actor = StateMachineService.conversationActor;
+      bindVoiceEdit({
+        isBusy: () => !actor.getSnapshot().matches("inactive"),
+        onBusy: listener => {
+          const { unsubscribe } = actor.subscribe(state => { if (!state.matches("inactive")) listener(); });
+          return unsubscribe;
+        },
+      });
+    }
   }
 
   // Initialize dictation mode for non-chatbot sites
@@ -180,6 +193,7 @@ import "./styles/pi.scss"; // scoped by chatbot flags, i.e. <body class="pi">
     // Initialize Universal Dictation Module
     const universalDictation = UniversalDictationModule.getInstance();
     universalDictation.initialize();
+    if (!isSafari()) bindVoiceEdit({ stopDictation: () => universalDictation.endDictation() });
   }
 
   // Expose API client for testing in development
