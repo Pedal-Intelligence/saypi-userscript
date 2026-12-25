@@ -2728,5 +2728,155 @@
   "voicesChangeVoice": {
     "message": "Change voice",
     "description": "Action beside the current voice that opens the full voice catalog."
+  },
+  "dictionaryTitle": {
+    "message": "Your words",
+    "description": "Heading of the personal dictionary in Dictation settings."
+  },
+  "dictionaryIntro": {
+    "message": "Add names, jargon and brands that voice typing gets wrong.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAddLabel": {
+    "message": "Add a word or name",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdd": {
+    "message": "Add",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryHint": {
+    "message": "Press Enter to add. You can paste a list too.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryCount": {
+    "message": "$count$ of $max$",
+    "description": "How many dictionary words are saved out of the maximum.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      },
+      "max": {
+        "content": "$2",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryPrivacy": {
+    "message": "Saved only in this browser. Sent with your recordings to help spell these words.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemove": {
+    "message": "Remove $word$",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRemoved": {
+    "message": "Removed $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryUndo": {
+    "message": "Undo",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdded": {
+    "message": "Added: $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryDuplicate": {
+    "message": "Already in your list: $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryTooLong": {
+    "message": "Keep each entry to $count$ characters or fewer.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryFull": {
+    "message": "Your list is full ($count$ words). Remove one to add another.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionarySuggest": {
+    "message": "Offer to remember words I correct",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySuggestHint": {
+    "message": "If you fix a dictated name, you may be asked whether to remember it. This check stays in your browser.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySaveFailed": {
+    "message": "Couldn’t save that. Please try again.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRememberQuestion": {
+    "message": "Remember “$word$”?",
+    "description": "Small prompt after the user corrects a dictated name by hand.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRememberDetail": {
+    "message": "This helps Say, Pi spell it right next time.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemember": {
+    "message": "Remember",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryNotNow": {
+    "message": "Not now",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryStopSuggesting": {
+    "message": "Stop asking",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemembered": {
+    "message": "Added “$word$”. Edit your words in Settings.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
   }
 }

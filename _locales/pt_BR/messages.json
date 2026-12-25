@@ -2291,5 +2291,155 @@
   "webAssemblyMemoryUnavailable": {
     "description": "Erro lançado quando o navegador não expõe a memória inicial do WebAssembly necessária para executar o modelo de detecção de voz.",
     "message": "A detecção de voz não pode iniciar: a memória do WebAssembly não está disponível neste navegador."
+  },
+  "dictionaryTitle": {
+    "message": "Suas palavras",
+    "description": "Heading of the personal dictionary in Dictation settings."
+  },
+  "dictionaryIntro": {
+    "message": "Adicione nomes, jargões e marcas que a digitação por voz erra.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAddLabel": {
+    "message": "Adicione uma palavra ou um nome",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdd": {
+    "message": "Adicionar",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryHint": {
+    "message": "Pressione Enter para adicionar. Você também pode colar uma lista.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryCount": {
+    "message": "$count$ de $max$",
+    "description": "How many dictionary words are saved out of the maximum.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      },
+      "max": {
+        "content": "$2",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryPrivacy": {
+    "message": "Salvas apenas neste navegador. Enviadas com suas gravações para ajudar na grafia correta.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemove": {
+    "message": "Remover $word$",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRemoved": {
+    "message": "$word$ foi removido.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryUndo": {
+    "message": "Desfazer",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdded": {
+    "message": "Adicionado: $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryDuplicate": {
+    "message": "Já está na sua lista: $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryTooLong": {
+    "message": "Cada item pode ter no máximo $count$ caracteres.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryFull": {
+    "message": "Sua lista está cheia ($count$ palavras). Remova uma para adicionar outra.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionarySuggest": {
+    "message": "Oferecer para lembrar palavras que eu corrigir",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySuggestHint": {
+    "message": "Se você corrigir um nome ditado, talvez perguntemos se deseja lembrá-lo. Essa verificação fica no seu navegador.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySaveFailed": {
+    "message": "Não foi possível salvar. Tente novamente.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRememberQuestion": {
+    "message": "Lembrar “$word$”?",
+    "description": "Small prompt after the user corrects a dictated name by hand.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRememberDetail": {
+    "message": "Isso ajuda o Say, Pi a escrever certo da próxima vez.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemember": {
+    "message": "Lembrar",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryNotNow": {
+    "message": "Agora não",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryStopSuggesting": {
+    "message": "Não perguntar mais",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemembered": {
+    "message": "“$word$” foi adicionado. Edite suas palavras nas Configurações.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
   }
 }

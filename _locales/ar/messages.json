@@ -2291,5 +2291,155 @@
   "webAssemblyMemoryUnavailable": {
     "description": "خطأ يُرمى عندما لا يوفّر المتصفح ذاكرة WebAssembly الأولية اللازمة لتشغيل نموذج اكتشاف الصوت.",
     "message": "لا يمكن بدء اكتشاف الصوت: ذاكرة WebAssembly غير متاحة في هذا المتصفح."
+  },
+  "dictionaryTitle": {
+    "message": "كلماتك",
+    "description": "Heading of the personal dictionary in Dictation settings."
+  },
+  "dictionaryIntro": {
+    "message": "أضف الأسماء والمصطلحات والعلامات التجارية التي تخطئ فيها الكتابة الصوتية.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAddLabel": {
+    "message": "أضف كلمة أو اسمًا",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdd": {
+    "message": "إضافة",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryHint": {
+    "message": "اضغط على Enter للإضافة. يمكنك أيضًا لصق قائمة.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryCount": {
+    "message": "$count$ من $max$",
+    "description": "How many dictionary words are saved out of the maximum.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      },
+      "max": {
+        "content": "$2",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryPrivacy": {
+    "message": "تُحفظ في هذا المتصفح فقط، وتُرسل مع تسجيلاتك للمساعدة في كتابة هذه الكلمات.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemove": {
+    "message": "إزالة $word$",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRemoved": {
+    "message": "تمت إزالة $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryUndo": {
+    "message": "تراجع",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdded": {
+    "message": "تمت إضافة: $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryDuplicate": {
+    "message": "موجودة بالفعل في قائمتك: $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryTooLong": {
+    "message": "يجب ألا يتجاوز كل إدخال $count$ حرفًا.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryFull": {
+    "message": "قائمتك ممتلئة ($count$ كلمة). أزل كلمة لإضافة أخرى.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionarySuggest": {
+    "message": "اعرض تذكّر الكلمات التي أصححها",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySuggestHint": {
+    "message": "إذا صححت اسمًا أمليته، فقد نسألك هل تريد تذكّره. يتم هذا الفحص داخل متصفحك فقط.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySaveFailed": {
+    "message": "تعذّر الحفظ. حاول مرة أخرى.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRememberQuestion": {
+    "message": "هل تريد تذكّر “$word$”؟",
+    "description": "Small prompt after the user corrects a dictated name by hand.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRememberDetail": {
+    "message": "يساعد هذا Say, Pi على كتابتها بشكل صحيح في المرة القادمة.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemember": {
+    "message": "تذكّر",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryNotNow": {
+    "message": "ليس الآن",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryStopSuggesting": {
+    "message": "لا تسألني مجددًا",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemembered": {
+    "message": "تمت إضافة “$word$”. يمكنك تعديل كلماتك في الإعدادات.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
   }
 }

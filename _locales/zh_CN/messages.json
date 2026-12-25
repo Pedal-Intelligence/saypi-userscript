@@ -2291,5 +2291,155 @@
   "webAssemblyMemoryUnavailable": {
     "description": "当浏览器未提供运行语音检测模型所需的初始 WebAssembly 内存时抛出的错误。",
     "message": "无法开始语音检测：此浏览器中 WebAssembly 内存不可用。"
+  },
+  "dictionaryTitle": {
+    "message": "我的词汇",
+    "description": "Heading of the personal dictionary in Dictation settings."
+  },
+  "dictionaryIntro": {
+    "message": "添加语音输入经常写错的人名、术语和品牌。",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAddLabel": {
+    "message": "添加词语或名字",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdd": {
+    "message": "添加",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryHint": {
+    "message": "按 Enter 键添加，也可以粘贴一份列表。",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryCount": {
+    "message": "$count$/$max$",
+    "description": "How many dictionary words are saved out of the maximum.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      },
+      "max": {
+        "content": "$2",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryPrivacy": {
+    "message": "仅保存在此浏览器中。会随录音一起发送，帮助正确写出这些词。",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemove": {
+    "message": "移除 $word$",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRemoved": {
+    "message": "已移除 $word$。",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryUndo": {
+    "message": "撤销",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdded": {
+    "message": "已添加：$word$。",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryDuplicate": {
+    "message": "已在列表中：$word$。",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryTooLong": {
+    "message": "每条最多 $count$ 个字符。",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryFull": {
+    "message": "列表已满（$count$ 个词）。请先移除一个再添加。",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionarySuggest": {
+    "message": "询问是否记住我改正的词",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySuggestHint": {
+    "message": "如果你改正了听写的名字，我们可能会问你是否要记住它。这项检查只在你的浏览器中进行。",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySaveFailed": {
+    "message": "无法保存，请重试。",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRememberQuestion": {
+    "message": "记住“$word$”？",
+    "description": "Small prompt after the user corrects a dictated name by hand.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRememberDetail": {
+    "message": "这有助于 Say, Pi 下次正确写出它。",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemember": {
+    "message": "记住",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryNotNow": {
+    "message": "暂不",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryStopSuggesting": {
+    "message": "不再询问",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemembered": {
+    "message": "已添加“$word$”。你可以在设置中编辑词汇。",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
   }
 }

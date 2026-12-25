@@ -543,7 +543,7 @@ function handleRefinementComplete(
     spoken
   );
 
-  const result = setTextInTarget(context, finalText, targetElement, caretOffset, caretRange);
+  const result = setTextInTarget(context, finalText, targetElement, spoken, caretOffset, caretRange);
   if (result === "too-long") {
     // A refinement is optional. Leave the live transcript and recording alone.
     EventBus.emit("dictation:phraseTooLong", { targetElement, phrase: transcription });
@@ -896,7 +896,7 @@ function captureMovedSelection(field: HTMLElement, range?: CaretRange, previousO
 
 // A delayed result belongs to the field that recorded it, even after focus moves.
 function setTextInTarget(
-  context: DictationContext, text: string, target: HTMLElement, caretOffset?: number, caretRange?: CaretRange
+  context: DictationContext, text: string, target: HTMLElement, spoken: string, caretOffset?: number, caretRange?: CaretRange
 ): "written" | "stale" | "too-long" {
   // Speech can arrive before the next visibility check, or after focus
   // has left the original field and its microphone is no longer tracked.
@@ -967,7 +967,7 @@ function setTextInTarget(
       }
       rememberWrite();
     }
-    EventBus.emit("dictation:contentUpdated", { targetElement: target, content: text, source: "dictation" });
+    EventBus.emit("dictation:contentUpdated", { targetElement: target, content: text, spoken, source: "dictation" });
     return "written";
   } finally {
     setTimeout(() => {
@@ -1315,7 +1315,7 @@ export const machine = setup({
           );
           const caretRange = context.caretRangeByTarget[targetId];
           const { text: finalText, caretOffset } = composeFinalTextAtCaret(original ?? "", caretRange, spoken);
-          const result = setTextInTarget(context, finalText, originatingTarget, caretOffset, caretRange);
+          const result = setTextInTarget(context, finalText, originatingTarget, spoken, caretOffset, caretRange);
           // A managed editor can render asynchronously. This means the
           // write was accepted by our strategy, not that the host saved it.
           journeyStep(result === "written" ? "write_accepted" : result === "too-long" ? "write_too_long" : "write_stale");

@@ -8,6 +8,7 @@ import EventBus from "./events/EventBus";
 import { ChatbotService } from "./chatbots/ChatbotService";
 import { buildUsageMetadata } from "./usage/UsageMetadata";
 import { constructTranscriptionFormData } from "./TranscriptionForm";
+import { appendVocabulary } from "./dictionary/store";
 import { transcodeForUpload } from "./audio/AudioEncoder";
 import { parseServerTiming } from "./telemetry/serverTiming";
 
@@ -496,6 +497,8 @@ async function uploadAudioForRefinementInternal(
     if (removeFiller) {
       formData.append("removeFillerWords", "true");
     }
+
+    await appendVocabulary(formData);
 
     logger.debug(
       `[Refinement ${requestId}] Uploading ${(audioBlob.size / 1024).toFixed(2)}kb of audio`

@@ -18,6 +18,7 @@ import { isDictationOverlay, isOverlayAction, positionDictationOverlay } from ".
 import { editorMicPosition } from "./ui/editorMicPosition";
 import { offerDictationCopy } from "./ui/DictationCopyNotice";
 import { ChatbotIdentifier } from "./chatbots/ChatbotIdentifier";
+import { watchCorrections } from "./dictionary/correctionWatcher";
 
 const microphoneSize = 28;
 
@@ -81,6 +82,8 @@ export class UniversalDictationModule {
   private focusinHandler: ((event: Event) => void) | null = null;
   private messageListener: ((message: any, sender: chrome.runtime.MessageSender, sendResponse: (response?: any) => void) => void) | null = null;
 
+  private stopWatchingCorrections: (() => void) | null = null;
+
   private readonly stopForNavigation = () => this.stopDictation();
   private readonly stopWhenHidden = () => {
     if (document.hidden) this.stopDictation();
@@ -102,6 +105,7 @@ export class UniversalDictationModule {
     this.startObserving();
     this.decorateExistingElements();
     this.trackFocusedField();
+    this.stopWatchingCorrections ??= watchCorrections();
     
     // Emit event to signal that dictation capabilities are needed
     // This will trigger audio module startup for non-chatbot pages
@@ -114,6 +118,8 @@ export class UniversalDictationModule {
       this.observer = null;
     }
     
+    this.stopWatchingCorrections?.();
+    this.stopWatchingCorrections = null;
     this.releaseDetachedComponents(true);
     window.removeEventListener("beforeunload", this.stopForNavigation);
     window.removeEventListener("pagehide", this.stopForNavigation);
