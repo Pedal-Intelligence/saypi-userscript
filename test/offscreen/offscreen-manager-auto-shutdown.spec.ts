@@ -71,3 +71,81 @@ describe("OffscreenManager — auto-shutdown vs. live content-script ports", () 
     expect(port.postMessage).not.toHaveBeenCalled();
   });
 });
+
+describe("OffscreenManager — a page that is still listening", () => {
+  const before = { tabs: (browser as any).tabs, sendMessage: browser.runtime.sendMessage };
+  let answer: () => Promise<unknown>;
+  let closeDocument: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    (offscreenManager as any).portMap.clear();
+    closeDocument = vi.fn(async () => {});
+    (browser as any).offscreen = { hasDocument: async () => true, closeDocument };
+    (browser as any).tabs = { get: async (id: number) => {
+      if (id === 99) throw new Error("No tab with id: 99.");
+      return { id, discarded: id === 98 };
+    } };
+    browser.runtime.sendMessage = vi.fn(async (message: any) => {
+      expect(message.type).toBe("PLAYBACK_OWNER_REQUEST");
+      return answer();
+    }) as any;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    delete (browser as any).offscreen;
+    (browser as any).tabs = before.tabs;
+    browser.runtime.sendMessage = before.sendMessage;
+  });
+
+  /** The last page that this worker knows of disconnects. */
+  async function lastPageLeaves(tabId: number) {
+    const port = makePort(tabId);
+    offscreenManager.registerContentScriptConnection(port);
+    port.onDisconnect.addListener.mock.calls[0][0]();
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  // A restarted worker has never met the page that is listening.
+  it.each([
+    ["another tab is listening", { tabId: 7, standalone: true }, false],
+    ["another tab hears a reply", { tabId: 7, standalone: false }, false],
+    ["the same tab is listening, and only gave up its microphone", { tabId: 42, standalone: true }, false],
+    ["the leaving tab heard a reply", { tabId: 42, standalone: false }, true],
+    ["nothing is loaded", null, true],
+    ["the listening tab is closed", { tabId: 99, standalone: true }, true],
+    ["the listening tab was discarded", { tabId: 98, standalone: true }, true],
+  ])("when %s", async (_, owner, closes) => {
+    answer = async () => owner;
+    await lastPageLeaves(42);
+    expect(closeDocument).toHaveBeenCalledTimes(closes ? 1 : 0);
+  });
+
+  it("closes a document that doesn't answer", async () => {
+    answer = () => new Promise(() => {});
+    await lastPageLeaves(42);
+    expect(closeDocument).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(closeDocument).toHaveBeenCalledOnce();
+  });
+
+  it("stays if a page connects while it asks", async () => {
+    let reply!: (value: null) => void;
+    answer = () => new Promise(resolve => { reply = resolve; });
+    await lastPageLeaves(42);
+    offscreenManager.registerContentScriptConnection(makePort(43));
+    reply(null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(closeDocument).not.toHaveBeenCalled();
+  });
+
+  it("ignores an idle document's request to close if speech has started since", async () => {
+    answer = async () => ({ tabId: 7, standalone: true });
+    await offscreenManager.closeUnlessListening();
+    expect(closeDocument).not.toHaveBeenCalled();
+    answer = async () => null;
+    offscreenManager.registerContentScriptConnection(makePort(43));
+    await offscreenManager.closeUnlessListening();
+    expect(closeDocument).toHaveBeenCalledOnce();
+  });
+});

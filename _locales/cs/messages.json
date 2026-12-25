@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "Po dobu až 30 dnů dostává Say, Pi údaje o krocích nastavení, aplikaci, verzi, pokusech a výsledcích. Pokud jste přihlášeni, propojíme přehled s vaším účtem. Pokud ne, zůstane oddělený a sdílení po 2 hodinách skončí. Sdílení zastaví také přihlášení, restart prohlížeče nebo aktualizace Say, Pi, dokud si znovu nevyberete. Bez textu, zvuku či adres URL. Pro smazání údajů sdílení vypněte zde nebo v Nastavení v části Soukromí. Přehled smaže také odhlášení nebo přepnutí účtu. Správci mohou přehled zobrazit a propojit s kroky na webu, které sdílíte se samostatným souhlasem. Smazání platí jen pro tuto instalaci rozšíření."
   },
-  "journeyStopped": {
-    "message": "Sdílení skončilo. Předchozí přehled uchováme až 30 dnů, pokud ho nesmažete. Když sdílení znovu zapnete, smaže se a začne nový."
-  },
-  "journeyDeleting": {
-    "message": "Sdílení je vypnuté, ale váš přehled ještě nebyl smazán. Zkontrolujte připojení a zkuste to znovu."
-  },
-  "journeyDelete": {
-    "message": "Smazat přehled"
-  },
   "analyticsPurpose": {
     "message": "V této verzi je Google Analytics pozastaven. Vaši volbu si zapamatujeme."
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "Nepodařilo se to a text se nezměnil. Zkuste to znovu.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "Poslechnout si vybraný text nebo stránku",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Poslechnout si se Say, Pi",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "Chcete si stránku poslechnout? Zabere to asi $minutes$ min.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "Text je dlouhý, takže Say, Pi skončí asi po $minutes$ min.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "Přehrát",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "Pozastavit",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "Průběh",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "Hlas se připravuje…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "Say, Pi vám nebude mluvit do hovoru ani do diktování. Až skončíte, stiskněte Přehrát.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "To je konec.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "Není tu co číst. Vyberte nějaký text a zkuste to znovu.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "Nepodařilo se to. Zkuste to znovu.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "Hlasy pro každý den teď nejsou dostupné. V nastavení si můžete vybrat HD hlas.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "Hlas pro předčítání stránek",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "Doporučený hlas pro každý den",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "Sdílení skončilo. Předchozí přehled uchováme až 30 dnů, pokud ho nesmažete. Když sdílení znovu zapnete, smaže se a začne nový."
+  },
+  "journeyDeleting": {
+    "message": "Sdílení je vypnuté, ale váš přehled ještě nebyl smazán. Zkontrolujte připojení a zkuste to znovu."
+  },
+  "journeyDelete": {
+    "message": "Smazat přehled"
   },
   "dictionaryTitle": {
     "message": "Vaše slova",

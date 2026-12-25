@@ -21,6 +21,7 @@ import "./styles/auth-prompt.scss";
 import "./styles/speed-notice.scss";
 import "./styles/survey-notice.scss";
 import "./styles/voice-edit.scss";
+import "./styles/listen.scss";
 
 import { ChatbotService } from "./chatbots/ChatbotService.ts";
 import { ChatbotIdentifier } from "./chatbots/ChatbotIdentifier.ts";
@@ -29,6 +30,7 @@ import { ChatbotIdentifier } from "./chatbots/ChatbotIdentifier.ts";
 import { UniversalDictationModule } from "./UniversalDictationModule.ts";
 import { AIChatModule } from "./AIChatModule.ts";
 import { initTooltip } from "./ui/Tooltip.ts";
+import { bindListen } from "./listen/listen.ts";
 import { bindVoiceEdit } from "./voice-edit/voiceEdit.ts";
 import StateMachineService from "./StateMachineService.js";
 
@@ -168,13 +170,15 @@ import "./styles/pi.scss"; // scoped by chatbot flags, i.e. <body class="pi">
     await aiChatModule.initialize();
     if (!isSafari()) {
       const actor = StateMachineService.conversationActor;
-      bindVoiceEdit({
+      const conversation = {
         isBusy: () => !actor.getSnapshot().matches("inactive"),
         onBusy: listener => {
           const { unsubscribe } = actor.subscribe(state => { if (!state.matches("inactive")) listener(); });
           return unsubscribe;
         },
-      });
+      };
+      bindVoiceEdit(conversation);
+      bindListen(conversation);
     }
   }
 
@@ -193,10 +197,13 @@ import "./styles/pi.scss"; // scoped by chatbot flags, i.e. <body class="pi">
     // Initialize Universal Dictation Module
     const universalDictation = UniversalDictationModule.getInstance();
     universalDictation.initialize();
-    if (!isSafari()) bindVoiceEdit({
-      stopDictation: () => universalDictation.endDictation(),
-      isDictating: () => universalDictation.isDictationActive(),
-    });
+    if (!isSafari()) {
+      bindVoiceEdit({
+        stopDictation: () => universalDictation.endDictation(),
+        isDictating: () => universalDictation.isDictationActive(),
+      });
+      bindListen();
+    }
   }
 
   // Expose API client for testing in development

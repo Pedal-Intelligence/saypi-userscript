@@ -11,11 +11,12 @@ read it before adding or changing a machine, or wiring one into a module.
 
 ## What lives here
 
-Ten machines in `src/state-machines/`. The load-bearing ones:
+Twelve machines in `src/state-machines/`. The load-bearing ones:
 `ConversationMachine` (the voice call), `DictationMachine` (universal dictation),
 `AudioInputMachine` (mic/VAD), `AudioOutputMachine` (TTS playback),
 `AudioRetryMachine` (Safari reload), `SessionAnalyticsMachine`. Plus small ones:
-`FocusMachine`, `ScreenLockMachine`, `ThemeToggleMachine`, `VoiceConverter`.
+`FocusMachine`, `ScreenLockMachine`, `ThemeToggleMachine`, `VoiceConverter`,
+`VoiceEditMachine`, `ListenMachine` ([listen anywhere](../../doc/listen-anywhere.md)).
 
 Two construction shapes — check the file:
 - **Standalone singletons:** `export const audioInputMachine = setup({...}).createMachine({...})`

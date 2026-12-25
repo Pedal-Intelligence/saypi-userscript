@@ -15,11 +15,14 @@ const KEYS: Record<string, string | undefined> = {
     "Undone", "Unchanged", "Copy", "NotReplaced", "NotUndone", "Retry", "NoSelection", "Sensitive", "Unreachable", "ChatBusy",
     "NoMicrophone", "NoSpeech", "LongInstruction", "Limit", "Failed",
   ].map(name => [`voiceEdit${name}`, undefined])), voiceEditTooMuchText: "limit",
+  commandListen: undefined, ...Object.fromEntries([
+    "Title", "Play", "Pause", "Progress", "Loading", "Waiting", "Finished", "Nothing", "Failed", "NoVoice", "VoiceLabel", "VoiceAuto",
+  ].map(name => [`listen${name}`, undefined])), listenOffer: "minutes", listenCapped: "minutes",
 };
 const locales = readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
 
 // The microphone notices matter most to someone who can't read the English ones.
-it.each(locales)("%s has every call control and voice edit string, translated, with its value", locale => {
+it.each(locales)("%s has every call control, voice edit and Listen string, translated, with its value", locale => {
   const messages = read(locale);
   for (const [key, placeholder] of Object.entries(KEYS)) {
     const entry = messages[key];

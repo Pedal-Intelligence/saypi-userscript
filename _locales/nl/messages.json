@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "Say, Pi ontvangt maximaal 30 dagen lang de instelstappen, app, versie, pogingen en resultaten. Ben je ingelogd, dan koppelen we het rapport aan je account. Zo niet, dan blijft het apart en stopt het delen na 2 uur. Het delen stopt ook als je inlogt, je browser opnieuw start of Say, Pi wordt bijgewerkt, totdat je opnieuw kiest. Zonder tekst, audio of URL’s. Zet dit hier of onder Privacy in Instellingen uit om de gegevens te verwijderen. Uitloggen of wisselen van account verwijdert het rapport ook. Beheerders kunnen dit rapport bekijken en koppelen aan stappen op de website die je apart hebt goedgekeurd om te delen. Verwijderen geldt alleen voor deze installatie van de extensie."
   },
-  "journeyStopped": {
-    "message": "Het delen is gestopt. Je eerdere rapport blijft maximaal 30 dagen bewaard, tenzij je het verwijdert. Als je delen weer aanzet, wordt het verwijderd en begint er een nieuw rapport."
-  },
-  "journeyDeleting": {
-    "message": "Delen staat uit, maar je rapport is nog niet verwijderd. Controleer je verbinding en probeer het opnieuw."
-  },
-  "journeyDelete": {
-    "message": "Rapport verwijderen"
-  },
   "analyticsPurpose": {
     "message": "Google Analytics is in deze versie gepauzeerd. We onthouden je keuze."
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "Dat lukte niet en je tekst is niet veranderd. Probeer het opnieuw.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "Luisteren naar de geselecteerde tekst of de pagina",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Luisteren met Say, Pi",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "Naar deze pagina luisteren? Dat duurt ongeveer $minutes$ min.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "Dit is een lange tekst, dus Say, Pi stopt na ongeveer $minutes$ min.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "Afspelen",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "Pauzeren",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "Voortgang",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "De stem wordt klaargezet…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "Say, Pi praat niet door je gesprek of dictaat heen. Druk op Afspelen als je klaar bent.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "Dat was alles.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "Er is hier niets om voor te lezen. Selecteer tekst en probeer het opnieuw.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "Dat lukte niet. Probeer het opnieuw.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "Dagelijkse stemmen zijn nu niet beschikbaar. Je kunt een HD-stem kiezen in de instellingen.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "Stem voor het voorlezen van pagina’s",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "Aanbevolen dagelijkse stem",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "Het delen is gestopt. Je eerdere rapport blijft maximaal 30 dagen bewaard, tenzij je het verwijdert. Als je delen weer aanzet, wordt het verwijderd en begint er een nieuw rapport."
+  },
+  "journeyDeleting": {
+    "message": "Delen staat uit, maar je rapport is nog niet verwijderd. Controleer je verbinding en probeer het opnieuw."
+  },
+  "journeyDelete": {
+    "message": "Rapport verwijderen"
   },
   "dictionaryTitle": {
     "message": "Jouw woorden",

@@ -1,7 +1,11 @@
 import { browser } from "wxt/browser";
 import { logger } from "../LoggingModule.js";
+import { PLAYBACK_OWNER_REQUEST, type PlaybackOwner } from "../audio/remotePlayback";
 
 export const OFFSCREEN_DOCUMENT_PATH = "offscreen.html";
+
+/** The offscreen document answers this at once, unless it has crashed. */
+const OWNER_ANSWER_MS = 1000;
 
 class OffscreenManager {
   private readonly ownerIds = new WeakMap<browser.runtime.Port, string>();
@@ -143,6 +147,44 @@ class OffscreenManager {
       // document, so don't evict them here either.
       this.pendingAudioMessages.clear();
     }
+  }
+
+  /** Which tab is listening through the document, if any. */
+  private async playbackOwner(): Promise<PlaybackOwner | null> {
+    try {
+      const owner: PlaybackOwner | null | undefined = await Promise.race([
+        browser.runtime.sendMessage({ type: PLAYBACK_OWNER_REQUEST, origin: "background" }),
+        new Promise<null>(resolve => setTimeout(resolve, OWNER_ANSWER_MS, null)),
+      ]);
+      if (!owner) return null;
+      const tab = await browser.tabs.get(owner.tabId);
+      // Chrome can throw away a background tab to save memory. It comes back as a new page.
+      return tab.discarded ? null : owner;
+    } catch {
+      return null; // Nobody answered, or the tab is closed.
+    }
+  }
+
+  /**
+   * Close the document unless a page is still listening through it. Ask the
+   * document rather than count connections: Chrome restarts this worker when it
+   * has been idle, and pages from before that don't connect again until they
+   * need the microphone.
+   *
+   * @param leavingTabId The tab that has just disconnected. Nobody is left to
+   * hear its chat reply. Stand-alone speech stops by itself with its page, and
+   * the tab may only be done with its microphone.
+   */
+  public async closeUnlessListening(leavingTabId?: number): Promise<void> {
+    if (!(await this.hasDocument())) return;
+    const owner = await this.playbackOwner();
+    if (owner && (owner.standalone || owner.tabId !== leavingTabId)) {
+      logger.debug(`[OffscreenManager] Keeping the offscreen document: tab ${owner.tabId} is listening.`);
+      return;
+    }
+    // A page may have connected while we waited for the answer.
+    if (leavingTabId !== undefined && this.portMap.size > 0) return;
+    await this.closeOffscreenDocument();
   }
 
   private trackAudioDispatch(message: any, targetTabId?: number) {
@@ -385,8 +427,8 @@ class OffscreenManager {
       });
       this.portMap.delete(tabId);
       if (this.portMap.size === 0) {
-        logger.debug("[OffscreenManager] All media bridges disconnected; tearing down offscreen document.");
-        this.closeOffscreenDocument();
+        logger.debug("[OffscreenManager] All media bridges disconnected; tearing down offscreen document unless it is speaking.");
+        void this.closeUnlessListening(tabId);
       }
     });
   }

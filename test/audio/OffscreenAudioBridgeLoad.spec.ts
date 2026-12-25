@@ -73,4 +73,14 @@ describe("OffscreenAudioBridge.loadAudio message contract", () => {
 
     expect(instance.sent[0].detail.volume).toBeCloseTo(0.25, 10);
   });
+
+  it("lets speech outside a chat choose its own speed and asks for its progress", async () => {
+    prefs.ttsPlaybackRate = 1.3;
+    const instance = bridge();
+    await instance.loadAudio("https://example.com/page.mp3", true, { standalone: true, playbackRate: 0.8 });
+    expect(instance.sent[0].detail).toMatchObject({ playbackRate: 0.8, reportProgress: true });
+    await instance.loadAudio("https://example.com/reply.mp3", true);
+    expect(instance.sent[1].detail).toMatchObject({ playbackRate: 1.3 });
+    expect(instance.sent[1].detail).not.toHaveProperty("reportProgress");
+  });
 });

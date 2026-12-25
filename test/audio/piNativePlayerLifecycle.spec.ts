@@ -536,6 +536,31 @@ describe("Pi native player lifecycle", () => {
     expect(actor.state.context.callActive).toBe(false);
   });
 
+  it("keeps speech that isn't a reply out of the conversation, and hears the next reply", () => {
+    audio.offscreenBridge.loadAudio = vi.fn().mockResolvedValue(true);
+    audio.registerOfflineAudioCommands();
+    audio.registerOffscreenAudioEvents(actor);
+    const source = "https://api.saypi.ai/speak/new/stream?voice_id=shimmer";
+    const speak = () => {
+      for (const event of ["loadstart", "loadedmetadata", "playing"]) EventBus.emit(`audio:offscreen:${event}`, { source });
+    };
+    EventBus.emit("audio:load", { url: source });
+    speak();
+    EventBus.emit("audio:offscreen:pause", {});
+
+    EventBus.emit("audio:offscreen:loadrequested", { url: source, standalone: true });
+    expect(actor.state.matches("idle"), "the paused reply has lost the player").toBe(true);
+    speak();
+    expect(actor.state.matches("idle")).toBe(true);
+    expect(audio.offscreenBridge.stopAudio, "it isn't skipped as the wrong voice").not.toHaveBeenCalled();
+    EventBus.emit("session:ended");
+    expect(audio.offscreenBridge.stopAudio).not.toHaveBeenCalled();
+
+    EventBus.emit("audio:offscreen:loadrequested", { url: source, standalone: false });
+    speak();
+    expect(actor.state.matches({ loaded: "playing" })).toBe(true);
+  });
+
   it.each(["requested", "loading", "ready"])("cancels a %s offscreen reply on hangup and ignores late playback (#841)", phase => {
     audio.offscreenBridge.loadAudio = vi.fn().mockResolvedValue(true);
     audio.registerOfflineAudioCommands();

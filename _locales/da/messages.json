@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "I op til 30 dage modtager Say, Pi oplysninger om opsætningstrin, app, version, forsøg og resultater. Er du logget ind, knytter vi rapporten til din konto. Hvis ikke, holdes den adskilt, og delingen stopper efter 2 timer. Delingen stopper også, når du logger ind, genstarter browseren eller Say, Pi opdateres, indtil du vælger igen. Ingen tekst, lyd eller webadresser. Slå deling fra her eller under Privatliv i Indstillinger for at slette dataene. Rapporten slettes også, hvis du logger ud eller skifter konto. Administratorer kan se rapporten og knytte den til trin på websitet, som du særskilt har accepteret at dele. Sletning gælder kun denne installation af udvidelsen."
   },
-  "journeyStopped": {
-    "message": "Delingen er stoppet. Din tidligere rapport gemmes i op til 30 dage, medmindre du sletter den. Slår du deling til igen, slettes den, og en ny begynder."
-  },
-  "journeyDeleting": {
-    "message": "Deling er slået fra, men din rapport er ikke slettet endnu. Tjek din forbindelse, og prøv igen."
-  },
-  "journeyDelete": {
-    "message": "Slet rapport"
-  },
   "analyticsPurpose": {
     "message": "Google Analytics er sat på pause i denne version. Vi husker dit valg."
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "Det virkede ikke, og din tekst er ikke ændret. Prøv igen.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "Lyt til den markerede tekst eller til siden",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Lyt med Say, Pi",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "Vil du lytte til siden? Det tager cirka $minutes$ min.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "Teksten er lang, så Say, Pi stopper efter cirka $minutes$ min.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "Afspil",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "Sæt på pause",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "Status",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "Gør stemmen klar…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "Say, Pi taler ikke hen over dit opkald eller din diktering. Tryk på Afspil, når du er færdig.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "Det var det hele.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "Der er ikke noget at læse op her. Markér noget tekst, og prøv igen.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "Det virkede ikke. Prøv igen.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "Hverdagsstemmerne er ikke tilgængelige lige nu. Du kan vælge en HD-stemme i indstillingerne.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "Stemme til oplæsning af sider",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "Anbefalet hverdagsstemme",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "Delingen er stoppet. Din tidligere rapport gemmes i op til 30 dage, medmindre du sletter den. Slår du deling til igen, slettes den, og en ny begynder."
+  },
+  "journeyDeleting": {
+    "message": "Deling er slået fra, men din rapport er ikke slettet endnu. Tjek din forbindelse, og prøv igen."
+  },
+  "journeyDelete": {
+    "message": "Slet rapport"
   },
   "dictionaryTitle": {
     "message": "Dine ord",

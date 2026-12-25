@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "সর্বোচ্চ ৩০ দিন ধরে Say, Pi সেটআপের ধাপ, অ্যাপ, সংস্করণ, চেষ্টা ও ফলাফলের তথ্য পায়। আপনি সাইন ইন করা থাকলে আমরা প্রতিবেদনটি আপনার অ্যাকাউন্টের সঙ্গে যুক্ত করি। না থাকলে এটি আলাদা থাকে এবং ২ ঘণ্টা পর শেয়ার করা বন্ধ হয়। সাইন ইন করলে, ব্রাউজার আবার চালু করলে বা Say, Pi আপডেট হলেও আবার বেছে না নেওয়া পর্যন্ত শেয়ার করা বন্ধ থাকে। কোনো লেখা, অডিও বা URL নয়। তথ্য মুছতে এখানে বা সেটিংসের গোপনীয়তা বিভাগে এটি বন্ধ করুন। সাইন আউট করলে বা অ্যাকাউন্ট বদলালেও প্রতিবেদনটি মুছে যায়। অ্যাডমিনরা এই প্রতিবেদন দেখতে এবং আলাদা সম্মতিতে শেয়ার করা ওয়েবসাইটের ধাপগুলোর সঙ্গে মেলাতে পারেন। কেবল এই এক্সটেনশন ইনস্টলেশনের তথ্য মুছবে।"
   },
-  "journeyStopped": {
-    "message": "শেয়ার করা বন্ধ হয়েছে। আপনি না মুছলে আগের প্রতিবেদনটি সর্বোচ্চ ৩০ দিন রাখা হয়। আবার শেয়ার চালু করলে সেটি মুছে নতুন একটি শুরু হবে।"
-  },
-  "journeyDeleting": {
-    "message": "শেয়ার করা বন্ধ আছে, কিন্তু আপনার প্রতিবেদন এখনও মোছা হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।"
-  },
-  "journeyDelete": {
-    "message": "প্রতিবেদন মুছুন"
-  },
   "analyticsPurpose": {
     "message": "এই সংস্করণে Google Analytics আপাতত বন্ধ আছে। আমরা আপনার পছন্দ মনে রাখব।"
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "কাজ হয়নি, আপনার লেখাও বদলায়নি। আবার চেষ্টা করুন।",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "বেছে নেওয়া লেখা বা পৃষ্ঠাটি শুনুন",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Say, Pi দিয়ে শুনুন",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "এই পৃষ্ঠাটি শুনবেন? প্রায় $minutes$ মিনিট লাগবে।",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "লেখাটি লম্বা, তাই Say, Pi প্রায় $minutes$ মিনিট পর থামবে।",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "চালান",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "বিরতি দিন",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "অগ্রগতি",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "কণ্ঠ প্রস্তুত হচ্ছে…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "আপনার কল বা ডিকটেশনের সময় Say, Pi কথা বলবে না। শেষ হলে “চালান” চাপুন।",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "এখানেই শেষ।",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "এখানে পড়ার মতো কিছু নেই। কিছু লেখা বেছে নিয়ে আবার চেষ্টা করুন।",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "কাজ হয়নি। আবার চেষ্টা করুন।",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "এই মুহূর্তে দৈনন্দিন ভয়েস পাওয়া যাচ্ছে না। সেটিংস থেকে একটি HD ভয়েস বেছে নিতে পারেন।",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "পৃষ্ঠা পড়ে শোনানোর কণ্ঠ",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "প্রস্তাবিত দৈনন্দিন ভয়েস",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "শেয়ার করা বন্ধ হয়েছে। আপনি না মুছলে আগের প্রতিবেদনটি সর্বোচ্চ ৩০ দিন রাখা হয়। আবার শেয়ার চালু করলে সেটি মুছে নতুন একটি শুরু হবে।"
+  },
+  "journeyDeleting": {
+    "message": "শেয়ার করা বন্ধ আছে, কিন্তু আপনার প্রতিবেদন এখনও মোছা হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।"
+  },
+  "journeyDelete": {
+    "message": "প্রতিবেদন মুছুন"
   },
   "dictionaryTitle": {
     "message": "আপনার শব্দ",

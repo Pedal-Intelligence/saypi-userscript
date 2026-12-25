@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "ज़्यादा से ज़्यादा 30 दिनों तक Say, Pi को सेटअप के चरणों, ऐप, संस्करण, प्रयासों और नतीजों की जानकारी मिलती है। अगर आप साइन इन हैं, तो हम रिपोर्ट को आपके खाते से जोड़ते हैं। नहीं तो यह अलग रहती है और 2 घंटे बाद साझा करना रुक जाता है। साइन इन करने, ब्राउज़र रीस्टार्ट करने या Say, Pi के अपडेट होने पर भी साझा करना रुक जाता है, जब तक आप दोबारा न चुनें। कोई टेक्स्ट, ऑडियो या URL नहीं। डेटा मिटाने के लिए इसे यहाँ या सेटिंग्स के गोपनीयता अनुभाग में बंद करें। साइन आउट करने या खाता बदलने पर भी रिपोर्ट मिट जाती है। एडमिन इस रिपोर्ट को देख सकते हैं और अलग सहमति से साझा किए गए वेबसाइट के चरणों से जोड़ सकते हैं। केवल एक्सटेंशन की इस इंस्टॉलेशन का डेटा मिटेगा।"
   },
-  "journeyStopped": {
-    "message": "साझा करना रुक गया है। आपकी पिछली रिपोर्ट ज़्यादा से ज़्यादा 30 दिन रखी जाती है, जब तक आप उसे न मिटाएँ। दोबारा साझा करना चालू करने पर वह मिट जाएगी और नई शुरू होगी।"
-  },
-  "journeyDeleting": {
-    "message": "साझा करना बंद है, लेकिन आपकी रिपोर्ट अभी मिटी नहीं है। अपना कनेक्शन जाँचें और फिर कोशिश करें।"
-  },
-  "journeyDelete": {
-    "message": "रिपोर्ट मिटाएँ"
-  },
   "analyticsPurpose": {
     "message": "इस वर्शन में Google Analytics फ़िलहाल बंद है। हम आपकी पसंद याद रखेंगे।"
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "यह नहीं हो पाया और आपका टेक्स्ट नहीं बदला है। फिर से कोशिश करें।",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "चुना हुआ टेक्स्ट या पेज सुनें",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Say, Pi के साथ सुनें",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "यह पेज सुनना है? इसमें लगभग $minutes$ मिनट लगेंगे।",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "यह लंबा है, इसलिए Say, Pi लगभग $minutes$ मिनट बाद रुक जाएगा।",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "चलाएँ",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "रोकें",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "प्रगति",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "आवाज़ तैयार हो रही है…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "आपकी कॉल या डिक्टेशन के दौरान Say, Pi नहीं बोलेगा। पूरा होने पर “चलाएँ” दबाएँ।",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "बस इतना ही।",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "यहाँ पढ़ने के लिए कुछ नहीं है। कुछ टेक्स्ट चुनें और फिर से कोशिश करें।",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "यह नहीं हो पाया। फिर से कोशिश करें।",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "रोज़मर्रा की आवाज़ें अभी उपलब्ध नहीं हैं। आप सेटिंग्स में कोई HD आवाज़ चुन सकते हैं।",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "पेज पढ़कर सुनाने की आवाज़",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "सुझाई गई रोज़मर्रा की आवाज़",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "साझा करना रुक गया है। आपकी पिछली रिपोर्ट ज़्यादा से ज़्यादा 30 दिन रखी जाती है, जब तक आप उसे न मिटाएँ। दोबारा साझा करना चालू करने पर वह मिट जाएगी और नई शुरू होगी।"
+  },
+  "journeyDeleting": {
+    "message": "साझा करना बंद है, लेकिन आपकी रिपोर्ट अभी मिटी नहीं है। अपना कनेक्शन जाँचें और फिर कोशिश करें।"
+  },
+  "journeyDelete": {
+    "message": "रिपोर्ट मिटाएँ"
   },
   "dictionaryTitle": {
     "message": "आपके शब्द",

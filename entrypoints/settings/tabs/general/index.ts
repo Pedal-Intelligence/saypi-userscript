@@ -16,6 +16,7 @@ import {
 } from '../../../../src/tts/quietVolume';
 import { GeneralPanel } from './GeneralPanel';
 import { setupCallShortcut } from './callShortcut';
+import { setupListenVoice } from './listenVoice';
 import './general.css';
 
 export class GeneralTab implements TabController {
@@ -30,6 +31,7 @@ export class GeneralTab implements TabController {
     await this.setupSoundEffects();
     await this.setupQuietMode();
     await setupCallShortcut(this.container);
+    await setupListenVoice(this.container);
     await this.setupVoicePlayback();
     await this.setupAnalytics();
     this.setupClearPreferences();

@@ -68,7 +68,7 @@ test("the header stays readable in dark mode and a saved voice survives another 
   const names = await tiles.allTextContents();
   expect(new Set(names).size).toBe(5);
   await tiles.filter({ hasText: "Paola" }).click();
-  const allowance = page.getByText(/HD voices use more/);
+  const allowance = page.locator("#conversation-hd-note");
   await expect(allowance).toBeVisible({ timeout: 1500 });
   await expect(page.locator(".apply-voice")).toHaveAccessibleDescription(
     /HD voices use more/,

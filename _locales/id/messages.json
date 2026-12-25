@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "Selama maksimal 30 hari, Say, Pi menerima langkah penyiapan, aplikasi, versi, percobaan, dan hasil. Jika Anda sudah masuk, kami menautkan laporan ke akun Anda. Jika tidak, laporan tetap terpisah dan berbagi berhenti setelah 2 jam. Berbagi juga berhenti saat Anda masuk, memulai ulang browser, atau Say, Pi diperbarui, sampai Anda memilih lagi. Tanpa teks, audio, atau URL. Untuk menghapus data, nonaktifkan di sini atau di Privasi dalam Pengaturan. Keluar atau berganti akun juga menghapus laporan. Admin dapat melihat laporan ini dan menghubungkannya dengan langkah di situs yang Anda setujui secara terpisah untuk dibagikan. Penghapusan hanya berlaku untuk instalasi ekstensi ini."
   },
-  "journeyStopped": {
-    "message": "Berbagi telah berhenti. Laporan Anda sebelumnya disimpan hingga 30 hari kecuali Anda menghapusnya. Mengaktifkan berbagi lagi akan menghapusnya dan memulai yang baru."
-  },
-  "journeyDeleting": {
-    "message": "Berbagi sudah nonaktif, tetapi laporan Anda belum dihapus. Periksa koneksi Anda dan coba lagi."
-  },
-  "journeyDelete": {
-    "message": "Hapus laporan"
-  },
   "analyticsPurpose": {
     "message": "Google Analytics dijeda di versi ini. Kami akan mengingat pilihan Anda."
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "Tidak berhasil, dan teks Anda tidak berubah. Coba lagi.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "Dengarkan teks yang dipilih atau halaman ini",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Dengarkan dengan Say, Pi",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "Dengarkan halaman ini? Perlu sekitar $minutes$ menit.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "Teksnya panjang, jadi Say, Pi berhenti setelah sekitar $minutes$ menit.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "Putar",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "Jeda",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "Kemajuan",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "Menyiapkan suara…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "Say, Pi tidak akan berbicara selama panggilan atau dikte Anda. Tekan Putar setelah Anda selesai.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "Sudah selesai.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "Tidak ada yang bisa dibaca di sini. Pilih teks, lalu coba lagi.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "Tidak berhasil. Coba lagi.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "Suara sehari-hari sedang tidak tersedia. Anda dapat memilih suara HD di pengaturan.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "Suara untuk membacakan halaman",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "Suara sehari-hari yang disarankan",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "Berbagi telah berhenti. Laporan Anda sebelumnya disimpan hingga 30 hari kecuali Anda menghapusnya. Mengaktifkan berbagi lagi akan menghapusnya dan memulai yang baru."
+  },
+  "journeyDeleting": {
+    "message": "Berbagi sudah nonaktif, tetapi laporan Anda belum dihapus. Periksa koneksi Anda dan coba lagi."
+  },
+  "journeyDelete": {
+    "message": "Hapus laporan"
   },
   "dictionaryTitle": {
     "message": "Kata-kata Anda",

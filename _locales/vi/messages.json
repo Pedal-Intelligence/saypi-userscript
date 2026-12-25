@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "Trong tối đa 30 ngày, Say, Pi nhận thông tin về các bước thiết lập, ứng dụng, phiên bản, lần thử và kết quả. Nếu bạn đã đăng nhập, chúng tôi liên kết báo cáo với tài khoản của bạn. Nếu chưa, báo cáo được giữ riêng và việc chia sẻ dừng sau 2 giờ. Việc chia sẻ cũng dừng khi bạn đăng nhập, khởi động lại trình duyệt hoặc Say, Pi cập nhật, cho đến khi bạn chọn lại. Không có văn bản, âm thanh hay URL. Để xóa dữ liệu, hãy tắt tại đây hoặc trong mục Quyền riêng tư của Cài đặt. Đăng xuất hoặc đổi tài khoản cũng xóa báo cáo. Quản trị viên có thể xem báo cáo và liên kết với các bước trên trang web mà bạn đã đồng ý chia sẻ riêng. Chỉ dữ liệu của lần cài đặt tiện ích này bị xóa."
   },
-  "journeyStopped": {
-    "message": "Việc chia sẻ đã dừng. Báo cáo trước đó được giữ tối đa 30 ngày, trừ khi bạn xóa. Nếu bật chia sẻ lại, báo cáo đó sẽ bị xóa và một báo cáo mới bắt đầu."
-  },
-  "journeyDeleting": {
-    "message": "Chia sẻ đã tắt, nhưng báo cáo của bạn chưa được xóa. Hãy kiểm tra kết nối và thử lại."
-  },
-  "journeyDelete": {
-    "message": "Xóa báo cáo"
-  },
   "analyticsPurpose": {
     "message": "Google Analytics đang tạm dừng trong phiên bản này. Chúng tôi sẽ ghi nhớ lựa chọn của bạn."
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "Chưa thành công, văn bản của bạn không thay đổi. Vui lòng thử lại.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "Nghe văn bản đã chọn hoặc cả trang",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Nghe bằng Say, Pi",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "Nghe trang này? Mất khoảng $minutes$ phút.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "Nội dung khá dài nên Say, Pi sẽ dừng sau khoảng $minutes$ phút.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "Phát",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "Tạm dừng",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "Tiến độ",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "Đang chuẩn bị giọng nói…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "Say, Pi sẽ không nói chen vào cuộc gọi hay lúc bạn đọc chính tả. Hãy nhấn Phát khi bạn xong.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "Hết rồi.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "Ở đây không có gì để đọc. Hãy chọn văn bản rồi thử lại.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "Chưa thành công. Vui lòng thử lại.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "Hiện không có giọng hằng ngày. Bạn có thể chọn giọng HD trong phần cài đặt.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "Giọng đọc trang web",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "Giọng hằng ngày được đề xuất",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "Việc chia sẻ đã dừng. Báo cáo trước đó được giữ tối đa 30 ngày, trừ khi bạn xóa. Nếu bật chia sẻ lại, báo cáo đó sẽ bị xóa và một báo cáo mới bắt đầu."
+  },
+  "journeyDeleting": {
+    "message": "Chia sẻ đã tắt, nhưng báo cáo của bạn chưa được xóa. Hãy kiểm tra kết nối và thử lại."
+  },
+  "journeyDelete": {
+    "message": "Xóa báo cáo"
   },
   "dictionaryTitle": {
     "message": "Từ của bạn",

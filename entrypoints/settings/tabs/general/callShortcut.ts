@@ -10,7 +10,8 @@ interface ShortcutsApi {
 }
 
 const CALL: CommandName = "toggle-call";
-const EDIT: CommandName = "edit-selection";
+/** The rows below it, by command. */
+const OTHERS: Partial<Record<CommandName, string>> = { "edit-selection": "#edit-shortcut", "listen": "#listen-shortcut" };
 
 /**
  * Shows the shortcuts the browser really assigned, which may not be the one we
@@ -20,7 +21,6 @@ const EDIT: CommandName = "edit-selection";
 export async function setupCallShortcut(container: HTMLElement): Promise<void> {
   const row = container.querySelector<HTMLElement>("#call-shortcut-preference");
   const keys = row?.querySelector<HTMLElement>("#call-shortcut-keys");
-  const edit = row?.querySelector<HTMLElement>("#edit-shortcut");
   const change = row?.querySelector<HTMLButtonElement>("#call-shortcut-change");
   const help = row?.querySelector<HTMLElement>("#call-shortcut-firefox");
   const api = (browser as unknown as { commands?: ShortcutsApi }).commands;
@@ -33,10 +33,13 @@ export async function setupCallShortcut(container: HTMLElement): Promise<void> {
     if (!command) return;
     keys.textContent = command.shortcut || getMessage("shortcutNotSet");
     row.hidden = false;
-    const editCommand = commands.find(({ name }) => name === EDIT);
-    if (!edit || !editCommand) return;
-    edit.querySelector("kbd")!.textContent = editCommand.shortcut || getMessage("shortcutNotSet");
-    edit.hidden = false;
+    for (const { name, shortcut } of commands) {
+      const selector = OTHERS[name as CommandName];
+      const other = selector && row.querySelector<HTMLElement>(selector);
+      if (!other) continue;
+      other.querySelector("kbd")!.textContent = shortcut || getMessage("shortcutNotSet");
+      other.hidden = false;
+    }
   };
 
   const page = /\bEdg\//.test(navigator.userAgent) ? "edge://extensions/shortcuts" : "chrome://extensions/shortcuts";
