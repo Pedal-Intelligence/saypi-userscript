@@ -13,6 +13,7 @@ import { VADPreset, selectVADPreset } from "../vad/VADConfigs";
 import { ChatbotIdentifier } from "../chatbots/ChatbotIdentifier";
 import { UserPreferenceModule } from "../prefs/PreferenceModule";
 import { persistAudioSegment } from "../audio/AudioSegmentPersistence";
+import { voiceEditActivity } from "../voice-edit/activity";
 
 setupInterceptors();
 
@@ -381,6 +382,11 @@ export const audioInputMachine = setup({
       const lost = () => {
         if (!active) return;
         active = false;
+        // Voice edit says so in its own panel, on chat pages and elsewhere.
+        if (voiceEditActivity.isRecording()) {
+          EventBus.emit("voice-edit:inputLost");
+          return;
+        }
         if (!ChatbotIdentifier.isInDictationMode() && EventBus.emit("saypi:inputLost")) return;
         EventBus.emit("saypi:ui:show-notification", {
           message: getMessage("errorVoiceRecordingStartFailed"),

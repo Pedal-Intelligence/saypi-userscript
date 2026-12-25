@@ -53,10 +53,16 @@ function extractAudioContentType(body: Buffer): string | null {
   return m ? m[1].trim() : null;
 }
 
+/** The `vocabulary` form field, or null when the client sent none. */
+function extractVocabulary(body: Buffer): string | null {
+  return body.toString("utf8").match(/name="vocabulary"\r?\n\r?\n([^\r\n]*)/)?.[1] ?? null;
+}
+
 export async function startMockServers(): Promise<MockServers> {
   let hits = 0;
   let callReports: {clean: boolean; body: string}[] = [];
   let lastAudioContentType: string | null = null;
+  let vocabularies: (string | null)[] = [];
 
   // One page server backs both decorated hosts; the Host header picks the page.
   // claude.ai and pi.ai both resolve here via --host-resolver-rules, and the
@@ -104,7 +110,7 @@ export async function startMockServers(): Promise<MockServers> {
         "content-type": "application/json",
         "access-control-allow-origin": "*",
       });
-      res.end(JSON.stringify({ hits, lastAudioContentType }));
+      res.end(JSON.stringify({ hits, lastAudioContentType, vocabularies }));
       return;
     }
     // Reset route: zero the transcribe diagnostics. The Playwright context
@@ -114,12 +120,13 @@ export async function startMockServers(): Promise<MockServers> {
     if (req.method === "POST" && req.url && req.url.startsWith("/__transcribe-hits/reset")) {
       hits = 0;
       callReports = [];
+      vocabularies = [];
       lastAudioContentType = null;
       res.writeHead(200, {
         "content-type": "application/json",
         "access-control-allow-origin": "*",
       });
-      res.end(JSON.stringify({ hits, lastAudioContentType }));
+      res.end(JSON.stringify({ hits, lastAudioContentType, vocabularies }));
       return;
     }
     // --- the voice catalog, and the clips it advertises ---------------------
@@ -197,6 +204,7 @@ export async function startMockServers(): Promise<MockServers> {
         hits++;
         const body = Buffer.concat(chunks);
         lastAudioContentType = extractAudioContentType(body) ?? lastAudioContentType;
+        vocabularies.push(extractVocabulary(body));
         const seq = extractSequenceNumber(body);
         const payload = JSON.stringify(buildTranscribeResponse({ sequenceNumber: seq }));
         res.writeHead(200, {
@@ -205,6 +213,18 @@ export async function startMockServers(): Promise<MockServers> {
           "access-control-allow-credentials": "true",
         });
         res.end(payload);
+      });
+      return;
+    }
+    // Voice edit. The reply spells out what was asked, so a spec can check it.
+    if (req.method === "POST" && req.url === "/edit") {
+      const chunks: Buffer[] = [];
+      req.on("data", c => chunks.push(c));
+      req.on("end", () => {
+        const { text, instruction } = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        const signedIn = /^Bearer \S+$/.test(req.headers.authorization ?? "");
+        res.writeHead(signedIn ? 200 : 403, { "content-type": "application/json", "access-control-allow-origin": "*" });
+        res.end(JSON.stringify(signedIn ? { text: `[${text}|${instruction}]` } : { detail: "Not authenticated" }));
       });
       return;
     }

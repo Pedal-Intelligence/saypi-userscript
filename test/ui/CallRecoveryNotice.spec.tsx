@@ -33,6 +33,14 @@ describe("Call recovery notice", () => {
     expect(getByRole("button", { name: "callRecoveryDismiss" })).toBeTruthy();
   });
 
+  it("explains a call we ended ourselves in its own words", () => {
+    const { getByRole } = render(<CallRecoveryNotice onRetry={vi.fn()} onDismiss={vi.fn()} quietMinutes={10} />);
+    expect(getByRole("alert").textContent).toContain("callForgottenTitle");
+    expect(getByRole("alert").textContent).toContain("callForgottenHint");
+    expect(getByRole("alert").textContent).not.toContain("callRecovery");
+    expect(getByRole("button", { name: "callForgottenResume" })).toBeTruthy();
+  });
+
   it("rejects page-generated and non-primary clicks on every control", () => {
     const action = vi.fn();
     const { getAllByRole } = render(

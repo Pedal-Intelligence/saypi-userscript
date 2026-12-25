@@ -2300,5 +2300,339 @@
   "webAssemblyMemoryUnavailable": {
     "description": "Błąd zgłaszany, gdy przeglądarka nie udostępnia początkowej pamięci WebAssembly potrzebnej do uruchomienia modelu wykrywania głosu.",
     "message": "Nie można uruchomić wykrywania głosu: pamięć WebAssembly jest niedostępna w tej przeglądarce."
+  },
+  "commandToggleCall": {
+    "message": "Rozpocznij lub zakończ rozmowę",
+    "description": "Keyboard shortcut name, shown in Settings and on the browser's own shortcuts page."
+  },
+  "shortcutNotSet": {
+    "message": "Nie ustawiono",
+    "description": "Shown in Settings in place of the keys when the browser has assigned no shortcut."
+  },
+  "shortcutChange": {
+    "message": "Zmień",
+    "description": "Settings button that opens the browser's page for changing extension shortcuts."
+  },
+  "shortcutHelp": {
+    "message": "Działa z dowolnej karty przeglądarki.",
+    "description": "Settings explanation of the call shortcut."
+  },
+  "shortcutChangeFirefox": {
+    "message": "Aby go zmienić, otwórz about:addons i poszukaj skrótów rozszerzeń w menu z ikoną koła zębatego.",
+    "description": "Settings instruction for older Firefox, which can't open its shortcuts page for us. Keep about:addons as it is."
+  },
+  "micLiveTitle": {
+    "message": "Say, Pi: Twój mikrofon jest włączony dla $site$",
+    "description": "Toolbar button tooltip while the microphone is on for a call or dictation. The site is an assistant's name or a web address.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "micLiveTitlePrivate": {
+    "message": "Say, Pi: Twój mikrofon jest włączony",
+    "description": "Toolbar button tooltip while the microphone is on in a private window, or on a page we can't name."
+  },
+  "callForgottenTitle": {
+    "message": "Wyłączyliśmy Twój mikrofon.",
+    "description": "Title of the notice after a hands-free call was ended because nobody had spoken for a long time."
+  },
+  "callForgottenHint": {
+    "message": "Nikt się nie odzywał od $minutes$ minut. Wróć do rozmowy, kiedy zechcesz.",
+    "description": "Explanation under callForgottenTitle. The number is currently always 10.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "10"
+      }
+    }
+  },
+  "callForgottenResume": {
+    "message": "Wznów rozmowę",
+    "description": "Button that starts the call again after it was ended for being quiet."
+  },
+  "callShortcutReady": {
+    "message": "Wszystko gotowe. Naciśnij $shortcut$ lub przycisk połączenia, aby zacząć mówić.",
+    "description": "Shown on a chat page that the call shortcut opened, once it can take a call.",
+    "placeholders": {
+      "shortcut": {
+        "content": "$1",
+        "example": "Alt+Shift+M"
+      }
+    }
+  },
+  "callShortcutReadyNoKeys": {
+    "message": "Wszystko gotowe. Naciśnij przycisk połączenia, aby zacząć mówić.",
+    "description": "As callShortcutReady, for when no shortcut is assigned."
+  },
+  "commandEditSelection": {
+    "message": "Edytuj zaznaczony tekst głosem",
+    "description": "The browser's list of keyboard shortcuts, and Settings: what the shortcut does to the text selected in a text box."
+  },
+  "voiceEditTitle": {
+    "message": "Edytuj głosem",
+    "description": "Context menu item shown in text boxes, and the title of the small panel it opens. Say an instruction and the selected text is rewritten."
+  },
+  "voiceEditStarting": {
+    "message": "Włączanie mikrofonu…",
+    "description": "Edit panel: shown while the microphone is opening."
+  },
+  "voiceEditListening": {
+    "message": "Powiedz, co zmienić, na przykład „skróć to i napisz przyjaźniej”.",
+    "description": "Edit panel: shown while listening. The example is something the user could say about their text."
+  },
+  "voiceEditWorking": {
+    "message": "Trwa edycja…",
+    "description": "Edit panel: shown while the text is being rewritten."
+  },
+  "voiceEditQuick": {
+    "message": "Szybkie zmiany",
+    "description": "Accessible name of the group of one-tap buttons: Shorter, Friendlier, Fix grammar."
+  },
+  "voiceEditShorter": {
+    "message": "Krócej",
+    "description": "One-tap button that makes the selected text shorter. Keep it very short."
+  },
+  "voiceEditFriendlier": {
+    "message": "Przyjaźniej",
+    "description": "One-tap button that makes the selected text friendlier. Keep it very short."
+  },
+  "voiceEditGrammar": {
+    "message": "Popraw gramatykę",
+    "description": "One-tap button that fixes grammar, spelling and punctuation. Keep it short."
+  },
+  "voiceEditCancel": {
+    "message": "Anuluj",
+    "description": "Edit panel: button that stops listening or working and leaves the text alone."
+  },
+  "voiceEditDone": {
+    "message": "Gotowe. Tekst został zaktualizowany.",
+    "description": "Edit panel: the selected text was replaced. An Undo button follows."
+  },
+  "voiceEditUndo": {
+    "message": "Cofnij",
+    "description": "Edit panel: button that brings back the text as it was before the edit."
+  },
+  "voiceEditUndone": {
+    "message": "Przywrócono oryginalny tekst.",
+    "description": "Edit panel: shown briefly after Undo."
+  },
+  "voiceEditUnchanged": {
+    "message": "Nie trzeba było nic zmieniać.",
+    "description": "Edit panel: shown briefly when the text was already fine, for example after Fix grammar."
+  },
+  "voiceEditCopy": {
+    "message": "Kopiuj",
+    "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."
+  },
+  "voiceEditNotReplaced": {
+    "message": "Tekst zmienił się w międzyczasie lub nie można go tu zastąpić, więc pozostał bez zmian. Możesz skopiować nową wersję.",
+    "description": "Edit panel: the new text was not put in, because the text box changed while we were working or doesn't allow it. A Copy button follows."
+  },
+  "voiceEditNotUndone": {
+    "message": "Tekst zmienił się od tego czasu, więc pozostał bez zmian. Możesz skopiować oryginał.",
+    "description": "Edit panel: Undo did nothing because the user has typed since. A Copy button follows."
+  },
+  "voiceEditRetry": {
+    "message": "Spróbuj ponownie",
+    "description": "Edit panel: button that listens for the instruction again."
+  },
+  "voiceEditNoSelection": {
+    "message": "Zaznacz tekst, który chcesz zmienić, i spróbuj ponownie.",
+    "description": "Edit panel: the shortcut or menu item was used without any text selected."
+  },
+  "voiceEditTooMuchText": {
+    "message": "To za dużo tekstu. Zaznacz najwyżej $limit$ znaków naraz.",
+    "description": "Edit panel: the selection is too long. The number is currently always 8,000.",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "8,000"
+      }
+    }
+  },
+  "voiceEditSensitive": {
+    "message": "Say, Pi nie edytuje haseł, danych płatniczych ani kodów.",
+    "description": "Edit panel: shown in password, payment and verification code boxes, and in code editors."
+  },
+  "voiceEditUnreachable": {
+    "message": "Say, Pi nie może edytować tekstu w tej części strony.",
+    "description": "Edit panel: the text is in an embedded frame that the extension can't read."
+  },
+  "voiceEditChatBusy": {
+    "message": "Say, Pi jest zajęte w tym czacie. Zakończ rozmowę lub poczekaj na odpowiedź, a potem spróbuj ponownie.",
+    "description": "Edit panel: a voice call is in progress on this page, or the assistant is replying."
+  },
+  "voiceEditNoMicrophone": {
+    "message": "Say, Pi nie może użyć mikrofonu. Spróbuj ponownie lub wybierz szybką zmianę.",
+    "description": "Edit panel: the microphone couldn't be opened, or was lost. Quick edits are one-tap buttons that don't need it."
+  },
+  "voiceEditNoSpeech": {
+    "message": "Say, Pi nie zrozumiało. Spróbuj ponownie lub wybierz szybką zmianę.",
+    "description": "Edit panel: no words were heard. Quick edits are one-tap buttons that don't need the microphone."
+  },
+  "voiceEditLongInstruction": {
+    "message": "To było za długie. Spróbuj krótszego polecenia.",
+    "description": "Edit panel: the spoken instruction was too long."
+  },
+  "voiceEditLimit": {
+    "message": "Na razie wykorzystano limit. Spróbuj ponownie później.",
+    "description": "Edit panel: too many edits in a short time."
+  },
+  "voiceEditFailed": {
+    "message": "Nie udało się, a tekst się nie zmienił. Spróbuj ponownie.",
+    "description": "Edit panel: the server or the connection failed."
+  },
+  "dictionaryTitle": {
+    "message": "Twoje słowa",
+    "description": "Heading of the personal dictionary in Dictation settings."
+  },
+  "dictionaryIntro": {
+    "message": "Dodaj nazwiska, żargon i marki, które pisanie głosowe zapisuje błędnie.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAddLabel": {
+    "message": "Dodaj słowo lub nazwisko",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdd": {
+    "message": "Dodaj",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryHint": {
+    "message": "Naciśnij Enter, aby dodać. Możesz też wkleić listę.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryCount": {
+    "message": "$count$ z $max$",
+    "description": "How many dictionary words are saved out of the maximum.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      },
+      "max": {
+        "content": "$2",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryPrivacy": {
+    "message": "Zapisywane tylko w tej przeglądarce. Wysyłane z nagraniami, aby ułatwić poprawną pisownię.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemove": {
+    "message": "Usuń $word$",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRemoved": {
+    "message": "Usunięto: $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryUndo": {
+    "message": "Cofnij",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdded": {
+    "message": "Dodano: $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryDuplicate": {
+    "message": "Już na Twojej liście: $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryTooLong": {
+    "message": "Każdy wpis może mieć najwyżej $count$ znaki.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryFull": {
+    "message": "Lista jest pełna (liczba słów: $count$). Usuń jedno, aby dodać kolejne.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionarySuggest": {
+    "message": "Proponuj zapamiętanie słów, które poprawiam",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySuggestHint": {
+    "message": "Gdy poprawisz podyktowane nazwisko, możemy zapytać, czy je zapamiętać. Sprawdzanie odbywa się tylko w Twojej przeglądarce.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySaveFailed": {
+    "message": "Nie udało się zapisać. Spróbuj ponownie.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRememberQuestion": {
+    "message": "Zapamiętać „$word$”?",
+    "description": "Small prompt after the user corrects a dictated name by hand.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRememberDetail": {
+    "message": "Dzięki temu Say, Pi łatwiej zapisze to poprawnie następnym razem.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemember": {
+    "message": "Zapamiętaj",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryNotNow": {
+    "message": "Nie teraz",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryStopSuggesting": {
+    "message": "Nie pytaj więcej",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemembered": {
+    "message": "Dodano „$word$”. Swoje słowa możesz edytować w ustawieniach.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
   }
 }

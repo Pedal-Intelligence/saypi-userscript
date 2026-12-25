@@ -105,6 +105,7 @@ type ConversationEvent =
   | { type: "saypi:callReady" }
   | { type: "saypi:callFailed" }
   | { type: "saypi:inputLost" }
+  | { type: "saypi:callForgotten" }
   | { type: "saypi:hangup" }
   | { type: "saypi:visible" }
   | ConversationAudioConnectedEvent
@@ -255,7 +256,25 @@ const interrupted = {
   actions: [...endListening, "offerCallRecovery"],
 } as const;
 const listeningLoss = [stopIfLeftThread, interrupted];
+// Nobody has spoken for a long time. Never cut off speech or its transcript.
+const forgotten = [
+  stopIfLeftThread,
+  {
+    guard: ({ context }: { context: ConversationContext }) => !context.userIsSpeaking && !context.isTranscribing,
+    target: "#conversation.inactive",
+    actions: [...endListening, "offerCallResume"],
+  },
+] as const;
 const replyLoss = [stopIfLeftThread, { ...interrupted, guard: "wasListening" }] as const;
+// A reply that never finishes. An interruption is left alone: that's speech.
+const forgottenReply = [
+  stopIfLeftThread,
+  {
+    guard: "wasListening",
+    target: "#conversation.inactive",
+    actions: [...endListening, "offerCallResume"],
+  },
+] as const;
 
 // Playback can also start outside a call. Only return to listening if we
 // were listening before the audio began, whether it stopped or finished.
@@ -617,6 +636,9 @@ const machine = setup({
     },
     offerCallRecovery: () => {
       EventBus.emit("saypi:callInterrupted");
+    },
+    offerCallResume: () => {
+      EventBus.emit("saypi:callForgotten");
     },
     callHasErrors: () => {
       // buttonModule.callError();
@@ -1399,6 +1421,7 @@ const machine = setup({
         on: {
           "saypi:inputLost": listeningLoss,
           "saypi:callFailed": listeningLoss,
+          "saypi:callForgotten": forgotten,
           "saypi:piThinking": {
             target: "#conversation.responding.piThinking",
             actions: [
@@ -1633,6 +1656,7 @@ const machine = setup({
               },
             },
             on: {
+              "saypi:callForgotten": forgottenReply,
               "saypi:piStoppedSpeaking": afterPlayback,
               "saypi:piFinishedSpeaking": afterPlayback,
               "saypi:userSpeaking": {
@@ -1714,6 +1738,7 @@ const machine = setup({
               },
             },
             on: {
+              "saypi:callForgotten": forgottenReply,
               // Resume-window CLOSE: the response is now audible (#510).
               "saypi:piSpeaking": {
                 target: "piSpeaking",

@@ -40,6 +40,7 @@ export function setupSheets(loadHelp: () => Promise<void>) {
     byId("nickname-preference"),
     byId("quiet-mode-preference"),
     byId("sounds-effects-preference"),
+    byId("call-shortcut-preference"),
   );
   mountJourneyChoice(byId("privacy-dialog"));
   byId("privacy-dialog").append(byId("analytics-consent-preference-item"));

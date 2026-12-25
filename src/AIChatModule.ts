@@ -13,6 +13,8 @@ import { logger } from "./LoggingModule";
 import StateMachineService from "./StateMachineService";
 import type { FocusHost } from "./focus/palette";
 import { bindCallRecovery } from "./ui/CallRecovery";
+import { bindCallCommands } from "./commands/callCommands";
+import { bindForgottenCallGuard } from "./commands/forgottenCall";
 import { isSafari } from "./UserAgentModule";
 import { bindFocus } from "./focus/FocusView";
 import { ThemeManager } from "./themes/ThemeManagerModule";
@@ -23,6 +25,8 @@ export class AIChatModule {
   private isLoaded = false;
   private releaseRecovery?: () => void;
   private releaseFocus?: () => void;
+  private releaseGuard?: () => void;
+  private releaseCommands?: () => void;
 
   private constructor() {
     this.audioModule = AudioModule.getInstance();
@@ -56,6 +60,7 @@ export class AIChatModule {
             canReport(chrome.runtime.getURL(""), chrome.extension?.inIncognitoContext);
           this.releaseRecovery = bindCallRecovery(StateMachineService.conversationActor,
             enabled ? { host, send: sendProblem } : undefined);
+          this.releaseGuard = bindForgottenCallGuard(StateMachineService.conversationActor);
         }
       }
 
@@ -69,6 +74,9 @@ export class AIChatModule {
 
     // Initialize chat-specific modules
     EventModule.init();
+    // Answer the worker from the start, so a page that is still settling in
+    // isn't mistaken for one with nowhere to talk.
+    if (!isSafari()) this.releaseCommands = bindCallCommands(StateMachineService.conversationActor);
     new DOMObserver(chatbot).observeDOM();
   }
 
@@ -118,5 +126,7 @@ export class AIChatModule {
   public destroy(): void {
     this.releaseRecovery?.();
     this.releaseFocus?.();
+    this.releaseGuard?.();
+    this.releaseCommands?.();
   }
 }

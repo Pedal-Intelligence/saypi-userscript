@@ -43,6 +43,7 @@ const { browser } = vi.hoisted(() => ({ browser: { firefox: false } }));
 vi.mock("../../src/UserAgentModule", () => ({
   getBrowserInfo: () => ({ name: browser.firefox ? "Firefox" : "Chrome", isMobile: false }),
   isFirefox: () => browser.firefox,
+  isSafari: () => false,
 }));
 vi.mock("../../src/chatbots/ChatbotIdentifier", () => ({
   ChatbotIdentifier: { identifyChatbot: () => "pi", isInDictationMode: () => false },

@@ -1,2 +1,108 @@
 /* Dictation tab specific styles */
 
+.dictionary {
+  padding-block: 0.9em;
+  border-bottom: 1px solid var(--line);
+}
+.dictionary-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.6em;
+}
+.dictionary h2 {
+  color: var(--ink);
+  font: inherit;
+  margin: 0;
+}
+.dictionary :is(p, small, #dictionary-count, .dictionary-note) {
+  color: var(--muted);
+  font: 400 clamp(14px, 1.08vw, 16px)/1.42 var(--sans);
+  letter-spacing: normal;
+  max-width: none;
+  margin: 0;
+}
+.dictionary form {
+  display: flex;
+  gap: 0.4em;
+  margin: 0.55em 0 0.35em;
+}
+.dictionary form input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.6em 0.9em;
+  border: 1px solid var(--line);
+  border-radius: 2em;
+  background: none;
+  color: var(--ink);
+  font: 400 16px/1.3 var(--sans);
+}
+.dictionary form input::placeholder {
+  color: var(--muted);
+}
+.dictionary form button {
+  padding: 0.3em 1.05em;
+  border-radius: 2em;
+  background: var(--accent);
+  color: var(--paper);
+  font-size: 0.83em;
+}
+.dictionary .dictionary-note {
+  color: var(--ink);
+  min-height: 1.42em;
+  overflow-wrap: anywhere;
+}
+.dictionary .dictionary-note button {
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+#dictionary-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  max-height: 11.5rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  list-style: none;
+  margin: 0.4rem 0 0.7rem;
+  padding: 3px;
+}
+#dictionary-terms li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  padding-inline-start: 0.75rem;
+  border-radius: 2rem;
+  background: var(--soft);
+  color: var(--ink);
+  font: 400 15px/1.3 var(--sans);
+  letter-spacing: normal;
+}
+#dictionary-terms bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#dictionary-terms button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+#dictionary-terms button:hover {
+  color: var(--accent);
+}
+.dictionary .user-preference-item .wraper {
+  border-bottom: 0;
+  padding-bottom: 0;
+  min-height: 0;
+  margin-top: 0.6em;
+}
+.dictionary .user-preference-item small {
+  display: block;
+}

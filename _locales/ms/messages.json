@@ -2300,5 +2300,339 @@
   "webAssemblyMemoryUnavailable": {
     "description": "Ralat yang dibuang apabila pelayar tidak mendedahkan memori WebAssembly awal yang diperlukan untuk menjalankan model pengesanan suara.",
     "message": "Pengesanan suara tidak boleh bermula: memori WebAssembly tidak tersedia dalam pelayar ini."
+  },
+  "commandToggleCall": {
+    "message": "Mulakan atau tamatkan panggilan",
+    "description": "Keyboard shortcut name, shown in Settings and on the browser's own shortcuts page."
+  },
+  "shortcutNotSet": {
+    "message": "Belum ditetapkan",
+    "description": "Shown in Settings in place of the keys when the browser has assigned no shortcut."
+  },
+  "shortcutChange": {
+    "message": "Tukar",
+    "description": "Settings button that opens the browser's page for changing extension shortcuts."
+  },
+  "shortcutHelp": {
+    "message": "Berfungsi dari mana-mana tab dalam pelayar anda.",
+    "description": "Settings explanation of the call shortcut."
+  },
+  "shortcutChangeFirefox": {
+    "message": "Untuk menukarnya, buka about:addons dan cari pintasan sambungan dalam menu gear.",
+    "description": "Settings instruction for older Firefox, which can't open its shortcuts page for us. Keep about:addons as it is."
+  },
+  "micLiveTitle": {
+    "message": "Say, Pi: mikrofon anda dihidupkan untuk $site$",
+    "description": "Toolbar button tooltip while the microphone is on for a call or dictation. The site is an assistant's name or a web address.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "micLiveTitlePrivate": {
+    "message": "Say, Pi: mikrofon anda dihidupkan",
+    "description": "Toolbar button tooltip while the microphone is on in a private window, or on a page we can't name."
+  },
+  "callForgottenTitle": {
+    "message": "Kami telah mematikan mikrofon anda.",
+    "description": "Title of the notice after a hands-free call was ended because nobody had spoken for a long time."
+  },
+  "callForgottenHint": {
+    "message": "Tiada sesiapa bercakap selama $minutes$ minit. Sambung semula bila-bila masa anda mahu.",
+    "description": "Explanation under callForgottenTitle. The number is currently always 10.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "10"
+      }
+    }
+  },
+  "callForgottenResume": {
+    "message": "Sambung semula panggilan",
+    "description": "Button that starts the call again after it was ended for being quiet."
+  },
+  "callShortcutReady": {
+    "message": "Sedia apabila anda sedia. Tekan $shortcut$ atau butang panggilan untuk mula bercakap.",
+    "description": "Shown on a chat page that the call shortcut opened, once it can take a call.",
+    "placeholders": {
+      "shortcut": {
+        "content": "$1",
+        "example": "Alt+Shift+M"
+      }
+    }
+  },
+  "callShortcutReadyNoKeys": {
+    "message": "Sedia apabila anda sedia. Tekan butang panggilan untuk mula bercakap.",
+    "description": "As callShortcutReady, for when no shortcut is assigned."
+  },
+  "commandEditSelection": {
+    "message": "Sunting teks yang dipilih dengan suara anda",
+    "description": "The browser's list of keyboard shortcuts, and Settings: what the shortcut does to the text selected in a text box."
+  },
+  "voiceEditTitle": {
+    "message": "Sunting dengan suara anda",
+    "description": "Context menu item shown in text boxes, and the title of the small panel it opens. Say an instruction and the selected text is rewritten."
+  },
+  "voiceEditStarting": {
+    "message": "Menghidupkan mikrofon…",
+    "description": "Edit panel: shown while the microphone is opening."
+  },
+  "voiceEditListening": {
+    "message": "Sebut apa yang perlu diubah, contohnya “jadikan ini lebih pendek dan lebih mesra”.",
+    "description": "Edit panel: shown while listening. The example is something the user could say about their text."
+  },
+  "voiceEditWorking": {
+    "message": "Sedang diusahakan…",
+    "description": "Edit panel: shown while the text is being rewritten."
+  },
+  "voiceEditQuick": {
+    "message": "Suntingan pantas",
+    "description": "Accessible name of the group of one-tap buttons: Shorter, Friendlier, Fix grammar."
+  },
+  "voiceEditShorter": {
+    "message": "Lebih pendek",
+    "description": "One-tap button that makes the selected text shorter. Keep it very short."
+  },
+  "voiceEditFriendlier": {
+    "message": "Lebih mesra",
+    "description": "One-tap button that makes the selected text friendlier. Keep it very short."
+  },
+  "voiceEditGrammar": {
+    "message": "Betulkan tatabahasa",
+    "description": "One-tap button that fixes grammar, spelling and punctuation. Keep it short."
+  },
+  "voiceEditCancel": {
+    "message": "Batal",
+    "description": "Edit panel: button that stops listening or working and leaves the text alone."
+  },
+  "voiceEditDone": {
+    "message": "Selesai. Teks anda telah dikemas kini.",
+    "description": "Edit panel: the selected text was replaced. An Undo button follows."
+  },
+  "voiceEditUndo": {
+    "message": "Buat asal",
+    "description": "Edit panel: button that brings back the text as it was before the edit."
+  },
+  "voiceEditUndone": {
+    "message": "Teks asal anda telah kembali.",
+    "description": "Edit panel: shown briefly after Undo."
+  },
+  "voiceEditUnchanged": {
+    "message": "Tiada apa-apa yang perlu diubah.",
+    "description": "Edit panel: shown briefly when the text was already fine, for example after Fix grammar."
+  },
+  "voiceEditCopy": {
+    "message": "Salin teks",
+    "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."
+  },
+  "voiceEditNotReplaced": {
+    "message": "Teks anda berubah sementara itu atau tidak dapat diganti di sini, jadi ia tidak disentuh. Anda boleh menyalin versi baharu.",
+    "description": "Edit panel: the new text was not put in, because the text box changed while we were working or doesn't allow it. A Copy button follows."
+  },
+  "voiceEditNotUndone": {
+    "message": "Teks anda telah berubah sejak itu, jadi ia tidak disentuh. Anda boleh menyalin teks asal.",
+    "description": "Edit panel: Undo did nothing because the user has typed since. A Copy button follows."
+  },
+  "voiceEditRetry": {
+    "message": "Cuba lagi",
+    "description": "Edit panel: button that listens for the instruction again."
+  },
+  "voiceEditNoSelection": {
+    "message": "Pilih teks yang anda mahu ubah, kemudian cuba lagi.",
+    "description": "Edit panel: the shortcut or menu item was used without any text selected."
+  },
+  "voiceEditTooMuchText": {
+    "message": "Teks terlalu banyak. Pilih paling banyak $limit$ aksara pada satu masa.",
+    "description": "Edit panel: the selection is too long. The number is currently always 8,000.",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "8,000"
+      }
+    }
+  },
+  "voiceEditSensitive": {
+    "message": "Say, Pi tidak menyunting kata laluan, butiran pembayaran atau kod.",
+    "description": "Edit panel: shown in password, payment and verification code boxes, and in code editors."
+  },
+  "voiceEditUnreachable": {
+    "message": "Say, Pi tidak dapat menyunting teks di bahagian halaman ini.",
+    "description": "Edit panel: the text is in an embedded frame that the extension can't read."
+  },
+  "voiceEditChatBusy": {
+    "message": "Say, Pi sedang sibuk dalam sembang ini. Tamatkan panggilan atau tunggu balasan, kemudian cuba lagi.",
+    "description": "Edit panel: a voice call is in progress on this page, or the assistant is replying."
+  },
+  "voiceEditNoMicrophone": {
+    "message": "Say, Pi tidak dapat menggunakan mikrofon anda. Cuba lagi, atau pilih suntingan pantas.",
+    "description": "Edit panel: the microphone couldn't be opened, or was lost. Quick edits are one-tap buttons that don't need it."
+  },
+  "voiceEditNoSpeech": {
+    "message": "Say, Pi tidak dapat menangkapnya. Cuba lagi, atau pilih suntingan pantas.",
+    "description": "Edit panel: no words were heard. Quick edits are one-tap buttons that don't need the microphone."
+  },
+  "voiceEditLongInstruction": {
+    "message": "Itu terlalu panjang. Cuba dengan arahan yang lebih pendek.",
+    "description": "Edit panel: the spoken instruction was too long."
+  },
+  "voiceEditLimit": {
+    "message": "Anda telah mencapai had buat masa ini. Cuba lagi nanti.",
+    "description": "Edit panel: too many edits in a short time."
+  },
+  "voiceEditFailed": {
+    "message": "Tidak berjaya, dan teks anda tidak berubah. Cuba lagi.",
+    "description": "Edit panel: the server or the connection failed."
+  },
+  "dictionaryTitle": {
+    "message": "Perkataan anda",
+    "description": "Heading of the personal dictionary in Dictation settings."
+  },
+  "dictionaryIntro": {
+    "message": "Tambah nama, istilah dan jenama yang sering tersilap semasa menaip dengan suara.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAddLabel": {
+    "message": "Tambah perkataan atau nama",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdd": {
+    "message": "Tambah",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryHint": {
+    "message": "Tekan Enter untuk menambah. Anda juga boleh menampal senarai.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryCount": {
+    "message": "$count$ daripada $max$",
+    "description": "How many dictionary words are saved out of the maximum.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      },
+      "max": {
+        "content": "$2",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryPrivacy": {
+    "message": "Disimpan dalam pelayar ini sahaja. Dihantar bersama rakaman anda untuk membantu ejaan yang betul.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemove": {
+    "message": "Alih keluar $word$",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRemoved": {
+    "message": "$word$ telah dialih keluar.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryUndo": {
+    "message": "Buat asal",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdded": {
+    "message": "Ditambah: $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryDuplicate": {
+    "message": "Sudah ada dalam senarai anda: $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryTooLong": {
+    "message": "Setiap entri mestilah tidak melebihi $count$ aksara.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryFull": {
+    "message": "Senarai anda penuh ($count$ perkataan). Alih keluar satu untuk menambah yang lain.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionarySuggest": {
+    "message": "Tawarkan untuk mengingati perkataan yang saya betulkan",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySuggestHint": {
+    "message": "Jika anda membetulkan nama yang diimlak, kami mungkin bertanya sama ada mahu mengingatinya. Semakan ini kekal dalam pelayar anda.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySaveFailed": {
+    "message": "Tidak dapat disimpan. Sila cuba lagi.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRememberQuestion": {
+    "message": "Ingat “$word$”?",
+    "description": "Small prompt after the user corrects a dictated name by hand.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRememberDetail": {
+    "message": "Ini membantu Say, Pi mengejanya dengan betul lain kali.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemember": {
+    "message": "Ingat",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryNotNow": {
+    "message": "Bukan sekarang",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryStopSuggesting": {
+    "message": "Jangan tanya lagi",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemembered": {
+    "message": "“$word$” ditambah. Edit perkataan anda dalam Tetapan.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
   }
 }

@@ -136,6 +136,27 @@ the previous one.
 A late reply for an earlier field must leave a new recording alone. If only
 a correction is too long, keep the accepted words and let dictation continue.
 
+## Remembering a corrected word
+
+The personal dictionary lives in `src/dictionary/`. `store.ts` keeps the list
+in local extension storage and adds the `vocabulary` field to every
+`/transcribe` upload. Each form builder has to call `appendVocabulary`.
+
+For two minutes after dictation writes to a field, `correctionWatcher.ts`
+compares the draft before and after the user edits it. If one dictated word
+became a similar-sounding name or an unusual word, it offers to remember it.
+The rules live in pure modules: `corrections.ts` (what counts),
+`sensitiveField.ts` and `privateWording.ts` (where not to look) and `suggestionPolicy.ts` (how often).
+When in doubt, stay silent: a wrong offer costs more than a missed one.
+No word list can name every payment or sign-in field, so a one-line box must
+also show that it is for writing, such as a subject or a search. Add private
+wording to `privateWording.ts` when you add a locale.
+
+Nothing about the draft or the correction may be stored, sent or logged. The
+word is saved only when the user accepts, and page-generated clicks don't
+count. Chatbot pages don't show the offer because they use the call button
+instead of universal dictation. They still send the dictionary.
+
 ## Integration Notes
 
 The implementation follows Say, Pi's existing patterns:

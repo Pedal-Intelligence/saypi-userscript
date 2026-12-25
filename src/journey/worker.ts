@@ -326,10 +326,11 @@ export function createJourneyWorker(deps: Dependencies) {
   // Nothing in this function can turn a stopped choice back on.
   async function settle(session: Session): Promise<State> {
     if (suspended || session.pendingRevoke) return "deleting";
-    if (!session.stopped && armed !== session.key) {
+    if (armed !== session.key) {
       const marker = (await deps.session?.get(JOURNEY_STORAGE).catch(() => undefined))?.[JOURNEY_STORAGE];
+      // Someone may have asked to delete a report that had already stopped.
       if (suspended || marker === WITHDRAWN) return "deleting";
-      if (marker === session.key) armed = session.key;
+      if (marker === session.key && !session.stopped) armed = session.key;
     }
     // Another account's report goes, even if it had already stopped.
     const current = session.linked && deps.auth() ? deps.owner() : undefined;

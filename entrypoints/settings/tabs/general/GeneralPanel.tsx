@@ -41,6 +41,40 @@ export function GeneralPanel() {
         </label>
       </div>
 
+      {/* Shown once the browser reports a shortcut. Each kbd holds a live
+        value, so like the readouts below it carries no `data-i18n`. */}
+      <div
+        class="user-preference-item w-full max-w-lg"
+        id="call-shortcut-preference"
+        hidden
+      >
+        <div class="wraper">
+          <span class="label-text" data-i18n="commandToggleCall">
+            Start or end a call
+          </span>
+          <div class="control">
+            <kbd id="call-shortcut-keys"></kbd>
+            <button type="button" id="call-shortcut-change" data-i18n="shortcutChange" aria-describedby="call-shortcut-help">
+              Change
+            </button>
+          </div>
+        </div>
+        <p id="call-shortcut-help" data-i18n="shortcutHelp">
+          Works from any tab in your browser.
+        </p>
+        <div class="wraper" id="edit-shortcut" hidden>
+          <span class="label-text" data-i18n="commandEditSelection">
+            Edit the selected text with your voice
+          </span>
+          <div class="control">
+            <kbd id="edit-shortcut-keys"></kbd>
+          </div>
+        </div>
+        <p id="call-shortcut-firefox" data-i18n="shortcutChangeFirefox" hidden>
+          To change it, open about:addons and look for extension shortcuts in the gear menu.
+        </p>
+      </div>
+
       {/*
         Voice playback (#96 speed / #117 volume). A quiet section label over two
         rows that keep the same card + `.wraper` shape as the toggles above, so

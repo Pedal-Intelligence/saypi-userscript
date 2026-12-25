@@ -2300,5 +2300,339 @@
   "webAssemblyMemoryUnavailable": {
     "description": "ভয়েস-ডিটেকশন মডেল চালাতে প্রয়োজনীয় প্রাথমিক WebAssembly মেমরি ব্রাউজার সরবরাহ না করলে যে ত্রুটি দেখায়।",
     "message": "ভয়েস ডিটেকশন শুরু করা যাচ্ছে না: এই ব্রাউজারে WebAssembly মেমরি উপলব্ধ নয়।"
+  },
+  "commandToggleCall": {
+    "message": "কল শুরু বা শেষ করুন",
+    "description": "Keyboard shortcut name, shown in Settings and on the browser's own shortcuts page."
+  },
+  "shortcutNotSet": {
+    "message": "সেট করা নেই",
+    "description": "Shown in Settings in place of the keys when the browser has assigned no shortcut."
+  },
+  "shortcutChange": {
+    "message": "পরিবর্তন করুন",
+    "description": "Settings button that opens the browser's page for changing extension shortcuts."
+  },
+  "shortcutHelp": {
+    "message": "আপনার ব্রাউজারের যেকোনো ট্যাব থেকে কাজ করে।",
+    "description": "Settings explanation of the call shortcut."
+  },
+  "shortcutChangeFirefox": {
+    "message": "এটি পরিবর্তন করতে about:addons খুলুন এবং গিয়ার মেনুতে এক্সটেনশনের শর্টকাট খুঁজুন।",
+    "description": "Settings instruction for older Firefox, which can't open its shortcuts page for us. Keep about:addons as it is."
+  },
+  "micLiveTitle": {
+    "message": "Say, Pi: $site$-এর জন্য আপনার মাইক্রোফোন চালু আছে",
+    "description": "Toolbar button tooltip while the microphone is on for a call or dictation. The site is an assistant's name or a web address.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "micLiveTitlePrivate": {
+    "message": "Say, Pi: আপনার মাইক্রোফোন চালু আছে",
+    "description": "Toolbar button tooltip while the microphone is on in a private window, or on a page we can't name."
+  },
+  "callForgottenTitle": {
+    "message": "আমরা আপনার মাইক্রোফোন বন্ধ করে দিয়েছি।",
+    "description": "Title of the notice after a hands-free call was ended because nobody had spoken for a long time."
+  },
+  "callForgottenHint": {
+    "message": "$minutes$ মিনিট ধরে কেউ কথা বলেননি। যখন ইচ্ছা আবার শুরু করুন।",
+    "description": "Explanation under callForgottenTitle. The number is currently always 10.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "10"
+      }
+    }
+  },
+  "callForgottenResume": {
+    "message": "কল আবার শুরু করুন",
+    "description": "Button that starts the call again after it was ended for being quiet."
+  },
+  "callShortcutReady": {
+    "message": "আপনি প্রস্তুত হলেই শুরু করা যাবে। কথা বলা শুরু করতে $shortcut$ বা কল বোতাম চাপুন।",
+    "description": "Shown on a chat page that the call shortcut opened, once it can take a call.",
+    "placeholders": {
+      "shortcut": {
+        "content": "$1",
+        "example": "Alt+Shift+M"
+      }
+    }
+  },
+  "callShortcutReadyNoKeys": {
+    "message": "আপনি প্রস্তুত হলেই শুরু করা যাবে। কথা বলা শুরু করতে কল বোতাম চাপুন।",
+    "description": "As callShortcutReady, for when no shortcut is assigned."
+  },
+  "commandEditSelection": {
+    "message": "বেছে নেওয়া লেখা আপনার কণ্ঠ দিয়ে সম্পাদনা করুন",
+    "description": "The browser's list of keyboard shortcuts, and Settings: what the shortcut does to the text selected in a text box."
+  },
+  "voiceEditTitle": {
+    "message": "আপনার কণ্ঠ দিয়ে সম্পাদনা করুন",
+    "description": "Context menu item shown in text boxes, and the title of the small panel it opens. Say an instruction and the selected text is rewritten."
+  },
+  "voiceEditStarting": {
+    "message": "আপনার মাইক্রোফোন চালু হচ্ছে…",
+    "description": "Edit panel: shown while the microphone is opening."
+  },
+  "voiceEditListening": {
+    "message": "কী বদলাতে হবে বলুন, যেমন “এটা আরও ছোট আর বন্ধুসুলভ করো”।",
+    "description": "Edit panel: shown while listening. The example is something the user could say about their text."
+  },
+  "voiceEditWorking": {
+    "message": "কাজ চলছে…",
+    "description": "Edit panel: shown while the text is being rewritten."
+  },
+  "voiceEditQuick": {
+    "message": "দ্রুত সম্পাদনা",
+    "description": "Accessible name of the group of one-tap buttons: Shorter, Friendlier, Fix grammar."
+  },
+  "voiceEditShorter": {
+    "message": "আরও ছোট",
+    "description": "One-tap button that makes the selected text shorter. Keep it very short."
+  },
+  "voiceEditFriendlier": {
+    "message": "আরও বন্ধুসুলভ",
+    "description": "One-tap button that makes the selected text friendlier. Keep it very short."
+  },
+  "voiceEditGrammar": {
+    "message": "ব্যাকরণ ঠিক করুন",
+    "description": "One-tap button that fixes grammar, spelling and punctuation. Keep it short."
+  },
+  "voiceEditCancel": {
+    "message": "বাতিল করুন",
+    "description": "Edit panel: button that stops listening or working and leaves the text alone."
+  },
+  "voiceEditDone": {
+    "message": "হয়ে গেছে। আপনার লেখা আপডেট হয়েছে।",
+    "description": "Edit panel: the selected text was replaced. An Undo button follows."
+  },
+  "voiceEditUndo": {
+    "message": "আগের অবস্থায় ফেরান",
+    "description": "Edit panel: button that brings back the text as it was before the edit."
+  },
+  "voiceEditUndone": {
+    "message": "আপনার মূল লেখা ফিরে এসেছে।",
+    "description": "Edit panel: shown briefly after Undo."
+  },
+  "voiceEditUnchanged": {
+    "message": "কিছু বদলানোর দরকার হয়নি।",
+    "description": "Edit panel: shown briefly when the text was already fine, for example after Fix grammar."
+  },
+  "voiceEditCopy": {
+    "message": "কপি করুন",
+    "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."
+  },
+  "voiceEditNotReplaced": {
+    "message": "এর মধ্যে আপনার লেখা বদলে গেছে, অথবা এখানে তা বদলানো যায় না, তাই লেখাটি যেমন ছিল তেমনই আছে। আপনি নতুন সংস্করণটি কপি করতে পারেন।",
+    "description": "Edit panel: the new text was not put in, because the text box changed while we were working or doesn't allow it. A Copy button follows."
+  },
+  "voiceEditNotUndone": {
+    "message": "এরপর আপনার লেখা বদলে গেছে, তাই লেখাটি যেমন ছিল তেমনই আছে। আপনি মূল লেখাটি কপি করতে পারেন।",
+    "description": "Edit panel: Undo did nothing because the user has typed since. A Copy button follows."
+  },
+  "voiceEditRetry": {
+    "message": "আবার চেষ্টা করুন",
+    "description": "Edit panel: button that listens for the instruction again."
+  },
+  "voiceEditNoSelection": {
+    "message": "যে লেখা বদলাতে চান তা বেছে নিয়ে আবার চেষ্টা করুন।",
+    "description": "Edit panel: the shortcut or menu item was used without any text selected."
+  },
+  "voiceEditTooMuchText": {
+    "message": "লেখাটি খুব বড়। একবারে সর্বোচ্চ $limit$টি অক্ষর বেছে নিন।",
+    "description": "Edit panel: the selection is too long. The number is currently always 8,000.",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "8,000"
+      }
+    }
+  },
+  "voiceEditSensitive": {
+    "message": "Say, Pi পাসওয়ার্ড, পেমেন্টের তথ্য বা কোড সম্পাদনা করে না।",
+    "description": "Edit panel: shown in password, payment and verification code boxes, and in code editors."
+  },
+  "voiceEditUnreachable": {
+    "message": "Say, Pi পৃষ্ঠার এই অংশের লেখা সম্পাদনা করতে পারে না।",
+    "description": "Edit panel: the text is in an embedded frame that the extension can't read."
+  },
+  "voiceEditChatBusy": {
+    "message": "Say, Pi এই চ্যাটে ব্যস্ত আছে। কল শেষ করুন বা উত্তরের জন্য অপেক্ষা করুন, তারপর আবার চেষ্টা করুন।",
+    "description": "Edit panel: a voice call is in progress on this page, or the assistant is replying."
+  },
+  "voiceEditNoMicrophone": {
+    "message": "Say, Pi আপনার মাইক্রোফোন ব্যবহার করতে পারেনি। আবার চেষ্টা করুন, অথবা একটি দ্রুত সম্পাদনা বেছে নিন।",
+    "description": "Edit panel: the microphone couldn't be opened, or was lost. Quick edits are one-tap buttons that don't need it."
+  },
+  "voiceEditNoSpeech": {
+    "message": "Say, Pi কথাটি বুঝতে পারেনি। আবার চেষ্টা করুন, অথবা একটি দ্রুত সম্পাদনা বেছে নিন।",
+    "description": "Edit panel: no words were heard. Quick edits are one-tap buttons that don't need the microphone."
+  },
+  "voiceEditLongInstruction": {
+    "message": "কথাটি খুব লম্বা ছিল। আরও ছোট নির্দেশ দিয়ে আবার চেষ্টা করুন।",
+    "description": "Edit panel: the spoken instruction was too long."
+  },
+  "voiceEditLimit": {
+    "message": "আপাতত আপনার সীমা শেষ। পরে আবার চেষ্টা করুন।",
+    "description": "Edit panel: too many edits in a short time."
+  },
+  "voiceEditFailed": {
+    "message": "কাজ হয়নি, আপনার লেখাও বদলায়নি। আবার চেষ্টা করুন।",
+    "description": "Edit panel: the server or the connection failed."
+  },
+  "dictionaryTitle": {
+    "message": "আপনার শব্দ",
+    "description": "Heading of the personal dictionary in Dictation settings."
+  },
+  "dictionaryIntro": {
+    "message": "ভয়েস টাইপিং যেসব নাম, পরিভাষা ও ব্র্যান্ড ভুল লেখে, সেগুলো যোগ করুন।",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAddLabel": {
+    "message": "একটি শব্দ বা নাম যোগ করুন",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdd": {
+    "message": "যোগ করুন",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryHint": {
+    "message": "যোগ করতে Enter চাপুন। চাইলে তালিকাও পেস্ট করতে পারেন।",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryCount": {
+    "message": "$max$টির মধ্যে $count$টি",
+    "description": "How many dictionary words are saved out of the maximum.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      },
+      "max": {
+        "content": "$2",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryPrivacy": {
+    "message": "শুধু এই ব্রাউজারে রাখা হয়। বানান ঠিক রাখতে আপনার রেকর্ডিংয়ের সঙ্গে পাঠানো হয়।",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemove": {
+    "message": "$word$ সরান",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRemoved": {
+    "message": "$word$ সরানো হয়েছে।",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryUndo": {
+    "message": "ফিরিয়ে আনুন",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdded": {
+    "message": "যোগ হয়েছে: $word$।",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryDuplicate": {
+    "message": "আগেই তালিকায় আছে: $word$।",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryTooLong": {
+    "message": "প্রতিটি শব্দ সর্বোচ্চ $count$ অক্ষরের মধ্যে রাখুন।",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryFull": {
+    "message": "আপনার তালিকা পূর্ণ ($count$টি শব্দ)। আরেকটি যোগ করতে একটি সরান।",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionarySuggest": {
+    "message": "আমি যে শব্দ শুধরাই তা মনে রাখার প্রস্তাব দিন",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySuggestHint": {
+    "message": "মুখে বলে লেখা কোনো নাম শুধরালে সেটি মনে রাখব কি না জানতে চাইতে পারি। এই যাচাই আপনার ব্রাউজারেই হয়।",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySaveFailed": {
+    "message": "সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRememberQuestion": {
+    "message": "“$word$” মনে রাখব?",
+    "description": "Small prompt after the user corrects a dictated name by hand.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRememberDetail": {
+    "message": "এতে Say, Pi পরের বার বানানটি ঠিক লিখতে পারবে।",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemember": {
+    "message": "মনে রাখুন",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryNotNow": {
+    "message": "এখন নয়",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryStopSuggesting": {
+    "message": "আর জিজ্ঞেস করবেন না",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemembered": {
+    "message": "“$word$” যোগ হয়েছে। সেটিংসে আপনার শব্দগুলো বদলাতে পারবেন।",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
   }
 }

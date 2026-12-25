@@ -3,6 +3,7 @@ import { UserPreferenceModule } from "./prefs/PreferenceModule";
 import { ChatbotService } from "./chatbots/ChatbotService";
 import { buildUsageMetadata } from "./usage/UsageMetadata";
 import { transcodeForUpload } from "./audio/AudioEncoder";
+import { appendVocabulary } from "./dictionary/store";
 
 const userPreferences = UserPreferenceModule.getInstance();
 
@@ -91,6 +92,8 @@ export async function constructTranscriptionFormData(
   if (removeFiller) {
     formData.append("removeFillerWords", "true");
   }
+
+  await appendVocabulary(formData);
 
   return formData;
 }

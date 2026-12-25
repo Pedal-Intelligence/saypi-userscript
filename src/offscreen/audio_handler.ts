@@ -1,6 +1,14 @@
 import { logger } from "../LoggingModule.js";
 import { incrementUsage, decrementUsage, registerMessageHandler } from "./media_coordinator";
 import { loadTtsSource } from "../audio/ttsPlayback";
+import {
+  audioEventMessage,
+  computeAudioPreemption,
+  FORWARDED_AUDIO_EVENTS,
+  isAudioRequestFromOwner,
+} from "../audio/remotePlayback";
+
+export { computeAudioPreemption, isAudioRequestFromOwner };
 
 const audioHandlerGlobal = window as any;
 if (!audioHandlerGlobal.__saypiAudioHandlerLoaded) {
@@ -34,22 +42,7 @@ function initializeAudio() {
 }
 
 function registerAudioEventForwarding(audio: HTMLAudioElement) {
-  // Events to forward to content script
-  const events = [
-    "loadstart",
-    "waiting",
-    "loadedmetadata",
-    "canplaythrough",
-    "play",
-    "pause",
-    "ended",
-    "seeked",
-    "emptied",
-    "playing",
-    "error"
-  ];
-  
-  events.forEach(eventName => {
+  FORWARDED_AUDIO_EVENTS.forEach(eventName => {
     audio.addEventListener(eventName, (event) => {
       const timestamp = Date.now();
       
@@ -68,17 +61,9 @@ function registerAudioEventForwarding(audio: HTMLAudioElement) {
       }
       
       if (currentAudioTabId !== null) {
-        // For events that should include the source information
-        const detail = ["play", "playing", "loadstart", "error"].includes(eventName)
-          ? { source: audio.currentSrc, timestamp }
-          : { timestamp };
-        
-        chrome.runtime.sendMessage({
-          type: `AUDIO_${eventName.toUpperCase()}`,
-          detail,
-          targetTabId: currentAudioTabId,
-          origin: "offscreen-document"
-        });
+        chrome.runtime.sendMessage(
+          audioEventMessage(eventName, audio.currentSrc, currentAudioTabId, "offscreen-document")
+        );
       }
     });
   });
@@ -125,42 +110,6 @@ function registerLifecycleDebug(audio: HTMLAudioElement) {
     logger.debug(`[SayPi Audio Handler] Audio playback ended after ${elapsedtime.toFixed(1)}s`);
     decrementUsage('audio');
   });
-}
-
-/**
- * Decide whether loading audio for `newTabId` should preempt a different tab that
- * currently owns the single shared <audio> element. Returns the tab to notify, or
- * null. Pure (no side effects) so the routing-overwrite contract is unit-testable —
- * the audio-side mirror of vad_handler's computePreemption (#320). (#452)
- */
-export function computeAudioPreemption(
-  previousTabId: number | null,
-  newTabId: number,
-  playbackActive: boolean
-): { targetTabId: number } | null {
-  if (previousTabId !== null && previousTabId !== newTabId && playbackActive) {
-    return { targetTabId: previousTabId };
-  }
-  return null;
-}
-
-/**
- * A control request (pause/resume/stop/URL-less play) against the single shared
- * <audio> element should be honored only when it comes from the tab that currently
- * owns playback. A displaced (non-owner) tab must NOT control the audio the new
- * owner is using — nor decrement the shared usage counter via stop. When there is
- * no current owner (or no source tab id) there is no ambiguity, so honor it
- * (legacy behavior) — the audio-side mirror of vad_handler's isTeardownFromOwner
- * (#320). (#452)
- */
-export function isAudioRequestFromOwner(
-  sourceTabId: number | undefined,
-  currentOwner: number | null
-): boolean {
-  if (sourceTabId === undefined || currentOwner === null) {
-    return true;
-  }
-  return sourceTabId === currentOwner;
 }
 
 function loadAudio(
@@ -210,7 +159,7 @@ function loadAudio(
     );
     chrome.runtime.sendMessage({
       type: "AUDIO_ENDED",
-      detail: { timestamp: Date.now() },
+      detail: { timestamp: Date.now(), source: audioElement.src },
       targetTabId: preemption.targetTabId,
       origin: "offscreen-document",
     });

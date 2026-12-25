@@ -10,6 +10,8 @@ import { deserializeApiRequest, type SerializedApiRequest } from "../utils/ApiRe
 import { authenticate, isPKCESupported } from "../auth/OAuthService";
 import { sendOnboardingHint, voiceGoalFromUrl } from "../auth/OnboardingHint";
 import { registerDevReloadHandler, DEV_FEED_SPEECH_MESSAGE } from "../dev/devReload";
+import { SPEECH_PLAYBACK_PORT } from "../audio/remotePlayback";
+import { BackgroundAudioPlayer } from "./backgroundAudioPlayer";
 import { pickSyntheticSpeechClip } from "../offscreen/syntheticSpeechPool";
 import { maybeOpenFirstRunTab } from "../onboarding/firstRun";
 import { restorePiVoiceOnce } from "../onboarding/restorePiVoice";
@@ -119,6 +121,13 @@ import { config } from "../ConfigModule";
 import { getJwtManagerSync, JwtManager } from "../JwtManager";
 import { offscreenManager, OFFSCREEN_DOCUMENT_PATH } from "../offscreen/offscreen_manager";
 import { logger } from "../LoggingModule.js";
+import { installCallControls } from "./callControls";
+import { installVoiceEdit } from "./voiceEditCommand";
+import { DICTIONARY_CHANGE, receiveChange } from "../dictionary/store";
+
+// Keyboard commands and the live-microphone badge. Must run synchronously.
+const callControls = installCallControls();
+const voiceEdit = installVoiceEdit(callControls.router);
 
 // Handle JWT refresh alarm
 browser.alarms.onAlarm.addListener((alarm) => {
@@ -351,6 +360,26 @@ function markAudioBridgeReady(tabId: number, frameId?: number) {
   flushQueuedAudioMessages(tabId);
 }
 
+// Firefox only. Chrome's service worker has no document to play audio in, and
+// uses the offscreen document instead.
+const backgroundAudioPlayer = isFirefox() && typeof document !== "undefined"
+  ? new BackgroundAudioPlayer((tabId, message) =>
+      deliverAudioMessageToContent(tabId, message, buildAudioContextForLog(message)))
+  : null;
+const playbackPorts = new Map<number, Browser.runtime.Port>();
+
+function trackPlaybackPort(port: Browser.runtime.Port) {
+  const tabId = port.sender?.tab?.id;
+  if (typeof tabId !== "number") return port.disconnect();
+  playbackPorts.set(tabId, port);
+  port.onDisconnect.addListener(() => {
+    // A new page in the same tab may already have connected.
+    if (playbackPorts.get(tabId) !== port) return;
+    playbackPorts.delete(tabId);
+    backgroundAudioPlayer?.releaseTab(tabId);
+  });
+}
+
 function sendAudioMessageToContent(
   tabId: number,
   message: any,
@@ -428,13 +457,7 @@ function updateContextMenuTitle(tabId: number, isDictationActive: boolean) {
   } catch {}
 }
 
-// Context menu setup for dictation + first-run onboarding tab
-browser.runtime.onInstalled.addListener((details) => {
-  // Voice migration is independent of context menu support.
-  void restorePiVoiceOnce(details.reason, browser.storage.local).catch(() => {
-    console.warn("[SayPi] Could not restore Pi playback on update.");
-  });
-
+function addMenuItems() {
   try {
     if (!browser.contextMenus || typeof browser.contextMenus.create !== 'function') return;
     const appName = getMessage("appName");
@@ -448,6 +471,24 @@ browser.runtime.onInstalled.addListener((details) => {
         "https://*/*"
       ]
     });
+    voiceEdit.addMenuItem();
+  } catch {}
+}
+// Chrome remembers menu items, so add them once per version. Firefox forgets the
+// items of a persistent background page like ours whenever that page goes away,
+// and a restart of the browser is not an install.
+if (isFirefox()) addMenuItems();
+
+// Context menu setup for dictation + first-run onboarding tab
+browser.runtime.onInstalled.addListener((details) => {
+  // Voice migration is independent of context menu support.
+  void restorePiVoiceOnce(details.reason, browser.storage.local).catch(() => {
+    console.warn("[SayPi] Could not restore Pi playback on update.");
+  });
+
+  try {
+    if (!browser.contextMenus || typeof browser.contextMenus.create !== 'function') return;
+    if (!isFirefox()) addMenuItems();
   } catch {}
 
   // On a fresh install, open the onboarding tab once to guide the user to
@@ -477,6 +518,7 @@ browser.runtime.onInstalled.addListener((details) => {
 try {
   if (browser.contextMenus && typeof browser.contextMenus.onClicked?.addListener === 'function') {
     browser.contextMenus.onClicked.addListener((info: any, tab: any) => {
+      if (voiceEdit.menuClicked(info, tab)) return;
       if (info.menuItemId === "start-dictation" && tab?.id) {
         const tabId = tab.id;
         const isDictationActive = dictationStates.get(tabId) || false;
@@ -771,10 +813,13 @@ browser.runtime.onConnect.addListener((port: any) => {
       canReport(browser.runtime.getURL(""), port.sender?.tab?.incognito));
     return;
   }
+  if (callControls.connect(port)) return;
   // Handle connections from content scripts for VAD and audio
   if (port.name === "vad-content-script-connection" || port.name === "media-content-script-connection" || port.name === "vad-owner") {
     logger.debug(`[Background] Port connection established: ${port.name} from tab ${port.sender?.tab?.id}`);
     offscreenManager.registerContentScriptConnection(port);
+  } else if (port.name === SPEECH_PLAYBACK_PORT) {
+    trackPlaybackPort(port);
   } else {
     logger.debug(`[Background] Unhandled port connection type: ${port.name}`);
   }
@@ -1035,6 +1080,10 @@ browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: 
     void result.then(sendResponse);
     return true;
   }
+  if (callControls.message(message, sender, sendResponse)) return true;
+  if (voiceEdit.message(message, sender)) return false;
+  // Before the general logger: these are the user's own words.
+  if (message?.type === DICTIONARY_CHANGE) return receiveChange(message, sender, browser.runtime.id, sendResponse);
   // Sanitize the message for logging
   const sanitizedMessage = sanitizeMessageForLogs(message);
   logger.debug(`[Background] onMessage received ${sanitizedMessage.type} from ${sender.tab?.title || sender.url}`);
@@ -1135,6 +1184,14 @@ browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: 
     // --- START: Direct Audio Message Handling ---
     // If this is a direct message from the content script (not from offscreen)
     if (sender.tab && message.source === "content-script") {
+      if (backgroundAudioPlayer) {
+        // Each page announces its bridge once. If Firefox restarts this page, the
+        // announcement is lost, but a page that asks for audio must have one.
+        if (!getAudioBridgeState(sender.tab.id).ready) markAudioBridgeReady(sender.tab.id, sender.frameId);
+        sendResponse(backgroundAudioPlayer.handle(message, sender.tab.id));
+        return false;
+      }
+
       const messageId = typeof message.messageId === 'string'
         ? message.messageId
         : `audio-${sender.tab.id}-${Date.now()}`;
@@ -1550,6 +1607,7 @@ browser.tabs.onRemoved.addListener((tabId: any) => {
     dictationStates.delete(tabId);
     logger.debug(`[Background] Cleaned up dictation state for closed tab ${tabId}`);
   }
+  backgroundAudioPlayer?.releaseTab(tabId);
   if (audioBridgeStates.delete(tabId)) {
     logger.debug(`[Background] Cleared audio bridge state for closed tab ${tabId}`);
   }

@@ -232,6 +232,8 @@ it poses security risks and may cause issues with minification.
 
 ### Data Privacy
 - Speech detection runs locally. Recognizing speech uses the configured transcription service.
+- The personal dictionary (up to 50 words, added by the customer) is kept in extension storage and is not synced. While it holds any words, they are sent with each speech upload to help with spelling. An empty dictionary sends nothing. The prompt that offers to remember a corrected word compares text in the browser. It never sends, stores or logs the draft or the correction, skips password, payment and sign-in-code fields and any form that contains one, and can be switched off. One-line boxes are left alone unless they are clearly for writing or searching, such as a subject.
+- Edit with your voice sends the selected text (up to 8,000 characters) and the customer's instruction to the Say, Pi API, and only after they give the instruction by voice or by a button. It requires sign-in, never reads password, payment, sign-in-code or code-editor fields, and never sends the rest of the page. The browser commands it and the call shortcut use need no extra permission.
 - On Chrome and Edge, a customer may choose to report an interrupted call. The report contains a problem category and any assistant, stage or free-text note they include. Treat notes as potentially personal. No recording, conversation transcript or account identifier is attached.
 - A packaged note editor isolates typed text from the host page. Only the existing chat sites can embed it. Firefox offers local recovery only.
 - Authentication tokens are stored securely in extension storage

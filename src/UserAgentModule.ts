@@ -105,6 +105,24 @@ export function likelySupportsOffscreen(): boolean {
 }
 
 /**
+ * Firefox (desktop and Android) has no offscreen documents. Its MV2 background page
+ * is a real document, though, so speech can play there instead.
+ */
+export function playsSpeechInBackgroundPage(): boolean {
+  return isFirefox();
+}
+
+/**
+ * Chat sites whose CSP stops the page loading audio from api.saypi.ai:
+ * - Claude.ai: `media-src` lists no Say, Pi origin
+ * - ChatGPT: has native "Read Aloud" (works on all browsers), so not listed
+ * - Pi.ai: permissive CSP, works on all browsers
+ */
+export function hostBlocksSpeechMedia(chatbotType: string | null | undefined): boolean {
+  return chatbotType === "claude";
+}
+
+/**
  * Check if current browser/chatbot combination has known TTS compatibility issues
  * @param chatbotType - The chatbot identifier (e.g., 'claude', 'pi', 'chatgpt')
  * @returns Object with incompatibility info, or null if no issues
@@ -116,19 +134,13 @@ export function getTTSCompatibilityIssue(chatbotType: string): {
 } | null {
   const browserInfo = getBrowserInfo();
 
-  // Sites with restrictive CSP that block TTS on non-offscreen browsers:
-  // - Claude.ai: Restrictive CSP blocks api.saypi.ai
-  // - ChatGPT: Has native "Read Aloud" feature (works on all browsers) - NOT restrictive
-  // - Pi.ai: Permissive CSP, works on all browsers
-  const restrictiveSites = ['claude'];
-
-  if (!restrictiveSites.includes(chatbotType)) {
+  if (!hostBlocksSpeechMedia(chatbotType)) {
     return null;
   }
 
-  // Any browser without offscreen support on CSP-restrictive sites will fail TTS
+  // Any browser that can only play inside the page will fail TTS on these sites
   // (but VAD/STT continues to work)
-  if (!browserInfo.supportsOffscreen) {
+  if (!browserInfo.supportsOffscreen && !playsSpeechInBackgroundPage()) {
     return {
       hasIssue: true,
       browserName: browserInfo.name + (browserInfo.isMobile ? ' Mobile' : ''),
