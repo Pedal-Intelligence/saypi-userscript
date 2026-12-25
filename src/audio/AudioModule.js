@@ -257,6 +257,9 @@ export default class AudioModule {
       this.lastAudioUrl = null;
       this.offscreenReplyActive = false;
       this.offscreenPlaybackCancelled = true;
+      // The stopped player's own events are ignored from here, so end the reply
+      // now. A call would otherwise wait, microphone paused, for it to finish.
+      this.audioOutputActor?.send({ type: "resetPlayback" });
       previousPlaybackStopped = this.offscreenBridge.stopAudio().catch((error) => {
         logger.error("[AudioModule] Could not stop the previous voice", error);
         return false;

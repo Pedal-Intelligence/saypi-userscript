@@ -10,6 +10,8 @@ import { deserializeApiRequest, type SerializedApiRequest } from "../utils/ApiRe
 import { authenticate, isPKCESupported } from "../auth/OAuthService";
 import { sendOnboardingHint, voiceGoalFromUrl } from "../auth/OnboardingHint";
 import { registerDevReloadHandler, DEV_FEED_SPEECH_MESSAGE } from "../dev/devReload";
+import { SPEECH_PLAYBACK_PORT } from "../audio/remotePlayback";
+import { BackgroundAudioPlayer } from "./backgroundAudioPlayer";
 import { pickSyntheticSpeechClip } from "../offscreen/syntheticSpeechPool";
 import { maybeOpenFirstRunTab } from "../onboarding/firstRun";
 import { restorePiVoiceOnce } from "../onboarding/restorePiVoice";
@@ -355,6 +357,26 @@ function markAudioBridgeReady(tabId: number, frameId?: number) {
   });
 
   flushQueuedAudioMessages(tabId);
+}
+
+// Firefox only. Chrome's service worker has no document to play audio in, and
+// uses the offscreen document instead.
+const backgroundAudioPlayer = isFirefox() && typeof document !== "undefined"
+  ? new BackgroundAudioPlayer((tabId, message) =>
+      deliverAudioMessageToContent(tabId, message, buildAudioContextForLog(message)))
+  : null;
+const playbackPorts = new Map<number, Browser.runtime.Port>();
+
+function trackPlaybackPort(port: Browser.runtime.Port) {
+  const tabId = port.sender?.tab?.id;
+  if (typeof tabId !== "number") return port.disconnect();
+  playbackPorts.set(tabId, port);
+  port.onDisconnect.addListener(() => {
+    // A new page in the same tab may already have connected.
+    if (playbackPorts.get(tabId) !== port) return;
+    playbackPorts.delete(tabId);
+    backgroundAudioPlayer?.releaseTab(tabId);
+  });
 }
 
 function sendAudioMessageToContent(
@@ -784,6 +806,8 @@ browser.runtime.onConnect.addListener((port: any) => {
   if (port.name === "vad-content-script-connection" || port.name === "media-content-script-connection" || port.name === "vad-owner") {
     logger.debug(`[Background] Port connection established: ${port.name} from tab ${port.sender?.tab?.id}`);
     offscreenManager.registerContentScriptConnection(port);
+  } else if (port.name === SPEECH_PLAYBACK_PORT) {
+    trackPlaybackPort(port);
   } else {
     logger.debug(`[Background] Unhandled port connection type: ${port.name}`);
   }
@@ -1146,6 +1170,14 @@ browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: 
     // --- START: Direct Audio Message Handling ---
     // If this is a direct message from the content script (not from offscreen)
     if (sender.tab && message.source === "content-script") {
+      if (backgroundAudioPlayer) {
+        // Each page announces its bridge once. If Firefox restarts this page, the
+        // announcement is lost, but a page that asks for audio must have one.
+        if (!getAudioBridgeState(sender.tab.id).ready) markAudioBridgeReady(sender.tab.id, sender.frameId);
+        sendResponse(backgroundAudioPlayer.handle(message, sender.tab.id));
+        return false;
+      }
+
       const messageId = typeof message.messageId === 'string'
         ? message.messageId
         : `audio-${sender.tab.id}-${Date.now()}`;
@@ -1561,6 +1593,7 @@ browser.tabs.onRemoved.addListener((tabId: any) => {
     dictationStates.delete(tabId);
     logger.debug(`[Background] Cleaned up dictation state for closed tab ${tabId}`);
   }
+  backgroundAudioPlayer?.releaseTab(tabId);
   if (audioBridgeStates.delete(tabId)) {
     logger.debug(`[Background] Cleared audio bridge state for closed tab ${tabId}`);
   }

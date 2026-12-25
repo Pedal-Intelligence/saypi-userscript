@@ -31,13 +31,10 @@
 import http from "node:http";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Builder, By } from "selenium-webdriver";
-import firefox from "selenium-webdriver/firefox.js";
-import { Command } from "selenium-webdriver/lib/command.js";
+import { By } from "selenium-webdriver";
+import { buildDir, buildDriver, installUnpackedAddon } from "./driver.mjs";
 import { isDecorated, pollFixture, probeFixture } from "./fixture.mjs";
 
-const root = resolve(import.meta.dirname, "..");
-const buildDir = resolve(root, ".output/firefox-mv2-dev");
 const fixturePath = resolve(import.meta.dirname, "fixture.html");
 const artifactsDir = resolve(import.meta.dirname, "artifacts");
 
@@ -82,56 +79,6 @@ function startFixtureServer() {
   });
 }
 
-async function buildDriver() {
-  const options = new firefox.Options();
-  options.addArguments("-headless");
-  // Temporary add-ons (installAddon(path, /*temporary=*/true)) do not require
-  // signing, but keep the pref explicit so a future switch to a packed .xpi
-  // doesn't silently start failing on signature checks.
-  options.setPreference("xpinstall.signatures.required", false);
-  options.setPreference("network.dns.localDomains", SINKHOLED_HOSTS);
-  // Echo page/extension console output to Firefox's stdout, and surface that
-  // stdout (via geckodriver) in this process's output — without this a
-  // content-script crash on CI is an opaque "button never appeared".
-  options.setPreference("devtools.console.stdout.content", true);
-  // A fake, pre-authorised microphone, so pressing the dictation button can start
-  // the in-page VAD in a headless run (#655).
-  options.setPreference("media.navigator.streams.fake", true);
-  options.setPreference("media.navigator.permission.disabled", true);
-  if (process.env.FIREFOX_BIN) {
-    options.setBinary(process.env.FIREFOX_BIN);
-  }
-  const service = new firefox.ServiceBuilder().setStdio("inherit");
-  return new Builder()
-    .forBrowser("firefox")
-    .setFirefoxOptions(options)
-    .setFirefoxService(service)
-    .build();
-}
-
-/**
- * Temporary-install the UNPACKED build directory by filesystem path — the same
- * mechanism as about:debugging's "Load Temporary Add-on".
- *
- * Deliberately NOT `driver.installAddon(dir, true)`: that base64-zips the
- * directory and geckodriver stages the zip as a temp XPI which does not
- * reliably survive for later loads — on Firefox 140 ESR the background loads
- * (read at install time) but every content-script injection then fails with
- * `NS_ERROR_FILE_ACCESS_DENIED` / "Unable to load script:
- * moz-extension://…/content-scripts/saypi-universal.js" (reproduced locally;
- * Firefox 152 happened to tolerate it). Passing `path` instead makes Firefox
- * read the unpacked directory directly, which works on both. Requires
- * geckodriver + Firefox on the same host as this script — true locally and on
- * the CI runner.
- */
-async function installUnpackedAddon(driver, dir) {
-  // "install addon" is registered on the driver's command executor by
-  // selenium-webdriver/firefox.js (POST /session/:id/moz/addon/install).
-  return driver.execute(
-    new Command("install addon").setParameter("path", dir).setParameter("temporary", true),
-  );
-}
-
 /** Where the in-page VAD reports its state (OnscreenVADClient → VADStatusIndicator). */
 const VAD_PROBE_SCRIPT = `
   const text = (sel) => (document.querySelector(sel) || {}).textContent || "";
@@ -167,7 +114,13 @@ async function main() {
 
   let driver;
   try {
-    driver = await buildDriver();
+    driver = await buildDriver({
+      "network.dns.localDomains": SINKHOLED_HOSTS,
+      // A fake, pre-authorised microphone, so pressing the dictation button can start
+      // the in-page VAD in a headless run (#655).
+      "media.navigator.streams.fake": true,
+      "media.navigator.permission.disabled": true,
+    });
     const caps = await driver.getCapabilities();
     console.log(
       `[e2e-firefox] Firefox ${caps.getBrowserVersion()} (headless), ` +

@@ -2478,7 +2478,7 @@
   },
   "ttsUnavailableBrowserChatbot": {
     "message": "Heads up! Speech playback isn't available on $browserName$ with $chatbotName$ yet. The good news? Voice input works great! For TTS, try Chrome or Edge on desktop.",
-    "description": "Message shown when TTS is unavailable due to browser/chatbot combination (Firefox/Safari/mobile browsers + Claude/ChatGPT). Voice input continues to work.",
+    "description": "Message shown when TTS is unavailable due to browser/chatbot combination (Safari or mobile Chromium + Claude). Voice input continues to work.",
     "placeholders": {
       "browserName": {
         "content": "$1",
