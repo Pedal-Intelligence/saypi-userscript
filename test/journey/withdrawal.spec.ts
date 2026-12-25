@@ -15,13 +15,16 @@ const chat = { ...settings, tab: { id: 2, incognito: false }, url: "https://chat
 const message = (action: string, event?: string) => ({ type: JOURNEY_MESSAGE, action, ...(event ? { event } : {}) });
 
 function profile(values: Record<string, any> = {}, memory: Record<string, any> = {}) {
-  const state = { readable: true, ready: async () => {}, start: async () => {} };
+  const state = { readable: true, writable: true, online: true, ready: async () => {}, start: async () => {} };
   const area = (store: Record<string, any>) => ({
     get: async () => {
       if (!state.readable) throw Error("unreadable");
       return structuredClone(store);
     },
-    set: async (items: Record<string, unknown>) => void Object.assign(store, structuredClone(items)),
+    set: async (items: Record<string, unknown>) => {
+      if (store === values && !state.writable) throw Error("full");
+      Object.assign(store, structuredClone(items));
+    },
     remove: async (name: string) => void delete store[name],
   });
   const sent: string[] = [];
@@ -37,6 +40,7 @@ function profile(values: Record<string, any> = {}, memory: Record<string, any> =
     owner: () => undefined,
     request: async (_url, init) => {
       const { action, event } = JSON.parse(String(init.body));
+      if (!state.online) throw Error("offline");
       sent.push(event ?? action);
       if (action !== "start") return new Response(null, { status: 204 });
       await state.start();
@@ -53,6 +57,7 @@ function profile(values: Record<string, any> = {}, memory: Record<string, any> =
       dispose = mountJourneyChoice(document.body);
     },
     start: () => worker.receive(message("start"), settings),
+    revoke: () => worker.receive(message("revoke"), settings),
     call: () => worker.receive(message("step", "call_started"), chat),
     restart: () => profile(values, memory),
   };
@@ -184,4 +189,48 @@ it("lets a change of mind overtake a slow start, but not a double-click", async 
   expect(box().checked).toBe(false);
   expect(p.sent).toEqual(["start", "revoke"]);
   expect(p.values[JOURNEY_STORAGE]).toBeUndefined();
+});
+
+it("remembers a deletion of an already stopped report across a worker restart", async () => {
+  const first = profile();
+  await first.start();
+  first.open();
+  await tick(20);
+  await tick(2 * 60 * 60 * 1000 + 60000);
+  expect(first.values[JOURNEY_STORAGE].stopped).toBe(true);
+  // Offline with a full disk, only the session marker can record the request.
+  first.state.online = first.state.writable = false;
+  remove().click();
+  await tick(20);
+  expect(first.values[JOURNEY_STORAGE].pendingRevoke).toBeUndefined();
+  dispose!();
+
+  const p = first.restart();
+  p.open();
+  await tick(20);
+  expect(p.sent).toEqual(["revoke"]);
+  expect(p.values[JOURNEY_STORAGE]).toBeUndefined();
+  expect(remove().hidden).toBe(true);
+});
+
+it("never turns a click meant to stop sharing into a new report", async () => {
+  const p = profile();
+  await p.start();
+  p.open();
+  await tick(20);
+  // Sharing ended elsewhere, and the click that says so is already on its way.
+  await p.revoke();
+  window.dispatchEvent(new Event("focus"));
+  await tick(30);
+  expect(box().checked).toBe(false);
+  box().click();
+  await tick(20);
+  expect(box().checked).toBe(false);
+  expect(p.sent).toEqual(["start", "install_confirmed", "revoke"]);
+  // Once the person can have seen it, a click is a fresh choice.
+  await tick(1000);
+  box().click();
+  await tick(20);
+  expect(box().checked).toBe(true);
+  expect(p.sent.slice(3)).toEqual(["start", "install_confirmed"]);
 });

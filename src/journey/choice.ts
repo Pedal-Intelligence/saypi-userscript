@@ -6,6 +6,7 @@ import { journeyStep } from "./client";
 const recheck = 60000;
 const slow = 1000;
 const doubleClick = 500;
+const reaction = 1000;
 type Action = "status" | "start" | "revoke";
 
 async function ask(action: Action): Promise<JourneyStatus> {
@@ -73,6 +74,8 @@ export function mountJourneyChoice(parent: HTMLElement, guide = false) {
   let pending: Action | undefined;
   let since = 0;
   let turn = 0;
+  // When a check, not the person, last showed that sharing had ended.
+  let ended = -Infinity;
 
   function render(next?: JourneyStatus) {
     const focused = document.activeElement;
@@ -105,6 +108,7 @@ export function mountJourneyChoice(parent: HTMLElement, guide = false) {
       const result = await ask(action);
       if (mine !== turn) return;
       if (action !== "status" && result !== (action === "start")) throw Error();
+      if (action === "status" && state === true && result !== true) ended = Date.now();
       render(result);
     } catch {
       if (mine !== turn) return;
@@ -133,7 +137,14 @@ export function mountJourneyChoice(parent: HTMLElement, guide = false) {
   checkbox.addEventListener("click", (event) => {
     // A second click soon after the first is an accident. Later it is a
     // change of mind, however long the start takes.
-    if (pending === "revoke" || (pending === "start" && Date.now() - since < doubleClick)) event.preventDefault();
+    // A click just after a check unticked the box was meant to turn sharing
+    // off, so it must not start a new report.
+    if (
+      pending === "revoke" ||
+      (pending === "start" && Date.now() - since < doubleClick) ||
+      (checkbox.checked && Date.now() - ended < reaction)
+    )
+      event.preventDefault();
   });
   checkbox.addEventListener("change", () => void update(checkbox.checked ? "start" : "revoke"));
   const refresh = () => {
