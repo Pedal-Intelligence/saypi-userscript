@@ -95,6 +95,7 @@ describe("stays silent about ordinary editing", () => {
     ["a slip of the shift key", "over the hill", "over tHe hill"],
     ["a number", "at 15 today", "at 50 today"],
     ["an amount", "it is 15kg now", "it is 50kg now"],
+    ["digits added to a word", "say hunter now", "say Hunter2 now"],
     ["a hum", "well hm then", "well hmm then"],
   ])("%s", (_name, before, after) => expect(word(before, after)).toBeNull());
 

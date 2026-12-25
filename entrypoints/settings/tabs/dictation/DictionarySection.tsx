@@ -7,7 +7,7 @@ import {
   deleteTerm, readSuggestionsEnabled, readTerms, saveNewTerms, saveSuggestionsEnabled, SUGGEST_KEY, TERMS_KEY,
   undeleteTerm,
 } from "../../../../src/dictionary/store";
-import { MAX_TERM_LENGTH, MAX_TERMS, parseTerms } from "../../../../src/dictionary/terms";
+import { hasTerm, MAX_TERM_LENGTH, MAX_TERMS, parseTerms } from "../../../../src/dictionary/terms";
 
 const listed = (terms: string[]) => terms.join(", ");
 
@@ -41,32 +41,40 @@ export function DictionarySection() {
     return () => browser.storage?.onChanged?.removeListener(changed);
   }, []);
 
-  async function change(action: () => Promise<void>) {
+  async function change(action: () => Promise<void>, keepUndo = false): Promise<boolean> {
     setFailed(false);
     setNote("");
-    setRemoved(undefined);
+    if (!keepUndo) setRemoved(undefined);
     try {
       await action();
+      return true;
     } catch {
       setFailed(true);
+      return false;
     }
   }
+
+  // Nothing typed or pasted disappears: what did not go in returns to the box,
+  // ahead of anything typed since.
+  const putBack = (text: string) => {
+    if (text) setDraft(now => now.trim() ? listed([text, now]) : text);
+  };
 
   const add = (text: string) => {
     const incoming = parseTerms(text);
     if (!incoming.length) return;
+    setDraft("");
     void change(async () => {
       const result = await saveNewTerms(incoming);
       setTerms(result.terms);
-      // Nothing typed or pasted disappears: what did not go in stays put.
-      setDraft(listed([...result.tooLong, ...result.overflow]));
+      putBack(listed([...result.tooLong, ...result.overflow]));
       setNote([
         result.added.length ? t("dictionaryAdded", listed(result.added)) : "",
         result.duplicates.length ? t("dictionaryDuplicate", listed(result.duplicates)) : "",
         result.tooLong.length ? t("dictionaryTooLong", String(MAX_TERM_LENGTH)) : "",
         result.overflow.length ? t("dictionaryFull", String(MAX_TERMS)) : "",
       ].filter(Boolean).join(" "));
-    });
+    }).then(saved => { if (!saved) putBack(text); });
   };
 
   const remove = (term: string) => {
@@ -80,9 +88,16 @@ export function DictionarySection() {
   };
 
   const undo = ({ term, index }: { term: string; index: number }) => void change(async () => {
-    setTerms(await undeleteTerm(term, index));
+    const saved = await undeleteTerm(term, index);
+    setTerms(saved);
+    setRemoved(undefined);
+    if (!hasTerm(saved, term)) {
+      // A page's "Remember" took the last place in the meantime.
+      putBack(term);
+      setNote(t("dictionaryFull", String(MAX_TERMS)));
+    }
     input.current?.focus({ preventScroll: true });
-  });
+  }, true);
 
   return (
     <section id="dictionary" class="dictionary" aria-labelledby="dictionary-title">
@@ -125,7 +140,7 @@ export function DictionarySection() {
         {failed ? t("dictionarySaveFailed") : note}
         {removed && (
           <>
-            {t("dictionaryRemoved", removed.term)}{" "}
+            {failed && " "}{t("dictionaryRemoved", removed.term)}{" "}
             <button type="button" id="dictionary-undo" onClick={() => undo(removed)}>{t("dictionaryUndo")}</button>
           </>
         )}
@@ -161,7 +176,7 @@ export function DictionarySection() {
                   setSuggest(!enabled);
                   box.checked = !enabled;
                   throw error;
-                }));
+                }), true);
               }}
             />
             <div class="switch"></div>

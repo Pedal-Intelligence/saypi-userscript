@@ -26,6 +26,16 @@ describe("dictionary terms", () => {
     expect(cleanTerm("Zoe\u0308")).toBe("Zoë");
   });
 
+  it.each(["\u200d", "\u3164", "\u00ad \u2800", "\ufe0f", "\u0301"])("drops an entry nobody could see: %j", blank => {
+    expect(cleanTerm(blank)).toBe("");
+    expect(parseTerms(`Cadogan,${blank}`)).toEqual(["Cadogan"]);
+    expect(sanitizeTerms([blank, "Cadogan"])).toEqual(["Cadogan"]);
+  });
+
+  it("keeps a joiner inside a word that needs it", () => {
+    expect(cleanTerm("\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645")).toBe("\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645");
+  });
+
   it("handles duplicates in the list and in the same paste, whatever their case", () => {
     const result = addTerms(["Cadogan"], ["cadogan", "Siobhan", "SIOBHAN"]);
     expect(result.terms).toEqual(["Cadogan", "Siobhan"]);

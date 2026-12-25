@@ -6,7 +6,7 @@ import en from "../../../_locales/en/messages.json";
 
 const store = vi.hoisted(() => {
   const listeners = new Set<(changes: any, area: string) => void>();
-  return { data: {} as Record<string, any>, listeners, fail: false };
+  return { data: {} as Record<string, any>, listeners, fail: false, delay: 0 };
 });
 vi.mock("wxt/browser", () => ({
   browser: { storage: { onChanged: {
@@ -25,12 +25,14 @@ vi.mock("../../../src/i18n", () => ({
 beforeEach(() => {
   store.data = {};
   store.fail = false;
+  store.delay = 0;
   vi.stubGlobal("chrome", { storage: { local: {
     get: async (keys: string[]) => {
       if (store.fail) throw new Error("broken");
       return Object.fromEntries(keys.map(key => [key, store.data[key]]));
     },
     set: async (items: object) => {
+      if (store.delay) await new Promise(resolve => setTimeout(resolve, store.delay));
       if (store.fail) throw new Error("broken");
       Object.assign(store.data, items);
       store.listeners.forEach(f => f(items, "local"));
@@ -101,6 +103,52 @@ describe("Your words", () => {
     const ui = await open(["a1"]);
     await (globalThis as any).chrome.storage.local.set({ [TERMS_KEY]: ["a1", "Cadogan"] });
     await waitFor(() => expect(ui.chips()).toEqual(["a1", "Cadogan"]));
+  });
+
+  it("leaves the next word alone while the last one saves", async () => {
+    const ui = await open();
+    store.delay = 30;
+    ui.type("Cadogan");
+    ui.submit();
+    await waitFor(() => expect(ui.input.value).toBe(""));
+    ui.type("Siob");
+    await waitFor(() => expect(ui.chips()).toEqual(["Cadogan"]));
+    expect(ui.input.value).toBe("Siob");
+
+    store.fail = true;
+    ui.submit();
+    await waitFor(() => expect(ui.input.value).toBe(""));
+    ui.type("kub");
+    await waitFor(() => expect(ui.note()).toContain("Couldn\u2019t save"));
+    expect(ui.input.value).toBe("Siob, kub");
+  });
+
+  it("does not lose a removed word when its place has been taken", async () => {
+    const words = Array.from({ length: 50 }, (_, i) => `w${i}`);
+    const ui = await open(words);
+    fireEvent.click(ui.getByRole("button", { name: "Remove w3" }));
+    await waitFor(() => expect(ui.getByText("49 of 50")).toBeTruthy());
+    const full = [...words.filter(word => word !== "w3"), "Cadogan"];
+    await (globalThis as any).chrome.storage.local.set({ [TERMS_KEY]: full });
+    fireEvent.click(ui.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(ui.note()).toContain("Your list is full (50 words)"));
+    // Ready to add again as soon as there is room.
+    expect(ui.input.value).toBe("w3");
+    expect(ui.chips()).toEqual(full);
+  });
+
+  it("keeps Undo after a failed try, and when the switch changes", async () => {
+    const ui = await open(["a1", "b2"]);
+    fireEvent.click(ui.getByRole("button", { name: "Remove a1" }));
+    await waitFor(() => expect(ui.chips()).toEqual(["b2"]));
+    fireEvent.click(ui.getByLabelText("Offer to remember words I correct"));
+    await waitFor(() => expect(store.data[SUGGEST_KEY]).toBe(false));
+    store.fail = true;
+    fireEvent.click(ui.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(ui.note()).toContain("Couldn\u2019t save"));
+    store.fail = false;
+    fireEvent.click(ui.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(ui.chips()).toEqual(["a1", "b2"]));
   });
 
   it("turns suggestions off and on", async () => {

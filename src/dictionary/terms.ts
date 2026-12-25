@@ -13,13 +13,18 @@ export interface AddResult {
   overflow: string[];
 }
 
+// Marks and fillers that show nothing on their own. Inside a word some
+// languages need them, so they only count against an entry made of nothing else.
+const UNSEEN = /[\p{Default_Ignorable_Code_Point}\p{M}\u2800\s]/gu;
+
 /** One tidy line: no control characters, no doubled or outer spaces. */
 export function cleanTerm(raw: string): string {
-  return raw
+  const term = raw
     .normalize("NFC")
     .replace(/[\p{Cc}\p{Zl}\p{Zp}\u200b\u2060\ufeff\u202a-\u202e\u2066-\u2069]/gu, " ")
     .replace(/\s+/gu, " ")
     .trim();
+  return term.replace(UNSEEN, "") ? term : "";
 }
 
 /** Two spellings of one word share a key, whatever their case. */

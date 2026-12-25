@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import getMessage from "../i18n";
 import { attachDictationOverlay, detachDictationOverlay, registerOverlayAction } from "./dictationOverlay";
 import { mountInto, unmountFrom } from "./preact/mount";
@@ -6,6 +6,8 @@ import { mountInto, unmountFrom } from "./preact/mount";
 /** Long enough to finish a sentence first. It waits while in use. */
 export const OFFER_MS = 20_000;
 const CONFIRM_MS = 3000;
+/** Screen readers announce a change to a status they have already seen. */
+const ANNOUNCE_MS = 100;
 
 export interface RememberWordOffer {
   word: string;
@@ -32,7 +34,13 @@ export function dismissRememberWord(): void {
 function Offer({ word, field, remember, decline, ignore, stopSuggesting }: RememberWordOffer) {
   const [state, setState] = useState<"ask" | "busy" | "added" | "failed">("ask");
   const [held, setHeld] = useState(false);
+  const [ready, setReady] = useState(false);
   const card = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const timer = setTimeout(() => setReady(true), ANNOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (held || state === "busy") return;
@@ -77,6 +85,7 @@ function Offer({ word, field, remember, decline, ignore, stopSuggesting }: Remem
         background: var(--saypi-cream, #f5eedf); color: var(--saypi-ink, #0d3c26);
         border: 1px solid #0d3c2629; border-radius: 14px; box-shadow: 0 3px 14px #0002;
         font: 14px/1.45 system-ui, sans-serif; overflow-wrap: anywhere;
+        opacity: ${ready ? 1 : 0};
       `}
       onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}
       onFocusIn={() => setHeld(true)} onFocusOut={() => setHeld(false)}
@@ -84,12 +93,14 @@ function Offer({ word, field, remember, decline, ignore, stopSuggesting }: Remem
       onMouseDown={event => event.preventDefault()}
     >
       <div role="status" aria-atomic="true">
-        <strong style="font-weight: 600;">
-          {state === "added" ? getMessage("dictionaryRemembered", word)
-            : state === "failed" ? getMessage("dictionarySaveFailed")
-            : getMessage("dictionaryRememberQuestion", word)}
-        </strong>
-        {(state === "ask" || state === "busy") && (
+        {ready && (
+          <strong style="font-weight: 600;">
+            {state === "added" ? getMessage("dictionaryRemembered", word)
+              : state === "failed" ? getMessage("dictionarySaveFailed")
+              : getMessage("dictionaryRememberQuestion", word)}
+          </strong>
+        )}
+        {ready && (state === "ask" || state === "busy") && (
           <div style="margin-top: 2px;">{getMessage("dictionaryRememberDetail")}</div>
         )}
       </div>

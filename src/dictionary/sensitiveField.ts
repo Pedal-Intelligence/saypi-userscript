@@ -1,30 +1,22 @@
+import { isPrivateWording, words } from "./privateWording";
+
 /**
  * Fields whose text we never compare, however it got there. When in doubt,
  * answer yes: the cost is only a missed suggestion.
  */
 const PRIVATE_AUTOCOMPLETE = /(^|\s)(cc-[a-z-]+|one-time-code|current-password|new-password|username|bday(-\w+)?|transaction-amount|tel(-\w+)*|email|url)(\s|$)/i;
 
-// Matched against names and labels after splitting camelCase and separators.
-const PRIVATE_NAME = new RegExp(
-  "\\b(" + [
-    "pass ?(word|code|phrase|wd)", "passwd", "pwd", "pin( ?(code|number))?", "otp", "totp", "mfa", "2 ?fa",
-    "one ?time", "verification", "security (code|answer|question)", "auth(entication)? code", "secret", "token", "api ?key",
-    "seed phrase", "recovery (code|phrase|key)", "private key",
-    "(credit|debit|payment|bank) card", "card ?(number|no|num|holder|code)", "name on card", "cc ?(num|number|name|exp|csc|cvc|cvv)",
-    "cvv2?", "cvc2?", "csc", "expir(y|ation)", "iban", "bic", "swift code", "sort code", "routing number", "account ?(number|no|num)",
-    "payment", "billing", "ssn", "social security", "national insurance", "tax id", "passport", "licen[cs]e number",
-    // The commonest labels elsewhere: de, fr, es, it, pt, nl, pl, sv, da.
-    "passwort", "kennwort", "mot de passe", "contrase\\S+a", "clave", "senha", "wachtwoord", "has[lł]o",
-    "l[oö]senord", "adgangskode", "kreditkarte", "karten ?nummer", "carte bancaire", "num[eé]ro de carte",
-    "tarjeta", "cart[aã]o", "carta di credito", "kortnummer",
-  ].join("|") + ")(?![\\p{L}\\p{N}])", "iu");
+// Matched against the words of a one-line box's names and labels.
+const FOR_WRITING = new RegExp("(^|[^\\p{L}\\p{N}])(" + [
+  "search", "query", "q", "subject", "title", "headline", "heading", "topic", "message", "comment", "reply", "chat", "prompt",
+  "ask", "question", "notes?", "description", "summary", "caption", "post", "tasks?", "to ?do",
+].join("|") + ")(?![\\p{L}\\p{N}])", "iu");
 
 const PRIVATE_IN_FORM =
   'input[type="password"], [autocomplete*="cc-"], [autocomplete*="one-time-code"], [autocomplete*="password"]';
-
-function words(value: string): string {
-  return value.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2").replace(/[_\-[\].:]+/g, " ");
-}
+// Hidden inputs are left out: every comment form has a `csrf_token`.
+const VISIBLE_IN_FORM = 'input:not([type="hidden"]):not([type="submit"]):not([type="button"]), select';
+const MAX_NEIGHBOURS = 100;
 
 function labelText(field: HTMLElement): string[] {
   const root = field.getRootNode() as Document | ShadowRoot;
@@ -34,6 +26,15 @@ function labelText(field: HTMLElement): string[] {
     ...labels.map(label => label.textContent ?? ""),
     ...(field.getAttribute("aria-labelledby") ?? "").split(/\s+/).map(byId),
   ].map(text => text.slice(0, 200));
+}
+
+/** Everything the page calls this field. */
+function namesOf(field: HTMLElement): string[] {
+  return [
+    ...["name", "id", "aria-label", "placeholder", "title", "data-testid"]
+      .map(attribute => field.getAttribute(attribute) ?? ""),
+    ...labelText(field),
+  ];
 }
 
 export function isSensitiveField(field: HTMLElement): boolean {
@@ -49,11 +50,18 @@ export function isSensitiveField(field: HTMLElement): boolean {
     (CSSStyleDeclaration & { webkitTextSecurity?: string }) | undefined;
   if (style?.webkitTextSecurity && style.webkitTextSecurity !== "none") return true;
 
-  const names = ["name", "id", "aria-label", "placeholder", "title", "data-testid"]
-    .map(attribute => field.getAttribute(attribute) ?? "");
-  if ([...names, ...labelText(field)].some(text => PRIVATE_NAME.test(words(text)))) return true;
+  const names = namesOf(field);
+  if (names.some(isPrivateWording)) return true;
+  // Most one-line boxes ask for personal details, and a page can say which in
+  // text that nothing links to the box. Only use those clearly for writing.
+  if (field instanceof window.HTMLInputElement && field.type !== "search" &&
+    field.getAttribute("role") !== "searchbox" && !names.some(name => FOR_WRITING.test(words(name)))) return true;
 
   // Stay out of sign-in and checkout forms altogether.
-  const form = (field as HTMLInputElement).form ?? field.closest("form");
-  return !!form?.querySelector(PRIVATE_IN_FORM);
+  const form = (field as HTMLInputElement).form ?? field.closest("form") ??
+    field.closest('fieldset, dialog, [role="dialog"], [role="form"]');
+  if (!form) return false;
+  return !!form.querySelector(PRIVATE_IN_FORM) ||
+    [...form.querySelectorAll<HTMLElement>(VISIBLE_IN_FORM)].slice(0, MAX_NEIGHBOURS)
+      .some(other => other !== field && namesOf(other).some(isPrivateWording));
 }

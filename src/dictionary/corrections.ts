@@ -188,6 +188,8 @@ export function findCorrection({ before, after, spoken, known, language = "" }: 
       if (caseOnly && !/^.+\p{Lu}/u.test(word)) continue;
       // Grammar, not spelling: "Cadogans" for "Cadogan". K8s is not a plural.
       if (/\p{L}$/u.test(a) && (b === a + "s" || b === a + "es")) continue;
+      // Nobody mishears digits onto the end of a word. Usernames look so.
+      if (b.startsWith(a) && /^\p{N}+$/u.test(b.slice(a.length))) continue;
       if (!soundsAlike(heard, word)) continue;
       const near = now.slice(Math.max(0, from + k - 6), from + k + 7).filter(other => other !== token);
       if (!isDistinctive(token, near, language)) continue;

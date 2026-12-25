@@ -18,7 +18,9 @@ let field: HTMLInputElement;
 const network = vi.fn();
 const body = within(document.body);
 const offer = () => body.queryByText(/^Remember “/)?.textContent ?? null;
-const settle = (ms = TYPING_MS + 100) => vi.advanceTimersByTimeAsync(ms);
+// Time for storage to answer and the notice to fill in, but no longer.
+const SOON = 150;
+const settle = (ms = TYPING_MS + SOON) => vi.advanceTimersByTimeAsync(ms);
 
 function activate(name: string) {
   const original = options.event;
@@ -78,7 +80,7 @@ describe("remembering a corrected word", () => {
     edit(field, "Ask Cadogan today");
     await settle(SETTLE_MS - 10);
     expect(offer()).toBeNull();
-    await settle(20);
+    await settle(SOON);
     expect(offer()).toBe("Remember “Cadogan”?");
     expect(data[TERMS_KEY]).toBeUndefined();
 
@@ -90,6 +92,21 @@ describe("remembering a corrected word", () => {
     expect(document.querySelector(".saypi-remember-word")).toBeNull();
     expect(network).not.toHaveBeenCalled();
     expect(log.mock.calls.flat().join(" ")).not.toMatch(/Cad[oi]gan/);
+  });
+
+  it("fills an empty live region, so that screen readers announce the offer", async () => {
+    const texts: string[] = [];
+    const watcher = new MutationObserver(() => {
+      const region = document.querySelector(".saypi-remember-word [role=status]");
+      if (region && texts.at(-1) !== region.textContent) texts.push(region.textContent!);
+    });
+    watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
+    dictate(field, "Ask Cadigan today");
+    edit(field, "Ask Cadogan today");
+    await settle();
+    watcher.disconnect();
+    expect(texts[0]).toBe("");
+    expect(texts.at(-1)).toContain("Remember “Cadogan”?");
   });
 
   it("does not move focus or the caret", async () => {
@@ -127,7 +144,7 @@ describe("remembering a corrected word", () => {
     dictate(field, "Ask Cadigan");
     edit(field, "Ask Cadogan", 11);
     field.dispatchEvent(new window.Event("blur"));
-    await settle(0);
+    await settle(SOON);
     expect(offer()).not.toBeNull();
   });
 
@@ -136,7 +153,7 @@ describe("remembering a corrected word", () => {
     edit(field, "Ask Cadogan", 11);
     field.addEventListener("keydown", () => { field.value = ""; });
     field.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    await settle(0);
+    await settle(SOON);
     expect(offer()).toBe("Remember “Cadogan”?");
     edit(field, "Next message");
     expect(offer()).not.toBeNull();
@@ -203,6 +220,21 @@ describe("staying out of the way", () => {
     secret.dispatchEvent(new window.Event("blur"));
     await settle();
     expect(read).not.toHaveBeenCalled();
+    expect(offer()).toBeNull();
+  });
+
+  it.each([
+    `<form><label>Name as it appears on card <input name="holder" data-f></label>
+      <input name="cardnumber" type="tel"><input name="cvv" type="tel"></form>`,
+    `<label>Name on the card <input data-f></label>`,
+    `<label>Titulaire de la carte <input data-f></label>`,
+    `<label>Memorable word <input data-f></label>`,
+    `<label>Enter the code we sent you <input data-f></label>`,
+    `<label>Пароль <input data-f></label>`,
+    `<div>Name on card</div><div><input data-f></div>`,
+  ])("never offers in %s", async html => {
+    add(html);
+    await correct(document.querySelector<HTMLInputElement>("[data-f]")!);
     expect(offer()).toBeNull();
   });
 
