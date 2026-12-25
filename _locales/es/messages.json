@@ -397,7 +397,16 @@
     "message": "Compartir el progreso de configuración"
   },
   "journeyPurpose": {
-    "message": "Durante 30 días, Say, Pi recibe los pasos de configuración, la aplicación, la versión, los intentos y los resultados. Los vinculamos a tu cuenta al iniciar sesión. Sin texto, audio ni URL. Desactiva esta opción aquí o en Privacidad dentro de Ajustes para borrar los datos. Los administradores pueden ver el informe y vincularlo a los pasos del sitio web que aceptes compartir por separado. Solo se borran los datos de esta instalación de la extensión."
+    "message": "Durante un máximo de 30 días, Say, Pi recibe los pasos de configuración, la aplicación, la versión, los intentos y los resultados. Si has iniciado sesión, vinculamos el informe a tu cuenta. Si no, se mantiene separado y se deja de compartir a las 2 horas. También se deja de compartir al iniciar sesión, reiniciar el navegador o actualizarse Say, Pi, hasta que vuelvas a elegir. Sin texto, audio ni URL. Desactiva esta opción aquí o en Privacidad dentro de Ajustes para borrar los datos. Cerrar sesión o cambiar de cuenta también borra el informe. Los administradores pueden ver el informe y vincularlo a los pasos del sitio web que aceptes compartir por separado. Solo se borran los datos de esta instalación de la extensión."
+  },
+  "journeyStopped": {
+    "message": "Se ha dejado de compartir. Tu informe anterior se conserva hasta 30 días, salvo que lo borres. Si vuelves a activar esta opción, se borrará y empezará uno nuevo."
+  },
+  "journeyDeleting": {
+    "message": "Ya no se comparte nada, pero tu informe aún no se ha borrado. Comprueba tu conexión e inténtalo de nuevo."
+  },
+  "journeyDelete": {
+    "message": "Borrar informe"
   },
   "analyticsPurpose": {
     "message": "Google Analytics está en pausa en esta versión. Recordaremos tu elección."

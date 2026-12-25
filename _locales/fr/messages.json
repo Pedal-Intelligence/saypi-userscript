@@ -397,7 +397,16 @@
     "message": "Partager la progression de la configuration"
   },
   "journeyPurpose": {
-    "message": "Pendant 30 jours, Say, Pi reçoit les étapes de configuration, l’appli, la version, les tentatives et les résultats. Nous les associons à votre compte à la connexion. Aucun texte, son ni URL. Pour supprimer ces données, désactivez cette option ici ou dans Confidentialité, sous Paramètres. Les administrateurs peuvent consulter ce rapport et le relier aux étapes du site que vous acceptez de partager séparément. La suppression concerne uniquement cette installation de l’extension."
+    "message": "Pendant 30 jours au maximum, Say, Pi reçoit les étapes de configuration, l’appli, la version, les tentatives et les résultats. Si vous êtes connecté, nous associons le rapport à votre compte. Sinon, il reste séparé et le partage s’arrête au bout de 2 heures. Le partage s’arrête aussi lorsque vous vous connectez, redémarrez votre navigateur ou que Say, Pi est mis à jour, jusqu’à ce que vous choisissiez à nouveau. Aucun texte, son ni URL. Pour supprimer ces données, désactivez cette option ici ou dans Confidentialité, sous Paramètres. Se déconnecter ou changer de compte supprime aussi le rapport. Les administrateurs peuvent consulter ce rapport et le relier aux étapes du site que vous acceptez de partager séparément. La suppression concerne uniquement cette installation de l’extension."
+  },
+  "journeyStopped": {
+    "message": "Le partage est arrêté. Votre rapport précédent est conservé 30 jours au maximum, sauf si vous le supprimez. Si vous réactivez le partage, il sera supprimé et un nouveau commencera."
+  },
+  "journeyDeleting": {
+    "message": "Le partage est désactivé, mais votre rapport n’a pas encore été supprimé. Vérifiez votre connexion et réessayez."
+  },
+  "journeyDelete": {
+    "message": "Supprimer le rapport"
   },
   "analyticsPurpose": {
     "message": "Google Analytics est en pause dans cette version. Nous garderons votre choix en mémoire."

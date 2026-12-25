@@ -397,7 +397,16 @@
     "message": "Kongsi kemajuan persediaan"
   },
   "journeyPurpose": {
-    "message": "Selama 30 hari, Say, Pi menerima langkah persediaan, aplikasi, versi, percubaan dan hasil. Kami memautkannya ke akaun anda apabila anda log masuk. Tiada teks, audio atau URL. Matikan di sini atau dalam Privasi di Tetapan untuk memadamkan data. Pentadbir boleh melihat laporan ini dan memadankannya dengan langkah laman web yang anda setuju untuk kongsi secara berasingan. Pemadaman hanya melibatkan pemasangan sambungan ini."
+    "message": "Selama maksimum 30 hari, Say, Pi menerima langkah persediaan, aplikasi, versi, percubaan dan hasil. Jika anda telah log masuk, kami memautkan laporan ke akaun anda. Jika tidak, laporan kekal berasingan dan perkongsian berhenti selepas 2 jam. Perkongsian juga berhenti apabila anda log masuk, memulakan semula pelayar atau Say, Pi dikemas kini, sehingga anda memilih semula. Tiada teks, audio atau URL. Matikan di sini atau dalam Privasi di Tetapan untuk memadamkan data. Log keluar atau bertukar akaun turut memadamkan laporan. Pentadbir boleh melihat laporan ini dan memadankannya dengan langkah laman web yang anda setuju untuk kongsi secara berasingan. Pemadaman hanya melibatkan pemasangan sambungan ini."
+  },
+  "journeyStopped": {
+    "message": "Perkongsian telah berhenti. Laporan anda yang terdahulu disimpan sehingga 30 hari melainkan anda memadamkannya. Menghidupkan semula perkongsian akan memadamkannya dan memulakan yang baharu."
+  },
+  "journeyDeleting": {
+    "message": "Perkongsian dimatikan, tetapi laporan anda belum dipadamkan. Semak sambungan anda dan cuba lagi."
+  },
+  "journeyDelete": {
+    "message": "Padam laporan"
   },
   "analyticsPurpose": {
     "message": "Google Analytics dijeda dalam versi ini. Kami akan mengingati pilihan anda."

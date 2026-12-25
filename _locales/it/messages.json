@@ -397,7 +397,16 @@
     "message": "Condividi i progressi della configurazione"
   },
   "journeyPurpose": {
-    "message": "Per 30 giorni Say, Pi riceve i passaggi di configurazione, l’app, la versione, i tentativi e gli esiti. Li colleghiamo al tuo account quando accedi. Nessun testo, audio o URL. Disattiva qui o in Impostazioni, nella sezione Privacy, per eliminare i dati. Gli amministratori possono vedere il rapporto e collegarlo ai passaggi sul sito che accetti di condividere separatamente. La cancellazione vale solo per questa installazione dell’estensione."
+    "message": "Per un massimo di 30 giorni Say, Pi riceve i passaggi di configurazione, l’app, la versione, i tentativi e gli esiti. Se hai effettuato l’accesso, colleghiamo il rapporto al tuo account. Altrimenti resta separato e la condivisione si interrompe dopo 2 ore. La condivisione si interrompe anche quando accedi, riavvii il browser o Say, Pi si aggiorna, finché non scegli di nuovo. Nessun testo, audio o URL. Disattiva qui o in Impostazioni, nella sezione Privacy, per eliminare i dati. Anche uscire o cambiare account elimina il rapporto. Gli amministratori possono vedere il rapporto e collegarlo ai passaggi sul sito che accetti di condividere separatamente. La cancellazione vale solo per questa installazione dell’estensione."
+  },
+  "journeyStopped": {
+    "message": "La condivisione si è interrotta. Il rapporto precedente viene conservato per un massimo di 30 giorni, a meno che tu non lo elimini. Se riattivi la condivisione, verrà eliminato e ne inizierà uno nuovo."
+  },
+  "journeyDeleting": {
+    "message": "La condivisione è disattivata, ma il rapporto non è ancora stato eliminato. Controlla la connessione e riprova."
+  },
+  "journeyDelete": {
+    "message": "Elimina rapporto"
   },
   "analyticsPurpose": {
     "message": "Google Analytics è in pausa in questa versione. Ricorderemo la tua scelta."

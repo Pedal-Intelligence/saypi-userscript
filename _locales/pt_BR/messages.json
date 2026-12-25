@@ -397,7 +397,16 @@
     "message": "Compartilhar progresso da configuração"
   },
   "journeyPurpose": {
-    "message": "Por 30 dias, o Say, Pi recebe as etapas de configuração, o app, a versão, as tentativas e os resultados. Vinculamos esses dados à sua conta quando você entra. Sem texto, áudio ou URLs. Para apagar os dados, desative aqui ou em Privacidade nas Configurações. Administradores podem ver o relatório e vinculá-lo às etapas do site que você aceitar compartilhar separadamente. A exclusão vale apenas para esta instalação da extensão."
+    "message": "Por até 30 dias, o Say, Pi recebe as etapas de configuração, o app, a versão, as tentativas e os resultados. Se você estiver conectado, vinculamos o relatório à sua conta. Se não, ele fica separado e o compartilhamento para após 2 horas. O compartilhamento também para quando você entra, reinicia o navegador ou o Say, Pi é atualizado, até você escolher de novo. Sem texto, áudio ou URLs. Para apagar os dados, desative aqui ou em Privacidade nas Configurações. Sair ou trocar de conta também apaga o relatório. Administradores podem ver o relatório e vinculá-lo às etapas do site que você aceitar compartilhar separadamente. A exclusão vale apenas para esta instalação da extensão."
+  },
+  "journeyStopped": {
+    "message": "O compartilhamento parou. Seu relatório anterior fica guardado por até 30 dias, a menos que você o apague. Se você ativar o compartilhamento de novo, ele será apagado e um novo começará."
+  },
+  "journeyDeleting": {
+    "message": "O compartilhamento está desativado, mas seu relatório ainda não foi apagado. Verifique sua conexão e tente novamente."
+  },
+  "journeyDelete": {
+    "message": "Apagar relatório"
   },
   "analyticsPurpose": {
     "message": "O Google Analytics está pausado nesta versão. Vamos lembrar da sua escolha."

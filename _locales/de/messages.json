@@ -529,7 +529,16 @@
     "message": "Einrichtungsfortschritt teilen"
   },
   "journeyPurpose": {
-    "message": "Say, Pi erhält 30 Tage lang Angaben zu Einrichtungsschritten, App, Version, Versuchen und Ergebnissen. Bei der Anmeldung verknüpfen wir sie mit deinem Konto. Keine Texte, Audiodaten oder URLs. Zum Löschen hier oder in den Einstellungen unter Datenschutz ausschalten. Administratoren sehen den Bericht und können ihn mit separat freigegebenen Website-Schritten verknüpfen. Das Löschen betrifft nur diese Installation der Erweiterung."
+    "message": "Say, Pi erhält bis zu 30 Tage lang Angaben zu Einrichtungsschritten, App, Version, Versuchen und Ergebnissen. Wenn du angemeldet bist, verknüpfen wir den Bericht mit deinem Konto. Andernfalls bleibt er getrennt und das Teilen endet nach 2 Stunden. Auch eine Anmeldung, ein Neustart des Browsers oder ein Update von Say, Pi beendet das Teilen, bis du dich erneut entscheidest. Keine Texte, Audiodaten oder URLs. Zum Löschen hier oder in den Einstellungen unter Datenschutz ausschalten. Beim Abmelden oder Kontowechsel wird der Bericht ebenfalls gelöscht. Administratoren sehen den Bericht und können ihn mit separat freigegebenen Website-Schritten verknüpfen. Das Löschen betrifft nur diese Installation der Erweiterung."
+  },
+  "journeyStopped": {
+    "message": "Das Teilen wurde beendet. Dein bisheriger Bericht wird bis zu 30 Tage aufbewahrt, sofern du ihn nicht löschst. Wenn du das Teilen wieder einschaltest, wird er gelöscht und ein neuer beginnt."
+  },
+  "journeyDeleting": {
+    "message": "Das Teilen ist aus, aber dein Bericht wurde noch nicht gelöscht. Prüfe deine Verbindung und versuche es erneut."
+  },
+  "journeyDelete": {
+    "message": "Bericht löschen"
   },
   "analyticsPurpose": {
     "message": "Google Analytics ist in dieser Version pausiert. Wir merken uns deine Auswahl."

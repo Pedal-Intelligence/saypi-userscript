@@ -717,7 +717,16 @@
     "message": "Share setup progress"
   },
   "journeyPurpose": {
-    "message": "For 30 days, Say, Pi receives setup steps, app, version, attempts and outcomes. We link these to your account when you sign in. No text, audio or URLs. Turn this off here or in Settings under Privacy to delete the data. Admins can see this report and match it with website steps you separately agree to share. Deletion covers only this extension installation."
+    "message": "For up to 30 days, Say, Pi receives setup steps, app, version, attempts and outcomes. If you’re signed in, we link the report to your account. If not, it stays separate and sharing stops after 2 hours. Signing in, restarting your browser or updating Say, Pi also stops sharing until you choose again. No text, audio or URLs. Turn this off here or in Settings under Privacy to delete the data. Signing out or switching accounts deletes it too. Admins can see this report and match it with website steps you separately agree to share. Deletion covers only this extension installation."
+  },
+  "journeyStopped": {
+    "message": "Sharing has stopped. Your earlier report is kept for up to 30 days unless you delete it. Turning sharing back on deletes it and starts a new one."
+  },
+  "journeyDeleting": {
+    "message": "Sharing is off, but your report hasn’t been deleted yet. Check your connection and try again."
+  },
+  "journeyDelete": {
+    "message": "Delete report"
   },
   "analyticsPurpose": {
     "message": "Google Analytics is paused in this version. We’ll remember your choice."

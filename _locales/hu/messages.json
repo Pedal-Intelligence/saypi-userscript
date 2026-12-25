@@ -397,7 +397,16 @@
     "message": "Beállítási folyamat megosztása"
   },
   "journeyPurpose": {
-    "message": "A Say, Pi 30 napig megkapja a beállítás lépéseit, az alkalmazást, a verziót, a próbálkozásokat és az eredményeket. Bejelentkezéskor ezeket a fiókodhoz kapcsoljuk. Szöveg, hang és URL-ek nélkül. A törléshez kapcsold ki itt vagy a Beállítások Adatvédelem részében. Az adminisztrátorok látják a jelentést, és összekapcsolhatják a weboldalon külön jóváhagyással megosztott lépésekkel. A törlés csak a bővítmény ezen telepítésére vonatkozik."
+    "message": "A Say, Pi legfeljebb 30 napig megkapja a beállítás lépéseit, az alkalmazást, a verziót, a próbálkozásokat és az eredményeket. Ha be vagy jelentkezve, a jelentést a fiókodhoz kapcsoljuk. Ha nem, külön marad, és a megosztás 2 óra után leáll. A megosztás akkor is leáll, ha bejelentkezel, újraindítod a böngészőt vagy frissül a Say, Pi, amíg újra nem döntesz. Szöveg, hang és URL-ek nélkül. A törléshez kapcsold ki itt vagy a Beállítások Adatvédelem részében. Kijelentkezéskor vagy fiókváltáskor a jelentést szintén töröljük. Az adminisztrátorok látják a jelentést, és összekapcsolhatják a weboldalon külön jóváhagyással megosztott lépésekkel. A törlés csak a bővítmény ezen telepítésére vonatkozik."
+  },
+  "journeyStopped": {
+    "message": "A megosztás leállt. A korábbi jelentésedet legfeljebb 30 napig őrizzük, hacsak nem törlöd. Ha újra bekapcsolod a megosztást, töröljük, és új kezdődik."
+  },
+  "journeyDeleting": {
+    "message": "A megosztás ki van kapcsolva, de a jelentésed még nincs törölve. Ellenőrizd a kapcsolatot, és próbáld újra."
+  },
+  "journeyDelete": {
+    "message": "Jelentés törlése"
   },
   "analyticsPurpose": {
     "message": "A Google Analytics ebben a verzióban szünetel. Megjegyezzük a választásodat."

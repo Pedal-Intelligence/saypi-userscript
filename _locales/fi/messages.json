@@ -397,7 +397,16 @@
     "message": "Jaa käyttöönoton eteneminen"
   },
   "journeyPurpose": {
-    "message": "Say, Pi saa 30 päivän ajan tiedot käyttöönoton vaiheista, sovelluksesta, versiosta, yrityksistä ja tuloksista. Yhdistämme ne tiliisi, kun kirjaudut sisään. Ei tekstiä, ääntä tai URL-osoitteita. Poista tiedot kytkemällä jako pois tästä tai asetusten tietosuojaosiosta. Ylläpitäjät näkevät raportin ja voivat yhdistää sen erillisellä luvallasi jaettuihin sivuston vaiheisiin. Poisto koskee vain tätä laajennuksen asennusta."
+    "message": "Say, Pi saa enintään 30 päivän ajan tiedot käyttöönoton vaiheista, sovelluksesta, versiosta, yrityksistä ja tuloksista. Jos olet kirjautunut sisään, yhdistämme raportin tiliisi. Muuten se pysyy erillään ja jakaminen päättyy 2 tunnin kuluttua. Jakaminen päättyy myös, kun kirjaudut sisään, käynnistät selaimen uudelleen tai Say, Pi päivittyy, kunnes valitset uudelleen. Ei tekstiä, ääntä tai URL-osoitteita. Poista tiedot kytkemällä jako pois tästä tai asetusten tietosuojaosiosta. Raportti poistetaan myös, kun kirjaudut ulos tai vaihdat tiliä. Ylläpitäjät näkevät raportin ja voivat yhdistää sen erillisellä luvallasi jaettuihin sivuston vaiheisiin. Poisto koskee vain tätä laajennuksen asennusta."
+  },
+  "journeyStopped": {
+    "message": "Jakaminen on päättynyt. Aiempi raporttisi säilytetään enintään 30 päivää, ellet poista sitä. Jos otat jakamisen uudelleen käyttöön, se poistetaan ja uusi alkaa."
+  },
+  "journeyDeleting": {
+    "message": "Jakaminen on pois päältä, mutta raporttiasi ei ole vielä poistettu. Tarkista yhteytesi ja yritä uudelleen."
+  },
+  "journeyDelete": {
+    "message": "Poista raportti"
   },
   "analyticsPurpose": {
     "message": "Google Analytics on tässä versiossa tauolla. Valintasi säilyy tallessa."

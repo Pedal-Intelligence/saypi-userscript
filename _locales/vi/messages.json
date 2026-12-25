@@ -397,7 +397,16 @@
     "message": "Chia sẻ tiến trình thiết lập"
   },
   "journeyPurpose": {
-    "message": "Trong 30 ngày, Say, Pi nhận thông tin về các bước thiết lập, ứng dụng, phiên bản, lần thử và kết quả. Khi bạn đăng nhập, chúng tôi liên kết chúng với tài khoản của bạn. Không có văn bản, âm thanh hay URL. Để xóa dữ liệu, hãy tắt tại đây hoặc trong mục Quyền riêng tư của Cài đặt. Quản trị viên có thể xem báo cáo và liên kết với các bước trên trang web mà bạn đã đồng ý chia sẻ riêng. Chỉ dữ liệu của lần cài đặt tiện ích này bị xóa."
+    "message": "Trong tối đa 30 ngày, Say, Pi nhận thông tin về các bước thiết lập, ứng dụng, phiên bản, lần thử và kết quả. Nếu bạn đã đăng nhập, chúng tôi liên kết báo cáo với tài khoản của bạn. Nếu chưa, báo cáo được giữ riêng và việc chia sẻ dừng sau 2 giờ. Việc chia sẻ cũng dừng khi bạn đăng nhập, khởi động lại trình duyệt hoặc Say, Pi cập nhật, cho đến khi bạn chọn lại. Không có văn bản, âm thanh hay URL. Để xóa dữ liệu, hãy tắt tại đây hoặc trong mục Quyền riêng tư của Cài đặt. Đăng xuất hoặc đổi tài khoản cũng xóa báo cáo. Quản trị viên có thể xem báo cáo và liên kết với các bước trên trang web mà bạn đã đồng ý chia sẻ riêng. Chỉ dữ liệu của lần cài đặt tiện ích này bị xóa."
+  },
+  "journeyStopped": {
+    "message": "Việc chia sẻ đã dừng. Báo cáo trước đó được giữ tối đa 30 ngày, trừ khi bạn xóa. Nếu bật chia sẻ lại, báo cáo đó sẽ bị xóa và một báo cáo mới bắt đầu."
+  },
+  "journeyDeleting": {
+    "message": "Chia sẻ đã tắt, nhưng báo cáo của bạn chưa được xóa. Hãy kiểm tra kết nối và thử lại."
+  },
+  "journeyDelete": {
+    "message": "Xóa báo cáo"
   },
   "analyticsPurpose": {
     "message": "Google Analytics đang tạm dừng trong phiên bản này. Chúng tôi sẽ ghi nhớ lựa chọn của bạn."
