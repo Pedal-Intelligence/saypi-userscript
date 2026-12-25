@@ -166,7 +166,7 @@ See [CLAUDE.md](CLAUDE.md#build-output) for detailed bundle analysis.
 The extension implements platform-specific adaptations for Chrome, Edge, Firefox, and Safari:
 
 - **Chrome/Edge (Desktop)**: Full feature support via Offscreen Documents API
-- **Firefox (Desktop/Mobile)**: Full feature support; Claude.ai speech plays in the background page
+- **Firefox (Desktop/Mobile)**: Full feature support; Claude.ai speech plays in the background page (untested on a phone)
 - **Safari/Mobile Chromium**: Partial support with graceful degradation
 
 See [Browser Compatibility Matrix](doc/BROWSER_COMPATIBILITY.md) for complete platform/feature grid.
@@ -282,7 +282,7 @@ publishing credentials are needed.
 |---------|-------|-----------|---------|-------|
 | **Chrome/Edge Desktop** | ✅ Full | ✅ Full | ✅ Full | All features via Offscreen API |
 | **Firefox Desktop** | ✅ Full | ✅ Full | ✅ Full | Claude speech plays in the background page |
-| **Firefox Mobile** | ✅ Full | ⚠️ Voice input only | ✅ Full | Same as desktop |
+| **Firefox Mobile** | ✅ Full | ✅ Full (untested on a device) | ✅ Full | Same code as desktop |
 | **Safari/Kiwi** | ⚠️ Partial | ❌ Limited | ⚠️ Partial | Platform-specific limitations |
 
 **Legend:** ✅ Full support • ⚠️ Partial (voice input works, TTS may be limited) • ❌ Not supported

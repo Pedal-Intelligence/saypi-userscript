@@ -17,6 +17,7 @@ const request = (type: string, tabId: number, detail = {}) =>
   player.handle({ type: `AUDIO_${type}_REQUEST`, source: "content-script", ...detail }, tabId);
 const element = () => play.mock.contexts.at(-1) as HTMLAudioElement;
 const fire = (event: string) => element().dispatchEvent(new Event(event));
+const told = () => delivered.map(([tabId, type]) => [tabId, type]);
 
 beforeEach(() => {
   // JSDOM implements no playback.
@@ -64,9 +65,10 @@ describe("BackgroundAudioPlayer", () => {
 
   it("reports each media event to the tab that is speaking, in the offscreen player's format", () => {
     request("LOAD", 7, { url: REPLY });
+    delivered.length = 0;
     for (const event of ["loadstart", "loadedmetadata", "playing", "waiting", "pause", "ended", "error"]) fire(event);
 
-    expect(delivered.map(([tabId, type]) => [tabId, type])).toEqual([
+    expect(told()).toEqual([
       [7, "AUDIO_LOADSTART"], [7, "AUDIO_LOADEDMETADATA"], [7, "AUDIO_PLAYING"], [7, "AUDIO_WAITING"],
       [7, "AUDIO_PAUSE"], [7, "AUDIO_ENDED"], [7, "AUDIO_ERROR"],
     ]);
@@ -77,8 +79,34 @@ describe("BackgroundAudioPlayer", () => {
 
   it("tells a tab when another tab takes the player over", () => {
     request("LOAD", 1, { url: REPLY });
+    delivered.length = 0;
     request("LOAD", 2, { url: SAMPLE });
-    expect(delivered.map(([tabId, type]) => [tabId, type])).toEqual([[1, "AUDIO_ENDED"]]);
+    expect(told()).toEqual([[1, "AUDIO_ENDED"]]);
+    // It may not have heard its own reply start yet, so say which one ended.
+    expect(delivered[0][2].source).toBe(REPLY);
+  });
+
+  // A player that holds a source fires `emptied` when given another. One that
+  // holds none is silent, and a page last told `ended` would never notice.
+  it.each<[string, () => void]>([
+    ["took the player over and then closed", () => { request("LOAD", 2, { url: SAMPLE }); player.releaseTab(2); }],
+    ["took the player over and then stopped", () => { request("LOAD", 2, { url: SAMPLE }); request("STOP", 2); }],
+  ])("starts the first tab afresh after another tab %s", (_, interlude) => {
+    request("LOAD", 1, { url: REPLY });
+    interlude();
+    delivered.length = 0;
+
+    request("LOAD", 1, { url: REPLY });
+    fire("loadstart");
+    expect(told()).toEqual([[1, "AUDIO_EMPTIED"], [1, "AUDIO_LOADSTART"]]);
+  });
+
+  it("starts a page afresh when it returns from the back/forward cache", () => {
+    request("LOAD", 1, { url: REPLY });
+    player.releaseTab(1);
+    delivered.length = 0;
+    request("LOAD", 1, { url: REPLY });
+    expect(told()).toEqual([[1, "AUDIO_EMPTIED"]]);
   });
 
   it("ignores controls from a tab that no longer owns playback", () => {
@@ -113,6 +141,7 @@ describe("BackgroundAudioPlayer", () => {
 
   it("falls silent when the speaking tab goes away, without messaging it", () => {
     request("LOAD", 1, { url: REPLY });
+    delivered.length = 0;
     player.releaseTab(1);
     fire("pause");
     fire("emptied");
@@ -131,10 +160,10 @@ describe("BackgroundAudioPlayer", () => {
     request("LOAD", 1, { url: REPLY });
     await Promise.resolve();
     await Promise.resolve();
-    expect(delivered).toEqual([]);
+    expect(delivered.map(d => d[1])).not.toContain("AUDIO_ERROR");
 
     play.mockRejectedValueOnce(new DOMException("", "NotAllowedError"));
     request("LOAD", 1, { url: REPLY });
-    await vi.waitFor(() => expect(delivered.map(d => d[1])).toEqual(["AUDIO_ERROR"]));
+    await vi.waitFor(() => expect(delivered.map(d => d[1]).at(-1)).toBe("AUDIO_ERROR"));
   });
 });

@@ -471,7 +471,11 @@ export default class OffscreenAudioBridge {
       if (event.persisted) EventBus.emit("audio:offscreen:ended", {});
     };
     window.addEventListener("pagehide", onPageHide);
-    port.onDisconnect.addListener(release);
+    port.onDisconnect.addListener(() => {
+      release();
+      // Firefox killed or restarted the extension, and the player went with it.
+      EventBus.emit("audio:offscreen:ended", {});
+    });
     this.playbackPort = port;
   }
 

@@ -109,12 +109,17 @@ describe("talking to Firefox's background player", () => {
     EventBus.off("audio:offscreen:ended", ended);
   });
 
-  it("reconnects if the background dropped the port", async () => {
+  it("stops speaking if the background goes away, and reconnects for the next reply", async () => {
+    const ended = vi.fn();
+    EventBus.on("audio:offscreen:ended", ended);
     const bridge = as("firefox", "claude");
     await bridge.loadAudio(URL_);
     runtime.connect.mock.results[0].value.drop();
+    expect(ended).toHaveBeenCalledOnce();
+
     await bridge.loadAudio(URL_);
     expect(runtime.connect).toHaveBeenCalledTimes(2);
+    EventBus.off("audio:offscreen:ended", ended);
   });
 
   it("reports a refused load as a failure", async () => {

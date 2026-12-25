@@ -235,6 +235,41 @@ describe("reconciling the running audio selection", () => {
     await starting;
   });
 
+  // Firefox never lets the user talk over a reply, so a page left thinking that
+  // it is still speaking keeps the microphone paused for the rest of the call.
+  it.each([
+    ["another voice", { provider: audioProviders.SayPi,
+      voice: VoiceFactory.matchableFromVoiceRemote(openAiMockVoices.find(v => v.id === "onyx")!) }],
+    ["no voice", { provider: audioProviders.None, voice: null }],
+  ])("stops speaking when the user picks %s mid-reply, and follows the next reply", async (_, next) => {
+    audio.offscreenBridge = { loadAudio: vi.fn().mockResolvedValue(true), stopAudio: vi.fn().mockResolvedValue(true) };
+    audio.registerOfflineAudioCommands();
+    audio.registerOffscreenAudioEvents(actor);
+    const stopped = vi.fn();
+    EventBus.on("saypi:piStoppedSpeaking", stopped);
+    const speak = (voice: string) => {
+      const source = `https://api.saypi.ai/speak/test/stream?voice_id=${voice}`;
+      EventBus.emit("audio:load", { url: source });
+      for (const event of ["play", "loadstart", "loadedmetadata", "playing"]) {
+        EventBus.emit(`audio:offscreen:${event}`, { source });
+      }
+    };
+    selection = custom;
+    await sync.start();
+    speak("shimmer");
+    expect(actor.state.matches("loaded.playing")).toBe(true);
+
+    selection = next;
+    EventBus.emit("userPreferenceChanged", { voicePreferences: { pi: "changed" }, voiceChatbotId: "pi" });
+    await vi.waitFor(() => expect(audio.offscreenBridge.stopAudio).toHaveBeenCalledOnce());
+    expect(stopped).toHaveBeenCalledOnce();
+    expect(actor.state.matches("idle")).toBe(true);
+
+    if (!next.voice) return;
+    speak("onyx");
+    expect(actor.state.matches("loaded.playing")).toBe(true);
+  });
+
   it("stops the active custom output when returning to Pi's native voice", async () => {
     audio.offscreenBridge = { loadAudio: vi.fn().mockResolvedValue(undefined), stopAudio: vi.fn().mockResolvedValue(undefined) };
     audio.registerOfflineAudioCommands();

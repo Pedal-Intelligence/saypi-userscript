@@ -121,7 +121,7 @@ describe("#452 audio_handler wiring: preemption notice + owner-guarded control",
     invoke("AUDIO_LOAD_REQUEST", { url: "https://example.com/tab2.mp3" }, 2);
     expect(sendMessage).toHaveBeenCalledWith({
       type: "AUDIO_ENDED",
-      detail: { timestamp: expect.any(Number) },
+      detail: { timestamp: expect.any(Number), source: "https://example.com/tab1.mp3" },
       targetTabId: 1,
       origin: "offscreen-document",
     });

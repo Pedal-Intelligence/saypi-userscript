@@ -72,7 +72,6 @@ export class BackgroundAudioPlayer {
   private load(message: any, tabId: number): BackgroundAudioResult {
     const { url } = message;
     if (!this.accepts(url)) {
-      // The URL may hold anything the page chose, so it stays out of the log.
       logger.warn("[BackgroundAudioPlayer] Refused a URL that isn't Say, Pi speech");
       return { success: false, error: "Not a Say, Pi speech URL" };
     }
@@ -80,8 +79,12 @@ export class BackgroundAudioPlayer {
     const preemption = computeAudioPreemption(this.ownerTabId, tabId, this.isLoaded() && !this.audio!.ended);
     if (preemption) {
       // The displaced tab would otherwise believe it is still speaking (#452).
-      this.deliver(preemption.targetTabId, audioEventMessage("ended", "", preemption.targetTabId, ORIGIN));
+      this.deliver(preemption.targetTabId, audioEventMessage("ended", this.audio!.src, preemption.targetTabId, ORIGIN));
     }
+    // Giving a loaded element a new source fires "emptied", and a page whose last
+    // reply ended waits for that before it notices the next one. An unloaded
+    // element (another tab took over and closed, say) fires nothing, so tell it.
+    if (!this.isLoaded()) this.deliver(tabId, audioEventMessage("emptied", "", tabId, ORIGIN));
 
     this.ownerTabId = tabId;
     const audio = this.element();

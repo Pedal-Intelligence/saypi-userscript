@@ -64,15 +64,16 @@ Text-to-speech (TTS) playback on CSP-restrictive sites needs a document outside 
 Firefox has no offscreen documents, but our Firefox build is MV2 and its background page is an ordinary document outside the host page's CSP. On Claude.ai the reply plays there, in one `<audio>` element shared by all tabs ([`backgroundAudioPlayer.ts`](../src/svc/backgroundAudioPlayer.ts)). It takes the same `AUDIO_*` messages as the offscreen document and reports the same events, so `AudioModule` and the state machines don't know the difference.
 
 - **Autoplay:** Firefox lets extension background pages play sound without a click (`media.autoplay.allow-extension-background-pages`, on by default), even when the user has blocked autoplay on websites.
-- **Streaming:** the element loads the speech URL itself, so a reply starts before it has finished arriving. Fetching it in the background and handing the page a blob URL would also satisfy Claude's CSP, but the page would have to wait for the whole reply.
-- **Leaving the page:** the background page outlives every tab. The page holds a `speech-playback` port open, and playback stops when that port closes, whether through navigation, a closed tab or a crash.
+- **Streaming:** the element loads the speech URL itself, so a long reply starts before it has finished arriving. In our tests Firefox waited for the first 35–47 KB, so a short or slowly generated reply waits for most of its audio. Fetching it in the background and handing the page a blob URL would also satisfy Claude's CSP, but the page would have to wait for the whole reply.
+- **Leaving the page:** the background page outlives every tab. The page holds a `speech-playback` port open, and playback stops when that port closes, whether through navigation, a closed tab or a crash. The other way round, if Firefox kills the extension mid-reply, the page sees the port close and stops showing that it is speaking.
+- **Several tabs:** the latest tab to speak takes the player over, as in Chrome, and the tab that lost it is told its reply has ended.
 - **Allowed URLs:** only speech and voice samples on our own API ([`speechUrl.ts`](../src/audio/speechUrl.ts)).
 - **Other sites:** Pi.ai and ChatGPT keep the page's own player in Firefox, because it works there.
 - **What users may notice:** the sound doesn't belong to a tab, so Firefox shows no speaker icon on the Claude tab and muting the tab doesn't mute the voice. Use the call controls or the volume setting.
 - **Firefox for Android:** the same code runs, but we haven't tried it on a phone. Android may pause it when Firefox is in the background or the screen locks.
 - **If we move Firefox to MV3:** its background scripts become an event page, which Firefox can shut down when idle. Playback would need something to keep it awake.
 
-`npm run test:e2e:firefox:voice` checks all of this except Android in a real Firefox, against a local page that serves Claude's `media-src`. See [e2e-firefox/README.md](../e2e-firefox/README.md).
+`npm run test:e2e:firefox:voice` checks this in a real Firefox, against a local page that serves Claude's `media-src`: streaming, refused URLs, a voice change mid-reply, a second tab, leaving, returning and closing. It doesn't cover Android, a crash, or a user who has blocked autoplay. See [e2e-firefox/README.md](../e2e-firefox/README.md).
 
 **Playing speech from a new feature:** use [`playSpeechUrl()`](../src/audio/playSpeechUrl.ts). It works on any site in Chrome, Edge and Firefox, and throws `SpeechPlaybackUnavailableError` elsewhere.
 

@@ -26,7 +26,7 @@ export const FORWARDED_AUDIO_EVENTS = [
 
 export type ForwardedAudioEvent = (typeof FORWARDED_AUDIO_EVENTS)[number];
 
-const SOURCED_EVENTS: ReadonlySet<ForwardedAudioEvent> = new Set(["play", "playing", "loadstart", "error"]);
+const SOURCED_EVENTS: ReadonlySet<ForwardedAudioEvent> = new Set(["play", "playing", "loadstart", "ended", "error"]);
 
 export interface AudioEventMessage {
   type: string;

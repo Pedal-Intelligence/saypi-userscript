@@ -48,6 +48,9 @@ It checks that:
   to its end
 - the background page refuses audio that isn't ours
 - leaving the page or closing the tab stops the sound and closes the connection
+- the page itself knows when it is speaking: through a voice change mid-reply,
+  after another tab takes the player over and closes, and after going back to
+  the page (a call pauses the microphone on that knowledge)
 - no notice says that voices are unavailable
 
 Firefox is pointed at a proxy that sends claude.ai, api.saypi.ai and

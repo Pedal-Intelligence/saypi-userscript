@@ -6,7 +6,8 @@ import { isSpeechUrl } from "./speechUrl";
 export type SpeechPlaybackState = "loading" | "playing" | "paused";
 
 /**
- * How it finished. `replaced` means that this page loaded something else into the
+ * How it finished. `stopped` covers anything else in this page that stops the
+ * player, as well as `stop()`. `replaced` means that this page loaded something else into the
  * player. Another tab taking the player over arrives as `ended`.
  */
 export type SpeechPlaybackOutcome = "ended" | "stopped" | "replaced" | "failed";
@@ -83,7 +84,10 @@ export async function playSpeechUrl(
   for (const [event, state] of Object.entries(STATE_BY_EVENT)) {
     listen(`audio:offscreen:${event}`, () => { if (ours) onStateChange(state); });
   }
-  listen("audio:offscreen:ended", () => { if (ours) finish("ended"); });
+  listen("audio:offscreen:emptied", () => { if (ours) finish("stopped"); });
+  listen("audio:offscreen:ended", detail => {
+    if (ours || detail?.source === href) finish("ended");
+  });
   listen("audio:offscreen:error", detail => {
     if (ours || detail?.source === href) finish("failed");
   });

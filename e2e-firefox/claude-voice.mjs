@@ -38,6 +38,7 @@ const voice = {
   languages: ["en"], gender: "male", accent: "en-US", description: "Deep", section: "everyday",
   sample_url: `${API}/voices/onyx/sample?v=1`,
 };
+const otherVoice = { ...voice, id: "nova", name: "Nova", provider_voice_id: "nova", gender: "female" };
 
 /** What the mock API saw. */
 const spoken = []; // { path, open } for each audio request
@@ -57,7 +58,7 @@ function serve(req, res) {
   }
   if (url.pathname === "/voices") {
     res.writeHead(200, { ...cors, "content-type": "application/json" });
-    return res.end(JSON.stringify([voice]));
+    return res.end(JSON.stringify([voice, otherVoice]));
   }
   const speech = /^\/(speak|voices)\/[^/]+\/(stream|sample)$/.test(url.pathname);
   if (speech && req.method === "GET") {
@@ -199,6 +200,29 @@ async function main() {
       done();
     }));
 
+    /** What the page believes. A call pauses the microphone on the strength of it. */
+    const speaking = async tab => {
+      await driver.switchTo().window(tab);
+      return driver.executeScript(() => document.querySelector("#saypi-callButton").classList.contains("disabled"));
+    };
+    /** Writes a reply, then waits until it is heard and the page has noticed. */
+    const speak = async (what, tab) => {
+      const before = spoken.length;
+      await reply(tab);
+      await until(`${what} plays`, async () => {
+        const { paused, time } = await player();
+        return spoken.length === before + 1 && !paused && time > 1;
+      });
+      await until(`the page knows that ${what} is playing`, () => speaking(tab));
+      return spoken.at(-1);
+    };
+    const chooseVoice = async id => {
+      await driver.switchTo().window(extensionTab);
+      await driver.executeAsyncScript((id, done) => {
+        browser.storage.local.set({ voicePreferences: { claude: id } }).then(done);
+      }, id);
+    };
+
     await openChat(chatTab);
 
     // The control: the page itself really can't play our audio.
@@ -217,6 +241,7 @@ async function main() {
     assert.ok(spoken[0].open, "playback should start before the whole reply has arrived");
     await until("the reply plays to its end", async () => (await player()).log.includes("ended"));
     assert.deepEqual((await player()).log.filter(type => type === "error"), []);
+    await until("the page knows that the reply is over", async () => !(await speaking(chatTab)));
     pass("a Claude reply starts while it is still streaming, and plays to its end");
 
     await driver.switchTo().window(chatTab);
@@ -235,23 +260,36 @@ async function main() {
     pass("the background page refuses audio from anywhere else");
 
     openEnded = true;
-    await openChat(chatTab);
-    await reply(chatTab);
-    await until("a second reply plays", async () => spoken.length === 2 && !(await player()).paused);
-    await driver.switchTo().window(chatTab);
-    await driver.get("https://claude.ai/elsewhere");
-    await until("leaving the page stops its reply", async () => !(await player()).src && !spoken[1].open);
-    pass("leaving the page stops its reply and closes the connection");
+    const interrupted = await speak("a second reply", chatTab);
+    await chooseVoice("nova");
+    await until("a voice change stops the reply", async () => !(await player()).src && !interrupted.open);
+    await until("the page knows that it was stopped", async () => !(await speaking(chatTab)));
+    await speak("a reply in the new voice", chatTab);
+    pass("changing voice stops the reply, and the page follows the next one");
 
     await driver.switchTo().newWindow("tab");
     const doomedTab = await driver.getWindowHandle();
     await openChat(doomedTab);
-    await reply(doomedTab);
-    await until("a third reply plays", async () => spoken.length === 3 && !(await player()).paused);
+    const doomed = await speak("a reply in a second tab", doomedTab);
+    assert.equal(await speaking(chatTab), false);
     await driver.switchTo().window(doomedTab);
     await driver.close();
-    await until("closing the tab stops its reply", async () => !(await player()).src && !spoken[2].open);
+    await until("closing the tab stops its reply", async () => !(await player()).src && !doomed.open);
     pass("closing the tab stops its reply and closes the connection");
+    const left = await speak("the first tab's next reply", chatTab);
+    pass("a tab that lost the player to another follows its own next reply");
+
+    await driver.switchTo().window(chatTab);
+    await driver.get("https://claude.ai/elsewhere");
+    await until("leaving the page stops its reply", async () => !(await player()).src && !left.open);
+    pass("leaving the page stops its reply and closes the connection");
+
+    await driver.switchTo().window(chatTab);
+    await driver.navigate().back();
+    await until("the page is back, and silent", async () =>
+      await driver.executeScript(() => !!document.querySelector("#saypi-callButton")) && !(await speaking(chatTab)));
+    await speak("a reply after going back", chatTab);
+    pass("going back to the page leaves it following its next reply");
   } finally {
     if (driver) await driver.quit().catch(() => {});
     mocks.close();

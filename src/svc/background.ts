@@ -1158,6 +1158,9 @@ browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: 
     // If this is a direct message from the content script (not from offscreen)
     if (sender.tab && message.source === "content-script") {
       if (backgroundAudioPlayer) {
+        // Each page announces its bridge once. If Firefox restarts this page, the
+        // announcement is lost, but a page that asks for audio must have one.
+        if (!getAudioBridgeState(sender.tab.id).ready) markAudioBridgeReady(sender.tab.id, sender.frameId);
         sendResponse(backgroundAudioPlayer.handle(message, sender.tab.id));
         return false;
       }

@@ -159,7 +159,7 @@ function loadAudio(
     );
     chrome.runtime.sendMessage({
       type: "AUDIO_ENDED",
-      detail: { timestamp: Date.now() },
+      detail: { timestamp: Date.now(), source: audioElement.src },
       targetTabId: preemption.targetTabId,
       origin: "offscreen-document",
     });

@@ -55,6 +55,19 @@ describe("playSpeechUrl", () => {
     expect(await speech.finished).toBe("ended");
   });
 
+  it("finishes when something else in the page stops the player", async () => {
+    const speech = await playSpeechUrl(A);
+    emit("emptied"); // the previous source making way for ours
+    emit("loadstart", A); emit("playing", A); emit("pause"); emit("emptied");
+    expect(await speech.finished).toBe("stopped");
+  });
+
+  it("finishes when another tab takes the player before our source starts to load", async () => {
+    const speech = await playSpeechUrl(A);
+    emit("ended", A);
+    expect(await speech.finished).toBe("ended");
+  });
+
   it("gives way to a newer load in the same page", async () => {
     const first = await playSpeechUrl(A);
     const second = await playSpeechUrl(B);
