@@ -2484,5 +2484,155 @@
   "voiceEditFailed": {
     "message": "Se ei onnistunut, eikä tekstisi muuttunut. Yritä uudelleen.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "dictionaryTitle": {
+    "message": "Omat sanasi",
+    "description": "Heading of the personal dictionary in Dictation settings."
+  },
+  "dictionaryIntro": {
+    "message": "Lisää nimiä, ammattisanoja ja tuotemerkkejä, jotka puhekirjoitus kuulee väärin.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAddLabel": {
+    "message": "Lisää sana tai nimi",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdd": {
+    "message": "Lisää",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryHint": {
+    "message": "Lisää painamalla Enter. Voit myös liittää luettelon.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryCount": {
+    "message": "$count$/$max$",
+    "description": "How many dictionary words are saved out of the maximum.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      },
+      "max": {
+        "content": "$2",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryPrivacy": {
+    "message": "Tallennetaan vain tähän selaimeen. Lähetetään äänitteidesi mukana, jotta sanat kirjoitetaan oikein.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemove": {
+    "message": "Poista $word$",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRemoved": {
+    "message": "$word$ poistettu.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryUndo": {
+    "message": "Kumoa",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryAdded": {
+    "message": "Lisätty: $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryDuplicate": {
+    "message": "Jo luettelossasi: $word$.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryTooLong": {
+    "message": "Yhdessä kohdassa voi olla enintään $count$ merkkiä.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionaryFull": {
+    "message": "Luettelosi on täynnä ($count$ sanaa). Poista yksi, niin voit lisätä uuden.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "dictionarySuggest": {
+    "message": "Ehdota korjaamieni sanojen muistamista",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySuggestHint": {
+    "message": "Jos korjaat sanellun nimen, saatamme kysyä, haluatko muistaa sen. Tarkistus tehdään vain selaimessasi.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionarySaveFailed": {
+    "message": "Tallennus ei onnistunut. Yritä uudelleen.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRememberQuestion": {
+    "message": "Muistetaanko ”$word$”?",
+    "description": "Small prompt after the user corrects a dictated name by hand.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
+  },
+  "dictionaryRememberDetail": {
+    "message": "Näin Say, Pi osaa kirjoittaa sen paremmin ensi kerralla.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemember": {
+    "message": "Muista",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryNotNow": {
+    "message": "Ei nyt",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryStopSuggesting": {
+    "message": "Älä kysy enää",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word."
+  },
+  "dictionaryRemembered": {
+    "message": "”$word$” lisätty. Voit muokata sanojasi asetuksissa.",
+    "description": "Personal dictionary in Dictation settings, or its prompt after a corrected word.",
+    "placeholders": {
+      "word": {
+        "content": "$1",
+        "example": "Cadogan"
+      }
+    }
   }
 }

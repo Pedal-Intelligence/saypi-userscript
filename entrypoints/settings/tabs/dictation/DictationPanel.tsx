@@ -6,6 +6,7 @@ import { Icon } from "../../conversation/Stage";
 import { previewPlayer } from "../../conversation/previewPlayer";
 import t from "../../../../src/i18n";
 import { getStoredValue, setStoredValue } from "../../shared/storage";
+import { DictionarySection } from "./DictionarySection";
 
 function WaveArt({ run }: { run: boolean }) {
   const paths = Array.from({ length: 64 }, (_, i) => {
@@ -402,6 +403,7 @@ export function DictationPanel() {
             {t("studioBoth")}
           </small>
         </div>
+        <DictionarySection />
         <div
           class="user-preference-item w-full max-w-lg"
           id="remove-filler-words-preference"
