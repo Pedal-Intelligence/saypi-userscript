@@ -6,6 +6,16 @@ import type { createCommandRouter } from "./commands/router";
 
 export const EDIT_MENU_ITEM = "edit-selection";
 
+/** Chrome and Edge record in our own offscreen page, so it is our permission that counts. */
+async function isMicrophoneBlocked(): Promise<boolean> {
+  try {
+    if (!browser.offscreen) return false;
+    return (await navigator.permissions.query({ name: "microphone" as PermissionName })).state === "denied";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The two ways to start a voice edit: the `edit-selection` shortcut and an item
  * in the context menu. The worker never sees the text. It only tells the page's
@@ -17,7 +27,9 @@ export function installVoiceEdit(router: Pick<ReturnType<typeof createCommandRou
 
   async function begin(tabId: number | undefined, inFrame = false): Promise<void> {
     if (tabId === undefined) return;
-    const message: EditSelectionMessage = { type: EDIT_SELECTION, inFrame };
+    const message: EditSelectionMessage = {
+      type: EDIT_SELECTION, inFrame, ...(await isMicrophoneBlocked() && { microphoneBlocked: true }),
+    };
     try {
       // Embedded frames have no content script. Only the page itself answers.
       await browser.tabs.sendMessage(tabId, message, { frameId: 0 });
@@ -39,7 +51,7 @@ export function installVoiceEdit(router: Pick<ReturnType<typeof createCommandRou
       void Promise.resolve(menus?.update?.(EDIT_MENU_ITEM, { visible })).catch(() => {});
     } catch {}
   }
-  // The new tab says so again if its field in focus is sensitive.
+  // The page says so again when it is back in front, and at every right click.
   if (menus) browser.tabs?.onActivated?.addListener?.(() => setVisible(true));
 
   return {

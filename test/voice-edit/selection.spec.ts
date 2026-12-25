@@ -58,6 +58,25 @@ it("never writes over a field that changed while it waited", async () => {
   expect(field.value).toBe("one two and more");
 });
 
+it("types into a field that has the keyboard, so the browser's own undo still works", async () => {
+  const field = control("<textarea>one two three</textarea>", 4, 7);
+  document.execCommand = vi.fn((command: string, _ui?: boolean, text = "") => {
+    field.setRangeText(command === "delete" ? "" : text, field.selectionStart!, field.selectionEnd!, "end");
+    return true;
+  });
+  const selected = captured();
+  expect(await selected.replace("2")).toBe(true);
+  expect(field.value).toBe("one 2 three");
+  expect(await selected.undo()).toBe(true);
+  expect(field.value).toBe("one two three");
+  expect(document.execCommand).toHaveBeenCalledTimes(2);
+  // Someone who has moved on keeps the keyboard.
+  field.blur();
+  expect(await selected.replace("2")).toBe(true);
+  expect(field.value).toBe("one 2 three");
+  expect(document.execCommand).toHaveBeenCalledTimes(2);
+});
+
 it("never undoes over later typing", async () => {
   const field = control("<textarea>one two</textarea>", 0, 3);
   const selected = captured();
@@ -224,4 +243,122 @@ it.each(["data-slate-editor", "data-lexical-editor"])("asks a %s once and never 
   expect(asked).toEqual(["insertFromPaste"]);
   expect(field.innerHTML).toBe("<p>three</p><p>four</p>");
   expect(document.execCommand).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["the same words", "Send it now please"], ["the same words, tidied", " Send it now please\r\n"],
+])("keeps links and bold when the answer is %s", async (_, answer) => {
+  const field = editor("<p>Send it <b>now</b> <a href='https://x.test'>please</a></p>", ["p", 0], ["a", 6]);
+  const before = field.innerHTML;
+  const selected = captured();
+  expect(await selected.replace(answer)).toBe(true);
+  expect(field.innerHTML).toBe(before);
+  expect(document.execCommand).not.toHaveBeenCalled();
+  expect(await selected.undo()).toBe(true);
+  expect(field.innerHTML).toBe(before);
+});
+
+it.each(["", "data-lexical-editor"])("never takes the keyboard from another field (%s)", async attribute => {
+  const field = editor("<p>one two</p>", ["p", 0], ["p", 3]);
+  if (attribute) field.setAttribute(attribute, "true");
+  const asked = ownModel(field, {});
+  const selected = captured();
+  const password = document.createElement("input");
+  password.type = "password";
+  document.body.append(password);
+  password.focus();
+  const focused = vi.fn();
+  field.addEventListener("focus", focused);
+  expect(await selected.replace("1")).toBe(false);
+  expect(focused).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(password);
+  expect(asked).toEqual([]);
+  expect(field.textContent).toBe("one two");
+});
+
+it("borrows the keyboard from our own panel and gives it back", async () => {
+  const field = editor("<p>one two</p>", ["p", 0], ["p", 3]);
+  const selected = captured();
+  document.body.insertAdjacentHTML("beforeend", "<div class='saypi-voice-edit'><button>Cancel</button></div>");
+  const button = document.querySelector("button")!;
+  button.focus();
+  expect(await selected.replace("1")).toBe(true);
+  expect(field.textContent).toBe("1 two");
+  expect(document.activeElement).toBe(button);
+});
+
+it("drops keys while the text is selected or being checked, and never after", async () => {
+  editor("<p>one two</p>", ["p", 0], ["p", 3]);
+  const held = new Map<string, (event: unknown) => void>();
+  const add = vi.spyOn(window, "addEventListener").mockImplementation((type, listener) => { held.set(type, listener as () => void); });
+  const remove = vi.spyOn(window, "removeEventListener").mockImplementation(type => { held.delete(type); });
+  try {
+    const done = captured().replace("1");
+    const key = { isTrusted: true, preventDefault: vi.fn(), stopImmediatePropagation: vi.fn() };
+    held.get("keydown")!(key);
+    expect(key.preventDefault).toHaveBeenCalledOnce();
+    expect(key.stopImmediatePropagation).toHaveBeenCalledOnce();
+    // Ours, on its way to the editor.
+    const ours = { ...key, isTrusted: false, preventDefault: vi.fn() };
+    held.get("paste")!(ours);
+    expect(ours.preventDefault).not.toHaveBeenCalled();
+    await done;
+    expect(held.size).toBe(0);
+  } finally {
+    add.mockRestore();
+    remove.mockRestore();
+  }
+});
+
+/** JSDOM has no paste event. */
+function pasting(field: HTMLElement, answer: (text: string) => void) {
+  vi.stubGlobal("DataTransfer", class { text = ""; setData(_: string, text: string) { this.text = text; } getData() { return this.text; } });
+  vi.stubGlobal("ClipboardEvent", class extends Event {
+    clipboardData: { getData(type: string): string };
+    constructor(type: string, init: any) { super(type, init); this.clipboardData = init.clipboardData; }
+  });
+  field.addEventListener("paste", event => {
+    event.preventDefault();
+    answer((event as ClipboardEvent).clipboardData!.getData("text/plain"));
+  });
+}
+
+it.each(["public-DraftEditor-content", "ck-editor__editable"])(
+  "pastes into .%s, which typing breaks, and undoes with its own keys", async name => {
+    const field = editor("<p>First para</p><p>Second <b>para</b></p>", ["p", 0], ["b", 4]);
+    field.classList.add(name);
+    const before = field.innerHTML;
+    pasting(field, text => { field.innerHTML = text.split("\n").map(line => `<p>${line}</p>`).join(""); });
+    const keys: string[] = [];
+    field.addEventListener("keydown", event => {
+      keys.push(`${event.ctrlKey || event.metaKey}${event.keyCode}${event.shiftKey}`);
+      event.preventDefault();
+      field.innerHTML = before;
+    });
+    const selected = captured();
+    expect(await selected.replace("Both in one.")).toBe(true);
+    expect(field.innerHTML).toBe("<p>Both in one.</p>");
+    expect(await selected.undo()).toBe(true);
+    expect(field.innerHTML).toBe(before);
+    expect(keys).toEqual(["true90false"]);
+    expect(document.execCommand).not.toHaveBeenCalled();
+  });
+
+it("offers a copy, not a false Done, when an editor ignores new lines", async () => {
+  const field = editor("<p>One. Two.</p>", ["p", 0], ["p", 9]);
+  field.setAttribute("data-lexical-editor", "true");
+  pasting(field, () => {});
+  expect(await captured().replace("One.\nTwo.")).toBe(false);
+  expect(field.innerHTML).toBe("<p>One. Two.</p>");
+});
+
+it("undoes an editor's own formatting of the result too", async () => {
+  const field = editor("<p>one <b>two</b></p>", ["p", 0], ["b", 3]);
+  field.classList.add("ProseMirror");
+  const before = field.innerHTML;
+  const history = [before, "<p>is **bold**</p>"];
+  ownModel(field, { historyUndo: () => { field.innerHTML = history.pop() ?? before; } });
+  document.execCommand = vi.fn(() => { field.innerHTML = "<p>is <b>bold</b></p>"; return true; });
+  expect(await captured().replace("is **bold**")).toBe(false);
+  expect(field.innerHTML).toBe(before);
 });

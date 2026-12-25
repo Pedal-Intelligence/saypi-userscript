@@ -2410,6 +2410,10 @@
     "message": "Pôvodný text je späť.",
     "description": "Edit panel: shown briefly after Undo."
   },
+  "voiceEditUnchanged": {
+    "message": "Nebolo potrebné nič meniť.",
+    "description": "Edit panel: shown briefly when the text was already fine, for example after Fix grammar."
+  },
   "voiceEditCopy": {
     "message": "Skopírovať",
     "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."

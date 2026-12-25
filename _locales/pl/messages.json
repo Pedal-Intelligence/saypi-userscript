@@ -2410,6 +2410,10 @@
     "message": "Przywrócono oryginalny tekst.",
     "description": "Edit panel: shown briefly after Undo."
   },
+  "voiceEditUnchanged": {
+    "message": "Nie trzeba było nic zmieniać.",
+    "description": "Edit panel: shown briefly when the text was already fine, for example after Fix grammar."
+  },
   "voiceEditCopy": {
     "message": "Kopiuj",
     "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."

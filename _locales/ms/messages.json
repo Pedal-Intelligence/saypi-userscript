@@ -2410,6 +2410,10 @@
     "message": "Teks asal anda telah kembali.",
     "description": "Edit panel: shown briefly after Undo."
   },
+  "voiceEditUnchanged": {
+    "message": "Tiada apa-apa yang perlu diubah.",
+    "description": "Edit panel: shown briefly when the text was already fine, for example after Fix grammar."
+  },
   "voiceEditCopy": {
     "message": "Salin teks",
     "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."

@@ -13,9 +13,9 @@ import {
   type EditFieldMessage, type EditProblem, type EditSelectionMessage,
 } from "./contract";
 import { voiceEditActivity } from "./activity";
-import { requestEdit } from "./editApi";
+import { requestEdit, type EditRequest } from "./editApi";
 import { createPanelHost } from "./panelHost";
-import { captureSelectedText, focusedElement, type SelectedText } from "./selection";
+import { captureSelectedText, focusedElement, isFrame, sameText, type SelectedText } from "./selection";
 import { isSensitiveField } from "./sensitiveField";
 import { VoiceEditPanel, type PanelActions, type PanelView } from "./VoiceEditPanel";
 
@@ -26,10 +26,14 @@ export interface VoiceEditHost {
   onBusy?(listener: () => void): () => void;
   /** End dictation, which shares the microphone. */
   stopDictation?(): void;
+  /** Dictation has the microphone again, so new words are on their way. */
+  isDictating?(): boolean;
 }
 
 /** How long a message with nothing to do about it stays up. */
 const HINT_MS = 8_000;
+/** How long an open microphone waits for the page to be in front again. */
+const RETURN_MS = 5_000;
 
 type Snapshot = SnapshotFrom<typeof voiceEditMachine>;
 interface Session {
@@ -54,11 +58,23 @@ async function transcribe(clip: Clip, signal: AbortSignal): Promise<string> {
 }
 
 /** This tab's copy of the session can be behind, for example after sleep. */
-async function isSignedIn(): Promise<boolean> {
+async function isSignedIn(refresh = false): Promise<boolean> {
   const session = await getJwtManager();
-  if (session.isAuthenticated()) return true;
+  if (!refresh && session.isAuthenticated()) return true;
   await session.loadFromStorage("observe");
   return session.isAuthenticated();
+}
+
+async function edit(request: EditRequest): Promise<string> {
+  try {
+    return await requestEdit(request);
+  } catch (error) {
+    // Signing in is no help to someone who still is.
+    if (error instanceof VoiceEditError && error.problem === "signedOut" && await isSignedIn(true)) {
+      throw new VoiceEditError("failed");
+    }
+    throw error;
+  }
 }
 
 async function askToSignIn(): Promise<void> {
@@ -77,7 +93,7 @@ function viewOf(snapshot: Snapshot): PanelView {
   if (snapshot.matches("capturing")) return { kind: "starting" };
   if (snapshot.matches("failed")) return { kind: "problem", problem, canRetry: true };
   if (snapshot.matches("leftAlone")) return { kind: "leftAlone", offer, copyFailed };
-  for (const kind of ["done", "undone", "copying", "copied"] as const) {
+  for (const kind of ["done", "undone", "unchanged", "copying", "copied"] as const) {
     if (snapshot.matches(kind)) return { kind };
   }
   return { kind: "working" };
@@ -117,7 +133,7 @@ function swallow(event: Event) {
   event.stopImmediatePropagation();
 }
 
-function startSession(selected: SelectedText, host: VoiceEditHost): Session {
+function startSession(selected: SelectedText, host: VoiceEditHost, microphoneBlocked?: boolean): Session {
   const { field, text } = selected;
   const release: Array<() => void> = [];
   const listen = (target: EventTarget, type: string, listener: (event: any) => void) => {
@@ -125,10 +141,23 @@ function startSession(selected: SelectedText, host: VoiceEditHost): Session {
     release.push(() => target.removeEventListener(type, listener, true));
   };
 
+  // The first time, the browser asks about the microphone in a tab of our own,
+  // which hides this page. Start listening once the user can see that we do.
+  let returning: ReturnType<typeof setTimeout> | undefined;
+  const stopWaiting = () => {
+    clearTimeout(returning);
+    returning = undefined;
+  };
+  const micReady = () => {
+    stopWaiting();
+    if (!document.hidden) actor.send({ type: "micReady" });
+    else returning = setTimeout(() => actor.send({ type: "micLost" }), RETURN_MS);
+  };
+
   // Audio events also belong to dictation and calls. Listen only while the
   // microphone is ours.
   const micEvents: Record<string, (detail?: any) => void> = {
-    "saypi:callReady": () => actor.send({ type: "micReady" }),
+    "saypi:callReady": micReady,
     "saypi:callFailed": () => actor.send({ type: "micLost" }),
     // Another tab took the microphone.
     "saypi:hangup": () => actor.send({ type: "micLost" }),
@@ -144,11 +173,12 @@ function startSession(selected: SelectedText, host: VoiceEditHost): Session {
   const actor = createActor(voiceEditMachine.provide({
     actors: {
       transcribe: fromPromise(({ input, signal }) => transcribe(input, signal)),
-      edit: fromPromise(({ input }) => requestEdit({ text, ...input })),
-      apply: fromPromise(({ input }) => selected.replace(input)),
+      edit: fromPromise(({ input }) => edit({ text, ...input })),
+      apply: fromPromise(async ({ input }) => !host.isDictating?.() && selected.replace(input)),
       undo: fromPromise(() => selected.undo()),
       copy: fromPromise(({ input }) => navigator.clipboard.writeText(input.offer === "result" ? input.result : text)),
     },
+    guards: { isUnchanged: (_, result) => sameText(result, text) },
     actions: {
       openMic: () => {
         for (const [name, listener] of Object.entries(micEvents)) EventBus.on(name, listener);
@@ -157,26 +187,27 @@ function startSession(selected: SelectedText, host: VoiceEditHost): Session {
       },
       startListening: () => { EventBus.emit("audio:startRecording"); },
       closeMic: () => {
+        stopWaiting();
         for (const [name, listener] of Object.entries(micEvents)) EventBus.off(name, listener);
         EventBus.emit("audio:stopRecording");
         EventBus.emit("audio:tearDownRecording");
       },
       askToSignIn: () => void askToSignIn(),
     },
-  }));
+  }), { input: { microphoneBlocked } });
 
   const cancel = () => actor.send({ type: "cancel" });
   const isRecording = () => actor.getSnapshot().matches("capturing");
   const interrupt = () => { if (isRecording()) cancel(); };
+  const sayBusy = () => {
+    cancel();
+    session = showHint("chatBusy", field);
+  };
   const actions: PanelActions = {
     quickEdit: edit => actor.send({ type: "instruct", instruction: QUICK_EDITS[edit] }),
     retry: () => {
       // A call or dictation may have started since.
-      if (host.isBusy?.()) {
-        cancel();
-        session = showHint("chatBusy", field);
-        return;
-      }
+      if (host.isBusy?.()) return sayBusy();
       host.stopDictation?.();
       actor.send({ type: "retry" });
     },
@@ -200,7 +231,11 @@ function startSession(selected: SelectedText, host: VoiceEditHost): Session {
     cancel();
   });
   listen(window, "pagehide", cancel);
-  listen(document, "visibilitychange", () => { if (document.hidden) interrupt(); });
+  listen(document, "visibilitychange", () => {
+    if (document.hidden) {
+      if (actor.getSnapshot().matches({ capturing: "listening" })) cancel();
+    } else if (returning !== undefined) micReady();
+  });
   // Moving on to something else means the instruction isn't coming. Don't
   // leave the microphone listening to whatever is said next.
   const leave = (event: Event) => {
@@ -210,7 +245,12 @@ function startSession(selected: SelectedText, host: VoiceEditHost): Session {
   };
   listen(window, "pointerdown", leave);
   listen(window, "focusin", leave);
-  const stopWatching = host.onBusy?.(interrupt);
+  // The only sign of moving into an embedded frame, where we can't hear Escape.
+  listen(window, "blur", (event: FocusEvent) => {
+    // Firefox names the frame a moment later.
+    if (event.target === window) setTimeout(() => { if (isFrame(focusedElement())) interrupt(); });
+  });
+  const stopWatching = host.onBusy?.(() => { if (isRecording()) sayBusy(); });
   if (stopWatching) release.push(stopWatching);
 
   let shown = "";
@@ -236,7 +276,7 @@ function startSession(selected: SelectedText, host: VoiceEditHost): Session {
 
   const current: Session = {
     isRecording, close: cancel,
-    isSettled: () => ["done", "undone", "leftAlone", "copied", "failed"].some(state => actor.getSnapshot().matches(state as "done")),
+    isSettled: () => ["done", "undone", "unchanged", "leftAlone", "copied", "failed"].some(state => actor.getSnapshot().matches(state as "done")),
     focus: () => panel.element.querySelector("button")?.focus(),
   };
   actor.start();
@@ -252,7 +292,7 @@ function startSession(selected: SelectedText, host: VoiceEditHost): Session {
 export function bindVoiceEdit(host: VoiceEditHost = {}): () => void {
   let request = 0;
 
-  async function begin({ inFrame }: EditSelectionMessage) {
+  async function begin({ inFrame, microphoneBlocked }: EditSelectionMessage) {
     const focused = focusedElement();
     const selected = inFrame ? "unreachable" : captureSelectedText(focused);
     if (session) {
@@ -273,7 +313,7 @@ export function bindVoiceEdit(host: VoiceEditHost = {}): () => void {
       return;
     }
     host.stopDictation?.();
-    session = startSession(selected, host);
+    session = startSession(selected, host, microphoneBlocked);
   }
 
   const listener = (message: any, sender: chrome.runtime.MessageSender, reply: (value: unknown) => void) => {
@@ -301,23 +341,30 @@ export function bindVoiceEdit(host: VoiceEditHost = {}): () => void {
  */
 function reportSensitiveFields(): () => void {
   let reported = false;
-  const report = (sensitive: boolean) => {
-    if (sensitive === reported) return;
+  const report = (sensitive: boolean, again = false) => {
+    if (sensitive === reported && !again) return;
     reported = sensitive;
     const message: EditFieldMessage = { type: EDIT_FIELD_SENSITIVE, sensitive };
     void Promise.resolve(chrome.runtime.sendMessage(message)).catch(() => {});
   };
   const check = (event: Event) => {
     const target = event.composedPath()[0];
-    if (target instanceof Element) report(isSensitiveField(target));
+    // There is one menu for every tab and window, so another page may have
+    // changed it since. This press is about to open it.
+    const { button, ctrlKey } = event as PointerEvent;
+    if (target instanceof Element) report(isSensitiveField(target), button === 2 || ctrlKey);
   };
   const reset = () => report(false);
+  // The menu can also be opened from the keyboard.
+  const returned = (event: Event) => { if (event.target === window) report(isSensitiveField(focusedElement()), true); };
   window.addEventListener("focusin", check, true);
   window.addEventListener("pointerdown", check, true);
+  window.addEventListener("focus", returned);
   window.addEventListener("pagehide", reset);
   return () => {
     window.removeEventListener("focusin", check, true);
     window.removeEventListener("pointerdown", check, true);
+    window.removeEventListener("focus", returned);
     window.removeEventListener("pagehide", reset);
   };
 }

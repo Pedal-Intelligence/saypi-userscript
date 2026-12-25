@@ -57,6 +57,8 @@ export const voiceEditMachine = setup({
   types: {
     context: {} as VoiceEditContext,
     events: {} as VoiceEditEvent,
+    /** With the microphone blocked, start with the quick edits. */
+    input: {} as { microphoneBlocked?: boolean } | undefined,
   },
   actors: {
     transcribe: fromPromise<string, Clip>(unimplemented),
@@ -65,6 +67,10 @@ export const voiceEditMachine = setup({
     apply: fromPromise<boolean, string>(unimplemented),
     undo: fromPromise<boolean>(unimplemented),
     copy: fromPromise<void, { offer: "result" | "original"; result: string }>(unimplemented),
+  },
+  guards: {
+    /** The server returned the text as it was. */
+    isUnchanged: (_, _result: string) => false,
   },
   actions: {
     openMic: unimplemented,
@@ -76,10 +82,17 @@ export const voiceEditMachine = setup({
   },
 }).createMachine({
   id: "voiceEdit",
-  initial: "capturing",
-  context: { instruction: "", spoken: false, result: "", offer: "result", copyFailed: false },
+  initial: "opening",
+  context: ({ input }) => ({
+    instruction: "", spoken: false, result: "", offer: "result", copyFailed: false,
+    problem: input?.microphoneBlocked ? "noMicrophone" : undefined,
+  }),
   on: { cancel: ".closed" },
   states: {
+    opening: {
+      always: [{ guard: ({ context }) => !!context.problem, target: "failed" }, { target: "capturing" }],
+    },
+
     capturing: {
       entry: "openMic",
       exit: "closeMic",
@@ -137,7 +150,10 @@ export const voiceEditMachine = setup({
       invoke: {
         src: "edit",
         input: ({ context: { instruction, spoken } }) => ({ instruction, spoken }),
-        onDone: { target: "applying", actions: assign({ result: ({ event }) => event.output }) },
+        onDone: [
+          { guard: { type: "isUnchanged", params: ({ event }) => event.output }, target: "unchanged" },
+          { target: "applying", actions: assign({ result: ({ event }) => event.output }) },
+        ],
         onError: [
           { guard: ({ event }) => problemIn(event.error) === "signedOut", target: "closed", actions: "askToSignIn" },
           { target: "failed", actions: { type: "setProblem", params: ({ event }) => problemIn(event.error) } },
@@ -177,6 +193,7 @@ export const voiceEditMachine = setup({
     },
 
     undone: { after: { [FAREWELL_MS]: "closed" } },
+    unchanged: { after: { [FAREWELL_MS]: "closed" } },
 
     leftAlone: { on: { copy: "copying" } },
 

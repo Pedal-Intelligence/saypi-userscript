@@ -3,7 +3,7 @@ import getMessage from "../i18n";
 import { MAX_EDIT_TEXT, QUICK_EDITS, type EditProblem, type QuickEdit } from "./contract";
 
 export type PanelView =
-  | { kind: "starting" | "listening" | "hearing" | "working" | "done" | "undone" | "copying" | "copied" }
+  | { kind: "starting" | "listening" | "hearing" | "working" | "done" | "undone" | "unchanged" | "copying" | "copied" }
   | { kind: "leftAlone"; offer: "result" | "original"; copyFailed: boolean }
   /** `canRetry` is false when there is nothing to edit yet. */
   | { kind: "problem"; problem: EditProblem; canRetry: boolean };
@@ -45,6 +45,7 @@ function status(view: PanelView): string {
     case "working": return getMessage("voiceEditWorking");
     case "done": return getMessage("voiceEditDone");
     case "undone": return getMessage("voiceEditUndone");
+    case "unchanged": return getMessage("voiceEditUnchanged");
     case "copied": return getMessage("copiedButtonTitle");
     case "copying": return getMessage("voiceEditCopy");
     case "leftAlone":
@@ -95,7 +96,7 @@ export function VoiceEditPanel({ view, actions }: { view: PanelView; actions: Pa
             <PanelButton key={edit} label={quickEditLabel(edit)} press={() => actions.quickEdit(edit)} />)}
         </div>
       )}
-      {kind !== "undone" && kind !== "copied" && (
+      {kind !== "undone" && kind !== "unchanged" && kind !== "copied" && (
         <div class="saypi-voice-edit-actions">
           {retry && <PanelButton key="retry" primary label={getMessage("voiceEditRetry")} press={actions.retry} />}
           {kind === "done" && <PanelButton key="undo" primary label={getMessage("voiceEditUndo")} press={actions.undo} />}

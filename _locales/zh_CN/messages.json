@@ -2410,6 +2410,10 @@
     "message": "已恢复原文。",
     "description": "Edit panel: shown briefly after Undo."
   },
+  "voiceEditUnchanged": {
+    "message": "没有需要修改的内容。",
+    "description": "Edit panel: shown briefly when the text was already fine, for example after Fix grammar."
+  },
   "voiceEditCopy": {
     "message": "复制文字",
     "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."

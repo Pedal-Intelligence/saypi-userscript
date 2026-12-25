@@ -12,7 +12,7 @@ const KEYS: Record<string, string | undefined> = {
   callShortcutReady: "shortcut", callShortcutReadyNoKeys: undefined,
   commandEditSelection: undefined, ...Object.fromEntries([
     "Title", "Starting", "Listening", "Working", "Quick", "Shorter", "Friendlier", "Grammar", "Cancel", "Done", "Undo",
-    "Undone", "Copy", "NotReplaced", "NotUndone", "Retry", "NoSelection", "Sensitive", "Unreachable", "ChatBusy",
+    "Undone", "Unchanged", "Copy", "NotReplaced", "NotUndone", "Retry", "NoSelection", "Sensitive", "Unreachable", "ChatBusy",
     "NoMicrophone", "NoSpeech", "LongInstruction", "Limit", "Failed",
   ].map(name => [`voiceEdit${name}`, undefined])), voiceEditTooMuchText: "limit",
 };

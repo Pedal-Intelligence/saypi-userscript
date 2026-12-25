@@ -5,7 +5,7 @@ import { EDIT_FIELD_SENSITIVE, EDIT_SELECTION } from "../../src/voice-edit/contr
 
 vi.mock("../../src/i18n", () => ({ default: (key: string) => key }));
 const api = browser as any;
-const before = { tabs: api.tabs, contextMenus: api.contextMenus, runtime: api.runtime };
+const before = { offscreen: api.offscreen, tabs: api.tabs, contextMenus: api.contextMenus, runtime: api.runtime };
 let press: (tab?: object) => Promise<void>;
 let activated: () => void;
 const send = vi.fn(async (..._: unknown[]) => true);
@@ -42,7 +42,7 @@ it("says nothing on a page it can't run on", async () => {
   await expect(press({ id: 4 })).resolves.toBeUndefined();
 });
 
-it("adds a menu item to text boxes only, and knows its own clicks", () => {
+it("adds a menu item to text boxes only, and knows its own clicks", async () => {
   const edit = install();
   edit.addMenuItem();
   expect(menus.create).toHaveBeenCalledWith(expect.objectContaining({
@@ -51,7 +51,7 @@ it("adds a menu item to text boxes only, and knows its own clicks", () => {
   expect(edit.menuClicked({ menuItemId: "start-dictation" } as any, { id: 4 } as any)).toBe(false);
   expect(send).not.toHaveBeenCalled();
   expect(edit.menuClicked({ menuItemId: "edit-selection", frameId: 3 } as any, { id: 4 } as any)).toBe(true);
-  expect(send).toHaveBeenCalledWith(4, { type: EDIT_SELECTION, inFrame: true }, { frameId: 0 });
+  await vi.waitFor(() => expect(send).toHaveBeenCalledWith(4, { type: EDIT_SELECTION, inFrame: true }, { frameId: 0 }));
 });
 
 it("hides the item in sensitive fields of the tab in front, until another tab is", () => {
@@ -72,3 +72,17 @@ it("works where there is no context menu, as on phones", () => {
   const edit = install();
   expect(() => edit.addMenuItem()).not.toThrow();
 });
+
+it.each<[string, object | undefined, boolean]>([["denied", {}, true], ["prompt", {}, false], ["denied", undefined, false]])(
+  "tells the page if our microphone is blocked (%s, offscreen %j)", async (state, offscreen, microphoneBlocked) => {
+    install();
+    api.offscreen = offscreen;
+    vi.stubGlobal("navigator", { permissions: { query: async () => ({ state }) } });
+    try {
+      await press({ id: 4 });
+      const message = { type: EDIT_SELECTION, inFrame: false, ...(microphoneBlocked && { microphoneBlocked }) };
+      expect(send).toHaveBeenCalledWith(4, message, { frameId: 0 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });

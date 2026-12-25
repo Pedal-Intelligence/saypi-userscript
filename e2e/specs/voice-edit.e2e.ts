@@ -1,9 +1,11 @@
 import type { BrowserContext, Page, Worker } from "@playwright/test";
 import { test, expect } from "../fixtures/extension";
 import { getTranscribeHits, openDecoratedPiPage, seedAutoSubmitFalse } from "../support/dictation";
+import { useRealVisibility } from "../support/page-visibility";
 import { DEFAULT_TRANSCRIPT } from "../support/transcribe-response";
 
 const SITE = "https://hey.pi.ai/";
+const SHORTER = "Make this shorter. Keep the meaning and the important details.";
 const FRIENDLIER = "Make this friendlier and warmer. Keep the meaning.";
 
 // Headless Chrome has neither shortcut handling nor a context menu, so raise
@@ -40,7 +42,8 @@ async function openForm(context: BrowserContext) {
     body: `<!doctype html><style>textarea,[contenteditable]{display:block;width:400px;height:80px}</style>
       <textarea id="message">Dear team, send it now. Thanks</textarea>
       <div id="rich" contenteditable="true"><p>Please <b>send</b> it now</p></div>
-      <input id="secret" type="password" value="hunter2"><button id="other" style="position:fixed;top:0;right:0">Other</button>`,
+      <input id="secret" type="password" value="hunter2"><button id="other" style="position:fixed;top:0;right:0">Other</button>
+      <iframe id="frame" srcdoc="<input>" style="position:fixed;top:60px;right:0;width:200px;height:80px"></iframe>`,
   }));
   await page.goto(SITE);
   await expect(page.locator(".saypi-dictation-button").first()).toBeAttached({ timeout: 20_000 });
@@ -198,4 +201,93 @@ test("on a chat page it edits the draft without starting a call, and stays out o
   await pressShortcut(serviceWorker);
   await expect(panel(page)).toContainText("Say, Pi is busy in this chat");
   await expect(call).toHaveAttribute("data-call-state", "active");
+});
+
+test("clicking into an embedded frame stops listening, because Escape can't reach us from there", async ({
+  context, serviceWorker,
+}) => {
+  await signIn(serviceWorker);
+  const page = await openForm(context);
+  await select(page, "send it now.");
+  await pressShortcut(serviceWorker);
+  await expect.poll(() => badge(serviceWorker)).toBe("●");
+  await page.locator("#frame").click({ timeout: 2_000 });
+  await expect(panel(page)).toHaveCount(0);
+  await expect.poll(() => badge(serviceWorker)).toBe("");
+  await expect(page.locator("#message")).toHaveValue("Dear team, send it now. Thanks");
+});
+
+test("a card number is refused with only its label to go by", async ({ context, serviceWorker }) => {
+  await signIn(serviceWorker);
+  const page = await openForm(context);
+  await page.evaluate(() => document.body.insertAdjacentHTML("afterbegin",
+    `<label>Card number <input id="card" name="field_1" value="4242 4242 4242 4242"></label>`));
+  await page.locator("#card").selectText();
+  await pressShortcut(serviceWorker);
+  await expect(panel(page)).toContainText("doesn’t edit passwords, payment details");
+  expect(await badge(serviceWorker)).toBe("");
+});
+
+const setMicrophone = async (page: Page, extensionId: string, setting: "denied" | "prompt") => {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Browser.setPermission", {
+    permission: { name: "microphone" }, setting, origin: `chrome-extension://${extensionId}`,
+  });
+};
+const visibility = (page: Page) => page.evaluate(() => document.visibilityState);
+
+test("the first time, it waits for the microphone question in another tab and then listens", async ({
+  context, extensionId, serviceWorker,
+}) => {
+  test.setTimeout(90_000);
+  await signIn(serviceWorker);
+  const page = await openForm(context);
+  await useRealVisibility(page);
+  await setMicrophone(page, extensionId, "prompt");
+  await select(page, "send it now.");
+  const opening = context.waitForEvent("page");
+  await pressShortcut(serviceWorker);
+  const question = await opening;
+  await expect.poll(() => visibility(page)).toBe("hidden");
+  // The fake device answers yes. The tab then closes itself.
+  await expect.poll(() => question.isClosed(), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => visibility(page)).toBe("visible");
+  await expect(page.locator("#message")).toHaveValue(`Dear team, [send it now.|${DEFAULT_TRANSCRIPT}] Thanks`, { timeout: 30_000 });
+  await expect(panel(page)).toContainText("Done.");
+});
+
+test.describe("microphone blocked", () => {
+  test.use({ autoGrantMicrophone: false });
+
+  test("quick edits work without opening a tab about it, unless asked to try again", async ({
+    context, extensionId, serviceWorker,
+  }) => {
+    await signIn(serviceWorker);
+    const page = await openForm(context);
+    await useRealVisibility(page);
+    await setMicrophone(page, extensionId, "denied");
+    const tabs = context.pages().length;
+    await select(page, "send it now.");
+    await pressShortcut(serviceWorker);
+    await expect(panel(page)).toContainText("choose a quick edit");
+    await press(page, "Shorter");
+    await expect(page.locator("#message")).toHaveValue(`Dear team, [send it now.|${SHORTER}] Thanks`);
+    expect(context.pages()).toHaveLength(tabs);
+    await press(page, "Undo");
+    await expect(panel(page)).toHaveCount(0);
+
+    await select(page, "send it now.");
+    await pressShortcut(serviceWorker);
+    const opening = context.waitForEvent("page");
+    await press(page, "Try again");
+    const recovery = await opening;
+    await expect(recovery.locator("#recovery")).toBeVisible();
+    await expect.poll(() => visibility(page)).toBe("hidden");
+    await recovery.close();
+    await page.bringToFront();
+    await expect(panel(page)).toContainText("choose a quick edit");
+    await press(page, "Shorter");
+    await expect(page.locator("#message")).toHaveValue(`Dear team, [send it now.|${SHORTER}] Thanks`);
+    expect(await badge(serviceWorker)).toBe("");
+  });
 });

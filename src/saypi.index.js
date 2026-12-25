@@ -193,7 +193,10 @@ import "./styles/pi.scss"; // scoped by chatbot flags, i.e. <body class="pi">
     // Initialize Universal Dictation Module
     const universalDictation = UniversalDictationModule.getInstance();
     universalDictation.initialize();
-    if (!isSafari()) bindVoiceEdit({ stopDictation: () => universalDictation.endDictation() });
+    if (!isSafari()) bindVoiceEdit({
+      stopDictation: () => universalDictation.endDictation(),
+      isDictating: () => universalDictation.isDictationActive(),
+    });
   }
 
   // Expose API client for testing in development

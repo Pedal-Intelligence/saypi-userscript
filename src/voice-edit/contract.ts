@@ -4,6 +4,11 @@ export interface EditSelectionMessage {
   type: typeof EDIT_SELECTION;
   /** The menu was opened inside an embedded frame, which we cannot reach. */
   inFrame?: boolean;
+  /**
+   * The user has turned the extension's microphone off. Asking again opens a
+   * tab about it, so do that only if they press "Try again".
+   */
+  microphoneBlocked?: boolean;
 }
 
 /** Page → worker: whether the field in use is one we never read (see sensitiveField.ts). */

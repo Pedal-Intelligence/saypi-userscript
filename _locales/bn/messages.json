@@ -2410,6 +2410,10 @@
     "message": "আপনার মূল লেখা ফিরে এসেছে।",
     "description": "Edit panel: shown briefly after Undo."
   },
+  "voiceEditUnchanged": {
+    "message": "কিছু বদলানোর দরকার হয়নি।",
+    "description": "Edit panel: shown briefly when the text was already fine, for example after Fix grammar."
+  },
   "voiceEditCopy": {
     "message": "কপি করুন",
     "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."

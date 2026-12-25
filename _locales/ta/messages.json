@@ -2410,6 +2410,10 @@
     "message": "உங்கள் அசல் உரை மீண்டும் வந்துவிட்டது.",
     "description": "Edit panel: shown briefly after Undo."
   },
+  "voiceEditUnchanged": {
+    "message": "எதையும் மாற்ற வேண்டிய தேவை இருக்கவில்லை.",
+    "description": "Edit panel: shown briefly when the text was already fine, for example after Fix grammar."
+  },
   "voiceEditCopy": {
     "message": "நகலெடு",
     "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."

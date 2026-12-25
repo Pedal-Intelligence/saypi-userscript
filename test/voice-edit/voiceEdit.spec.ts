@@ -78,6 +78,7 @@ afterEach(() => {
   unbind = undefined;
   heard.forEach(([name, listener]) => EventBus.off(name, listener));
   options.event = previousEvent;
+  vi.restoreAllMocks();
   globalThis.chrome = previousChrome;
   document.body.replaceChildren();
   vi.useRealTimers();
@@ -103,6 +104,11 @@ async function speak(words = "make it formal") {
   });
 }
 const settle = () => flush(200);
+
+const hide = (hidden: boolean) => {
+  vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+  document.dispatchEvent(new window.Event("visibilitychange"));
+};
 
 it("goes from the shortcut to the edited text and back again", async () => {
   await start();
@@ -169,6 +175,12 @@ it("Escape cancels while working, and a late answer changes nothing", async () =
 it.each<[string, () => void]>([
   ["clicking elsewhere", () => document.querySelector("button")!.dispatchEvent(new window.MouseEvent("pointerdown", { bubbles: true }))],
   ["moving to another field", () => document.querySelector("button")!.focus()],
+  ["moving into an embedded frame", () => {
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    vi.spyOn(document, "activeElement", "get").mockReturnValue(frame);
+    window.dispatchEvent(new window.Event("blur"));
+  }],
+  ["hiding the page", () => hide(true)],
   ["leaving the page", () => window.dispatchEvent(new window.Event("pagehide"))],
   ["the page removing the panel", () => panel()!.remove()],
 ])("%s releases the microphone", async (_, leave) => {
@@ -251,9 +263,11 @@ it("stays out of a call, and gives way to one that starts", async () => {
   const stop = vi.fn();
   await start({ onBusy: listener => { call = listener; return stop; } });
   expect(panel()).not.toBeNull();
-  call();
-  await flush();
-  expect(panel()).toBeNull();
+  await act(() => { call(); });
+  expect(audio.slice(-2)).toEqual(["stopRecording", "tearDownRecording"]);
+  expect(voiceEditActivity.isRecording()).toBe(false);
+  // Say why, instead of just disappearing.
+  expect(text()).toBe("voiceEditChatBusy");
   expect(stop).toHaveBeenCalledOnce();
 });
 
@@ -336,4 +350,93 @@ it("tells the worker about sensitive fields, once per change", async () => {
   expect(sent).toEqual([
     { type: EDIT_FIELD_SENSITIVE, sensitive: true }, { type: EDIT_FIELD_SENSITIVE, sensitive: false },
   ]);
+});
+
+it("says so again at every right click and on return, because all pages share one menu", async () => {
+  unbind = bindVoiceEdit();
+  const secret = document.createElement("input");
+  secret.type = "password";
+  document.body.append(secret);
+  secret.focus();
+  sent = [];
+  const rightClick = (on: Element) =>
+    on.dispatchEvent(new window.MouseEvent("pointerdown", { bubbles: true, button: 2 }));
+  rightClick(secret);
+  rightClick(field);
+  rightClick(field);
+  window.dispatchEvent(new window.Event("focus"));
+  expect(sent.map(message => message.sensitive)).toEqual([true, false, false, true]);
+});
+
+it("waits while the browser asks about the microphone in another tab, then listens", async () => {
+  await start();
+  hide(true);
+  await flush(10_000);
+  expect(text()).toBe("voiceEditStarting");
+  // Allowed. The tab closes itself a moment later.
+  await act(() => { EventBus.emit("saypi:callReady"); });
+  await flush(1_500);
+  expect(audio).toEqual(["setupRecording"]);
+  await act(() => { hide(false); });
+  expect(audio).toEqual(["setupRecording", "startRecording"]);
+  expect(text()).toBe("voiceEditListening");
+  await flush(6_000);
+  expect(text()).toBe("voiceEditListening");
+});
+
+it("closes a microphone that opened for a page nobody came back to", async () => {
+  await start();
+  hide(true);
+  await act(() => { EventBus.emit("saypi:callReady"); });
+  await flush(5_000);
+  expect(audio).toEqual(["setupRecording", "stopRecording", "tearDownRecording"]);
+  expect(text()).toBe("voiceEditNoMicrophone");
+  await act(() => { hide(false); });
+  expect(audio).toHaveLength(3);
+});
+
+it("goes straight to the quick edits when the microphone is blocked", async () => {
+  await start({}, { microphoneBlocked: true });
+  expect(audio).toEqual([]);
+  expect(text()).toBe("voiceEditNoMicrophone");
+  button("voiceEditShorter").click();
+  await settle();
+  expect(field.value).toBe("one NEW three");
+  expect(audio).toEqual([]);
+  // They may have unblocked it, so a deliberate retry does ask.
+  field.setSelectionRange(0, 3);
+  await start({}, { microphoneBlocked: true });
+  await act(() => { button("voiceEditRetry").click(); });
+  expect(audio).toEqual(["setupRecording"]);
+});
+
+it("doesn't ask someone who is signed in to sign in", async () => {
+  mocks.stored = true;
+  mocks.requestEdit.mockRejectedValue(new VoiceEditError("signedOut"));
+  await start();
+  button("voiceEditShorter").click();
+  await settle();
+  expect(mocks.prompt).not.toHaveBeenCalled();
+  expect(text()).toBe("voiceEditFailed");
+});
+
+it("offers a copy when dictation has started since", async () => {
+  let dictating = false;
+  await start({ isDictating: () => dictating });
+  dictating = true;
+  button("voiceEditShorter").click();
+  await settle();
+  expect(text()).toBe("voiceEditNotReplaced");
+  expect(field.value).toBe("one two three");
+});
+
+it("says so when nothing needed changing", async () => {
+  mocks.requestEdit.mockResolvedValue("two");
+  await start();
+  button("voiceEditGrammar").click();
+  await settle();
+  expect(text()).toBe("voiceEditUnchanged");
+  expect(field.value).toBe("one two three");
+  await flush(3_000);
+  expect(panel()).toBeNull();
 });
