@@ -1,3 +1,4 @@
+import { DICTIONARY_CHANGE } from "../dictionary/store";
 import { logger } from "../LoggingModule.js";
 
 const mediaCoordinatorGlobal = window as any;
@@ -192,6 +193,8 @@ export function setupMessageListener() {
   ]);
   
   chrome.runtime.onMessage.addListener((message, sender, chromeSendResponse) => {
+    // For the worker, and the user's own words. Keep them out of the log.
+    if (message?.type === DICTIONARY_CHANGE) return;
     // Log all incoming messages for debugging
     if (message.type && typeof message.type === 'string') {
       logger.debug(`[SayPi Media Coordinator] Received message`, {

@@ -37,6 +37,9 @@ async function boot() {
   await vi.advanceTimersByTimeAsync(0);
   return {
     items: () => create.mock.calls.map(([{ id }]) => id),
+    storage: browser.storage.local,
+    receive: (message: object, sender: object, reply: (value: unknown) => void) =>
+      browser.runtime.onMessage.addListener.mock.calls[0][0](message, sender, reply),
     install: () => browser.runtime.onInstalled.addListener.mock.calls.forEach(([listener]) => listener({ reason: "install" })),
   };
 }
@@ -54,4 +57,15 @@ it("adds them every time Firefox starts, because it forgets them", async () => {
   expect(items()).toEqual(MENU);
   install();
   expect(items(), "a second item with the same id is an error").toEqual(MENU);
+});
+
+it("makes a page's change to the dictionary, and answers", async () => {
+  const { receive, storage } = await boot();
+  vi.stubGlobal("chrome", { storage: { local: storage } });
+  const reply = vi.fn();
+  const change = { type: "saypi:dictionary-change", op: "add", terms: ["Siobhan"] };
+  expect(receive(change, { id: "another" }, reply)).toBe(false);
+  expect(receive(change, { id: "ext", tab: { id: 5 } }, reply)).toBe(true);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(reply.mock.calls).toEqual([[{ result: expect.objectContaining({ terms: ["Siobhan"], added: ["Siobhan"] }) }]]);
 });

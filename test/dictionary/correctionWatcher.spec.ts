@@ -3,7 +3,7 @@ import { fireEvent, within } from "@testing-library/preact";
 import { options } from "preact";
 import EventBus from "../../src/events/EventBus.js";
 import { SETTLE_MS, TYPING_MS, WATCH_MS, watchCorrections } from "../../src/dictionary/correctionWatcher";
-import { SUGGEST_KEY, TERMS_KEY } from "../../src/dictionary/store";
+import { DICTIONARY_CHANGE, SUGGEST_KEY, TERMS_KEY } from "../../src/dictionary/store";
 import en from "../../_locales/en/messages.json";
 
 vi.mock("../../src/i18n", () => ({
@@ -16,6 +16,7 @@ let data: Record<string, any>;
 let stop: () => void;
 let field: HTMLInputElement;
 const network = vi.fn();
+const worker = vi.fn();
 const body = within(document.body);
 const offer = () => body.queryByText(/^Remember “/)?.textContent ?? null;
 // Time for storage to answer and the notice to fill in, but no longer.
@@ -54,7 +55,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: 1_800_000_000_000 });
   data = {};
   vi.stubGlobal("chrome", {
-    runtime: { sendMessage: network },
+    runtime: { sendMessage: worker },
     storage: { local: {
       get: async (keys: string[]) => Object.fromEntries(keys.map(key => [key, data[key]])),
       set: async (items: object) => void Object.assign(data, items),
@@ -62,6 +63,7 @@ beforeEach(() => {
   });
   vi.stubGlobal("fetch", network);
   network.mockClear();
+  worker.mockClear();
   document.documentElement.lang = "en";
   field = add(`<input name="subject">`);
   stop = watchCorrections();
@@ -83,9 +85,11 @@ describe("remembering a corrected word", () => {
     await settle(SOON);
     expect(offer()).toBe("Remember “Cadogan”?");
     expect(data[TERMS_KEY]).toBeUndefined();
+    expect(worker).not.toHaveBeenCalled();
 
     activate("Remember");
     await settle(0);
+    expect(worker.mock.calls).toEqual([[{ type: DICTIONARY_CHANGE, op: "add", terms: ["Cadogan"] }]]);
     expect(data[TERMS_KEY]).toEqual(["Cadogan"]);
     expect(body.getByRole("status").textContent).toContain("Added “Cadogan”");
     await settle(3100);

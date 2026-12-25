@@ -123,6 +123,7 @@ import { offscreenManager, OFFSCREEN_DOCUMENT_PATH } from "../offscreen/offscree
 import { logger } from "../LoggingModule.js";
 import { installCallControls } from "./callControls";
 import { installVoiceEdit } from "./voiceEditCommand";
+import { DICTIONARY_CHANGE, receiveChange } from "../dictionary/store";
 
 // Keyboard commands and the live-microphone badge. Must run synchronously.
 const callControls = installCallControls();
@@ -1081,6 +1082,8 @@ browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: 
   }
   if (callControls.message(message, sender, sendResponse)) return true;
   if (voiceEdit.message(message, sender)) return false;
+  // Before the general logger: these are the user's own words.
+  if (message?.type === DICTIONARY_CHANGE) return receiveChange(message, sender, browser.runtime.id, sendResponse);
   // Sanitize the message for logging
   const sanitizedMessage = sanitizeMessageForLogs(message);
   logger.debug(`[Background] onMessage received ${sanitizedMessage.type} from ${sender.tab?.title || sender.url}`);
