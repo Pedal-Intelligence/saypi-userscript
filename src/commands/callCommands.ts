@@ -1,3 +1,4 @@
+import { browser } from "wxt/browser";
 import type service from "../StateMachineService";
 import { getCallButtonInstance } from "../buttons/CallButton";
 import { getDecoratedPrompt } from "../chatbots/PromptElement";
@@ -86,7 +87,8 @@ export function bindCallCommands(actor: Actor): () => void {
 /** If the shortcut opened this page, say what to press now that it can take a call. */
 async function explainShortcut(): Promise<void> {
   try {
-    const reply: CallPageReply | undefined = await chrome.runtime.sendMessage({ type: CALL_PAGE_READY });
+    // Firefox's `chrome` namespace takes a callback here and returns nothing.
+    const reply: CallPageReply | undefined = await browser.runtime.sendMessage({ type: CALL_PAGE_READY });
     if (!reply?.explain) return;
     EventBus.emit("saypi:ui:show-notification", {
       message: reply.keys ? getMessage("callShortcutReady", reply.keys) : getMessage("callShortcutReadyNoKeys"),

@@ -50,7 +50,8 @@ test("a stopped worker never leaves the toolbar claiming a live mic", async ({ c
   await seedAutoSubmitFalse(serviceWorker);
   const chat = await openDecoratedPiPage(context);
   await callState(chat).click();
-  await expect.poll(() => toolbar(serviceWorker), { timeout: 20_000 }).toEqual(LIVE);
+  await expect(callState(chat)).toHaveAttribute("data-call-state", "active", { timeout: 20_000 });
+  await expect.poll(() => toolbar(serviceWorker)).toEqual(LIVE);
   await evictServiceWorker(context, chat, extensionId);
   await expect(callState(chat)).toHaveAttribute("data-call-state", "inactive");
   // Nothing in this test wakes the worker. Losing the microphone does.
@@ -75,12 +76,24 @@ for (const exit of ["closing the tab", "leaving the page"]) {
 }
 
 test("with no chat open, the shortcut opens one and says what to press", async ({ context, serviceWorker }) => {
-  const opened = context.waitForEvent("page");
+  // First run opens a setup tab of its own.
+  const chats = () => context.pages().filter(page => page.url() === "https://pi.ai/talk");
   await pressShortcut(serviceWorker);
-  const chat = await opened;
-  await expect(chat).toHaveURL("https://pi.ai/talk");
+  await expect.poll(() => chats().length).toBe(1);
+  const [chat] = chats();
   await expect(callState(chat)).toBeVisible({ timeout: 20_000 });
   await expect(chat.getByText("Ready when you are.")).toBeVisible({ timeout: 10_000 });
   await expect(callState(chat)).toHaveAttribute("data-call-state", "inactive");
   expect(await toolbar(serviceWorker)).toEqual(IDLE);
+});
+
+test("More options shows the assigned keys and opens the browser's shortcuts page", async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/settings.html`);
+  await page.getByRole("button", { name: "More options" }).click();
+  const row = page.getByRole("dialog").locator("#call-shortcut-preference");
+  await expect(row).toBeVisible();
+  await expect(row.locator("kbd")).toHaveText(/M$/);
+  await row.getByRole("button", { name: "Change" }).click();
+  await expect.poll(() => context.pages().map(tab => tab.url())).toContain("chrome://extensions/shortcuts");
 });

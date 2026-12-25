@@ -2,7 +2,7 @@
 
 ## Shortcut
 
-`toggle-call` starts or ends a call from any tab. Suggested keys are Alt+Shift+M, or Control+Shift+M on a Mac. A browser leaves the command unassigned if something else holds the keys, and people can change them, so always show what `commands.getAll()` reports. Settings, General does this and links to the browser's own page for changing it.
+`toggle-call` starts or ends a call from any tab. Suggested keys are Alt+Shift+M, or Control+Shift+M on a Mac. A browser leaves the command unassigned if something else holds the keys, and people can change them, so always show what `commands.getAll()` reports. **More options** in Settings does this and links to the browser's own page for changing it.
 
 | State of the open chats | What a press does |
 | --- | --- |
