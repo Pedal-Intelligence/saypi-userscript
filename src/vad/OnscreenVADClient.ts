@@ -8,7 +8,7 @@ import getMessage from '../i18n';
 import { createMicPort } from "../commands/micPort";
 import { debounce } from "../utils/debounce";
 import { VADClientInterface, VADClientCallbacks } from './VADClientInterface';
-import { getBrowserInfo, isFirefox } from '../UserAgentModule';
+import { getBrowserInfo, isFirefox, isSafari } from '../UserAgentModule';
 import { ChatbotIdentifier } from '../chatbots/ChatbotIdentifier';
 import { VAD_CONFIGS, VADPreset } from "./VADConfigs";
 import {
@@ -236,7 +236,8 @@ export class OnscreenVADClient implements VADClientInterface {
     try {
       logger.log("[SayPi OnscreenVADClient] Initializing VAD...");
       this.vadAudio = await openVadAudio();
-      this.micPort.hold();
+      // The Safari pilot has none of the call controls yet, badge included.
+      if (!isSafari()) this.micPort.hold();
       this.vadInstance = await createWarmMicVad(this.getVADOptions(), this.vadAudio);
       this.statsTracker.reset(); // drop any frames observed while warming the audio graph
       this.isInitialized = true;

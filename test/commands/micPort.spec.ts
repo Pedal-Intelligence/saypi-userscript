@@ -10,6 +10,7 @@ beforeEach(() => {
     const port: any = {
       postMessage: vi.fn(), disconnect: vi.fn(),
       onDisconnect: { addListener: (fn: () => void) => { port.drop = fn; } },
+      onMessage: { addListener: (fn: (message: unknown) => void) => { port.receive = fn; } },
     };
     ports.push(port);
     return port;
@@ -52,6 +53,18 @@ it("does not reconnect once the microphone has closed", () => {
   mic.release();
   vi.advanceTimersByTime(5000);
   expect(connect).toHaveBeenCalledOnce();
+});
+
+it("lets the worker close the microphone, but not through a port already given up", () => {
+  const close = vi.fn();
+  const mic = createMicPort(close);
+  mic.hold(4);
+  mic.hold(5);
+  ports[0].receive({ release: true });
+  ports[1].receive({});
+  expect(close).not.toHaveBeenCalled();
+  ports[1].receive({ release: true });
+  expect(close).toHaveBeenCalledOnce();
 });
 
 it("wakes a stopped worker so it can clear its badge", () => {

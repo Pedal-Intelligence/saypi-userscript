@@ -106,7 +106,7 @@ describe("#655 offscreen VAD owns its mic + AudioContext and builds the graph at
       const connectOwner = chrome.runtime.connect as any;
       chrome.runtime.connect = vi.fn((info: any) => {
         if (info?.name !== "saypi-mic-open") return connectOwner(info);
-        const port = { onDisconnect: { addListener: vi.fn() }, postMessage: vi.fn(), disconnect: vi.fn() };
+        const port = { onDisconnect: { addListener: vi.fn() }, onMessage: { addListener: vi.fn() }, postMessage: vi.fn(), disconnect: vi.fn() };
         mics.push(port);
         return port;
       }) as any;
@@ -132,6 +132,23 @@ describe("#655 offscreen VAD owns its mic + AudioContext and builds the graph at
     await start("four", 1);
     expect(open()).toEqual([]);
     destroyVAD(1);
+  });
+
+  // #140 — hanging up must work even when the page in the call can't answer.
+  it("closes the mic when the worker says so, whatever state the page is in", async () => {
+    let tell!: (message: object) => void;
+    lease();
+    const connectOwner = chrome.runtime.connect as any;
+    const badge = {
+      onDisconnect: { addListener: vi.fn() }, postMessage: vi.fn(), disconnect: vi.fn(),
+      onMessage: { addListener: (fn: typeof tell) => { tell = fn; } },
+    };
+    chrome.runtime.connect = vi.fn((info: any) => info?.name === "saypi-mic-open" ? badge : connectOwner(info)) as any;
+    await handlers.get("VAD_START_REQUEST")!({ ownerId: "stuck", messageId: "stuck" }, 1);
+    expect(track.stop).not.toHaveBeenCalled();
+    tell({ release: true });
+    expect(track.stop).toHaveBeenCalledOnce();
+    expect(badge.disconnect).toHaveBeenCalledOnce();
   });
 
   it.each(["VAD_STOP_REQUEST", "VAD_DESTROY_REQUEST"])(

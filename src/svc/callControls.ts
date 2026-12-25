@@ -22,15 +22,6 @@ export function installCallControls() {
   };
   const router = createCommandRouter(optional.commands);
 
-  const calls = createToggleCall({
-    tabs: browser.tabs,
-    focusWindow: async windowId => optional.windows?.update(windowId, { focused: true }),
-    lastAssistant: async () => (await browser.storage.local.get(LAST_ASSISTANT_KEY))[LAST_ASSISTANT_KEY],
-    keys: () => router.keys("toggle-call"),
-  });
-  router.on("toggle-call", calls.toggle);
-  browser.tabs?.onRemoved?.addListener?.(calls.closed);
-
   const manifest = browser.runtime.getManifest?.() as any;
   const action = optional.action ?? optional.browserAction;
   const badge = createMicBadge({
@@ -44,6 +35,16 @@ export function installCallControls() {
         .catch((error: unknown) => logger.debug("[Commands] Could not remember the assistant", error));
     },
   });
+
+  const calls = createToggleCall({
+    tabs: browser.tabs,
+    focusWindow: async windowId => optional.windows?.update(windowId, { focused: true }),
+    lastAssistant: async () => (await browser.storage.local.get(LAST_ASSISTANT_KEY))[LAST_ASSISTANT_KEY],
+    keys: () => router.keys("toggle-call"),
+    mic: badge,
+  });
+  router.on("toggle-call", calls.toggle);
+  browser.tabs?.onRemoved?.addListener?.(calls.closed);
 
   return {
     router,

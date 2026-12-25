@@ -6,7 +6,18 @@ type Actor = Pick<typeof service.conversationActor, "getSnapshot" | "send" | "su
 
 /** Long enough to think, read a reply or answer the door. */
 export const FORGOTTEN_CALL_MS = 10 * 60_000;
+/** A voice reading a reply gives no sign of life between its start and end. */
+export const LONGEST_ANSWER_MS = 30 * 60_000;
 const CHECK_EVERY_MS = 15_000;
+
+/** Signs of life, by either side. The assistant's are here one by one because
+ * a reply's end can go undetected, and would then hold the call open for good. */
+const WORDS = [
+  "saypi:transcription:completed", "saypi:transcription:failed",
+  "saypi:piWriting", "saypi:tts:text:added", "saypi:tts:text:changed", "saypi:piStoppedWriting",
+  "saypi:tts:tool-use:start", "saypi:tts:tool-use:end",
+  "saypi:piSpeaking", "saypi:playbackResumed",
+];
 
 /**
  * Releases the microphone when a call has been left running (#140).
@@ -23,13 +34,12 @@ const CHECK_EVERY_MS = 15_000;
 export function bindForgottenCallGuard(actor: Actor): () => void {
   let timer: number | undefined;
   let lastWords = 0;
+  let answering = false;
   const heard = () => { lastWords = Date.now(); };
 
   function check() {
-    const state = actor.getSnapshot();
-    // The assistant's turn. A long answer is not a quiet call.
-    if (state.matches("responding")) return heard();
-    if (Date.now() - lastWords >= FORGOTTEN_CALL_MS) actor.send({ type: "saypi:callForgotten" });
+    const limit = actor.getSnapshot().matches({ responding: "piSpeaking" }) ? LONGEST_ANSWER_MS : FORGOTTEN_CALL_MS;
+    if (Date.now() - lastWords >= limit) actor.send({ type: "saypi:callForgotten" });
   }
 
   function stop() {
@@ -39,18 +49,20 @@ export function bindForgottenCallGuard(actor: Actor): () => void {
 
   const subscription = actor.subscribe(state => {
     if (!isInCall(state) || state.matches("callStarting")) return stop();
-    if (state.matches("responding")) heard();
+    // Whose turn it is counts when it changes. Staying there proves nothing.
+    if (state.matches("responding") !== answering) {
+      answering = !answering;
+      heard();
+    }
     if (timer !== undefined) return;
     heard();
     timer = window.setInterval(check, CHECK_EVERY_MS);
   });
-  EventBus.on("saypi:transcription:completed", heard);
-  EventBus.on("saypi:transcription:failed", heard);
+  for (const event of WORDS) EventBus.on(event, heard);
 
   return () => {
     stop();
     subscription.unsubscribe();
-    EventBus.off("saypi:transcription:completed", heard);
-    EventBus.off("saypi:transcription:failed", heard);
+    for (const event of WORDS) EventBus.off(event, heard);
   };
 }

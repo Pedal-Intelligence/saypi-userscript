@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { Page, Worker } from "@playwright/test";
 import { test, expect } from "../fixtures/extension";
 import { getTranscribeHits, openDecoratedPiPage, seedAutoSubmitFalse } from "../support/dictation";
@@ -74,6 +75,58 @@ for (const exit of ["closing the tab", "leaving the page"]) {
     await expect.poll(() => toolbar(serviceWorker)).toEqual(IDLE);
   });
 }
+
+test("hanging up works while the page in the call is stuck, and starts nothing in the chat in front", async ({
+  context, serviceWorker,
+}) => {
+  test.setTimeout(90_000);
+  await seedAutoSubmitFalse(serviceWorker);
+  const chat = await openDecoratedPiPage(context);
+  await callState(chat).click();
+  await expect(callState(chat)).toHaveAttribute("data-call-state", "active", { timeout: 20_000 });
+  await expect.poll(() => toolbar(serviceWorker)).toEqual(LIVE);
+  const front = await context.newPage();
+  const composer = readFileSync(new URL("../../test/fixtures/claude-composer.html", import.meta.url), "utf8");
+  await front.route("https://claude.ai/new", route => route.fulfill({
+    contentType: "text/html",
+    body: `<!doctype html><style>[contenteditable]{min-height:36px}</style><body>${composer}`,
+  }));
+  await front.goto("https://claude.ai/new");
+  await expect(callState(front)).toBeVisible({ timeout: 20_000 });
+  await front.bringToFront();
+
+  let stuck = true;
+  const block = chat.evaluate(() => { const until = Date.now() + 12_000; while (Date.now() < until); })
+    .then(() => { stuck = false; });
+  await pressShortcut(serviceWorker);
+  await expect.poll(() => toolbar(serviceWorker), { timeout: 10_000 }).toEqual(IDLE);
+  expect(stuck).toBe(true);
+  await block;
+  await expect(callState(chat)).toHaveAttribute("data-call-state", "inactive");
+  await expect(callState(front)).toHaveAttribute("data-call-state", "inactive");
+  expect(await toolbar(serviceWorker)).toEqual(IDLE);
+  // Nothing left over: the same page can take another call.
+  await chat.bringToFront();
+  await callState(chat).click();
+  await expect.poll(() => toolbar(serviceWorker), { timeout: 20_000 }).toEqual(LIVE);
+});
+
+test("a chat still loading its composer is not passed over for one in the background", async ({ context, serviceWorker }) => {
+  const chat = await openDecoratedPiPage(context);
+  // Used before, so a call could start there without anyone seeing it.
+  await chat.locator("#saypi-prompt").click();
+  const front = await context.newPage();
+  await front.goto("https://claude.ai/new"); // The mock has no composer.
+  await front.bringToFront();
+  await serviceWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: "https://claude.ai/*" });
+    (chrome.commands.onCommand as any).dispatch("toggle-call", tab);
+  });
+  await chat.waitForTimeout(4000);
+  await expect(callState(chat)).toHaveAttribute("data-call-state", "inactive");
+  expect(await toolbar(serviceWorker)).toEqual(IDLE);
+  expect(await front.evaluate(() => document.visibilityState)).toBe("visible");
+});
 
 test("with no chat open, the shortcut opens one and says what to press", async ({ context, serviceWorker }) => {
   // First run opens a setup tab of its own.

@@ -53,8 +53,11 @@ it.each(["chrome","edge","firefox","safari"])("exposes the note editor only for 
 
 it.each(["chrome", "edge", "firefox"])("offers the call shortcut on %s without asking for a new permission", browser => {
   const { manifest } = build(browser);
-  expect(Object.keys(manifest.commands)).toEqual(["toggle-call"]);
-  expect(manifest.commands["toggle-call"].description).toBe("__MSG_commandToggleCall__");
+  expect(manifest.commands["toggle-call"]).toEqual({
+    // On ChromeOS, Alt+Shift+M opens Files.
+    suggested_key: { default: "Alt+Shift+M", mac: "MacCtrl+Shift+M", chromeos: "Alt+Shift+H" },
+    description: "__MSG_commandToggleCall__",
+  });
   expect(manifest.permissions).not.toContain("commands");
   // MV3 rejects a manifest that suggests more than four keys.
   expect(Object.values<any>(manifest.commands).filter(c => c.suggested_key).length).toBeLessThanOrEqual(4);

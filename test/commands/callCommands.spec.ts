@@ -18,9 +18,9 @@ const originalOnMessage = chrome.runtime.onMessage;
 const originalId = chrome.runtime.id;
 const originalSend = chrome.runtime.sendMessage;
 
-function ask(action: string, sender: object = worker) {
+function ask(action: string, sender: object = worker, extra = {}) {
   const reply = vi.fn();
-  listener({ type: CALL_COMMAND, action }, sender, reply);
+  listener({ type: CALL_COMMAND, action, ...extra }, sender, reply);
   return reply.mock.calls[0]?.[0];
 }
 const decorate = () => {
@@ -103,6 +103,24 @@ it("says so when the page declined, for example over an unsent draft", () => {
   decorate();
   send.mockImplementationOnce(() => {});
   expect(ask("start")).toBe(false);
+});
+
+it("refuses a start that sat waiting while the page was stuck", () => {
+  decorate();
+  expect(ask("start", worker, { before: Date.now() - 1 })).toBe(false);
+  expect(send).not.toHaveBeenCalled();
+  expect(ask("start", worker, { before: Date.now() + 1000 })).toBe(true);
+});
+
+it("explains when told to, but only if a call could start", async () => {
+  ask("explain");
+  state = "listening";
+  decorate();
+  ask("explain");
+  expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
+  state = "inactive";
+  ask("explain");
+  expect(chrome.runtime.sendMessage).toHaveBeenCalledExactlyOnceWith({ type: CALL_PAGE_READY });
 });
 
 it("explains the shortcut once the page can take a call", async () => {

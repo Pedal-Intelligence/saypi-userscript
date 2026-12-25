@@ -11,8 +11,11 @@ import { MIC_PORT } from "./contract";
  * Browsers keep a badge after stopping the worker that set it. `refresh` wakes
  * a new worker, which starts from a clean badge and hears about any microphone
  * that is still open.
+ *
+ * `onRelease` closes the device when the worker asks. Only for a document that
+ * isn't the page, so a call can end even while its page is stuck or asleep.
  */
-export function createMicPort(retryMs = 1000) {
+export function createMicPort(onRelease?: () => void, retryMs = 1000) {
   let port: chrome.runtime.Port | undefined;
   let held: { tabId?: number } | undefined;
 
@@ -23,6 +26,9 @@ export function createMicPort(retryMs = 1000) {
         if (port !== next) return;
         port = undefined;
         setTimeout(() => { if (held && !port) connect(); }, retryMs);
+      });
+      if (onRelease) next.onMessage.addListener((message: { release?: boolean }) => {
+        if (port === next && message?.release) onRelease();
       });
       port = next;
       port.postMessage(held);

@@ -8,7 +8,7 @@ import { logger } from "../LoggingModule";
 import { likelySupportsOffscreen } from "../UserAgentModule";
 import {
   CALL_COMMAND, CALL_PAGE_READY,
-  type CallAction, type CallPageReply, type CallStatus,
+  type CallCommand, type CallPageReply, type CallStatus,
 } from "./contract";
 
 type Actor = Pick<typeof service.conversationActor, "getSnapshot" | "send">;
@@ -54,10 +54,11 @@ export function bindCallCommands(actor: Actor): () => void {
     };
   }
 
-  function perform(action: CallAction) {
+  function perform({ action, before = Infinity }: CallCommand) {
     if (action === "hangup" && isInCall(actor.getSnapshot())) actor.send({ type: "saypi:hangup" });
+    if (action === "explain" && status().state === "ready") void explainShortcut();
     if (action !== "start") return status();
-    if (status().state !== "ready") return false;
+    if (status().state !== "ready" || Date.now() > before) return false;
     // The same event as the handset, so the draft guard and the microphone
     // permission check still apply. False means the page declined.
     actor.send({ type: "saypi:call" });
@@ -67,7 +68,7 @@ export function bindCallCommands(actor: Actor): () => void {
   const listener = (message: any, sender: chrome.runtime.MessageSender, reply: (value: unknown) => void) => {
     // Only the worker: other extension pages in tabs identify themselves.
     if (message?.type !== CALL_COMMAND || sender.id !== chrome.runtime.id || sender.tab) return false;
-    reply(perform(message.action));
+    reply(perform(message));
     return false;
   };
   chrome.runtime.onMessage.addListener(listener);

@@ -1,18 +1,23 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import EventBus from "../../src/events/EventBus";
-import { bindForgottenCallGuard, FORGOTTEN_CALL_MS } from "../../src/commands/forgottenCall";
+import { bindForgottenCallGuard, FORGOTTEN_CALL_MS, LONGEST_ANSWER_MS } from "../../src/commands/forgottenCall";
 
 const MINUTE = 60_000;
 let state: string;
+let speaking = false;
 let publish: () => void;
 let release: () => void;
 const send = vi.fn(() => { go("inactive"); });
-const snapshot = () => ({ matches: (name: string) => state === name, context: { lastState: "listening" } });
+const snapshot = () => ({
+  matches: (name: any) => typeof name === "string" ? state === name : state === "responding" && speaking,
+  context: { lastState: "listening" },
+});
 function go(next: string) { state = next; publish(); }
 
 beforeEach(() => {
   vi.useFakeTimers();
   state = "inactive";
+  speaking = false;
   release = bindForgottenCallGuard({
     send, getSnapshot: snapshot,
     subscribe: (fn: any) => { publish = () => fn(snapshot()); return { unsubscribe: vi.fn() }; },
@@ -55,9 +60,46 @@ it("a long answer is not a quiet call, and the wait starts again after it", () =
   go("listening");
   vi.advanceTimersByTime(MINUTE);
   go("responding");
-  vi.advanceTimersByTime(30 * MINUTE);
+  for (let i = 0; i < 30; i++) {
+    vi.advanceTimersByTime(MINUTE);
+    EventBus.emit("saypi:tts:text:added", { text: "more" });
+  }
   go("listening");
   vi.advanceTimersByTime(9 * MINUTE);
+  expect(send).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(MINUTE);
+  expect(send).toHaveBeenCalledOnce();
+});
+
+it.each([
+  "saypi:piWriting", "saypi:tts:text:added", "saypi:tts:text:changed", "saypi:piStoppedWriting",
+  "saypi:tts:tool-use:start", "saypi:tts:tool-use:end", "saypi:piSpeaking", "saypi:playbackResumed",
+])("%s shows that the reply is getting somewhere", event => {
+  go("responding");
+  vi.advanceTimersByTime(9 * MINUTE);
+  EventBus.emit(event, { text: "" });
+  vi.advanceTimersByTime(9 * MINUTE);
+  expect(send).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(MINUTE);
+  expect(send).toHaveBeenCalledOnce();
+});
+
+it("ends a call whose reply never finishes, however much noise there is", () => {
+  go("listening");
+  go("responding");
+  for (let i = 0; i < 10; i++) {
+    vi.advanceTimersByTime(MINUTE);
+    publish(); // a sound that turned out not to be speech
+  }
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: "saypi:callForgotten" });
+});
+
+// A voice reading a long answer gives no sign of life between start and finish.
+it("lets a long answer be read out, but not for ever", () => {
+  go("listening");
+  speaking = true;
+  go("responding");
+  vi.advanceTimersByTime(LONGEST_ANSWER_MS - MINUTE);
   expect(send).not.toHaveBeenCalled();
   vi.advanceTimersByTime(MINUTE);
   expect(send).toHaveBeenCalledOnce();

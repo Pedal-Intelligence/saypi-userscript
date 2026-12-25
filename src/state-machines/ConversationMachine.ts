@@ -266,6 +266,15 @@ const forgotten = [
   },
 ] as const;
 const replyLoss = [stopIfLeftThread, { ...interrupted, guard: "wasListening" }] as const;
+// A reply that never finishes. An interruption is left alone: that's speech.
+const forgottenReply = [
+  stopIfLeftThread,
+  {
+    guard: "wasListening",
+    target: "#conversation.inactive",
+    actions: [...endListening, "offerCallResume"],
+  },
+] as const;
 
 // Playback can also start outside a call. Only return to listening if we
 // were listening before the audio began, whether it stopped or finished.
@@ -1647,6 +1656,7 @@ const machine = setup({
               },
             },
             on: {
+              "saypi:callForgotten": forgottenReply,
               "saypi:piStoppedSpeaking": afterPlayback,
               "saypi:piFinishedSpeaking": afterPlayback,
               "saypi:userSpeaking": {
@@ -1728,6 +1738,7 @@ const machine = setup({
               },
             },
             on: {
+              "saypi:callForgotten": forgottenReply,
               // Resume-window CLOSE: the response is now audible (#510).
               "saypi:piSpeaking": {
                 target: "piSpeaking",

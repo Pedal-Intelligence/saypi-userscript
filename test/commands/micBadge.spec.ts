@@ -7,7 +7,7 @@ function port(sender: object) {
   let gone!: () => void;
   let receive: (message: object) => void = () => {};
   return {
-    sender, disconnect: vi.fn(),
+    sender, disconnect: vi.fn(), postMessage: vi.fn(),
     onDisconnect: { addListener: (fn: () => void) => { gone = fn; } },
     onMessage: { addListener: (fn: (message: object) => void) => { receive = fn; } },
     drop: () => gone(),
@@ -83,6 +83,24 @@ it("a slow tab lookup cannot restore the tooltip after the microphone closed", a
   mic.drop();
   await new Promise(resolve => setTimeout(resolve, 10));
   expect(shown).toEqual({ text: "", title: "Say, Pi" });
+});
+
+it("knows which tab has the microphone, and can only close one held outside a page", () => {
+  const { badge } = setup();
+  const offscreen = port({ url: OFFSCREEN });
+  const page = port({ tab: { id: 3 } });
+  badge.connect(offscreen);
+  offscreen.say({ tabId: 7 });
+  badge.connect(page);
+  expect([7, 3, 4].map(badge.holds)).toEqual([true, true, false]);
+
+  expect(badge.release(7)).toBe(true);
+  expect(offscreen.postMessage).toHaveBeenCalledExactlyOnceWith({ release: true });
+  expect(badge.release(3)).toBe(false);
+  expect(badge.release(4)).toBe(false);
+  expect(page.postMessage).not.toHaveBeenCalled();
+  offscreen.drop();
+  expect(badge.holds(7)).toBe(false);
 });
 
 it("turns away any other extension page", () => {

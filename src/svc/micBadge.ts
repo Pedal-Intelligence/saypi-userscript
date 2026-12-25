@@ -62,6 +62,17 @@ export function createMicBadge({ action, getTab, offscreenUrl, title, idleTitle,
   void render();
 
   return {
+    /** For a call or for dictation, whatever the page itself reports. */
+    holds: (tabId: number) => [...live.values()].includes(tabId),
+    /**
+     * Closes a tab's microphone without the page's help. False if the page has
+     * it open itself, where nothing outside the page can.
+     */
+    release(tabId: number): boolean {
+      const port = [...live.keys()].find(port => live.get(port) === tabId && !port.sender?.tab);
+      port?.postMessage({ release: true });
+      return !!port;
+    },
     connect(port: Browser.runtime.Port) {
       port.onDisconnect.addListener(() => { if (live.delete(port)) void render(); });
       const add = (tabId: unknown) => {

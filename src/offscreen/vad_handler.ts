@@ -111,7 +111,7 @@ let vadInstance: MicVAD | null = null;
 // them ourselves so the mic stays open across pause/resume, as it did before vad-web 0.0.27
 // (see micStreamLifecycle).
 let vadAudio: VadAudio | null = null;
-const micPort = createMicPort();
+const micPort = createMicPort(() => { destroyVAD(); });
 /** Call whenever `vadAudio` or `owner` changes. Lights the toolbar badge (#140). */
 function announceMic() {
   if (vadAudio && owner) micPort.hold(owner.tabId);

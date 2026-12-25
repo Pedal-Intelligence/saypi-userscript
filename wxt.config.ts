@@ -490,10 +490,11 @@ const configFactory = (
       // allows four suggested keys at most. Alt+Shift+M keeps clear of browser
       // and system shortcuts, and of Ctrl+Alt, which types characters on many
       // European keyboards. On a Mac, Option+Shift types characters and
-      // Command+Shift+M is taken, so use Control. People can change both.
+      // Command+Shift+M is taken, so use Control. ChromeOS opens Files with
+      // Alt+Shift+M. A later change may not reach people who already installed.
       commands: {
         "toggle-call": {
-          suggested_key: { default: "Alt+Shift+M", mac: "MacCtrl+Shift+M" },
+          suggested_key: { default: "Alt+Shift+M", mac: "MacCtrl+Shift+M", chromeos: "Alt+Shift+H" },
           description: "__MSG_commandToggleCall__",
         },
       },

@@ -115,6 +115,7 @@ import { trackPiSubmit } from '../../src/chatbots/pi/CallRoute';
 import { trackClaudeSubmit } from '../../src/chatbots/claude/CallRoute';
 import { createConversationMachine } from '../../src/state-machines/ConversationMachine';
 import EventBus from '../../src/events/EventBus';
+import { bindForgottenCallGuard, FORGOTTEN_CALL_MS, LONGEST_ANSWER_MS } from '../../src/commands/forgottenCall';
 
 const spyPrompt = {
   setMessage: vi.fn(),
@@ -246,15 +247,44 @@ describe('ConversationMachine characterization', () => {
       expect(releaseWakeLock).toHaveBeenCalledOnce();
     });
 
-    it.each(['speaking', 'transcribing', 'reply'])('never cuts off a call while %s', phase => {
+    it.each(['speaking', 'transcribing', 'interrupting a reply'])('never cuts off a call while %s', phase => {
       const emitted = captureEmits();
       if (phase === 'transcribing') driveToTranscribing(service);
       else driveToRecording(service);
       if (phase === 'speaking') service.send('saypi:userSpeaking');
-      if (phase === 'reply') service.send('saypi:piSpeaking');
+      if (phase === 'interrupting a reply') {
+        service.send('saypi:piSpeaking');
+        service.send('saypi:userSpeaking');
+        expect(service.state.matches({ responding: 'userInterrupting' })).toBe(true);
+      }
       service.send('saypi:callForgotten');
       expect(service.state.matches('inactive')).toBe(false);
       expect(emitted).not.toContain('audio:tearDownRecording');
+    });
+
+    // The reply's end can go undetected, for example if its stream dies.
+    it.each([
+      ['written', ['saypi:piThinking', 'saypi:piWriting'], FORGOTTEN_CALL_MS],
+      ['using a tool', ['saypi:piThinking', 'saypi:piWriting', 'saypi:tts:tool-use:start'], FORGOTTEN_CALL_MS],
+      ['read out', ['saypi:piSpeaking'], LONGEST_ANSWER_MS],
+    ])('ends a call left on a reply that is forever being %s', (_name, events, limit) => {
+      const emitted = captureEmits();
+      const release = bindForgottenCallGuard(service);
+      driveToRecording(service);
+      events.forEach(event => service.send(event));
+      vi.advanceTimersByTime(limit - 60_000);
+      expect(service.state.matches('responding')).toBe(true);
+      vi.advanceTimersByTime(60_000);
+      expect(service.state.matches('inactive')).toBe(true);
+      expect(emitted).toContain('audio:tearDownRecording');
+      expect(emitted).toContain('saypi:callForgotten');
+      release();
+    });
+
+    it('leaves a reply read out without a call alone', () => {
+      service.send('saypi:piSpeaking');
+      service.send('saypi:callForgotten');
+      expect(service.state.matches('responding')).toBe(true);
     });
 
     it('releases the microphone on a terminal speech event', () => {

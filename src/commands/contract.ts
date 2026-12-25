@@ -9,10 +9,13 @@ export type CommandName = "toggle-call";
 
 /** Worker → chat page. A page's own scripts cannot send or receive these. */
 export const CALL_COMMAND = "saypi:call-command";
-export type CallAction = "status" | "start" | "hangup";
+/** `explain`: ask with CALL_PAGE_READY again, for a page that was too busy before. */
+export type CallAction = "status" | "start" | "hangup" | "explain";
 export interface CallCommand {
   type: typeof CALL_COMMAND;
   action: CallAction;
+  /** Clock time after which a `start` is stale and must be refused. */
+  before?: number;
 }
 
 /**
