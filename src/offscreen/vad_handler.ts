@@ -2,6 +2,7 @@ import type { MicVAD, RealTimeVADOptions } from "@ricky0123/vad-web";
 import { logger } from "../LoggingModule.js";
 import { debounce } from "../utils/debounce";
 import { incrementUsage, decrementUsage, resetUsageCounter, registerMessageHandler } from "./media_coordinator";
+import { createMicPort } from "../commands/micPort";
 import { VAD_CONFIGS, VADPreset } from "../vad/VADConfigs";
 import {
   SegmentStatsTracker,
@@ -74,7 +75,11 @@ async function bindMicOwner(tabId: number, id: string): Promise<boolean> {
     pendingOwner = next;
     port.onDisconnect.addListener(() => {
       if (pendingOwner === next) pendingOwner = undefined;
-      if (owner === next) destroyVAD();
+      if (owner === next) {
+        destroyVAD();
+        // The worker may have been stopped, leaving its toolbar badge lit.
+        micPort.refresh();
+      }
       resolve(false);
     });
     port.onMessage.addListener(({ active }) => {
@@ -90,6 +95,7 @@ async function bindMicOwner(tabId: number, id: string): Promise<boolean> {
         releaseVadAudio(vadAudio);
         vadAudio = null;
       }
+      announceMic();
       resolve(true);
     });
     port.postMessage({ tabId, ownerId: id });
@@ -105,6 +111,12 @@ let vadInstance: MicVAD | null = null;
 // them ourselves so the mic stays open across pause/resume, as it did before vad-web 0.0.27
 // (see micStreamLifecycle).
 let vadAudio: VadAudio | null = null;
+const micPort = createMicPort(() => { destroyVAD(); });
+/** Call whenever `vadAudio` or `owner` changes. Lights the toolbar badge (#140). */
+function announceMic() {
+  if (vadAudio && owner) micPort.hold(owner.tabId);
+  else micPort.release();
+}
 let speechStartTime = 0;
 let lastFrameProbabilities: { isSpeech: number; notSpeech: number } | null = null;
 let activePreset: VADPreset = "balanced";
@@ -349,6 +361,7 @@ async function initializeVAD(initOptions: { preset?: VADPreset } = {}, retainedA
         return { success: false };
       }
       vadAudio = audio;
+      announceMic();
     }
 
     const optionSummary = Object.fromEntries(
@@ -383,6 +396,7 @@ async function initializeVAD(initOptions: { preset?: VADPreset } = {}, retainedA
     if (vadAudio === audio) {
       releaseVadAudio(audio);
       vadAudio = null;
+      announceMic();
     }
     logger.reportError(error, { function: 'initializeVAD' }, "VAD initialization failed");
     return { success: false, error: error.message || "VAD initialization error", mode: "failed" };
@@ -547,6 +561,7 @@ function releaseVadInstance() {
   retireDetector();
   releaseVadAudio(vadAudio);
   vadAudio = null;
+  announceMic();
 }
 
 export function destroyVAD(sourceTabId?: number) {

@@ -158,6 +158,7 @@ beforeEach(() => {
 // System under test (imported after mocks are declared).
 import { ChatbotIdentifier } from "../../src/chatbots/ChatbotIdentifier";
 import { audioInputMachine } from "../../src/state-machines/AudioInputMachine";
+import { voiceEditActivity } from "../../src/voice-edit/activity";
 
 // v5: the machine updates context via assign(...), so each interpreted actor
 // starts from the declared defaults and never leaks state into a sibling actor.
@@ -442,6 +443,21 @@ describe("audioInputMachine characterization", () => {
     await vi.runAllTimersAsync();
     expect(emitMock).not.toHaveBeenCalledWith("saypi:inputLost");
     expect(emitMock).not.toHaveBeenCalledWith("saypi:ui:show-notification", expect.anything());
+  });
+
+  it("tells only voice edit when it has the microphone", async () => {
+    const recording = vi.spyOn(voiceEditActivity, "isRecording").mockReturnValue(true);
+    try {
+      await acquire(service);
+      startMock.mockResolvedValueOnce({ success: false });
+      service.send("start");
+      await vi.runAllTimersAsync();
+      expect(emitMock).toHaveBeenCalledWith("voice-edit:inputLost");
+      expect(emitMock).not.toHaveBeenCalledWith("saypi:inputLost");
+      expect(emitMock).not.toHaveBeenCalledWith("saypi:ui:show-notification", expect.anything());
+    } finally {
+      recording.mockRestore();
+    }
   });
 
   it("never signals a dropped conversation for dictation", async () => {

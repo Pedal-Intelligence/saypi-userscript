@@ -97,6 +97,60 @@ describe("#655 offscreen VAD owns its mic + AudioContext and builds the graph at
     expect(fakeVad.destroy).toHaveBeenCalledOnce();
   });
 
+  // #140 — the toolbar badge follows this port, so it must track the device
+  // itself: open across a pause, handed over with the tab, shut on every exit.
+  it("holds the badge's port for exactly as long as the mic, naming the tab that has it", async () => {
+    const mics: any[] = [];
+    const start = (ownerId: string, tabId: number) => {
+      lease();
+      const connectOwner = chrome.runtime.connect as any;
+      chrome.runtime.connect = vi.fn((info: any) => {
+        if (info?.name !== "saypi-mic-open") return connectOwner(info);
+        const port = { onDisconnect: { addListener: vi.fn() }, onMessage: { addListener: vi.fn() }, postMessage: vi.fn(), disconnect: vi.fn() };
+        mics.push(port);
+        return port;
+      }) as any;
+      return handlers.get("VAD_START_REQUEST")!({ ownerId, messageId: ownerId }, tabId);
+    };
+    const open = () => mics.filter(mic => !mic.disconnect.mock.calls.length)
+      .map(mic => mic.postMessage.mock.calls[0][0].tabId);
+
+    await start("one", 1);
+    expect(open()).toEqual([1]);
+    await stopVAD(1);
+    expect(open()).toEqual([1]);
+    await start("two", 2);
+    expect(open()).toEqual([2]);
+    destroyVAD(2);
+    expect(open()).toEqual([]);
+
+    micVadNew.mockRejectedValueOnce(new Error("model failed to load"));
+    await start("three", 1);
+    expect(open()).toEqual([]);
+
+    getUserMedia.mockRejectedValueOnce(new Error("NotAllowedError"));
+    await start("four", 1);
+    expect(open()).toEqual([]);
+    destroyVAD(1);
+  });
+
+  // #140 — hanging up must work even when the page in the call can't answer.
+  it("closes the mic when the worker says so, whatever state the page is in", async () => {
+    let tell!: (message: object) => void;
+    lease();
+    const connectOwner = chrome.runtime.connect as any;
+    const badge = {
+      onDisconnect: { addListener: vi.fn() }, postMessage: vi.fn(), disconnect: vi.fn(),
+      onMessage: { addListener: (fn: typeof tell) => { tell = fn; } },
+    };
+    chrome.runtime.connect = vi.fn((info: any) => info?.name === "saypi-mic-open" ? badge : connectOwner(info)) as any;
+    await handlers.get("VAD_START_REQUEST")!({ ownerId: "stuck", messageId: "stuck" }, 1);
+    expect(track.stop).not.toHaveBeenCalled();
+    tell({ release: true });
+    expect(track.stop).toHaveBeenCalledOnce();
+    expect(badge.disconnect).toHaveBeenCalledOnce();
+  });
+
   it.each(["VAD_STOP_REQUEST", "VAD_DESTROY_REQUEST"])(
     "%s cancels a pending handoff before the new owner has been confirmed", async command => {
       const firstDisconnect = lease();

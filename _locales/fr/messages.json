@@ -2300,5 +2300,189 @@
   "webAssemblyMemoryUnavailable": {
     "description": "Erreur levée lorsque le navigateur n’expose pas la mémoire WebAssembly initiale nécessaire pour exécuter le modèle de détection vocale.",
     "message": "La détection vocale ne peut pas démarrer : la mémoire WebAssembly n’est pas disponible dans ce navigateur."
+  },
+  "commandToggleCall": {
+    "message": "Démarrer ou terminer un appel",
+    "description": "Keyboard shortcut name, shown in Settings and on the browser's own shortcuts page."
+  },
+  "shortcutNotSet": {
+    "message": "Non défini",
+    "description": "Shown in Settings in place of the keys when the browser has assigned no shortcut."
+  },
+  "shortcutChange": {
+    "message": "Modifier",
+    "description": "Settings button that opens the browser's page for changing extension shortcuts."
+  },
+  "shortcutHelp": {
+    "message": "Fonctionne depuis n’importe quel onglet de votre navigateur.",
+    "description": "Settings explanation of the call shortcut."
+  },
+  "shortcutChangeFirefox": {
+    "message": "Pour le modifier, ouvrez about:addons et cherchez les raccourcis d’extensions dans le menu en forme d’engrenage.",
+    "description": "Settings instruction for older Firefox, which can't open its shortcuts page for us. Keep about:addons as it is."
+  },
+  "micLiveTitle": {
+    "message": "Say, Pi : votre micro est activé pour $site$",
+    "description": "Toolbar button tooltip while the microphone is on for a call or dictation. The site is an assistant's name or a web address.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "micLiveTitlePrivate": {
+    "message": "Say, Pi : votre micro est activé",
+    "description": "Toolbar button tooltip while the microphone is on in a private window, or on a page we can't name."
+  },
+  "callForgottenTitle": {
+    "message": "Nous avons coupé votre micro.",
+    "description": "Title of the notice after a hands-free call was ended because nobody had spoken for a long time."
+  },
+  "callForgottenHint": {
+    "message": "Personne n’avait parlé depuis $minutes$ minutes. Reprenez quand vous voulez.",
+    "description": "Explanation under callForgottenTitle. The number is currently always 10.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "10"
+      }
+    }
+  },
+  "callForgottenResume": {
+    "message": "Reprendre l’appel",
+    "description": "Button that starts the call again after it was ended for being quiet."
+  },
+  "callShortcutReady": {
+    "message": "Tout est prêt. Appuyez sur $shortcut$ ou sur le bouton d’appel pour commencer à parler.",
+    "description": "Shown on a chat page that the call shortcut opened, once it can take a call.",
+    "placeholders": {
+      "shortcut": {
+        "content": "$1",
+        "example": "Alt+Shift+M"
+      }
+    }
+  },
+  "callShortcutReadyNoKeys": {
+    "message": "Tout est prêt. Appuyez sur le bouton d’appel pour commencer à parler.",
+    "description": "As callShortcutReady, for when no shortcut is assigned."
+  },
+  "commandEditSelection": {
+    "message": "Modifier le texte sélectionné à la voix",
+    "description": "The browser's list of keyboard shortcuts, and Settings: what the shortcut does to the text selected in a text box."
+  },
+  "voiceEditTitle": {
+    "message": "Modifier à la voix",
+    "description": "Context menu item shown in text boxes, and the title of the small panel it opens. Say an instruction and the selected text is rewritten."
+  },
+  "voiceEditStarting": {
+    "message": "Activation de votre micro…",
+    "description": "Edit panel: shown while the microphone is opening."
+  },
+  "voiceEditListening": {
+    "message": "Dites ce qu’il faut changer, par exemple « raccourcis ce texte et rends-le plus amical ».",
+    "description": "Edit panel: shown while listening. The example is something the user could say about their text."
+  },
+  "voiceEditWorking": {
+    "message": "Modification en cours…",
+    "description": "Edit panel: shown while the text is being rewritten."
+  },
+  "voiceEditQuick": {
+    "message": "Modifications rapides",
+    "description": "Accessible name of the group of one-tap buttons: Shorter, Friendlier, Fix grammar."
+  },
+  "voiceEditShorter": {
+    "message": "Plus court",
+    "description": "One-tap button that makes the selected text shorter. Keep it very short."
+  },
+  "voiceEditFriendlier": {
+    "message": "Plus amical",
+    "description": "One-tap button that makes the selected text friendlier. Keep it very short."
+  },
+  "voiceEditGrammar": {
+    "message": "Corriger la grammaire",
+    "description": "One-tap button that fixes grammar, spelling and punctuation. Keep it short."
+  },
+  "voiceEditCancel": {
+    "message": "Annuler",
+    "description": "Edit panel: button that stops listening or working and leaves the text alone."
+  },
+  "voiceEditDone": {
+    "message": "C’est fait. Votre texte est à jour.",
+    "description": "Edit panel: the selected text was replaced. An Undo button follows."
+  },
+  "voiceEditUndo": {
+    "message": "Rétablir l’original",
+    "description": "Edit panel: button that brings back the text as it was before the edit."
+  },
+  "voiceEditUndone": {
+    "message": "Votre texte d’origine est de retour.",
+    "description": "Edit panel: shown briefly after Undo."
+  },
+  "voiceEditUnchanged": {
+    "message": "Il n’y avait rien à changer.",
+    "description": "Edit panel: shown briefly when the text was already fine, for example after Fix grammar."
+  },
+  "voiceEditCopy": {
+    "message": "Copier",
+    "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."
+  },
+  "voiceEditNotReplaced": {
+    "message": "Votre texte a changé entre-temps ou ne peut pas être remplacé ici. Il n’a donc pas été modifié. Vous pouvez copier la nouvelle version à la place.",
+    "description": "Edit panel: the new text was not put in, because the text box changed while we were working or doesn't allow it. A Copy button follows."
+  },
+  "voiceEditNotUndone": {
+    "message": "Votre texte a changé depuis. Il n’a donc pas été modifié. Vous pouvez copier l’original à la place.",
+    "description": "Edit panel: Undo did nothing because the user has typed since. A Copy button follows."
+  },
+  "voiceEditRetry": {
+    "message": "Réessayer",
+    "description": "Edit panel: button that listens for the instruction again."
+  },
+  "voiceEditNoSelection": {
+    "message": "Sélectionnez le texte à modifier, puis réessayez.",
+    "description": "Edit panel: the shortcut or menu item was used without any text selected."
+  },
+  "voiceEditTooMuchText": {
+    "message": "Ce texte est trop long. Sélectionnez au maximum $limit$ caractères à la fois.",
+    "description": "Edit panel: the selection is too long. The number is currently always 8,000.",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "8,000"
+      }
+    }
+  },
+  "voiceEditSensitive": {
+    "message": "Say, Pi ne modifie pas les mots de passe, les données de paiement ni les codes.",
+    "description": "Edit panel: shown in password, payment and verification code boxes, and in code editors."
+  },
+  "voiceEditUnreachable": {
+    "message": "Say, Pi ne peut pas modifier le texte dans cette partie de la page.",
+    "description": "Edit panel: the text is in an embedded frame that the extension can't read."
+  },
+  "voiceEditChatBusy": {
+    "message": "Say, Pi est occupé dans cette discussion. Terminez l’appel ou attendez la réponse, puis réessayez.",
+    "description": "Edit panel: a voice call is in progress on this page, or the assistant is replying."
+  },
+  "voiceEditNoMicrophone": {
+    "message": "Say, Pi n’a pas pu utiliser votre micro. Réessayez ou choisissez une modification rapide.",
+    "description": "Edit panel: the microphone couldn't be opened, or was lost. Quick edits are one-tap buttons that don't need it."
+  },
+  "voiceEditNoSpeech": {
+    "message": "Say, Pi n’a pas compris. Réessayez ou choisissez une modification rapide.",
+    "description": "Edit panel: no words were heard. Quick edits are one-tap buttons that don't need the microphone."
+  },
+  "voiceEditLongInstruction": {
+    "message": "C’était trop long. Réessayez avec une consigne plus courte.",
+    "description": "Edit panel: the spoken instruction was too long."
+  },
+  "voiceEditLimit": {
+    "message": "Vous avez atteint la limite pour le moment. Réessayez plus tard.",
+    "description": "Edit panel: too many edits in a short time."
+  },
+  "voiceEditFailed": {
+    "message": "Cela n’a pas fonctionné et votre texte n’a pas changé. Réessayez.",
+    "description": "Edit panel: the server or the connection failed."
   }
 }

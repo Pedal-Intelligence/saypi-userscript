@@ -84,6 +84,20 @@ it.each(["navigation", "pagehide", "normal restart", "dismiss", "replaced prompt
   }
 );
 
+it("offers to resume a forgotten call, with no problem to report", () => {
+  release();
+  release = bindCallRecovery(actor as any, { host: "pi", send: vi.fn() } as any);
+  EventBus.emit("saypi:callForgotten");
+  current = "inactive";
+  publish();
+  expect(document.querySelector(".saypi-call-recovery")!.textContent).toContain("callForgottenTitle");
+  expect(button("report")).toBeNull();
+  button("retry")!.click();
+  expect(send).not.toHaveBeenCalled();
+  press("retry");
+  expect(send.mock.calls).toEqual([[{type: "saypi:call"}]]);
+});
+
 it("does not restart the microphone if the host hid the handset", () => {
   interrupt();
   document.querySelector<HTMLElement>("#saypi-callButton")!.style.display = "none";

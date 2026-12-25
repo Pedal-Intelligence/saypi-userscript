@@ -551,6 +551,39 @@ async function uploadAudioForRefinementInternal(
   }
 }
 
+/**
+ * Transcribe one clip for the caller alone. Everything above announces its
+ * result to the conversation and dictation machines, which can type or send it.
+ * A spoken instruction must never end up in a chat or a text box, even if it is
+ * cancelled and a call starts before the server answers.
+ */
+export async function transcribePrivately(
+  audioBlob: Blob, audioDurationMillis: number, signal?: AbortSignal,
+): Promise<string> {
+  const chatbot = await ChatbotService.getChatbot();
+  const body = await constructTranscriptionFormData(audioBlob, audioDurationMillis / 1000, [], undefined, chatbot);
+  const { app, language } = await buildUsageMetadata(chatbot);
+  const params = new URLSearchParams();
+  if (app) params.set("app", app);
+  if (language) params.set("language", language);
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal?.addEventListener("abort", abort);
+  const timer = setTimeout(abort, TIMEOUT_MS);
+  try {
+    if (signal?.aborted) abort();
+    const query = params.toString();
+    const response = await callApi(`${config.apiServerUrl}/transcribe${query && `?${query}`}`, {
+      method: "POST", body, signal: controller.signal,
+    });
+    if (!response.ok) throw await apiErrorFromResponse(response);
+    return (await response.json()).text;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+  }
+}
+
 async function uploadAudio(
   audioBlob: Blob,
   audioDurationMillis: number,

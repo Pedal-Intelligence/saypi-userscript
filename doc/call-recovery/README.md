@@ -6,6 +6,8 @@ A person talking to ChatGPT loses their microphone connection. The call stops, t
 
 A slow answer alone is insufficient evidence of a drop. Only a confirmed loss of input or a failed restart of input during an established call triggers recovery. Intentional hang-up, a change of thread, another tab taking ownership, protected drafts and standalone playback follow their existing paths. Closing or reloading a page ends the notice. This cannot identify why someone abandoned a call.
 
+The same notice, with its own wording and no problem report, appears when we end a call that has been [quiet for ten minutes](../call-controls.md#forgotten-calls).
+
 ![Recovery on a simulated chat page](notice.png)
 
 ## Reporting a problem

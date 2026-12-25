@@ -2432,5 +2432,189 @@
   "webAssemblyMemoryUnavailable": {
     "description": "Σφάλμα που προκύπτει όταν το πρόγραμμα περιήγησης δεν εκθέτει την αρχική μνήμη WebAssembly που απαιτείται για την εκτέλεση του μοντέλου ανίχνευσης φωνής.",
     "message": "Η ανίχνευση φωνής δεν μπορεί να ξεκινήσει: η μνήμη WebAssembly δεν είναι διαθέσιμη σε αυτό το πρόγραμμα περιήγησης."
+  },
+  "commandToggleCall": {
+    "message": "Έναρξη ή τερματισμός κλήσης",
+    "description": "Keyboard shortcut name, shown in Settings and on the browser's own shortcuts page."
+  },
+  "shortcutNotSet": {
+    "message": "Δεν έχει οριστεί",
+    "description": "Shown in Settings in place of the keys when the browser has assigned no shortcut."
+  },
+  "shortcutChange": {
+    "message": "Αλλαγή",
+    "description": "Settings button that opens the browser's page for changing extension shortcuts."
+  },
+  "shortcutHelp": {
+    "message": "Λειτουργεί από οποιαδήποτε καρτέλα του προγράμματος περιήγησης.",
+    "description": "Settings explanation of the call shortcut."
+  },
+  "shortcutChangeFirefox": {
+    "message": "Για να την αλλάξετε, ανοίξτε το about:addons και αναζητήστε τις συντομεύσεις επεκτάσεων στο μενού με το γρανάζι.",
+    "description": "Settings instruction for older Firefox, which can't open its shortcuts page for us. Keep about:addons as it is."
+  },
+  "micLiveTitle": {
+    "message": "Say, Pi: το μικρόφωνό σας είναι ανοιχτό για: $site$",
+    "description": "Toolbar button tooltip while the microphone is on for a call or dictation. The site is an assistant's name or a web address.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "micLiveTitlePrivate": {
+    "message": "Say, Pi: το μικρόφωνό σας είναι ανοιχτό",
+    "description": "Toolbar button tooltip while the microphone is on in a private window, or on a page we can't name."
+  },
+  "callForgottenTitle": {
+    "message": "Κλείσαμε το μικρόφωνό σας.",
+    "description": "Title of the notice after a hands-free call was ended because nobody had spoken for a long time."
+  },
+  "callForgottenHint": {
+    "message": "Κανείς δεν είχε μιλήσει για $minutes$ λεπτά. Συνεχίστε όποτε θέλετε.",
+    "description": "Explanation under callForgottenTitle. The number is currently always 10.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "10"
+      }
+    }
+  },
+  "callForgottenResume": {
+    "message": "Συνέχιση κλήσης",
+    "description": "Button that starts the call again after it was ended for being quiet."
+  },
+  "callShortcutReady": {
+    "message": "Έτοιμοι όποτε είστε κι εσείς. Πατήστε $shortcut$ ή το κουμπί κλήσης για να αρχίσετε να μιλάτε.",
+    "description": "Shown on a chat page that the call shortcut opened, once it can take a call.",
+    "placeholders": {
+      "shortcut": {
+        "content": "$1",
+        "example": "Alt+Shift+M"
+      }
+    }
+  },
+  "callShortcutReadyNoKeys": {
+    "message": "Έτοιμοι όποτε είστε κι εσείς. Πατήστε το κουμπί κλήσης για να αρχίσετε να μιλάτε.",
+    "description": "As callShortcutReady, for when no shortcut is assigned."
+  },
+  "commandEditSelection": {
+    "message": "Επεξεργασία του επιλεγμένου κειμένου με τη φωνή σας",
+    "description": "The browser's list of keyboard shortcuts, and Settings: what the shortcut does to the text selected in a text box."
+  },
+  "voiceEditTitle": {
+    "message": "Επεξεργασία με τη φωνή σας",
+    "description": "Context menu item shown in text boxes, and the title of the small panel it opens. Say an instruction and the selected text is rewritten."
+  },
+  "voiceEditStarting": {
+    "message": "Ενεργοποίηση του μικροφώνου…",
+    "description": "Edit panel: shown while the microphone is opening."
+  },
+  "voiceEditListening": {
+    "message": "Πείτε τι να αλλάξει, για παράδειγμα «κάν’ το πιο σύντομο και πιο φιλικό».",
+    "description": "Edit panel: shown while listening. The example is something the user could say about their text."
+  },
+  "voiceEditWorking": {
+    "message": "Γίνεται επεξεργασία…",
+    "description": "Edit panel: shown while the text is being rewritten."
+  },
+  "voiceEditQuick": {
+    "message": "Γρήγορες αλλαγές",
+    "description": "Accessible name of the group of one-tap buttons: Shorter, Friendlier, Fix grammar."
+  },
+  "voiceEditShorter": {
+    "message": "Πιο σύντομο",
+    "description": "One-tap button that makes the selected text shorter. Keep it very short."
+  },
+  "voiceEditFriendlier": {
+    "message": "Πιο φιλικό",
+    "description": "One-tap button that makes the selected text friendlier. Keep it very short."
+  },
+  "voiceEditGrammar": {
+    "message": "Διόρθωση γραμματικής",
+    "description": "One-tap button that fixes grammar, spelling and punctuation. Keep it short."
+  },
+  "voiceEditCancel": {
+    "message": "Ακύρωση",
+    "description": "Edit panel: button that stops listening or working and leaves the text alone."
+  },
+  "voiceEditDone": {
+    "message": "Έτοιμο. Το κείμενό σας ενημερώθηκε.",
+    "description": "Edit panel: the selected text was replaced. An Undo button follows."
+  },
+  "voiceEditUndo": {
+    "message": "Αναίρεση",
+    "description": "Edit panel: button that brings back the text as it was before the edit."
+  },
+  "voiceEditUndone": {
+    "message": "Το αρχικό σας κείμενο επανήλθε.",
+    "description": "Edit panel: shown briefly after Undo."
+  },
+  "voiceEditUnchanged": {
+    "message": "Δεν χρειαζόταν καμία αλλαγή.",
+    "description": "Edit panel: shown briefly when the text was already fine, for example after Fix grammar."
+  },
+  "voiceEditCopy": {
+    "message": "Αντιγραφή κειμένου",
+    "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."
+  },
+  "voiceEditNotReplaced": {
+    "message": "Το κείμενό σας άλλαξε στο μεταξύ ή δεν μπορεί να αντικατασταθεί εδώ, οπότε έμεινε ως έχει. Μπορείτε να αντιγράψετε τη νέα εκδοχή.",
+    "description": "Edit panel: the new text was not put in, because the text box changed while we were working or doesn't allow it. A Copy button follows."
+  },
+  "voiceEditNotUndone": {
+    "message": "Το κείμενό σας έχει αλλάξει από τότε, οπότε έμεινε ως έχει. Μπορείτε να αντιγράψετε το αρχικό.",
+    "description": "Edit panel: Undo did nothing because the user has typed since. A Copy button follows."
+  },
+  "voiceEditRetry": {
+    "message": "Δοκιμή ξανά",
+    "description": "Edit panel: button that listens for the instruction again."
+  },
+  "voiceEditNoSelection": {
+    "message": "Επιλέξτε το κείμενο που θέλετε να αλλάξετε και δοκιμάστε ξανά.",
+    "description": "Edit panel: the shortcut or menu item was used without any text selected."
+  },
+  "voiceEditTooMuchText": {
+    "message": "Το κείμενο είναι πολύ μεγάλο. Επιλέξτε έως $limit$ χαρακτήρες κάθε φορά.",
+    "description": "Edit panel: the selection is too long. The number is currently always 8,000.",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "8,000"
+      }
+    }
+  },
+  "voiceEditSensitive": {
+    "message": "Το Say, Pi δεν επεξεργάζεται κωδικούς πρόσβασης, στοιχεία πληρωμής ή κώδικα.",
+    "description": "Edit panel: shown in password, payment and verification code boxes, and in code editors."
+  },
+  "voiceEditUnreachable": {
+    "message": "Το Say, Pi δεν μπορεί να επεξεργαστεί κείμενο σε αυτό το τμήμα της σελίδας.",
+    "description": "Edit panel: the text is in an embedded frame that the extension can't read."
+  },
+  "voiceEditChatBusy": {
+    "message": "Το Say, Pi είναι απασχολημένο σε αυτή τη συνομιλία. Τερματίστε την κλήση ή περιμένετε την απάντηση και δοκιμάστε ξανά.",
+    "description": "Edit panel: a voice call is in progress on this page, or the assistant is replying."
+  },
+  "voiceEditNoMicrophone": {
+    "message": "Το Say, Pi δεν μπόρεσε να χρησιμοποιήσει το μικρόφωνο. Δοκιμάστε ξανά ή επιλέξτε μια γρήγορη αλλαγή.",
+    "description": "Edit panel: the microphone couldn't be opened, or was lost. Quick edits are one-tap buttons that don't need it."
+  },
+  "voiceEditNoSpeech": {
+    "message": "Το Say, Pi δεν το κατάλαβε. Δοκιμάστε ξανά ή επιλέξτε μια γρήγορη αλλαγή.",
+    "description": "Edit panel: no words were heard. Quick edits are one-tap buttons that don't need the microphone."
+  },
+  "voiceEditLongInstruction": {
+    "message": "Ήταν πολύ μεγάλο. Δοκιμάστε με μια πιο σύντομη οδηγία.",
+    "description": "Edit panel: the spoken instruction was too long."
+  },
+  "voiceEditLimit": {
+    "message": "Φτάσατε το όριο προς το παρόν. Δοκιμάστε ξανά αργότερα.",
+    "description": "Edit panel: too many edits in a short time."
+  },
+  "voiceEditFailed": {
+    "message": "Δεν τα καταφέραμε και το κείμενό σας δεν άλλαξε. Δοκιμάστε ξανά.",
+    "description": "Edit panel: the server or the connection failed."
   }
 }

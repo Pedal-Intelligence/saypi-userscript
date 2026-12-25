@@ -92,3 +92,41 @@
   color: #962e23;
   margin-top: 0.5rem;
 }
+
+/* The studio moves this row into its More options dialog. */
+#call-shortcut-preference .wraper { cursor: default; }
+
+#call-shortcut-preference .control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+#call-shortcut-preference [hidden] { display: none; }
+
+#edit-shortcut { margin-top: 0.5rem; }
+
+#call-shortcut-preference kbd {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+#call-shortcut-change {
+  min-height: 2rem;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+#call-shortcut-help,
+#call-shortcut-firefox {
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}

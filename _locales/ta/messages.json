@@ -2300,5 +2300,189 @@
   "webAssemblyMemoryUnavailable": {
     "description": "குரல்-கண்டறிதல் மாதிரியை இயக்க தேவையான ஆரம்ப WebAssembly நினைவகத்தை உலாவி வழங்காதபோது ஏற்படும் பிழை.",
     "message": "குரல் கண்டறிதல் தொடங்க முடியாது: இந்த உலாவியில் WebAssembly நினைவகம் கிடைக்கவில்லை."
+  },
+  "commandToggleCall": {
+    "message": "அழைப்பைத் தொடங்கு அல்லது முடி",
+    "description": "Keyboard shortcut name, shown in Settings and on the browser's own shortcuts page."
+  },
+  "shortcutNotSet": {
+    "message": "அமைக்கப்படவில்லை",
+    "description": "Shown in Settings in place of the keys when the browser has assigned no shortcut."
+  },
+  "shortcutChange": {
+    "message": "மாற்று",
+    "description": "Settings button that opens the browser's page for changing extension shortcuts."
+  },
+  "shortcutHelp": {
+    "message": "உங்கள் உலாவியின் எந்தத் தாவலிலிருந்தும் செயல்படும்.",
+    "description": "Settings explanation of the call shortcut."
+  },
+  "shortcutChangeFirefox": {
+    "message": "இதை மாற்ற, about:addons ஐத் திறந்து, பற்சக்கர மெனுவில் நீட்டிப்புக் குறுக்குவழிகளைத் தேடுங்கள்.",
+    "description": "Settings instruction for older Firefox, which can't open its shortcuts page for us. Keep about:addons as it is."
+  },
+  "micLiveTitle": {
+    "message": "Say, Pi: $site$ க்காக உங்கள் மைக்ரோஃபோன் இயக்கத்தில் உள்ளது",
+    "description": "Toolbar button tooltip while the microphone is on for a call or dictation. The site is an assistant's name or a web address.",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "micLiveTitlePrivate": {
+    "message": "Say, Pi: உங்கள் மைக்ரோஃபோன் இயக்கத்தில் உள்ளது",
+    "description": "Toolbar button tooltip while the microphone is on in a private window, or on a page we can't name."
+  },
+  "callForgottenTitle": {
+    "message": "உங்கள் மைக்ரோஃபோனை அணைத்துவிட்டோம்.",
+    "description": "Title of the notice after a hands-free call was ended because nobody had spoken for a long time."
+  },
+  "callForgottenHint": {
+    "message": "$minutes$ நிமிடங்களாக யாரும் பேசவில்லை. விரும்பும்போது மீண்டும் தொடருங்கள்.",
+    "description": "Explanation under callForgottenTitle. The number is currently always 10.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "10"
+      }
+    }
+  },
+  "callForgottenResume": {
+    "message": "அழைப்பைத் தொடரவும்",
+    "description": "Button that starts the call again after it was ended for being quiet."
+  },
+  "callShortcutReady": {
+    "message": "எல்லாம் தயார். பேசத் தொடங்க $shortcut$ அல்லது அழைப்புப் பொத்தானை அழுத்துங்கள்.",
+    "description": "Shown on a chat page that the call shortcut opened, once it can take a call.",
+    "placeholders": {
+      "shortcut": {
+        "content": "$1",
+        "example": "Alt+Shift+M"
+      }
+    }
+  },
+  "callShortcutReadyNoKeys": {
+    "message": "எல்லாம் தயார். பேசத் தொடங்க அழைப்புப் பொத்தானை அழுத்துங்கள்.",
+    "description": "As callShortcutReady, for when no shortcut is assigned."
+  },
+  "commandEditSelection": {
+    "message": "தேர்ந்தெடுத்த உரையை உங்கள் குரலால் திருத்து",
+    "description": "The browser's list of keyboard shortcuts, and Settings: what the shortcut does to the text selected in a text box."
+  },
+  "voiceEditTitle": {
+    "message": "உங்கள் குரலால் திருத்து",
+    "description": "Context menu item shown in text boxes, and the title of the small panel it opens. Say an instruction and the selected text is rewritten."
+  },
+  "voiceEditStarting": {
+    "message": "உங்கள் மைக்ரோஃபோன் இயக்கப்படுகிறது…",
+    "description": "Edit panel: shown while the microphone is opening."
+  },
+  "voiceEditListening": {
+    "message": "எதை மாற்ற வேண்டும் என்று சொல்லுங்கள். எடுத்துக்காட்டு: “இதைச் சுருக்கமாகவும் நட்பாகவும் மாற்று”.",
+    "description": "Edit panel: shown while listening. The example is something the user could say about their text."
+  },
+  "voiceEditWorking": {
+    "message": "வேலை நடக்கிறது…",
+    "description": "Edit panel: shown while the text is being rewritten."
+  },
+  "voiceEditQuick": {
+    "message": "விரைவுத் திருத்தங்கள்",
+    "description": "Accessible name of the group of one-tap buttons: Shorter, Friendlier, Fix grammar."
+  },
+  "voiceEditShorter": {
+    "message": "சுருக்கமாக",
+    "description": "One-tap button that makes the selected text shorter. Keep it very short."
+  },
+  "voiceEditFriendlier": {
+    "message": "இன்னும் நட்பாக",
+    "description": "One-tap button that makes the selected text friendlier. Keep it very short."
+  },
+  "voiceEditGrammar": {
+    "message": "இலக்கணத்தைச் சரிசெய்",
+    "description": "One-tap button that fixes grammar, spelling and punctuation. Keep it short."
+  },
+  "voiceEditCancel": {
+    "message": "ரத்துசெய்",
+    "description": "Edit panel: button that stops listening or working and leaves the text alone."
+  },
+  "voiceEditDone": {
+    "message": "முடிந்தது. உங்கள் உரை புதுப்பிக்கப்பட்டது.",
+    "description": "Edit panel: the selected text was replaced. An Undo button follows."
+  },
+  "voiceEditUndo": {
+    "message": "செயல்தவிர்",
+    "description": "Edit panel: button that brings back the text as it was before the edit."
+  },
+  "voiceEditUndone": {
+    "message": "உங்கள் அசல் உரை மீண்டும் வந்துவிட்டது.",
+    "description": "Edit panel: shown briefly after Undo."
+  },
+  "voiceEditUnchanged": {
+    "message": "எதையும் மாற்ற வேண்டிய தேவை இருக்கவில்லை.",
+    "description": "Edit panel: shown briefly when the text was already fine, for example after Fix grammar."
+  },
+  "voiceEditCopy": {
+    "message": "நகலெடு",
+    "description": "Edit panel: button that copies the text offered in voiceEditNotReplaced or voiceEditNotUndone."
+  },
+  "voiceEditNotReplaced": {
+    "message": "இதற்கிடையில் உங்கள் உரை மாறிவிட்டது அல்லது இங்கே மாற்ற முடியாது, எனவே அது அப்படியே விடப்பட்டது. அதற்குப் பதிலாகப் புதிய பதிப்பை நகலெடுக்கலாம்.",
+    "description": "Edit panel: the new text was not put in, because the text box changed while we were working or doesn't allow it. A Copy button follows."
+  },
+  "voiceEditNotUndone": {
+    "message": "அதன் பிறகு உங்கள் உரை மாறிவிட்டது, எனவே அது அப்படியே விடப்பட்டது. அதற்குப் பதிலாக அசல் உரையை நகலெடுக்கலாம்.",
+    "description": "Edit panel: Undo did nothing because the user has typed since. A Copy button follows."
+  },
+  "voiceEditRetry": {
+    "message": "மீண்டும் முயல்",
+    "description": "Edit panel: button that listens for the instruction again."
+  },
+  "voiceEditNoSelection": {
+    "message": "மாற்ற விரும்பும் உரையைத் தேர்ந்தெடுத்து, மீண்டும் முயலவும்.",
+    "description": "Edit panel: the shortcut or menu item was used without any text selected."
+  },
+  "voiceEditTooMuchText": {
+    "message": "உரை மிக நீளமாக உள்ளது. ஒரே நேரத்தில் அதிகபட்சம் $limit$ எழுத்துகளைத் தேர்ந்தெடுக்கவும்.",
+    "description": "Edit panel: the selection is too long. The number is currently always 8,000.",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "8,000"
+      }
+    }
+  },
+  "voiceEditSensitive": {
+    "message": "Say, Pi கடவுச்சொற்கள், கட்டண விவரங்கள் அல்லது குறியீடுகளைத் திருத்தாது.",
+    "description": "Edit panel: shown in password, payment and verification code boxes, and in code editors."
+  },
+  "voiceEditUnreachable": {
+    "message": "பக்கத்தின் இந்தப் பகுதியில் உள்ள உரையை Say, Pi திருத்த முடியாது.",
+    "description": "Edit panel: the text is in an embedded frame that the extension can't read."
+  },
+  "voiceEditChatBusy": {
+    "message": "Say, Pi இந்த அரட்டையில் பயன்பாட்டில் உள்ளது. அழைப்பை முடிக்கவும் அல்லது பதிலுக்காகக் காத்திருந்து, மீண்டும் முயலவும்.",
+    "description": "Edit panel: a voice call is in progress on this page, or the assistant is replying."
+  },
+  "voiceEditNoMicrophone": {
+    "message": "Say, Pi உங்கள் மைக்ரோஃபோனைப் பயன்படுத்த முடியவில்லை. மீண்டும் முயலவும் அல்லது ஒரு விரைவுத் திருத்தத்தைத் தேர்வுசெய்யவும்.",
+    "description": "Edit panel: the microphone couldn't be opened, or was lost. Quick edits are one-tap buttons that don't need it."
+  },
+  "voiceEditNoSpeech": {
+    "message": "Say, Pi அதைப் புரிந்துகொள்ளவில்லை. மீண்டும் முயலவும் அல்லது ஒரு விரைவுத் திருத்தத்தைத் தேர்வுசெய்யவும்.",
+    "description": "Edit panel: no words were heard. Quick edits are one-tap buttons that don't need the microphone."
+  },
+  "voiceEditLongInstruction": {
+    "message": "அது மிக நீளமாக இருந்தது. சுருக்கமான அறிவுறுத்தலுடன் மீண்டும் முயலவும்.",
+    "description": "Edit panel: the spoken instruction was too long."
+  },
+  "voiceEditLimit": {
+    "message": "இப்போதைக்கு வரம்பை அடைந்துவிட்டீர்கள். பிறகு மீண்டும் முயலவும்.",
+    "description": "Edit panel: too many edits in a short time."
+  },
+  "voiceEditFailed": {
+    "message": "அது வேலை செய்யவில்லை, உங்கள் உரை மாறவில்லை. மீண்டும் முயலவும்.",
+    "description": "Edit panel: the server or the connection failed."
   }
 }

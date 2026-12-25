@@ -1326,6 +1326,11 @@ export class UniversalDictationModule {
   }
 
   // Public API for other modules
+  /** Release the microphone for another feature on this page. */
+  public endDictation(): void {
+    this.stopDictation();
+  }
+
   public isDictationActive(): boolean {
     return this.getCurrentTarget() !== null;
   }
