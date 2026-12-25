@@ -397,7 +397,16 @@
     "message": "Dela installationsförloppet"
   },
   "journeyPurpose": {
-    "message": "Under 30 dagar får Say, Pi uppgifter om installationssteg, app, version, försök och resultat. Vi kopplar dem till ditt konto när du loggar in. Ingen text, inget ljud och inga webbadresser. Stäng av här eller under Integritet i Inställningar för att radera uppgifterna. Administratörer kan se rapporten och koppla den till steg på webbplatsen som du separat godkänner att dela. Raderingen gäller bara denna installation av tillägget."
+    "message": "Under högst 30 dagar får Say, Pi uppgifter om installationssteg, app, version, försök och resultat. Om du är inloggad kopplar vi rapporten till ditt konto. Annars hålls den åtskild och delningen upphör efter 2 timmar. Delningen upphör också när du loggar in, startar om webbläsaren eller Say, Pi uppdateras, tills du väljer igen. Ingen text, inget ljud och inga webbadresser. Stäng av här eller under Integritet i Inställningar för att radera uppgifterna. Rapporten raderas också om du loggar ut eller byter konto. Administratörer kan se rapporten och koppla den till steg på webbplatsen som du separat godkänner att dela. Raderingen gäller bara denna installation av tillägget."
+  },
+  "journeyStopped": {
+    "message": "Delningen har upphört. Din tidigare rapport sparas i högst 30 dagar om du inte raderar den. Om du slår på delning igen raderas den och en ny påbörjas."
+  },
+  "journeyDeleting": {
+    "message": "Delningen är avstängd, men din rapport har inte raderats ännu. Kontrollera anslutningen och försök igen."
+  },
+  "journeyDelete": {
+    "message": "Radera rapport"
   },
   "analyticsPurpose": {
     "message": "Google Analytics är pausat i den här versionen. Vi kommer ihåg ditt val."

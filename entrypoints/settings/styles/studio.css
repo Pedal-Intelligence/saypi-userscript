@@ -634,8 +634,18 @@ dialog #nickname-preference .wraper {
   height: 1.15em;
   accent-color: var(--accent);
 }
-#privacy-dialog #journey-purpose {
+#privacy-dialog #journey-purpose,
+#privacy-dialog #journey-status {
   font-size: .9rem;
   color: var(--muted);
   margin-top: .5em;
+}
+#privacy-dialog #journey-status { color: var(--ink); }
+#privacy-dialog #journey-status:empty { margin: 0; }
+#privacy-dialog #journey-delete {
+  color: var(--accent);
+  min-height: 2.75em;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: .16em;
 }

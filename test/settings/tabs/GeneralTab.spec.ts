@@ -194,6 +194,46 @@ describe('GeneralTab', () => {
     expect(container.querySelector("#journey-share")).toBeNull();
   });
 
+  it("keeps the deletion handle when preferences are cleared before the report is deleted", async () => {
+    const receipt = { key: "private-synthetic", until: 1 };
+    await chromeMock.storage.set({ firstUseSharingV1: receipt, nickname: "TestBot" });
+    chromeMock.runtime.sendMessage.mockResolvedValue(null);
+    await generalTab.init();
+    container.querySelector("#clear-preferences")!.dispatchEvent(new Event("click"));
+    await vi.waitFor(() => expect(chromeMock.storage.clear).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect(chromeMock.storage._getState()).toEqual({
+        firstUseSharingV1: { ...receipt, stopped: true, pendingRevoke: true },
+      }),
+    );
+  });
+
+  it("clears everything once the report is confirmed deleted", async () => {
+    await chromeMock.storage.set({ firstUseSharingV1: { key: "private-synthetic" }, nickname: "TestBot" });
+    chromeMock.runtime.sendMessage.mockResolvedValue(false);
+    await generalTab.init();
+    container.querySelector("#clear-preferences")!.dispatchEvent(new Event("click"));
+    await vi.waitFor(() => expect(chromeMock.storage._getState()).toEqual({}));
+  });
+
+  it("still asks for deletion when the report can't be read before clearing", async () => {
+    const receipt = { key: "private-synthetic", until: 1 };
+    chromeMock.runtime.sendMessage.mockResolvedValue(null);
+    await generalTab.init();
+    await chromeMock.storage.set({ firstUseSharingV1: receipt, nickname: "TestBot" });
+    chromeMock.storage.get.mockRejectedValueOnce(Error("unreadable"));
+    container.querySelector("#clear-preferences")!.dispatchEvent(new Event("click"));
+    await vi.waitFor(() =>
+      expect(chromeMock.storage._getState()).toEqual({
+        firstUseSharingV1: { ...receipt, stopped: true, pendingRevoke: true },
+      }),
+    );
+    expect(chromeMock.runtime.sendMessage).toHaveBeenCalledExactlyOnceWith({
+      type: "SAYPI_JOURNEY_V1",
+      action: "revoke",
+    });
+  });
+
   describe('analytics toggle', () => {
     it('should load saved analytics preference', async () => {
       await chromeMock.storage.set({ shareData: true });

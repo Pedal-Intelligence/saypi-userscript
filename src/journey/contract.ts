@@ -4,6 +4,8 @@ export const JOURNEY_ENABLED: boolean = false;
 export const JOURNEY_STORAGE = "firstUseSharingV1";
 export const JOURNEY_MESSAGE = "SAYPI_JOURNEY_V1";
 export const JOURNEY_DAYS = 30;
+// A choice made while signed out never links to an account and stops here.
+export const JOURNEY_GUEST_HOURS = 2;
 export const JOURNEY_APPS = ["pi", "claude", "chatgpt", "dictation"] as const;
 export const EXTENSION_STEPS = [
   "install_confirmed",
@@ -37,3 +39,7 @@ export const EXTENSION_STEPS = [
 ] as const;
 export type JourneyApp = (typeof JOURNEY_APPS)[number];
 export type JourneyStep = (typeof EXTENSION_STEPS)[number];
+// What an extension page may learn about the choice. `true` means sharing.
+// "stopped" keeps a report the person can still delete. "deleting" means a
+// withdrawal has not reached the service yet. Neither sends anything.
+export type JourneyStatus = boolean | "stopped" | "deleting";

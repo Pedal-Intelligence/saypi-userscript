@@ -275,3 +275,15 @@ button { font: inherit; cursor: pointer; }
   accent-color: var(--welcome-primary-ink);
 }
 #journey-purpose { color: var(--welcome-muted); margin: .4em 0 0; }
+#journey-status { margin: .6em 0 0; }
+#journey-status:empty { margin: 0; }
+#journey-delete {
+  min-height: 2.75em;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--welcome-primary-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .16em;
+}

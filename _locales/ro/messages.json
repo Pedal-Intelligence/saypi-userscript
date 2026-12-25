@@ -397,7 +397,16 @@
     "message": "Partajează progresul configurării"
   },
   "journeyPurpose": {
-    "message": "Timp de 30 de zile, Say, Pi primește pașii de configurare, aplicația, versiunea, încercările și rezultatele. Le asociem contului tău la conectare. Fără text, audio sau adrese URL. Pentru a șterge datele, dezactivează aici sau în Setări, la Confidențialitate. Administratorii pot vedea raportul și îl pot asocia pașilor de pe site pe care accepți separat să îi partajezi. Ștergerea se aplică numai acestei instalări a extensiei."
+    "message": "Timp de cel mult 30 de zile, Say, Pi primește pașii de configurare, aplicația, versiunea, încercările și rezultatele. Dacă ești conectat, asociem raportul contului tău. Dacă nu, rămâne separat, iar partajarea se oprește după 2 ore. Partajarea se oprește și când te conectezi, repornești browserul sau Say, Pi se actualizează, până când alegi din nou. Fără text, audio sau adrese URL. Pentru a șterge datele, dezactivează aici sau în Setări, la Confidențialitate. Deconectarea sau schimbarea contului șterge și ea raportul. Administratorii pot vedea raportul și îl pot asocia pașilor de pe site pe care accepți separat să îi partajezi. Ștergerea se aplică numai acestei instalări a extensiei."
+  },
+  "journeyStopped": {
+    "message": "Partajarea s-a oprit. Raportul anterior este păstrat cel mult 30 de zile, dacă nu îl ștergi. Dacă reactivezi partajarea, acesta este șters și începe unul nou."
+  },
+  "journeyDeleting": {
+    "message": "Partajarea este dezactivată, dar raportul tău nu a fost încă șters. Verifică-ți conexiunea și încearcă din nou."
+  },
+  "journeyDelete": {
+    "message": "Șterge raportul"
   },
   "analyticsPurpose": {
     "message": "Google Analytics este întrerupt temporar în această versiune. Vom reține alegerea ta."

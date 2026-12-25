@@ -397,7 +397,16 @@
     "message": "Del fremskridt med opsætningen"
   },
   "journeyPurpose": {
-    "message": "I 30 dage modtager Say, Pi oplysninger om opsætningstrin, app, version, forsøg og resultater. Vi knytter dem til din konto, når du logger ind. Ingen tekst, lyd eller webadresser. Slå deling fra her eller under Privatliv i Indstillinger for at slette dataene. Administratorer kan se rapporten og knytte den til trin på websitet, som du særskilt har accepteret at dele. Sletning gælder kun denne installation af udvidelsen."
+    "message": "I op til 30 dage modtager Say, Pi oplysninger om opsætningstrin, app, version, forsøg og resultater. Er du logget ind, knytter vi rapporten til din konto. Hvis ikke, holdes den adskilt, og delingen stopper efter 2 timer. Delingen stopper også, når du logger ind, genstarter browseren eller Say, Pi opdateres, indtil du vælger igen. Ingen tekst, lyd eller webadresser. Slå deling fra her eller under Privatliv i Indstillinger for at slette dataene. Rapporten slettes også, hvis du logger ud eller skifter konto. Administratorer kan se rapporten og knytte den til trin på websitet, som du særskilt har accepteret at dele. Sletning gælder kun denne installation af udvidelsen."
+  },
+  "journeyStopped": {
+    "message": "Delingen er stoppet. Din tidligere rapport gemmes i op til 30 dage, medmindre du sletter den. Slår du deling til igen, slettes den, og en ny begynder."
+  },
+  "journeyDeleting": {
+    "message": "Deling er slået fra, men din rapport er ikke slettet endnu. Tjek din forbindelse, og prøv igen."
+  },
+  "journeyDelete": {
+    "message": "Slet rapport"
   },
   "analyticsPurpose": {
     "message": "Google Analytics er sat på pause i denne version. Vi husker dit valg."

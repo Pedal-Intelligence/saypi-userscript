@@ -144,6 +144,8 @@ const journey = !browser.extension?.inIncognitoContext
   ? createJourneyWorker({
       enabled: JOURNEY_ENABLED,
       storage: browser.storage.local,
+      session: browser.storage.session,
+      ready: () => jwtManager.ensureInitialized(),
       id: browser.runtime.id,
       root: browser.runtime.getURL(""),
       version: JOURNEY_ENABLED ? browser.runtime.getManifest().version : "",

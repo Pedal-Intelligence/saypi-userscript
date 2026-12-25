@@ -397,7 +397,16 @@
     "message": "Zdieľať priebeh nastavenia"
   },
   "journeyPurpose": {
-    "message": "Say, Pi počas 30 dní dostáva údaje o krokoch nastavenia, aplikácii, verzii, pokusoch a výsledkoch. Pri prihlásení ich prepojíme s vaším účtom. Bez textu, zvuku či adries URL. Údaje odstránite vypnutím tu alebo v Nastaveniach v časti Súkromie. Správcovia môžu vidieť prehľad a prepojiť ho s krokmi na webe, ktoré zdieľate so samostatným súhlasom. Odstránenie sa týka iba tejto inštalácie rozšírenia."
+    "message": "Say, Pi počas najviac 30 dní dostáva údaje o krokoch nastavenia, aplikácii, verzii, pokusoch a výsledkoch. Ak ste prihlásení, prepojíme prehľad s vaším účtom. Ak nie, zostane oddelený a zdieľanie sa po 2 hodinách skončí. Zdieľanie sa skončí aj po prihlásení, reštarte prehliadača alebo aktualizácii Say, Pi, kým si znova nevyberiete. Bez textu, zvuku či adries URL. Údaje odstránite vypnutím tu alebo v Nastaveniach v časti Súkromie. Prehľad odstráni aj odhlásenie alebo prepnutie účtu. Správcovia môžu vidieť prehľad a prepojiť ho s krokmi na webe, ktoré zdieľate so samostatným súhlasom. Odstránenie sa týka iba tejto inštalácie rozšírenia."
+  },
+  "journeyStopped": {
+    "message": "Zdieľanie sa skončilo. Predchádzajúci prehľad uchováme najviac 30 dní, ak ho neodstránite. Ak zdieľanie znova zapnete, odstráni sa a začne sa nový."
+  },
+  "journeyDeleting": {
+    "message": "Zdieľanie je vypnuté, ale váš prehľad ešte nebol odstránený. Skontrolujte pripojenie a skúste to znova."
+  },
+  "journeyDelete": {
+    "message": "Odstrániť prehľad"
   },
   "analyticsPurpose": {
     "message": "V tejto verzii je Google Analytics pozastavený. Vašu voľbu si zapamätáme."

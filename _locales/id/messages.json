@@ -397,7 +397,16 @@
     "message": "Bagikan progres penyiapan"
   },
   "journeyPurpose": {
-    "message": "Selama 30 hari, Say, Pi menerima langkah penyiapan, aplikasi, versi, percobaan, dan hasil. Kami menautkannya ke akun Anda saat Anda masuk. Tanpa teks, audio, atau URL. Untuk menghapus data, nonaktifkan di sini atau di Privasi dalam Pengaturan. Admin dapat melihat laporan ini dan menghubungkannya dengan langkah di situs yang Anda setujui secara terpisah untuk dibagikan. Penghapusan hanya berlaku untuk instalasi ekstensi ini."
+    "message": "Selama maksimal 30 hari, Say, Pi menerima langkah penyiapan, aplikasi, versi, percobaan, dan hasil. Jika Anda sudah masuk, kami menautkan laporan ke akun Anda. Jika tidak, laporan tetap terpisah dan berbagi berhenti setelah 2 jam. Berbagi juga berhenti saat Anda masuk, memulai ulang browser, atau Say, Pi diperbarui, sampai Anda memilih lagi. Tanpa teks, audio, atau URL. Untuk menghapus data, nonaktifkan di sini atau di Privasi dalam Pengaturan. Keluar atau berganti akun juga menghapus laporan. Admin dapat melihat laporan ini dan menghubungkannya dengan langkah di situs yang Anda setujui secara terpisah untuk dibagikan. Penghapusan hanya berlaku untuk instalasi ekstensi ini."
+  },
+  "journeyStopped": {
+    "message": "Berbagi telah berhenti. Laporan Anda sebelumnya disimpan hingga 30 hari kecuali Anda menghapusnya. Mengaktifkan berbagi lagi akan menghapusnya dan memulai yang baru."
+  },
+  "journeyDeleting": {
+    "message": "Berbagi sudah nonaktif, tetapi laporan Anda belum dihapus. Periksa koneksi Anda dan coba lagi."
+  },
+  "journeyDelete": {
+    "message": "Hapus laporan"
   },
   "analyticsPurpose": {
     "message": "Google Analytics dijeda di versi ini. Kami akan mengingat pilihan Anda."

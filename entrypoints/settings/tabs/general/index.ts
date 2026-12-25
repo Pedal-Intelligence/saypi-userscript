@@ -1,5 +1,6 @@
 import { browser } from "wxt/browser";
 import { JOURNEY_ENABLED, JOURNEY_MESSAGE, JOURNEY_STORAGE } from "../../../../src/journey/contract";
+import { retireJourney } from "../../../../src/journey/choice";
 import { h } from 'preact';
 import { TabController } from '../../shared/types';
 import { getStoredValue, setStoredValue } from '../../shared/storage';
@@ -174,7 +175,7 @@ export class GeneralTab implements TabController {
       const values = await browser.storage.local.get(["shareData", JOURNEY_STORAGE]);
       saved = values.shareData === true;
       if (!JOURNEY_ENABLED && values[JOURNEY_STORAGE] && !browser.extension?.inIncognitoContext) {
-        void browser.runtime.sendMessage({type:JOURNEY_MESSAGE,action:"revoke"}).catch(() => {});
+        void retireJourney(this.container.querySelector<HTMLElement>('#analytics-consent-preference-item')!);
       }
     } catch {
       input.indeterminate = true;
@@ -211,11 +212,29 @@ export class GeneralTab implements TabController {
 
   private setupClearPreferences(): void {
     const btn = this.container.querySelector('#clear-preferences');
-    btn?.addEventListener('click', () => {
-      chrome.storage.local.clear(() => {
+    btn?.addEventListener('click', async () => {
+      const report = await this.withdrawJourney();
+      chrome.storage.local.clear(async () => {
         console.log('Preferences cleared');
+        // Not a preference. Without this key the report can't be deleted.
+        if (report) await browser.storage.local.set({ [JOURNEY_STORAGE]: report }).catch(() => {});
         location.reload();
       });
     });
+  }
+
+  // Returns what a later visit needs to retry an unconfirmed deletion.
+  private async withdrawJourney(): Promise<object | undefined> {
+    const read = async () => (await browser.storage.local.get(JOURNEY_STORAGE))[JOURNEY_STORAGE];
+    // Null means there may be a report that we couldn't read.
+    let report = await read().catch(() => null);
+    if (report === undefined) return;
+    // The worker takes no requests from private windows. Retry later.
+    const result = browser.extension?.inIncognitoContext ? null : await browser.runtime
+      .sendMessage({ type: JOURNEY_MESSAGE, action: "revoke" })
+      .catch(() => null);
+    if (result === false) return;
+    report ??= await read().catch(() => undefined);
+    return report && { ...report, stopped: true, pendingRevoke: true };
   }
 }

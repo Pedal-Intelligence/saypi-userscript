@@ -397,7 +397,16 @@
     "message": "Ibahagi ang progreso ng pag-setup"
   },
   "journeyPurpose": {
-    "message": "Sa loob ng 30 araw, matatanggap ng Say, Pi ang mga hakbang sa pag-setup, app, bersyon, mga pagsubok at resulta. Iuugnay namin ang mga ito sa account mo kapag nag-sign in ka. Walang text, audio o URL. Para burahin ang data, i-off dito o sa Privacy sa Mga Setting. Makikita ng mga admin ang ulat at maiuugnay ito sa mga hakbang sa website na hiwalay mong pinayagang ibahagi. Ang pagbura ay para lang sa instalasyong ito ng extension."
+    "message": "Sa loob ng hanggang 30 araw, matatanggap ng Say, Pi ang mga hakbang sa pag-setup, app, bersyon, mga pagsubok at resulta. Kung naka-sign in ka, iuugnay namin ang ulat sa account mo. Kung hindi, mananatili itong hiwalay at hihinto ang pagbabahagi pagkalipas ng 2 oras. Hihinto rin ang pagbabahagi kapag nag-sign in ka, nag-restart ng browser o na-update ang Say, Pi, hanggang pumili ka ulit. Walang text, audio o URL. Para burahin ang data, i-off dito o sa Privacy sa Mga Setting. Mabubura rin ang ulat kapag nag-sign out ka o nagpalit ng account. Makikita ng mga admin ang ulat at maiuugnay ito sa mga hakbang sa website na hiwalay mong pinayagang ibahagi. Ang pagbura ay para lang sa instalasyong ito ng extension."
+  },
+  "journeyStopped": {
+    "message": "Huminto na ang pagbabahagi. Itatago ang dati mong ulat nang hanggang 30 araw maliban kung burahin mo ito. Kapag in-on mo ulit ang pagbabahagi, mabubura ito at magsisimula ang bago."
+  },
+  "journeyDeleting": {
+    "message": "Naka-off na ang pagbabahagi, pero hindi pa nabubura ang ulat mo. Tingnan ang koneksyon mo at subukan ulit."
+  },
+  "journeyDelete": {
+    "message": "Burahin ang ulat"
   },
   "analyticsPurpose": {
     "message": "Pansamantalang naka-pause ang Google Analytics sa bersyong ito. Tatandaan namin ang pinili mo."
