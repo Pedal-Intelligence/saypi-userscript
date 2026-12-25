@@ -117,3 +117,20 @@ it("does without a toolbar button", () => {
   });
   expect(() => badge.connect(port({ tab: { id: 1 } }))).not.toThrow();
 });
+
+it("tells whoever is reading aloud when the first microphone opens and the last one closes", () => {
+  const onChange = vi.fn();
+  const badge = createMicBadge({
+    action: undefined, getTab: async () => ({ url: "", incognito: false }), offscreenUrl: OFFSCREEN,
+    title: String, idleTitle: "", onAssistant: () => {}, onChange,
+  });
+  expect(badge.isLive()).toBe(false);
+  const [one, two] = [port({ tab: { id: 1 } }), port({ tab: { id: 2 } })];
+  badge.connect(one);
+  badge.connect(two);
+  expect(badge.isLive()).toBe(true);
+  one.drop();
+  expect(onChange).toHaveBeenLastCalledWith(true);
+  two.drop();
+  expect(onChange).toHaveBeenLastCalledWith(false);
+});

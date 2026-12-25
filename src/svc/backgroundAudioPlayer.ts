@@ -1,10 +1,13 @@
 import { logger } from "../LoggingModule.js";
-import { loadTtsSource } from "../audio/ttsPlayback";
+import { applyTtsPlaybackSettings, loadTtsSource } from "../audio/ttsPlayback";
 import {
   audioEventMessage,
   computeAudioPreemption,
+  createProgressReporter,
+  displacedMessage,
   FORWARDED_AUDIO_EVENTS,
   isAudioRequestFromOwner,
+  lostMessage,
   type AudioEventMessage,
   type ForwardedAudioEvent,
 } from "../audio/remotePlayback";
@@ -34,6 +37,7 @@ export interface BackgroundAudioResult {
 export class BackgroundAudioPlayer {
   private audio: HTMLAudioElement | null = null;
   private ownerTabId: number | null = null;
+  private readonly progress = createProgressReporter(message => this.deliver(message.targetTabId, message));
 
   constructor(
     private readonly deliver: (tabId: number, message: AudioEventMessage) => void,
@@ -43,15 +47,21 @@ export class BackgroundAudioPlayer {
   handle(message: any, tabId: number): BackgroundAudioResult {
     if (message?.type === "AUDIO_LOAD_REQUEST") return this.load(message, tabId);
 
-    if (!isAudioRequestFromOwner(tabId, this.ownerTabId)) return { success: true, ignored: true };
+    const resuming = message?.type === "AUDIO_PLAY_REQUEST" || message?.type === "AUDIO_RESUME_REQUEST";
+    const owns = isAudioRequestFromOwner(tabId, this.ownerTabId);
+    // Nothing to resume, e.g. after a stop.
+    if (resuming && !(owns && this.isLoaded())) this.deliver(tabId, lostMessage(tabId, ORIGIN));
+    if (!owns) return { success: true, ignored: true };
     switch (message?.type) {
       case "AUDIO_PLAY_REQUEST":
       case "AUDIO_RESUME_REQUEST":
-        // Nothing to resume, e.g. after a stop.
         if (this.isLoaded()) this.play();
         return { success: true };
       case "AUDIO_PAUSE_REQUEST":
         this.audio?.pause();
+        return { success: true };
+      case "AUDIO_SPEED_REQUEST":
+        if (this.isLoaded()) applyTtsPlaybackSettings(this.audio!, { playbackRate: message.playbackRate });
         return { success: true };
       case "AUDIO_STOP_REQUEST":
         this.unload();
@@ -79,7 +89,7 @@ export class BackgroundAudioPlayer {
     const preemption = computeAudioPreemption(this.ownerTabId, tabId, this.isLoaded() && !this.audio!.ended);
     if (preemption) {
       // The displaced tab would otherwise believe it is still speaking (#452).
-      this.deliver(preemption.targetTabId, audioEventMessage("ended", this.audio!.src, preemption.targetTabId, ORIGIN));
+      this.deliver(preemption.targetTabId, displacedMessage(this.audio!.src, preemption.targetTabId, ORIGIN));
     }
     // Giving a loaded element a new source fires "emptied", and a page whose last
     // reply ended waits for that before it notices the next one. An unloaded
@@ -87,6 +97,7 @@ export class BackgroundAudioPlayer {
     if (!this.isLoaded()) this.deliver(tabId, audioEventMessage("emptied", "", tabId, ORIGIN));
 
     this.ownerTabId = tabId;
+    this.progress.reset(message.reportProgress);
     const audio = this.element();
     loadTtsSource(audio, url, { volume: message.volume, playbackRate: message.playbackRate });
     if (message.autoPlay !== false) this.play();
@@ -120,6 +131,7 @@ export class BackgroundAudioPlayer {
       for (const event of FORWARDED_AUDIO_EVENTS) {
         this.audio.addEventListener(event, () => this.report(event));
       }
+      this.audio.addEventListener("timeupdate", () => this.progress.update(this.audio!, this.ownerTabId, ORIGIN));
     }
     return this.audio;
   }

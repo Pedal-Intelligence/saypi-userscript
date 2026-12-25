@@ -1,5 +1,6 @@
 import { DICTIONARY_CHANGE } from "../dictionary/store";
 import { logger } from "../LoggingModule.js";
+import { PLAYBACK_OWNER_REQUEST } from "../audio/remotePlayback";
 
 const mediaCoordinatorGlobal = window as any;
 if (!mediaCoordinatorGlobal.__saypiMediaCoordinatorLogged) {
@@ -215,6 +216,12 @@ export function setupMessageListener() {
         type: message.type
       });
       return;
+    }
+
+    // The worker waits for this answer. It is about us, not about any tab.
+    if (message.type === PLAYBACK_OWNER_REQUEST) {
+      chromeSendResponse(state.messageHandlers.get(PLAYBACK_OWNER_REQUEST)?.(message, -1) ?? null);
+      return false;
     }
 
     if(message.type !== "VAD_FRAME_PROCESSED") {

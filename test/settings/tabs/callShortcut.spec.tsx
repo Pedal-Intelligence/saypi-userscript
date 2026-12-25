@@ -49,6 +49,16 @@ it("lists the voice edit shortcut where the browser has it", async () => {
   expect(without.row.querySelector<HTMLElement>("#edit-shortcut")!.hidden).toBe(true);
 });
 
+it("lists the Listen shortcut too", async () => {
+  const { row } = await show({ getAll: async () => [
+    { name: "toggle-call", shortcut: "Alt+Shift+M" }, { name: "listen", shortcut: "" },
+  ] });
+  const listen = row.querySelector<HTMLElement>("#listen-shortcut")!;
+  expect(listen.hidden).toBe(false);
+  expect(listen.querySelector("kbd")!.textContent).toBe("shortcutNotSet");
+  expect(row.querySelector<HTMLElement>("#edit-shortcut")!.hidden).toBe(true);
+});
+
 it("says when nothing is assigned", async () => {
   const { keys } = await show(assigned(""));
   expect(keys.textContent).toBe("shortcutNotSet");

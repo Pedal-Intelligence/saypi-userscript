@@ -719,15 +719,6 @@
   "journeyPurpose": {
     "message": "For up to 30 days, Say, Pi receives setup steps, app, version, attempts and outcomes. If you’re signed in, we link the report to your account. If not, it stays separate and sharing stops after 2 hours. Signing in, restarting your browser or updating Say, Pi also stops sharing until you choose again. No text, audio or URLs. Turn this off here or in Settings under Privacy to delete the data. Signing out or switching accounts deletes it too. Admins can see this report and match it with website steps you separately agree to share. Deletion covers only this extension installation."
   },
-  "journeyStopped": {
-    "message": "Sharing has stopped. Your earlier report is kept for up to 30 days unless you delete it. Turning sharing back on deletes it and starts a new one."
-  },
-  "journeyDeleting": {
-    "message": "Sharing is off, but your report hasn’t been deleted yet. Check your connection and try again."
-  },
-  "journeyDelete": {
-    "message": "Delete report"
-  },
   "analyticsPurpose": {
     "message": "Google Analytics is paused in this version. We’ll remember your choice."
   },
@@ -2921,6 +2912,87 @@
   "voiceEditFailed": {
     "message": "That didn’t work, and your text hasn’t changed. Please try again.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "Listen to the selected text, or to the page",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Listen with Say, Pi",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "Listen to this page? It takes about $minutes$ min.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "This is a long one, so Say, Pi stops after about $minutes$ min.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "Play",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "Pause",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "Progress",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "Getting the voice ready…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "Say, Pi won’t talk over your call or dictation. Press Play when you’ve finished.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "That’s the end.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "There’s nothing to read here. Select some text, then try again.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "That didn’t work. Please try again.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "Everyday voices aren’t available right now. You can choose an HD voice in Settings.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "Voice for reading pages aloud",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "Recommended everyday voice",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "Sharing has stopped. Your earlier report is kept for up to 30 days unless you delete it. Turning sharing back on deletes it and starts a new one."
+  },
+  "journeyDeleting": {
+    "message": "Sharing is off, but your report hasn’t been deleted yet. Check your connection and try again."
+  },
+  "journeyDelete": {
+    "message": "Delete report"
   },
   "dictionaryTitle": {
     "message": "Your words",

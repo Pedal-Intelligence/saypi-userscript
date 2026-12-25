@@ -116,6 +116,7 @@ describe("talking to Firefox's background player", () => {
     await bridge.loadAudio(URL_);
     runtime.connect.mock.results[0].value.drop();
     expect(ended).toHaveBeenCalledOnce();
+    expect(ended).toHaveBeenCalledWith({ lost: true });
 
     await bridge.loadAudio(URL_);
     expect(runtime.connect).toHaveBeenCalledTimes(2);

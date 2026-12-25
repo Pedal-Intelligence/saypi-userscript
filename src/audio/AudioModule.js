@@ -1229,10 +1229,22 @@ export default class AudioModule {
    */
   registerOffscreenAudioEvents(outputActor) {
     logger.debug("[AudioModule] Registering offscreen audio event listeners for output actor only");
-    
+
+    // Speech that isn't a reply, such as Listen anywhere, shares the player. If
+    // the conversation heard it, it would skip it as the wrong voice, or believe
+    // that the assistant is speaking.
+    let standalone = false;
+    EventBus.on("audio:offscreen:loadrequested", (detail) => {
+      standalone = detail?.standalone === true;
+      if (!standalone) return;
+      // It takes the place of whatever reply was still loaded.
+      this.offscreenReplyActive = false;
+      outputActor.send({ type: "emptied" });
+    }, this);
+
     for (const event of playbackEvents) {
       EventBus.on(`audio:offscreen:${event}`, (detail) => {
-        if (this.offscreenPlaybackCancelled) return;
+        if (standalone || this.offscreenPlaybackCancelled) return;
         if (event === "ended" || event === "error") this.offscreenReplyActive = false;
         this.forwardPlaybackEvent(outputActor, event, detail?.source || "offscreen");
       }, this);

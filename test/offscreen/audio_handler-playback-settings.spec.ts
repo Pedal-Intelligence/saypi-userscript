@@ -130,4 +130,32 @@ describe("offscreen AUDIO_LOAD_REQUEST playback settings", () => {
 
     expect((audioEl as any).volume).toBe(0.5);
   });
+
+  it("changes the speed for the tab that is speaking, and for no other", () => {
+    load({ url: "https://example.com/a.mp3", autoPlay: false, volume: 0.5 }, 1);
+    const speed = handlers.get("AUDIO_SPEED_REQUEST")!;
+    expect(speed({ playbackRate: 2 }, 2)).toEqual({ success: true, ignored: true });
+    expect((audioEl as any).playbackRate).toBe(1);
+    expect(speed({ playbackRate: 1.4 }, 1)).toEqual({ success: true });
+    expect((audioEl as any).playbackRate).toBe(1.4);
+    expect((audioEl as any).volume).toBe(0.5);
+  });
+
+  it("reports progress once a second, only to a load that asked", () => {
+    const reports = () => vi.mocked(chrome.runtime.sendMessage).mock.calls
+      .map(([message]) => message as any).filter(message => message.type === "AUDIO_PROGRESS");
+    let time = 0;
+    Object.defineProperty(audioEl, "currentTime", { configurable: true, get: () => time });
+    const at = (seconds: number) => { time = seconds; audioEl.dispatchEvent(new Event("timeupdate")); };
+
+    load({ url: "https://example.com/reply.mp3", autoPlay: false }, 5);
+    at(3);
+    expect(reports()).toEqual([]);
+
+    load({ url: "https://example.com/listen.mp3", autoPlay: false, reportProgress: true }, 5);
+    for (const seconds of [0.2, 0.5, 1.1, 1.3, 2.4]) at(seconds);
+    expect(reports().map(report => report.detail.currentTime)).toEqual([0.2, 1.3, 2.4]);
+    expect(reports()[0]).toMatchObject({ targetTabId: 5, origin: "offscreen-document" });
+    expect(reports()[0].detail).not.toHaveProperty("duration");
+  });
 });

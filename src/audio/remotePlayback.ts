@@ -28,9 +28,25 @@ export type ForwardedAudioEvent = (typeof FORWARDED_AUDIO_EVENTS)[number];
 
 const SOURCED_EVENTS: ReadonlySet<ForwardedAudioEvent> = new Set(["play", "playing", "loadstart", "ended", "error"]);
 
+export interface AudioEventDetail {
+  timestamp: number;
+  source?: string;
+  /** With `ended`: it didn't finish. Another tab took the player over. */
+  displaced?: true;
+  /** With `ended`: it didn't finish. The player went away. */
+  lost?: true;
+}
+
+/** `AUDIO_PROGRESS`, for a load that asked for it with `reportProgress`. */
+export interface AudioProgressDetail extends AudioEventDetail {
+  currentTime: number;
+  /** Known once the whole stream has arrived. */
+  duration?: number;
+}
+
 export interface AudioEventMessage {
   type: string;
-  detail: { timestamp: number; source?: string };
+  detail: AudioEventDetail | AudioProgressDetail;
   targetTabId: number;
   origin: string;
 }
@@ -47,6 +63,51 @@ export function audioEventMessage(
     detail: SOURCED_EVENTS.has(event) ? { source, timestamp } : { timestamp },
     targetTabId,
     origin,
+  };
+}
+
+/** What a tab hears when another one takes the player from it (#452). */
+export function displacedMessage(source: string, targetTabId: number, origin: string): AudioEventMessage {
+  const message = audioEventMessage("ended", source, targetTabId, origin);
+  return { ...message, detail: { ...message.detail, displaced: true } };
+}
+
+/**
+ * What a tab hears if it asks to resume and the player has nothing of its to
+ * play: the player was closed since, or another tab has it.
+ */
+export function lostMessage(targetTabId: number, origin: string): AudioEventMessage {
+  return { type: "AUDIO_LOST", detail: { timestamp: Date.now() }, targetTabId, origin };
+}
+
+/** Worker → offscreen document. It answers with a PlaybackOwner, or null if nothing is loaded. */
+export const PLAYBACK_OWNER_REQUEST = "PLAYBACK_OWNER_REQUEST";
+export interface PlaybackOwner {
+  tabId: number;
+  /** Speech from `playSpeechUrl`. That stops by itself when its page goes away. */
+  standalone: boolean;
+}
+
+/**
+ * Reports how far playback has got, once per second of speech. Only for a load
+ * that asked, because every report crosses the worker.
+ */
+export function createProgressReporter(send: (message: AudioEventMessage) => void) {
+  let wanted = false;
+  let last = -Infinity;
+  return {
+    reset(reportProgress: unknown) {
+      wanted = reportProgress === true;
+      last = -Infinity;
+    },
+    update({ currentTime, duration, currentSrc }: HTMLMediaElement, targetTabId: number | null, origin: string) {
+      if (!wanted || targetTabId === null || Math.abs(currentTime - last) < 1) return;
+      last = currentTime;
+      send({
+        type: "AUDIO_PROGRESS", targetTabId, origin,
+        detail: { source: currentSrc, currentTime, timestamp: Date.now(), ...(Number.isFinite(duration) && { duration }) },
+      });
+    },
   };
 }
 

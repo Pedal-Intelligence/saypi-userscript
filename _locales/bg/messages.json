@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "За срок до 30 дни Say, Pi получава стъпките за настройване, приложението, версията, опитите и резултатите. Ако сте влезли, свързваме отчета с профила ви. Ако не, той остава отделен и споделянето спира след 2 часа. Влизането, рестартирането на браузъра или обновяването на Say, Pi също спират споделянето, докато не изберете отново. Без текст, звук или адреси на сайтове. За да изтриете данните, изключете опцията тук или в Настройки под Поверителност. Излизането или смяната на профила също изтрива отчета. Администраторите виждат отчета и могат да го свържат със стъпките в сайта, споделени с отделно съгласие. Изтриването важи само за тази инсталация на разширението."
   },
-  "journeyStopped": {
-    "message": "Споделянето спря. Предишният ви отчет се пази до 30 дни, освен ако не го изтриете. Ако включите споделянето отново, той се изтрива и започва нов."
-  },
-  "journeyDeleting": {
-    "message": "Споделянето е изключено, но отчетът ви още не е изтрит. Проверете връзката си и опитайте отново."
-  },
-  "journeyDelete": {
-    "message": "Изтриване на отчета"
-  },
   "analyticsPurpose": {
     "message": "Google Analytics е на пауза в тази версия. Ще запазим избора ви."
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "Не се получи и текстът не е променен. Опитайте отново.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "Слушане на избрания текст или на страницата",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Слушане със Say, Pi",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "Да прочетем ли страницата? Отнема около $minutes$ мин.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "Текстът е дълъг, затова Say, Pi спира след около $minutes$ мин.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "Пускане",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "Пауза",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "Напредък",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "Гласът се подготвя…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "Say, Pi няма да говори по време на разговора или диктовката ви. Натиснете „Пускане“, когато приключите.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "Това беше всичко.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "Тук няма какво да се прочете. Изберете текст и опитайте отново.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "Не се получи. Опитайте отново.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "В момента няма достъпни ежедневни гласове. Можете да изберете HD глас от настройките.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "Глас за четене на страници",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "Препоръчан ежедневен глас",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "Споделянето спря. Предишният ви отчет се пази до 30 дни, освен ако не го изтриете. Ако включите споделянето отново, той се изтрива и започва нов."
+  },
+  "journeyDeleting": {
+    "message": "Споделянето е изключено, но отчетът ви още не е изтрит. Проверете връзката си и опитайте отново."
+  },
+  "journeyDelete": {
+    "message": "Изтриване на отчета"
   },
   "dictionaryTitle": {
     "message": "Вашите думи",

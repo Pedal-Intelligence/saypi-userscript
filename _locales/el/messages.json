@@ -531,15 +531,6 @@
   "journeyPurpose": {
     "message": "Για έως 30 ημέρες το Say, Pi λαμβάνει βήματα ρύθμισης, εφαρμογή, έκδοση, προσπάθειες και αποτελέσματα. Αν έχετε συνδεθεί, συσχετίζουμε την αναφορά με τον λογαριασμό σας. Αν όχι, παραμένει ξεχωριστή και η κοινοποίηση σταματά μετά από 2 ώρες. Η κοινοποίηση σταματά επίσης όταν συνδεθείτε, επανεκκινήσετε το πρόγραμμα περιήγησης ή ενημερωθεί το Say, Pi, μέχρι να επιλέξετε ξανά. Χωρίς κείμενο, ήχο ή διευθύνσεις URL. Για διαγραφή, απενεργοποιήστε την επιλογή εδώ ή στις Ρυθμίσεις, στην ενότητα Απόρρητο. Η αναφορά διαγράφεται επίσης αν αποσυνδεθείτε ή αλλάξετε λογαριασμό. Οι διαχειριστές βλέπουν την αναφορά και μπορούν να τη συνδέσουν με βήματα στον ιστότοπο που εγκρίνετε χωριστά. Η διαγραφή αφορά μόνο αυτή την εγκατάσταση της επέκτασης."
   },
-  "journeyStopped": {
-    "message": "Η κοινοποίηση σταμάτησε. Η προηγούμενη αναφορά σας διατηρείται έως 30 ημέρες, εκτός αν τη διαγράψετε. Αν ενεργοποιήσετε ξανά την κοινοποίηση, διαγράφεται και ξεκινά νέα."
-  },
-  "journeyDeleting": {
-    "message": "Η κοινοποίηση είναι απενεργοποιημένη, αλλά η αναφορά σας δεν έχει διαγραφεί ακόμη. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά."
-  },
-  "journeyDelete": {
-    "message": "Διαγραφή αναφοράς"
-  },
   "analyticsPurpose": {
     "message": "Το Google Analytics έχει τεθεί σε παύση σε αυτή την έκδοση. Θα θυμόμαστε την επιλογή σας."
   },
@@ -2616,6 +2607,87 @@
   "voiceEditFailed": {
     "message": "Δεν τα καταφέραμε και το κείμενό σας δεν άλλαξε. Δοκιμάστε ξανά.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "Ακρόαση του επιλεγμένου κειμένου ή της σελίδας",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Ακρόαση με το Say, Pi",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "Θέλετε να ακούσετε αυτή τη σελίδα; Διαρκεί περίπου $minutes$ λεπτά.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "Το κείμενο είναι μεγάλο, γι’ αυτό το Say, Pi σταματά μετά από περίπου $minutes$ λεπτά.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "Αναπαραγωγή",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "Παύση",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "Πρόοδος",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "Η φωνή ετοιμάζεται…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "Το Say, Pi δεν θα μιλήσει πάνω στην κλήση ή την υπαγόρευσή σας. Πατήστε «Αναπαραγωγή» όταν τελειώσετε.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "Αυτό ήταν όλο.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "Δεν υπάρχει κάτι να διαβαστεί εδώ. Επιλέξτε κείμενο και δοκιμάστε ξανά.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "Δεν τα καταφέραμε. Δοκιμάστε ξανά.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "Οι καθημερινές φωνές δεν είναι διαθέσιμες αυτή τη στιγμή. Μπορείτε να επιλέξετε μια φωνή HD στις ρυθμίσεις.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "Φωνή για ανάγνωση σελίδων",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "Προτεινόμενη καθημερινή φωνή",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "Η κοινοποίηση σταμάτησε. Η προηγούμενη αναφορά σας διατηρείται έως 30 ημέρες, εκτός αν τη διαγράψετε. Αν ενεργοποιήσετε ξανά την κοινοποίηση, διαγράφεται και ξεκινά νέα."
+  },
+  "journeyDeleting": {
+    "message": "Η κοινοποίηση είναι απενεργοποιημένη, αλλά η αναφορά σας δεν έχει διαγραφεί ακόμη. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά."
+  },
+  "journeyDelete": {
+    "message": "Διαγραφή αναφοράς"
   },
   "dictionaryTitle": {
     "message": "Οι λέξεις σας",

@@ -122,12 +122,14 @@ import { getJwtManagerSync, JwtManager } from "../JwtManager";
 import { offscreenManager, OFFSCREEN_DOCUMENT_PATH } from "../offscreen/offscreen_manager";
 import { logger } from "../LoggingModule.js";
 import { installCallControls } from "./callControls";
+import { installListen } from "./listenCommand";
 import { installVoiceEdit } from "./voiceEditCommand";
 import { DICTIONARY_CHANGE, receiveChange } from "../dictionary/store";
 
 // Keyboard commands and the live-microphone badge. Must run synchronously.
 const callControls = installCallControls();
 const voiceEdit = installVoiceEdit(callControls.router);
+const listen = installListen(callControls.router);
 
 // Handle JWT refresh alarm
 browser.alarms.onAlarm.addListener((alarm) => {
@@ -472,6 +474,7 @@ function addMenuItems() {
       ]
     });
     voiceEdit.addMenuItem();
+    listen.addMenuItem();
   } catch {}
 }
 // Chrome remembers menu items, so add them once per version. Firefox forgets the
@@ -518,7 +521,7 @@ browser.runtime.onInstalled.addListener((details) => {
 try {
   if (browser.contextMenus && typeof browser.contextMenus.onClicked?.addListener === 'function') {
     browser.contextMenus.onClicked.addListener((info: any, tab: any) => {
-      if (voiceEdit.menuClicked(info, tab)) return;
+      if (voiceEdit.menuClicked(info, tab) || listen.menuClicked(info, tab)) return;
       if (info.menuItemId === "start-dictation" && tab?.id) {
         const tabId = tab.id;
         const isDictationActive = dictationStates.get(tabId) || false;
@@ -1184,10 +1187,11 @@ browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: 
     // --- START: Direct Audio Message Handling ---
     // If this is a direct message from the content script (not from offscreen)
     if (sender.tab && message.source === "content-script") {
+      // Each page announces its bridge once. The announcement is lost when Chrome
+      // stops this worker, which it does after half a minute with nothing to do, or
+      // when Firefox restarts this page. But a page that asks for audio has one.
+      if (!getAudioBridgeState(sender.tab.id).ready) markAudioBridgeReady(sender.tab.id, sender.frameId);
       if (backgroundAudioPlayer) {
-        // Each page announces its bridge once. If Firefox restarts this page, the
-        // announcement is lost, but a page that asks for audio must have one.
-        if (!getAudioBridgeState(sender.tab.id).ready) markAudioBridgeReady(sender.tab.id, sender.frameId);
         sendResponse(backgroundAudioPlayer.handle(message, sender.tab.id));
         return false;
       }
@@ -1272,7 +1276,8 @@ browser.runtime.onMessage.addListener((message: any, sender: any, sendResponse: 
     // Handle auto-shutdown request
     if (message.type === "OFFSCREEN_AUTO_SHUTDOWN") {
       logger.debug("[Background] Received auto-shutdown request from offscreen document");
-      offscreenManager.closeOffscreenDocument();
+      // Speech may have started since it asked.
+      void offscreenManager.closeUnlessListening();
       return;
     }
     

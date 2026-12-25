@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "Say, Pi en fazla 30 gün boyunca kurulum adımlarını, uygulamayı, sürümü, denemeleri ve sonuçları alır. Oturumunuz açıksa raporu hesabınıza bağlarız. Değilse rapor ayrı kalır ve paylaşım 2 saat sonra durur. Oturum açtığınızda, tarayıcınızı yeniden başlattığınızda veya Say, Pi güncellendiğinde de yeniden seçim yapana kadar paylaşım durur. Metin, ses veya URL gönderilmez. Verileri silmek için buradan veya Ayarlar’daki Gizlilik bölümünden kapatın. Oturumu kapatmak veya hesap değiştirmek de raporu siler. Yöneticiler bu raporu görebilir ve web sitesinde paylaşımına ayrıca izin verdiğiniz adımlarla eşleştirebilir. Silme işlemi yalnızca bu eklenti kurulumunu kapsar."
   },
-  "journeyStopped": {
-    "message": "Paylaşım durdu. Önceki raporunuz, siz silmezseniz en fazla 30 gün saklanır. Paylaşımı yeniden açarsanız silinir ve yeni bir rapor başlar."
-  },
-  "journeyDeleting": {
-    "message": "Paylaşım kapalı, ancak raporunuz henüz silinmedi. Bağlantınızı kontrol edip tekrar deneyin."
-  },
-  "journeyDelete": {
-    "message": "Raporu sil"
-  },
   "analyticsPurpose": {
     "message": "Google Analytics bu sürümde duraklatıldı. Seçiminizi hatırlayacağız."
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "Olmadı, metniniz değişmedi. Lütfen tekrar deneyin.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "Seçili metni veya sayfayı dinleyin",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Say, Pi ile dinleyin",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "Bu sayfayı dinlemek ister misiniz? Yaklaşık $minutes$ dk sürer.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "Metin uzun olduğu için Say, Pi yaklaşık $minutes$ dk sonra durur.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "Oynat",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "Duraklat",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "İlerleme",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "Ses hazırlanıyor…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "Say, Pi aramanız veya dikteniz sırasında konuşmaz. Bitirdiğinizde Oynat’a basın.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "Hepsi bu kadar.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "Burada okunacak bir şey yok. Bir metin seçip tekrar deneyin.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "Olmadı. Lütfen tekrar deneyin.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "Günlük sesler şu anda kullanılamıyor. Ayarlardan bir HD ses seçebilirsiniz.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "Sayfaları okuyan ses",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "Önerilen günlük ses",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "Paylaşım durdu. Önceki raporunuz, siz silmezseniz en fazla 30 gün saklanır. Paylaşımı yeniden açarsanız silinir ve yeni bir rapor başlar."
+  },
+  "journeyDeleting": {
+    "message": "Paylaşım kapalı, ancak raporunuz henüz silinmedi. Bağlantınızı kontrol edip tekrar deneyin."
+  },
+  "journeyDelete": {
+    "message": "Raporu sil"
   },
   "dictionaryTitle": {
     "message": "Kelimeleriniz",

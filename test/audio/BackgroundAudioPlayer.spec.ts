@@ -121,6 +121,16 @@ describe("BackgroundAudioPlayer", () => {
     expect(element().src).toBe(SAMPLE);
   });
 
+  it("tells a page at once that there is nothing of its to resume", () => {
+    request("LOAD", 1, { url: REPLY });
+    request("LOAD", 2, { url: SAMPLE });
+    delivered.length = 0;
+    request("RESUME", 1);
+    request("STOP", 2);
+    request("RESUME", 2);
+    expect(told()).toEqual([[1, "AUDIO_LOST"], [2, "AUDIO_LOST"]]);
+  });
+
   it("pauses and resumes for the owner", () => {
     request("LOAD", 1, { url: REPLY });
     request("PAUSE", 1);
@@ -165,5 +175,28 @@ describe("BackgroundAudioPlayer", () => {
     play.mockRejectedValueOnce(new DOMException("", "NotAllowedError"));
     request("LOAD", 1, { url: REPLY });
     await vi.waitFor(() => expect(delivered.map(d => d[1]).at(-1)).toBe("AUDIO_ERROR"));
+  });
+
+  it("changes the speed and reports progress for the tab that asked", () => {
+    request("LOAD", 1, { url: REPLY, reportProgress: true });
+    delivered.length = 0;
+    let duration = Infinity;
+    Object.defineProperties(element(), {
+      currentTime: { configurable: true, get: () => 12 }, duration: { configurable: true, get: () => duration },
+    });
+    fire("timeupdate");
+    expect(delivered).toEqual([[1, "AUDIO_PROGRESS", expect.objectContaining({ currentTime: 12 })]]);
+    expect(delivered[0][2]).not.toHaveProperty("duration");
+
+    expect(request("SPEED", 2, { playbackRate: 2 })).toEqual({ success: true, ignored: true });
+    expect(element().playbackRate).toBe(1);
+    request("SPEED", 1, { playbackRate: 1.6 });
+    expect(element().playbackRate).toBeCloseTo(1.6);
+
+    request("LOAD", 2, { url: REPLY });
+    expect(delivered.find(([tabId, type]) => tabId === 1 && type === "AUDIO_ENDED")?.[2]).toMatchObject({ displaced: true });
+    delivered.length = 0;
+    fire("timeupdate");
+    expect(delivered, "a reply doesn't report progress").toEqual([]);
   });
 });

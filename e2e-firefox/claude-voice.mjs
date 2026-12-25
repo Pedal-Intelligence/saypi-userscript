@@ -14,20 +14,16 @@
  * Run: npm run e2e:build:firefox && npm run test:e2e:firefox:voice
  */
 import assert from "node:assert/strict";
-import http from "node:http";
-import https from "node:https";
-import net from "node:net";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import selfsigned from "selfsigned";
 import { buildDir, buildDriver, installUnpackedAddon } from "./driver.mjs";
+import { startMocks, until } from "./mocks.mjs";
 
 const API = "https://api.saypi.ai";
 const CHAT = "https://claude.ai/chat/a";
 // The directive claude.ai serves; see doc/BROWSER_COMPATIBILITY.md.
 const CLAUDE_CSP = "media-src 'self' blob: data: https://cdn.jsdelivr.net";
-const HOSTS = new Set(["claude.ai", "api.saypi.ai", "www.saypi.ai"]);
-const TIMEOUT_MS = Number(process.env.SAYPI_SMOKE_TIMEOUT_MS) || 45_000;
+const HOSTS = ["claude.ai", "api.saypi.ai", "www.saypi.ai"];
 
 const read = path => readFileSync(resolve(import.meta.dirname, path));
 const clip = read("../e2e/fixtures/voices/onyx.mp3");
@@ -80,52 +76,16 @@ function serve(req, res) {
   req.resume().on("end", () => res.writeHead(known ? 200 : 404, cors).end());
 }
 
-/** An HTTPS mock behind a proxy that knows only our hosts. */
-async function startMocks() {
-  const pems = await selfsigned.generate([{ name: "commonName", value: "saypi-e2e" }], { days: 1 });
-  const server = https.createServer({ key: pems.private, cert: pems.cert }, serve);
-  await new Promise(done => server.listen(0, "127.0.0.1", done));
-  const refuse = (_req, res) => res.writeHead(502).end();
-  const proxy = http.createServer(refuse).on("connect", (req, client) => {
-    client.on("error", () => client.destroy());
-    if (!HOSTS.has(req.url.replace(/:443$/, ""))) return client.end("HTTP/1.1 502 Bad Gateway\r\n\r\n");
-    const upstream = net.connect(server.address().port, "127.0.0.1", () => {
-      client.write("HTTP/1.1 200 OK\r\n\r\n");
-      client.pipe(upstream).pipe(client);
-    });
-    upstream.on("error", () => client.destroy());
-    client.on("close", () => upstream.destroy());
-    upstream.on("close", () => client.destroy());
-  });
-  await new Promise(done => proxy.listen(0, "127.0.0.1", done));
-  return { port: proxy.address().port, close: () => { proxy.close(); server.close(); server.closeAllConnections(); } };
-}
-
-async function until(what, probe) {
-  const deadline = Date.now() + TIMEOUT_MS;
-  let last;
-  while (Date.now() < deadline) {
-    last = await probe();
-    if (last) return last;
-    await new Promise(done => setTimeout(done, 200));
-  }
-  throw new Error(`Timed out waiting until ${what}`);
-}
-
 const pass = message => console.log(`[e2e-firefox] PASS: ${message}`);
 
 async function main() {
   if (!existsSync(resolve(buildDir, "manifest.json"))) {
     throw new Error(`No built extension at ${buildDir}. Run \`npm run e2e:build:firefox\` first.`);
   }
-  const mocks = await startMocks();
+  const mocks = await startMocks(HOSTS, serve);
   let driver;
   try {
-    driver = await buildDriver({
-      "network.proxy.type": 1,
-      "network.proxy.http": "127.0.0.1", "network.proxy.http_port": mocks.port,
-      "network.proxy.ssl": "127.0.0.1", "network.proxy.ssl_port": mocks.port,
-    }, { acceptInsecureCerts: true, allowSystemAccess: true });
+    driver = await buildDriver(mocks.prefs, { acceptInsecureCerts: true, allowSystemAccess: true });
     await driver.manage().setTimeouts({ script: 20_000 });
     const chatTab = await driver.getWindowHandle();
     await installUnpackedAddon(driver, buildDir);
