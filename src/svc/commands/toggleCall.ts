@@ -103,6 +103,9 @@ export function createToggleCall({ tabs, focusWindow, lastAssistant, keys, mic }
         if (!mic.holds(tab.id!) && (await page).state !== "live" && !mic.holds(tab.id!)) return;
         await hangUp(tab);
         resolve(true);
+        // The microphone was open for something other than a call, such as a
+        // voice edit, which carries on. Show it, or the press seems to do nothing.
+        if ((await page).state === "busy") await show(tab).catch(() => {});
       });
       void Promise.all(ending).then(() => resolve(false));
     });

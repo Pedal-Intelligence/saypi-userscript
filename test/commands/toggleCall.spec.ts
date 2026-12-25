@@ -110,6 +110,12 @@ describe("hanging up", () => {
     expect(t.acts()).toEqual(["hangup 1"]);
   });
 
+  it("shows a chat whose microphone is open for a voice edit, which a hang-up doesn't end", async () => {
+    const t = setup([tab(1, "https://pi.ai/talk")], { 1: { status: { state: "busy" } } }, undefined, { tab: 1, ours: true });
+    await t.press();
+    expect(t.acts()).toEqual(["hangup 1", "show 1", "focus window"]);
+  });
+
   it("dictation on another site is not a call, and the chat takes over from it", async () => {
     const t = setup([tab(1, "https://pi.ai/talk")], { 1: {} }, undefined, { tab: 7, ours: true });
     await t.press();
