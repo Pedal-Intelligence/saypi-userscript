@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "Timp de cel mult 30 de zile, Say, Pi primește pașii de configurare, aplicația, versiunea, încercările și rezultatele. Dacă ești conectat, asociem raportul contului tău. Dacă nu, rămâne separat, iar partajarea se oprește după 2 ore. Partajarea se oprește și când te conectezi, repornești browserul sau Say, Pi se actualizează, până când alegi din nou. Fără text, audio sau adrese URL. Pentru a șterge datele, dezactivează aici sau în Setări, la Confidențialitate. Deconectarea sau schimbarea contului șterge și ea raportul. Administratorii pot vedea raportul și îl pot asocia pașilor de pe site pe care accepți separat să îi partajezi. Ștergerea se aplică numai acestei instalări a extensiei."
   },
-  "journeyStopped": {
-    "message": "Partajarea s-a oprit. Raportul anterior este păstrat cel mult 30 de zile, dacă nu îl ștergi. Dacă reactivezi partajarea, acesta este șters și începe unul nou."
-  },
-  "journeyDeleting": {
-    "message": "Partajarea este dezactivată, dar raportul tău nu a fost încă șters. Verifică-ți conexiunea și încearcă din nou."
-  },
-  "journeyDelete": {
-    "message": "Șterge raportul"
-  },
   "analyticsPurpose": {
     "message": "Google Analytics este întrerupt temporar în această versiune. Vom reține alegerea ta."
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "Nu a funcționat, iar textul tău nu s-a schimbat. Încearcă din nou.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "Ascultă textul selectat sau pagina",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Ascultă cu Say, Pi",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "Vrei să asculți această pagină? Durează aproximativ $minutes$ min.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "Textul este lung, așa că Say, Pi se oprește după aproximativ $minutes$ min.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "Redă",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "Pune pe pauză",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "Progres",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "Se pregătește vocea…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "Say, Pi nu vorbește peste apelul sau dictarea ta. Apasă Redă când ai terminat.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "Asta a fost tot.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "Nu este nimic de citit aici. Selectează un text, apoi încearcă din nou.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "Nu a funcționat. Încearcă din nou.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "Vocile de zi cu zi nu sunt disponibile acum. Poți alege o voce HD din setări.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "Voce pentru citirea paginilor",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "Voce de zi cu zi recomandată",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "Partajarea s-a oprit. Raportul anterior este păstrat cel mult 30 de zile, dacă nu îl ștergi. Dacă reactivezi partajarea, acesta este șters și începe unul nou."
+  },
+  "journeyDeleting": {
+    "message": "Partajarea este dezactivată, dar raportul tău nu a fost încă șters. Verifică-ți conexiunea și încearcă din nou."
+  },
+  "journeyDelete": {
+    "message": "Șterge raportul"
   },
   "dictionaryTitle": {
     "message": "Cuvintele tale",

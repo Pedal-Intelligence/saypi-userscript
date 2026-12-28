@@ -1,6 +1,7 @@
 import { browser, type Browser } from "wxt/browser";
 import { CALL_PAGE_READY, MIC_PORT } from "../commands/contract";
 import getMessage from "../i18n";
+import { LISTEN_PORT, type MicStatus } from "../listen/contract";
 import { logger } from "../LoggingModule.js";
 import { OFFSCREEN_DOCUMENT_PATH } from "../offscreen/offscreen_manager";
 import { createCommandRouter, type CommandsApi } from "./commands/router";
@@ -22,6 +23,10 @@ export function installCallControls() {
   };
   const router = createCommandRouter(optional.commands);
 
+  // Pages reading something aloud, which must not talk over a microphone.
+  const listeners = new Set<Browser.runtime.Port>();
+  const tell = (port: Browser.runtime.Port, micOpen: boolean) => port.postMessage({ micOpen } satisfies MicStatus);
+
   const manifest = browser.runtime.getManifest?.() as any;
   const action = optional.action ?? optional.browserAction;
   const badge = createMicBadge({
@@ -30,6 +35,7 @@ export function installCallControls() {
     offscreenUrl: browser.runtime.getURL(`/${OFFSCREEN_DOCUMENT_PATH}`),
     title: site => site ? getMessage("micLiveTitle", site) : getMessage("micLiveTitlePrivate"),
     idleTitle: (manifest?.action ?? manifest?.browser_action)?.default_title ?? "Say, Pi",
+    onChange: live => listeners.forEach(port => tell(port, live)),
     onAssistant: assistant => {
       browser.storage.local.set({ [LAST_ASSISTANT_KEY]: assistant })
         .catch((error: unknown) => logger.debug("[Commands] Could not remember the assistant", error));
@@ -50,6 +56,12 @@ export function installCallControls() {
     router,
     /** True if the port was ours. */
     connect(port: Browser.runtime.Port): boolean {
+      if (port.name === LISTEN_PORT) {
+        listeners.add(port);
+        port.onDisconnect.addListener(() => listeners.delete(port));
+        tell(port, badge.isLive());
+        return true;
+      }
       if (port.name !== MIC_PORT) return false;
       badge.connect(port);
       return true;

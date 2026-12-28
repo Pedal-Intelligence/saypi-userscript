@@ -2,7 +2,7 @@ import { createElement } from "preact";
 import { createActor, fromPromise, type SnapshotFrom } from "xstate";
 import EventBus from "../events/EventBus.js";
 import getMessage from "../i18n";
-import { getJwtManager } from "../JwtManager";
+import { askToSignIn, isSignedIn } from "../auth/signedIn";
 import { logger } from "../LoggingModule.js";
 import { voiceEditMachine, type Clip } from "../state-machines/VoiceEditMachine";
 import { transcribePrivately } from "../TranscriptionModule";
@@ -14,7 +14,7 @@ import {
 } from "./contract";
 import { voiceEditActivity } from "./activity";
 import { requestEdit, type EditRequest } from "./editApi";
-import { createPanelHost } from "./panelHost";
+import { createPanelHost, isEscape, swallow } from "./panelHost";
 import { captureSelectedText, focusedElement, isFrame, sameText, type SelectedText } from "./selection";
 import { isSensitiveField } from "./sensitiveField";
 import { VoiceEditPanel, type PanelActions, type PanelView } from "./VoiceEditPanel";
@@ -57,14 +57,6 @@ async function transcribe(clip: Clip, signal: AbortSignal): Promise<string> {
   }
 }
 
-/** This tab's copy of the session can be behind, for example after sleep. */
-async function isSignedIn(refresh = false): Promise<boolean> {
-  const session = await getJwtManager();
-  if (!refresh && session.isAuthenticated()) return true;
-  await session.loadFromStorage("observe");
-  return session.isAuthenticated();
-}
-
 async function edit(request: EditRequest): Promise<string> {
   try {
     return await requestEdit(request);
@@ -74,15 +66,6 @@ async function edit(request: EditRequest): Promise<string> {
       throw new VoiceEditError("failed");
     }
     throw error;
-  }
-}
-
-async function askToSignIn(): Promise<void> {
-  try {
-    const { getAuthPromptController } = await import("../auth/AuthPromptController");
-    await getAuthPromptController().forceShowPrompt("soft-modal");
-  } catch (error) {
-    logger.warn("[VoiceEdit] Could not show the sign-in prompt", error);
   }
 }
 
@@ -109,7 +92,7 @@ function showHint(problem: EditProblem, field: Element | null): Session {
     if (session === hint) session = undefined;
   };
   const onKey = (event: KeyboardEvent) => { if (isEscape(event)) { swallow(event); close(); } };
-  const host = createPanelHost(undefined, field, close);
+  const host = createPanelHost("saypi-voice-edit", undefined, field, close);
   host.element.setAttribute("aria-label", getMessage("voiceEditTitle"));
   const none = () => {};
   mountInto(host.element, createElement(VoiceEditPanel, {
@@ -124,13 +107,6 @@ function showHint(problem: EditProblem, field: Element | null): Session {
     focus: () => host.element.querySelector("button")?.focus(),
   };
   return hint;
-}
-
-const isEscape = (event: KeyboardEvent) => event.key === "Escape" && !event.isComposing;
-/** Otherwise the same key press could also close the page's own dialog. */
-function swallow(event: Event) {
-  event.preventDefault();
-  event.stopImmediatePropagation();
 }
 
 function startSession(selected: SelectedText, host: VoiceEditHost, microphoneBlocked?: boolean): Session {
@@ -226,7 +202,7 @@ function startSession(selected: SelectedText, host: VoiceEditHost, microphoneBlo
     close: cancel,
   };
 
-  const panel = createPanelHost(selected.anchor, field, cancel);
+  const panel = createPanelHost("saypi-voice-edit", selected.anchor, field, cancel);
   panel.element.setAttribute("aria-label", getMessage("voiceEditTitle"));
   release.push(() => {
     const focused = panel.element.contains(focusedElement());

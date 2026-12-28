@@ -30,6 +30,17 @@ const SAMPLE_CLIPS: Record<SampleClip, Buffer> = {
 
 const VOICES_BY_ID = new Map(MOCK_VOICE_CATALOG.map((voice) => [voice.id, voice]));
 
+/** One `/speak/<id>/stream`, in the order they were asked for. */
+export interface MockSpeech {
+  id: string;
+  text: string;
+  voice: string;
+  /** The client said that there is no more text. */
+  closed: boolean;
+  /** How often the audio was fetched, which is when the real server spends the allowance. */
+  fetches: number;
+}
+
 export interface MockServers {
   piPort: number;
   apiPort: number;
@@ -62,6 +73,7 @@ export async function startMockServers(): Promise<MockServers> {
   let hits = 0;
   let callReports: {clean: boolean; body: string}[] = [];
   let lastAudioContentType: string | null = null;
+  let speeches: MockSpeech[] = [];
   let vocabularies: (string | null)[] = [];
 
   // One page server backs both decorated hosts; the Host header picks the page.
@@ -120,6 +132,7 @@ export async function startMockServers(): Promise<MockServers> {
     if (req.method === "POST" && req.url && req.url.startsWith("/__transcribe-hits/reset")) {
       hits = 0;
       callReports = [];
+      speeches = [];
       vocabularies = [];
       lastAudioContentType = null;
       res.writeHead(200, {
@@ -213,6 +226,39 @@ export async function startMockServers(): Promise<MockServers> {
           "access-control-allow-credentials": "true",
         });
         res.end(payload);
+      });
+      return;
+    }
+    // Speech streams. Every one of them says the same two seconds, or goes on
+    // for as long as a real one if its text says AT LENGTH. SLOW TO START keeps
+    // the listener waiting, as synthesis does.
+    if (req.method === "GET" && req.url === "/__speeches") {
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" });
+      res.end(JSON.stringify(speeches));
+      return;
+    }
+    const speechId = /^\/speak\/([^/?]+)\/stream/.exec(req.url ?? "")?.[1];
+    if (speechId && req.method !== "OPTIONS") {
+      const known = speeches.find(({ id }) => id === speechId);
+      if (req.method === "GET") {
+        if (!known) return void res.writeHead(404).end();
+        known.fetches++;
+        const clips = known.text.includes("AT LENGTH") ? Math.ceil(known.text.length / 30) : 1;
+        setTimeout(() => {
+          res.writeHead(200, { "content-type": "audio/mpeg", "access-control-allow-origin": "*" });
+          res.end(Buffer.concat(Array(clips).fill(SAMPLE_CLIPS.onyx)));
+        }, known.text.includes("SLOW TO START") ? 1500 : 0);
+        return;
+      }
+      const chunks: Buffer[] = [];
+      req.on("data", c => chunks.push(c));
+      req.on("end", () => {
+        const { text, voice, sequenceNumber, totalChunks } = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        const outOfCredit = req.method === "POST" && text.includes("OUT OF CREDIT");
+        if (req.method === "POST" && !outOfCredit) speeches.push({ id: speechId, text, voice, closed: false, fetches: 0 });
+        else if (known && text === "" && sequenceNumber === totalChunks) known.closed = true;
+        res.writeHead(outOfCredit ? 429 : 200, { "content-type": "application/json", "access-control-allow-origin": "*" });
+        res.end("{}");
       });
       return;
     }

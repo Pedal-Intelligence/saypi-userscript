@@ -503,6 +503,10 @@ const configFactory = (
           suggested_key: { default: "Alt+Shift+E", mac: "MacCtrl+Shift+E" },
           description: "__MSG_commandEditSelection__",
         },
+        "listen": {
+          suggested_key: { default: "Alt+Shift+L", mac: "MacCtrl+Shift+L" },
+          description: "__MSG_commandListen__",
+        },
       },
       // Register settings.html as the browser-level options page, opened as a
       // full tab (the standard pattern for rich extension configuration).

@@ -38,6 +38,7 @@
     "e2e:build:firefox": "node scripts/e2e-firefox-build.mjs",
     "test:e2e:firefox": "node e2e-firefox/smoke.mjs",
     "test:e2e:firefox:voice": "node e2e-firefox/claude-voice.mjs",
+    "test:e2e:firefox:listen": "node e2e-firefox/listen.mjs",
     "test:e2e:visual": "playwright test --config e2e/playwright.visual.config.ts",
     "test:e2e:visual:update": "playwright test --config e2e/playwright.visual.config.ts --update-snapshots",
     "layer35:seed": "node scripts/layer35.mjs seed",

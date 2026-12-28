@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "Sa loob ng hanggang 30 araw, matatanggap ng Say, Pi ang mga hakbang sa pag-setup, app, bersyon, mga pagsubok at resulta. Kung naka-sign in ka, iuugnay namin ang ulat sa account mo. Kung hindi, mananatili itong hiwalay at hihinto ang pagbabahagi pagkalipas ng 2 oras. Hihinto rin ang pagbabahagi kapag nag-sign in ka, nag-restart ng browser o na-update ang Say, Pi, hanggang pumili ka ulit. Walang text, audio o URL. Para burahin ang data, i-off dito o sa Privacy sa Mga Setting. Mabubura rin ang ulat kapag nag-sign out ka o nagpalit ng account. Makikita ng mga admin ang ulat at maiuugnay ito sa mga hakbang sa website na hiwalay mong pinayagang ibahagi. Ang pagbura ay para lang sa instalasyong ito ng extension."
   },
-  "journeyStopped": {
-    "message": "Huminto na ang pagbabahagi. Itatago ang dati mong ulat nang hanggang 30 araw maliban kung burahin mo ito. Kapag in-on mo ulit ang pagbabahagi, mabubura ito at magsisimula ang bago."
-  },
-  "journeyDeleting": {
-    "message": "Naka-off na ang pagbabahagi, pero hindi pa nabubura ang ulat mo. Tingnan ang koneksyon mo at subukan ulit."
-  },
-  "journeyDelete": {
-    "message": "Burahin ang ulat"
-  },
   "analyticsPurpose": {
     "message": "Pansamantalang naka-pause ang Google Analytics sa bersyong ito. Tatandaan namin ang pinili mo."
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "Hindi iyon gumana, at hindi nagbago ang teksto mo. Subukan ulit.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "Pakinggan ang piniling teksto o ang page",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Makinig gamit ang Say, Pi",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "Pakinggan ang page na ito? Mga $minutes$ minuto ito.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "Mahaba ito, kaya hihinto ang Say, Pi pagkalipas ng mga $minutes$ minuto.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "I-play",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "I-pause",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "Pag-usad",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "Inihahanda ang boses…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "Hindi magsasalita ang Say, Pi habang nasa tawag o pagdidikta ka. Pindutin ang I-play kapag tapos ka na.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "Iyon na ang lahat.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "Walang mababasa rito. Pumili ng teksto, saka subukan ulit.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "Hindi iyon gumana. Subukan ulit.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "Hindi available ngayon ang mga pang-araw-araw na boses. Puwede kang pumili ng HD na boses sa mga setting.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "Boses sa pagbasa ng mga page",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "Inirerekomendang pang-araw-araw na boses",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "Huminto na ang pagbabahagi. Itatago ang dati mong ulat nang hanggang 30 araw maliban kung burahin mo ito. Kapag in-on mo ulit ang pagbabahagi, mabubura ito at magsisimula ang bago."
+  },
+  "journeyDeleting": {
+    "message": "Naka-off na ang pagbabahagi, pero hindi pa nabubura ang ulat mo. Tingnan ang koneksyon mo at subukan ulit."
+  },
+  "journeyDelete": {
+    "message": "Burahin ang ulat"
   },
   "dictionaryTitle": {
     "message": "Mga salita mo",

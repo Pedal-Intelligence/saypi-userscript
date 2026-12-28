@@ -416,11 +416,13 @@ export default class OffscreenAudioBridge {
    * Load an audio file in the offscreen document
    * @param {string} url The URL of the audio file to load
    * @param {boolean} autoPlay Whether to play the audio immediately after loading
+   * @param {{standalone?: boolean, playbackRate?: number}} options `standalone` is speech
+   *   that isn't a chat reply. It also reports its progress. See playSpeechUrl.ts.
    * @returns {Promise<boolean>} Promise that resolves to true if message was sent successfully
    */
-  async loadAudio(url, autoPlay = true) {
+  async loadAudio(url, autoPlay = true, { standalone = false, playbackRate: chosenRate } = {}) {
     // One player: whoever was using it from this page has now lost it.
-    EventBus.emit("audio:offscreen:loadrequested", { url });
+    EventBus.emit("audio:offscreen:loadrequested", { url, standalone });
     if (!url) {
       logger.error("[OffscreenAudioBridge] No URL provided for loadAudio");
       this._emitAudioErrorEvent("AUDIO_LOAD_REQUEST", "No URL provided");
@@ -436,9 +438,11 @@ export default class OffscreenAudioBridge {
       volume: preferences.getCachedTtsVolume(),
       quietMode: preferences.getCachedQuietMode(),
     });
-    const playbackRate = preferences.getCachedTtsPlaybackRate();
+    const playbackRate = chosenRate ?? preferences.getCachedTtsPlaybackRate();
     if (playsSpeechInBackgroundPage()) this._holdPlaybackLifetime();
-    return await this._sendMessageToOffscreen("AUDIO_LOAD_REQUEST", { url, autoPlay, volume, playbackRate });
+    return await this._sendMessageToOffscreen("AUDIO_LOAD_REQUEST", {
+      url, autoPlay, volume, playbackRate, ...(standalone && { reportProgress: true }),
+    });
   }
 
   /**
@@ -474,7 +478,7 @@ export default class OffscreenAudioBridge {
     port.onDisconnect.addListener(() => {
       release();
       // Firefox killed or restarted the extension, and the player went with it.
-      EventBus.emit("audio:offscreen:ended", {});
+      EventBus.emit("audio:offscreen:ended", { lost: true });
     });
     this.playbackPort = port;
   }
@@ -509,6 +513,15 @@ export default class OffscreenAudioBridge {
    */
   async resumeAudio() {
     return await this._sendMessageToOffscreen("AUDIO_RESUME_REQUEST");
+  }
+
+  /**
+   * Change the speed of whatever this page has loaded, without touching the saved preference
+   * @param {number} playbackRate
+   * @returns {Promise<boolean>} Promise that resolves to true if message was sent successfully
+   */
+  async setPlaybackRate(playbackRate) {
+    return await this._sendMessageToOffscreen("AUDIO_SPEED_REQUEST", { playbackRate });
   }
 
   /**

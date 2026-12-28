@@ -17,6 +17,7 @@ interface Deps {
   title: (site: string) => string;
   idleTitle: string;
   onAssistant: (assistant: Assistant) => void;
+  onChange?: (live: boolean) => void;
 }
 
 const LIVE_COLOUR = "#c5221f";
@@ -26,7 +27,7 @@ const LIVE_COLOUR = "#c5221f";
  * dictation. State is the set of open ports (see commands/micPort.ts), so there
  * is nothing to persist: a new worker starts clean and the owners reconnect.
  */
-export function createMicBadge({ action, getTab, offscreenUrl, title, idleTitle, onAssistant }: Deps) {
+export function createMicBadge({ action, getTab, offscreenUrl, title, idleTitle, onAssistant, onChange }: Deps) {
   const live = new Map<Browser.runtime.Port, number>();
   let revision = 0;
 
@@ -58,10 +59,17 @@ export function createMicBadge({ action, getTab, offscreenUrl, title, idleTitle,
     if (mine === revision) await attempt(() => action.setTitle({ title: text }));
   }
 
+  function changed() {
+    onChange?.(live.size > 0);
+    void render();
+  }
+
   // Browsers keep the badge of a worker they stopped. Nobody holds a port yet.
   void render();
 
   return {
+    /** In any tab. */
+    isLive: () => live.size > 0,
     /** For a call or for dictation, whatever the page itself reports. */
     holds: (tabId: number) => [...live.values()].includes(tabId),
     /**
@@ -74,12 +82,12 @@ export function createMicBadge({ action, getTab, offscreenUrl, title, idleTitle,
       return !!port;
     },
     connect(port: Browser.runtime.Port) {
-      port.onDisconnect.addListener(() => { if (live.delete(port)) void render(); });
+      port.onDisconnect.addListener(() => { if (live.delete(port)) changed(); });
       const add = (tabId: unknown) => {
         if (typeof tabId !== "number") return;
         live.delete(port);
         live.set(port, tabId);
-        void render();
+        changed();
       };
       // A page speaks for its own tab only.
       if (port.sender?.tab) return add(port.sender.tab.id);

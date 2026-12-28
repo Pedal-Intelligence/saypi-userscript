@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "Say, Pi tijekom najviše 30 dana prima korake postavljanja, aplikaciju, verziju, pokušaje i rezultate. Ako ste prijavljeni, izvješće povezujemo s vašim računom. Ako niste, ostaje odvojeno, a dijeljenje prestaje nakon 2 sata. Dijeljenje prestaje i kad se prijavite, ponovno pokrenete preglednik ili se Say, Pi ažurira, dok ponovno ne odaberete. Bez teksta, zvuka i URL-ova. Za brisanje podataka isključite opciju ovdje ili u Postavkama pod Privatnost. Odjava ili promjena računa također briše izvješće. Administratori mogu pregledati izvješće i povezati ga s koracima na webu koje dijelite uz zasebnu privolu. Brisanje se odnosi samo na ovu instalaciju proširenja."
   },
-  "journeyStopped": {
-    "message": "Dijeljenje je prestalo. Vaše prethodno izvješće čuva se do 30 dana, osim ako ga izbrišete. Ako ponovno uključite dijeljenje, ono se briše i počinje novo."
-  },
-  "journeyDeleting": {
-    "message": "Dijeljenje je isključeno, ali vaše izvješće još nije izbrisano. Provjerite vezu i pokušajte ponovno."
-  },
-  "journeyDelete": {
-    "message": "Izbriši izvješće"
-  },
   "analyticsPurpose": {
     "message": "Google Analytics je pauziran u ovoj verziji. Zapamtit ćemo vaš odabir."
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "Nije uspjelo i vaš se tekst nije promijenio. Pokušajte ponovno.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "Poslušaj odabrani tekst ili stranicu",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Slušaj uz Say, Pi",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "Želite li poslušati ovu stranicu? Traje oko $minutes$ min.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "Tekst je dug pa Say, Pi staje nakon otprilike $minutes$ min.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "Reproduciraj",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "Pauziraj",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "Napredak",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "Glas se priprema…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "Say, Pi neće govoriti tijekom vašeg poziva ili diktiranja. Pritisnite Reproduciraj kad završite.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "To je sve.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "Ovdje nema ničega za čitanje. Odaberite tekst pa pokušajte ponovno.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "Nije uspjelo. Pokušajte ponovno.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "Svakodnevni glasovi trenutačno nisu dostupni. U postavkama možete odabrati HD glas.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "Glas za čitanje stranica",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "Preporučeni svakodnevni glas",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "Dijeljenje je prestalo. Vaše prethodno izvješće čuva se do 30 dana, osim ako ga izbrišete. Ako ponovno uključite dijeljenje, ono se briše i počinje novo."
+  },
+  "journeyDeleting": {
+    "message": "Dijeljenje je isključeno, ali vaše izvješće još nije izbrisano. Provjerite vezu i pokušajte ponovno."
+  },
+  "journeyDelete": {
+    "message": "Izbriši izvješće"
   },
   "dictionaryTitle": {
     "message": "Vaše riječi",

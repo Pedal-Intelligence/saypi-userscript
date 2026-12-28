@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "Say, Pi saa enintään 30 päivän ajan tiedot käyttöönoton vaiheista, sovelluksesta, versiosta, yrityksistä ja tuloksista. Jos olet kirjautunut sisään, yhdistämme raportin tiliisi. Muuten se pysyy erillään ja jakaminen päättyy 2 tunnin kuluttua. Jakaminen päättyy myös, kun kirjaudut sisään, käynnistät selaimen uudelleen tai Say, Pi päivittyy, kunnes valitset uudelleen. Ei tekstiä, ääntä tai URL-osoitteita. Poista tiedot kytkemällä jako pois tästä tai asetusten tietosuojaosiosta. Raportti poistetaan myös, kun kirjaudut ulos tai vaihdat tiliä. Ylläpitäjät näkevät raportin ja voivat yhdistää sen erillisellä luvallasi jaettuihin sivuston vaiheisiin. Poisto koskee vain tätä laajennuksen asennusta."
   },
-  "journeyStopped": {
-    "message": "Jakaminen on päättynyt. Aiempi raporttisi säilytetään enintään 30 päivää, ellet poista sitä. Jos otat jakamisen uudelleen käyttöön, se poistetaan ja uusi alkaa."
-  },
-  "journeyDeleting": {
-    "message": "Jakaminen on pois päältä, mutta raporttiasi ei ole vielä poistettu. Tarkista yhteytesi ja yritä uudelleen."
-  },
-  "journeyDelete": {
-    "message": "Poista raportti"
-  },
   "analyticsPurpose": {
     "message": "Google Analytics on tässä versiossa tauolla. Valintasi säilyy tallessa."
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "Se ei onnistunut, eikä tekstisi muuttunut. Yritä uudelleen.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "Kuuntele valittu teksti tai sivu",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Kuuntele Say, Pi:n avulla",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "Kuunnellaanko tämä sivu? Se kestää noin $minutes$ min.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "Teksti on pitkä, joten Say, Pi lopettaa noin $minutes$ minuutin jälkeen.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "Toista",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "Keskeytä",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "Edistyminen",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "Ääntä valmistellaan…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "Say, Pi ei puhu puhelusi tai sanelusi päälle. Paina Toista, kun olet valmis.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "Siinä kaikki.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "Täällä ei ole mitään luettavaa. Valitse tekstiä ja yritä uudelleen.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "Se ei onnistunut. Yritä uudelleen.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "Jokapäiväiset äänet eivät ole juuri nyt käytettävissä. Voit valita HD-äänen asetuksista.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "Ääni sivujen lukemiseen",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "Suositeltu jokapäiväinen ääni",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "Jakaminen on päättynyt. Aiempi raporttisi säilytetään enintään 30 päivää, ellet poista sitä. Jos otat jakamisen uudelleen käyttöön, se poistetaan ja uusi alkaa."
+  },
+  "journeyDeleting": {
+    "message": "Jakaminen on pois päältä, mutta raporttiasi ei ole vielä poistettu. Tarkista yhteytesi ja yritä uudelleen."
+  },
+  "journeyDelete": {
+    "message": "Poista raportti"
   },
   "dictionaryTitle": {
     "message": "Omat sanasi",

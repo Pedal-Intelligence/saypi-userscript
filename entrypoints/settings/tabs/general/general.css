@@ -106,7 +106,7 @@
 
 #call-shortcut-preference [hidden] { display: none; }
 
-#edit-shortcut { margin-top: 0.5rem; }
+#edit-shortcut, #listen-shortcut { margin-top: 0.5rem; }
 
 #call-shortcut-preference kbd {
   padding: 0.125rem 0.5rem;
@@ -123,8 +123,18 @@
   text-underline-offset: 0.16em;
 }
 
+#listen-voice {
+  max-width: 100%;
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--paper);
+}
+
 #call-shortcut-help,
-#call-shortcut-firefox {
+#call-shortcut-firefox,
+#listen-voice-note {
   margin-top: 0.25rem;
   color: var(--muted);
   font-size: 0.875rem;

@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "يتلقى Say, Pi خطوات الإعداد والتطبيق والإصدار والمحاولات والنتائج لمدة تصل إلى 30 يومًا. إذا كنت مسجّلاً الدخول، نربط التقرير بحسابك. وإلا فيبقى منفصلاً وتتوقف المشاركة بعد ساعتين. كما تتوقف المشاركة عند تسجيل الدخول أو إعادة تشغيل المتصفح أو تحديث Say, Pi إلى أن تختار من جديد. لا نرسل نصوصًا أو صوتًا أو عناوين مواقع. لحذف البيانات، أوقف المشاركة هنا أو ضمن الخصوصية في الإعدادات. ويُحذف التقرير أيضًا عند تسجيل الخروج أو تبديل الحساب. يمكن للمشرفين الاطلاع على التقرير وربطه بخطوات الموقع التي توافق على مشاركتها بشكل منفصل. الحذف يخص تثبيت الإضافة هذا فقط."
   },
-  "journeyStopped": {
-    "message": "توقفت المشاركة. نحتفظ بتقريرك السابق لمدة تصل إلى 30 يومًا ما لم تحذفه. تشغيل المشاركة مجددًا يحذفه ويبدأ تقريرًا جديدًا."
-  },
-  "journeyDeleting": {
-    "message": "المشاركة متوقفة، لكن تقريرك لم يُحذف بعد. تحقق من اتصالك وحاول مرة أخرى."
-  },
-  "journeyDelete": {
-    "message": "حذف التقرير"
-  },
   "analyticsPurpose": {
     "message": "أوقفنا Google Analytics مؤقتًا في هذا الإصدار. سنحتفظ باختيارك."
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "لم ينجح ذلك، ولم يتغيّر نصك. حاول مرة أخرى.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "الاستماع إلى النص المحدد أو إلى الصفحة",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "استمع مع Say, Pi",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "هل تريد الاستماع إلى هذه الصفحة؟ تستغرق نحو $minutes$ دقيقة.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "هذا النص طويل، لذا يتوقف Say, Pi بعد نحو $minutes$ دقيقة.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "تشغيل",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "إيقاف مؤقت",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "التقدّم",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "جارٍ تجهيز الصوت…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "لن يتحدث Say, Pi أثناء مكالمتك أو إملائك. اضغط على «تشغيل» عندما تنتهي.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "انتهى النص.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "لا يوجد ما يمكن قراءته هنا. حدّد نصًا ثم حاول مرة أخرى.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "لم ينجح ذلك. حاول مرة أخرى.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "الأصوات اليومية غير متاحة حاليًا. يمكنك اختيار صوت HD من الإعدادات.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "صوت قراءة الصفحات",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "الصوت اليومي الموصى به",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "توقفت المشاركة. نحتفظ بتقريرك السابق لمدة تصل إلى 30 يومًا ما لم تحذفه. تشغيل المشاركة مجددًا يحذفه ويبدأ تقريرًا جديدًا."
+  },
+  "journeyDeleting": {
+    "message": "المشاركة متوقفة، لكن تقريرك لم يُحذف بعد. تحقق من اتصالك وحاول مرة أخرى."
+  },
+  "journeyDelete": {
+    "message": "حذف التقرير"
   },
   "dictionaryTitle": {
     "message": "كلماتك",

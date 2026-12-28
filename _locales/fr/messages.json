@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "Pendant 30 jours au maximum, Say, Pi reçoit les étapes de configuration, l’appli, la version, les tentatives et les résultats. Si vous êtes connecté, nous associons le rapport à votre compte. Sinon, il reste séparé et le partage s’arrête au bout de 2 heures. Le partage s’arrête aussi lorsque vous vous connectez, redémarrez votre navigateur ou que Say, Pi est mis à jour, jusqu’à ce que vous choisissiez à nouveau. Aucun texte, son ni URL. Pour supprimer ces données, désactivez cette option ici ou dans Confidentialité, sous Paramètres. Se déconnecter ou changer de compte supprime aussi le rapport. Les administrateurs peuvent consulter ce rapport et le relier aux étapes du site que vous acceptez de partager séparément. La suppression concerne uniquement cette installation de l’extension."
   },
-  "journeyStopped": {
-    "message": "Le partage est arrêté. Votre rapport précédent est conservé 30 jours au maximum, sauf si vous le supprimez. Si vous réactivez le partage, il sera supprimé et un nouveau commencera."
-  },
-  "journeyDeleting": {
-    "message": "Le partage est désactivé, mais votre rapport n’a pas encore été supprimé. Vérifiez votre connexion et réessayez."
-  },
-  "journeyDelete": {
-    "message": "Supprimer le rapport"
-  },
   "analyticsPurpose": {
     "message": "Google Analytics est en pause dans cette version. Nous garderons votre choix en mémoire."
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "Cela n’a pas fonctionné et votre texte n’a pas changé. Réessayez.",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "Écouter le texte sélectionné ou la page",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Écouter avec Say, Pi",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "Écouter cette page ? Cela prend environ $minutes$ min.",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "Le texte est long : Say, Pi s’arrêtera au bout d’environ $minutes$ min.",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "Lire",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "Mettre en pause",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "Progression",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "La voix se prépare…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "Say, Pi ne parlera pas pendant votre appel ou votre dictée. Appuyez sur « Lire » quand vous aurez terminé.",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "C’est fini.",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "Il n’y a rien à lire ici. Sélectionnez du texte, puis réessayez.",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "Cela n’a pas fonctionné. Réessayez.",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "Les voix du quotidien ne sont pas disponibles pour le moment. Vous pouvez choisir une voix HD dans les paramètres.",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "Voix pour lire les pages",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "Voix du quotidien recommandée",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "Le partage est arrêté. Votre rapport précédent est conservé 30 jours au maximum, sauf si vous le supprimez. Si vous réactivez le partage, il sera supprimé et un nouveau commencera."
+  },
+  "journeyDeleting": {
+    "message": "Le partage est désactivé, mais votre rapport n’a pas encore été supprimé. Vérifiez votre connexion et réessayez."
+  },
+  "journeyDelete": {
+    "message": "Supprimer le rapport"
   },
   "dictionaryTitle": {
     "message": "Vos mots",

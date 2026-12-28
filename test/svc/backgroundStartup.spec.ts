@@ -7,7 +7,7 @@ vi.mock("../../src/i18n", () => ({ default: (key: string) => key }));
 vi.mock("../../src/offscreen/offscreen_manager", () => ({ offscreenManager: {}, OFFSCREEN_DOCUMENT_PATH: "offscreen.html" }));
 
 const FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
-const MENU = ["start-dictation", "edit-selection"];
+const MENU = ["start-dictation", "edit-selection", "listen"];
 beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal("self", {}); vi.stubEnv("DEV", false); });
 afterEach(() => {
   restoreUserAgent();

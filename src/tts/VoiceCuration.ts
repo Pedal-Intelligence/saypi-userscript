@@ -72,6 +72,14 @@ export function getVoiceTier(voice: SpeechSynthesisVoiceRemote): VoiceTier {
 }
 
 /**
+ * Does it cost what an HD voice costs? A voice on the "language" shelf counts as
+ * everyday above, whatever its price.
+ */
+export function hasHdPrice(voice: SpeechSynthesisVoiceRemote): boolean {
+  return getVoiceTier(voice) === "hd" || voice.price_per_thousand_chars_in_credits >= HD_CREDITS_THRESHOLD;
+}
+
+/**
  * Is the server telling us this voice cannot speak right now (saypi-api #321)?
  *
  * Strictly `"unavailable"` — a hard-down provider. Everything else fails OPEN:

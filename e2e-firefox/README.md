@@ -53,8 +53,23 @@ It checks that:
   the page (a call pauses the microphone on that knowledge)
 - no notice says that voices are unavailable
 
-Firefox is pointed at a proxy that sends claude.ai, api.saypi.ai and
+Firefox is pointed at a proxy (`mocks.mjs`) that sends claude.ai, api.saypi.ai and
 www.saypi.ai to a local HTTPS mock and refuses every other host.
+
+### Listen
+
+`listen.mjs` selects text on a page that forbids media and chooses **Listen with
+Say, Pi** from the real context menu. It checks that:
+
+- the menu item is there after the background page has started again without an
+  install, as it does when Firefox restarts. Firefox forgets the items of a
+  persistent background page. A temporary add-on doesn't survive a restart, so the
+  test disables the add-on and enables it again
+- the selection is read aloud, in the everyday voice
+- Pause and Play work while the page has a modal dialog open, without paying twice
+- leaving the page stops the sound and closes the connection
+
+### Running the two voice checks
 
 The machine needs no sound card. Without one Gecko gives up partway through, so
 the test mutes the player just after `play()` has been allowed. Set
@@ -66,6 +81,7 @@ the test mutes the player just after `play()` has been allowed. Set
 npm run e2e:build:firefox   # wxt build -b firefox --mv2 -m development → .output/firefox-mv2-dev
 npm run test:e2e:firefox    # node e2e-firefox/smoke.mjs
 npm run test:e2e:firefox:voice   # node e2e-firefox/claude-voice.mjs
+npm run test:e2e:firefox:listen  # node e2e-firefox/listen.mjs
 ```
 
 Needs a Firefox install (set `FIREFOX_BIN=/path/to/firefox` to pick a specific

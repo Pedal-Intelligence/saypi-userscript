@@ -41,6 +41,7 @@ export function setupSheets(loadHelp: () => Promise<void>) {
     byId("quiet-mode-preference"),
     byId("sounds-effects-preference"),
     byId("call-shortcut-preference"),
+    byId("listen-voice-preference"),
   );
   mountJourneyChoice(byId("privacy-dialog"));
   byId("privacy-dialog").append(byId("analytics-consent-preference-item"));

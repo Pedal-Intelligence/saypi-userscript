@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "在最长 30 天内，Say, Pi 会接收设置步骤、应用、版本、尝试和结果。如果您已登录，我们会将报告关联到您的账户。如果未登录，报告会单独保存，分享会在 2 小时后停止。登录、重启浏览器或 Say, Pi 更新后，分享也会停止，直到您再次选择。不含文字、音频或网址。要删除数据，请在此处或在设置的隐私选项中关闭此功能。 退出登录或切换账户也会删除报告。管理员可查看此报告，并与您另行同意分享的网站步骤关联。仅删除本次安装的扩展程序数据。"
   },
-  "journeyStopped": {
-    "message": "分享已停止。除非您删除，之前的报告最多保留 30 天。重新开启分享会删除该报告并开始新的报告。"
-  },
-  "journeyDeleting": {
-    "message": "分享已关闭，但您的报告尚未删除。请检查网络连接后重试。"
-  },
-  "journeyDelete": {
-    "message": "删除报告"
-  },
   "analyticsPurpose": {
     "message": "此版本已暂停使用 Google Analytics。我们会保留你的选择。"
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "没有成功，你的文字未改动。请重试。",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "收听所选文字或页面",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "用 Say, Pi 收听",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "要收听此页面吗？大约需要 $minutes$ 分钟。",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "内容较长，Say, Pi 会在大约 $minutes$ 分钟后停止。",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "播放",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "暂停",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "进度",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "正在准备声音…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "在你通话或听写时，Say, Pi 不会说话。结束后请按“播放”。",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "播放完毕。",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "这里没有可朗读的内容。请选择一些文字，然后重试。",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "没有成功。请重试。",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "日常声音目前不可用。你可以在设置中选择 HD 声音。",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "朗读页面的声音",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "推荐的日常声音",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "分享已停止。除非您删除，之前的报告最多保留 30 天。重新开启分享会删除该报告并开始新的报告。"
+  },
+  "journeyDeleting": {
+    "message": "分享已关闭，但您的报告尚未删除。请检查网络连接后重试。"
+  },
+  "journeyDelete": {
+    "message": "删除报告"
   },
   "dictionaryTitle": {
     "message": "我的词汇",

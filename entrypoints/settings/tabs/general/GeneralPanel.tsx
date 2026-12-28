@@ -70,8 +70,39 @@ export function GeneralPanel() {
             <kbd id="edit-shortcut-keys"></kbd>
           </div>
         </div>
+        <div class="wraper" id="listen-shortcut" hidden>
+          <span class="label-text" data-i18n="commandListen">
+            Listen to the selected text or the page
+          </span>
+          <div class="control">
+            <kbd id="listen-shortcut-keys"></kbd>
+          </div>
+        </div>
         <p id="call-shortcut-firefox" data-i18n="shortcutChangeFirefox" hidden>
           To change it, open about:addons and look for extension shortcuts in the gear menu.
+        </p>
+      </div>
+
+      {/* Shown and filled in by listenVoice.ts. */}
+      <div
+        class="user-preference-item w-full max-w-lg"
+        id="listen-voice-preference"
+        hidden
+      >
+        <label class="wraper" for="listen-voice">
+          <span class="label-text" data-i18n="listenVoiceLabel">
+            Voice for reading pages aloud
+          </span>
+          <div class="control">
+            <select id="listen-voice" aria-describedby="listen-voice-note" disabled>
+              <option value="" data-i18n="listenVoiceAuto">
+                Recommended everyday voice
+              </option>
+            </select>
+          </div>
+        </label>
+        <p id="listen-voice-note" data-i18n="hdVoicesAllowanceNote" hidden>
+          HD voices use more of your monthly allowance. Samples are free.
         </p>
       </div>
 

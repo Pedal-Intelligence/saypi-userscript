@@ -1,11 +1,16 @@
 import { logger } from "../LoggingModule.js";
 import { incrementUsage, decrementUsage, registerMessageHandler } from "./media_coordinator";
-import { loadTtsSource } from "../audio/ttsPlayback";
+import { applyTtsPlaybackSettings, loadTtsSource } from "../audio/ttsPlayback";
 import {
   audioEventMessage,
   computeAudioPreemption,
+  createProgressReporter,
+  displacedMessage,
   FORWARDED_AUDIO_EVENTS,
   isAudioRequestFromOwner,
+  lostMessage,
+  PLAYBACK_OWNER_REQUEST,
+  type PlaybackOwner,
 } from "../audio/remotePlayback";
 
 export { computeAudioPreemption, isAudioRequestFromOwner };
@@ -20,6 +25,27 @@ if (!audioHandlerGlobal.__saypiAudioHandlerLoaded) {
 
 let audioElement: HTMLAudioElement | null = null;
 let currentAudioTabId: number | null = null;
+let standalone = false;
+const progress = createProgressReporter(message => void chrome.runtime.sendMessage(message));
+
+// Whether something is loaded that may still be heard. That includes speech that
+// is paused, even if it was paused before it began: this document closes itself
+// after half a minute in which nothing is in use.
+let inUse = false;
+function hold() {
+  if (inUse) return;
+  inUse = true;
+  incrementUsage('audio');
+}
+function release() {
+  if (!inUse) return;
+  inUse = false;
+  decrementUsage('audio');
+}
+
+// The src ATTRIBUTE: once stopAudio clears it, the property resolves '' to the
+// document URL.
+const hasSource = () => !!audioElement?.getAttribute("src");
 
 function initializeAudio() {
   if (audioElement) {
@@ -67,6 +93,7 @@ function registerAudioEventForwarding(audio: HTMLAudioElement) {
       }
     });
   });
+  audio.addEventListener("timeupdate", () => progress.update(audio, currentAudioTabId, "offscreen-document"));
 }
 
 function registerLifecycleDebug(audio: HTMLAudioElement) {
@@ -108,7 +135,7 @@ function registerLifecycleDebug(audio: HTMLAudioElement) {
     const endtime = Date.now();
     const elapsedtime = (endtime - starttime) / 1000;
     logger.debug(`[SayPi Audio Handler] Audio playback ended after ${elapsedtime.toFixed(1)}s`);
-    decrementUsage('audio');
+    release();
   });
 }
 
@@ -117,7 +144,8 @@ function loadAudio(
   tabId: number,
   playImmediately: boolean = true,
   volume?: number,
-  playbackRate?: number
+  playbackRate?: number,
+  reportProgress?: boolean
 ) {
   if (!audioElement) {
     initializeAudio();
@@ -144,29 +172,19 @@ function loadAudio(
   // anything. AUDIO_ENDED (rather than a new message type) rides the existing
   // bridge → EventBus → AudioOutputMachine path, so no client changes are needed.
   // (#452, mirrors the #320 VAD preemption notice)
-  //
-  // Usage-counting note: this takeover still increments below, while the displaced
-  // tab's owner-guarded stop no-ops (no matching decrement) — a deliberate
-  // asymmetry shared with the VAD side. It is safe: the count can only stay too
-  // HIGH, which never triggers auto-shutdown early.
-  // playbackActive checks the src ATTRIBUTE (the property getter resolves '' to
-  // the document URL after stopAudio clears it, so it can't be used here).
-  const playbackActive = !!audioElement.getAttribute("src") && !audioElement.ended;
+  const playbackActive = hasSource() && !audioElement.ended;
   const preemption = computeAudioPreemption(currentAudioTabId, tabId, playbackActive);
   if (preemption) {
     logger.log(
       `[SayPi Audio Handler] Tab ${tabId} is taking over audio playback from tab ${preemption.targetTabId}; notifying the displaced tab.`
     );
-    chrome.runtime.sendMessage({
-      type: "AUDIO_ENDED",
-      detail: { timestamp: Date.now(), source: audioElement.src },
-      targetTabId: preemption.targetTabId,
-      origin: "offscreen-document",
-    });
+    chrome.runtime.sendMessage(displacedMessage(audioElement.src, preemption.targetTabId, "offscreen-document"));
   }
 
   currentAudioTabId = tabId;
-  incrementUsage('audio');
+  standalone = reportProgress === true;
+  progress.reset(reportProgress);
+  hold();
   
   try {
     // Clear any previous errors
@@ -178,7 +196,7 @@ function loadAudio(
         src: target.src,
         code: target.error?.code
       });
-      decrementUsage('audio');
+      release();
     }) as OnErrorEventHandler;
     
     // Set the source, then the requesting tab's playback settings. Order
@@ -190,18 +208,7 @@ function loadAudio(
 
     if (playImmediately) {
       logger.debug(`[SayPi Audio Handler] Attempting to play audio from: ${url}`);
-      audioElement.play()
-        .then(() => {
-          logger.debug(`[SayPi Audio Handler] Audio playback started successfully`);
-        })
-        .catch(error => {
-          logger.error(`[SayPi Audio Handler] Error playing audio: ${error.message}`, {
-            url,
-            errorName: error.name,
-            errorMessage: error.message
-          });
-          decrementUsage('audio');
-        });
+      startElement(audioElement);
     } else {
       audioElement.load();
     }
@@ -213,22 +220,48 @@ function loadAudio(
       errorName: error.name,
       errorStack: error.stack
     });
-    decrementUsage('audio');
+    release();
     return { success: false, error: error.message };
   }
 }
 
-function playAudio() {
+function startElement(audio: HTMLAudioElement) {
+  hold();
+  audio.play()?.then(() => {
+    logger.debug(`[SayPi Audio Handler] Audio playback started successfully`);
+  }).catch(error => {
+    // A pause or a new source interrupts play() if nothing has been heard yet.
+    // What is loaded can still be resumed.
+    if (error.name === "AbortError") return;
+    logger.error(`[SayPi Audio Handler] Error playing audio: ${error.message}`, {
+      url: audio.currentSrc,
+      errorName: error.name,
+      errorMessage: error.message
+    });
+    release();
+  });
+}
+
+function playAudio(tabId?: number) {
   if (!audioElement) {
     return { success: false, error: "Audio element not initialized" };
   }
+  if (!hasSource()) {
+    tellLost(tabId);
+    return { success: true, ignored: true };
+  }
   
   try {
-    audioElement.play();
+    startElement(audioElement);
     return { success: true };
   } catch (error: any) {
     return { success: false, error: error.message };
   }
+}
+
+/** Otherwise a page that asks to resume would wait for speech that never comes. */
+function tellLost(tabId: number | undefined) {
+  if (tabId !== undefined) void chrome.runtime.sendMessage(lostMessage(tabId, "offscreen-document"));
 }
 
 function pauseAudio() {
@@ -341,7 +374,7 @@ function stopAudio() {
     audioElement.pause();
     audioElement.currentTime = 0;
     audioElement.src = '';
-    decrementUsage('audio');
+    release();
     return { success: true };
   } catch (error: any) {
     return { success: false, error: error.message };
@@ -416,7 +449,7 @@ if (!audioHandlerGlobal.__saypiAudioHandlerRegistered) {
     if (message.url) {
       logger.debug(`[SayPi Audio Handler] Processing AUDIO_LOAD_REQUEST with URL: ${message.url}`);
       const autoPlay = message.autoPlay !== false; // Default to true if not specified
-      return loadAudio(message.url, sourceTabId, autoPlay, message.volume, message.playbackRate);
+      return loadAudio(message.url, sourceTabId, autoPlay, message.volume, message.playbackRate, message.reportProgress);
     } else {
       logger.warn(`[SayPi Audio Handler] Missing URL in AUDIO_LOAD_REQUEST`);
       return { success: false, error: "No URL provided for loading audio" };
@@ -432,10 +465,11 @@ if (!audioHandlerGlobal.__saypiAudioHandlerRegistered) {
   registerMessageHandler("AUDIO_PLAY_REQUEST", (_message, sourceTabId) => {
     if (!isAudioRequestFromOwner(sourceTabId, currentAudioTabId)) {
       logger.debug(`[SayPi Audio Handler] Ignoring AUDIO_PLAY_REQUEST (resume) from non-owner tab ${sourceTabId} (current owner: ${currentAudioTabId}).`);
+      tellLost(sourceTabId);
       return { success: true, ignored: true };
     }
     logger.debug(`[SayPi Audio Handler] Processing AUDIO_PLAY_REQUEST (resume playback)`);
-    return playAudio();
+    return playAudio(sourceTabId);
   });
 
   registerMessageHandler("AUDIO_PAUSE_REQUEST", (message, sourceTabId) => {
@@ -457,9 +491,10 @@ if (!audioHandlerGlobal.__saypiAudioHandlerRegistered) {
     // A displaced (non-owner) tab must not resume the audio the new owner is using. (#452)
     if (!isAudioRequestFromOwner(sourceTabId, currentAudioTabId)) {
       logger.debug(`[SayPi Audio Handler] Ignoring AUDIO_RESUME_REQUEST from non-owner tab ${sourceTabId} (current owner: ${currentAudioTabId}).`);
+      tellLost(sourceTabId);
       return { success: true, ignored: true };
     }
-    const result = playAudio();
+    const result = playAudio(sourceTabId);
     if (result.success) {
       logger.debug(`[SayPi Audio Handler] AUDIO_RESUME_REQUEST successful at ${new Date().toISOString()}`);
     } else {
@@ -478,6 +513,17 @@ if (!audioHandlerGlobal.__saypiAudioHandlerRegistered) {
     }
     return stopAudio();
   });
+
+  registerMessageHandler("AUDIO_SPEED_REQUEST", (message, sourceTabId) => {
+    // The speed belongs to whoever is speaking, like the controls above. (#452)
+    if (!isAudioRequestFromOwner(sourceTabId, currentAudioTabId)) return { success: true, ignored: true };
+    if (!audioElement) return { success: false, error: "Audio element not initialized" };
+    applyTtsPlaybackSettings(audioElement, { playbackRate: message.playbackRate });
+    return { success: true };
+  });
+
+  registerMessageHandler(PLAYBACK_OWNER_REQUEST, (): PlaybackOwner | null =>
+    inUse && currentAudioTabId !== null ? { tabId: currentAudioTabId, standalone } : null);
 
   // Initialize audio on load
   initializeAudio();

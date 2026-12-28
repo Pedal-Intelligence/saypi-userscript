@@ -5,7 +5,7 @@ import type { ChatbotId } from "../chatbots/ChatbotIdentifier";
  * keeps its own literal because it is a founder-gated file. MV3 accepts at
  * most four suggested keys, so spend them carefully.
  */
-export type CommandName = "toggle-call" | "edit-selection";
+export type CommandName = "toggle-call" | "edit-selection" | "listen";
 
 /** Worker → chat page. A page's own scripts cannot send or receive these. */
 export const CALL_COMMAND = "saypi:call-command";

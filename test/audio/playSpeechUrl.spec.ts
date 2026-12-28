@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { bridge } = vi.hoisted(() => ({
   bridge: {
     initialize: vi.fn(), loadAudio: vi.fn(),
-    pauseAudio: vi.fn(), resumeAudio: vi.fn(), stopAudio: vi.fn(),
+    pauseAudio: vi.fn(), resumeAudio: vi.fn(), stopAudio: vi.fn(), setPlaybackRate: vi.fn(),
   },
 }));
 vi.mock("../../src/audio/OffscreenAudioBridge.js", () => ({ default: { getInstance: () => bridge } }));
@@ -22,7 +22,7 @@ beforeEach(() => {
     EventBus.emit("audio:offscreen:loadrequested", { url }); // as the real bridge does
     return true;
   });
-  for (const control of ["pauseAudio", "resumeAudio", "stopAudio"] as const) bridge[control].mockResolvedValue(true);
+  for (const control of ["pauseAudio", "resumeAudio", "stopAudio", "setPlaybackRate"] as const) bridge[control].mockResolvedValue(true);
 });
 afterEach(() => {
   expect(EventBus.listeners.size, "a finished playback must not leave listeners behind").toBe(0);
@@ -32,8 +32,8 @@ afterEach(() => {
 describe("playSpeechUrl", () => {
   it("follows one playback from loading to its end", async () => {
     const states: string[] = [];
-    const speech = await playSpeechUrl(A, state => states.push(state));
-    expect(bridge.loadAudio).toHaveBeenCalledWith(A, true);
+    const speech = await playSpeechUrl(A, { onStateChange: state => states.push(state) });
+    expect(bridge.loadAudio).toHaveBeenCalledWith(A, true, { standalone: true, playbackRate: undefined });
 
     emit("loadstart", A); emit("playing", A); emit("waiting"); emit("playing", A);
     await speech.pause(); emit("pause");
@@ -48,7 +48,7 @@ describe("playSpeechUrl", () => {
 
   it("ignores the tail of whatever was playing before", async () => {
     const states: string[] = [];
-    const speech = await playSpeechUrl(A, state => states.push(state));
+    const speech = await playSpeechUrl(A, { onStateChange: state => states.push(state) });
     emit("pause"); emit("ended");
     expect(states).toEqual([]);
     emit("loadstart", A); emit("ended");
@@ -66,6 +66,39 @@ describe("playSpeechUrl", () => {
     const speech = await playSpeechUrl(A);
     emit("ended", A);
     expect(await speech.finished).toBe("ended");
+  });
+
+  it("knows another tab taking over from reaching the end", async () => {
+    const speech = await playSpeechUrl(A);
+    emit("loadstart", A);
+    EventBus.emit("audio:offscreen:ended", { source: A, displaced: true });
+    expect(await speech.finished).toBe("replaced");
+  });
+
+  it("knows a player that went away from reaching the end", async () => {
+    const paused = await playSpeechUrl(A);
+    await paused.resume();
+    emit("lost");
+    expect(await paused.finished).toBe("lost");
+    const playing = await playSpeechUrl(A);
+    emit("loadstart", A);
+    EventBus.emit("audio:offscreen:ended", { lost: true });
+    expect(await playing.finished).toBe("lost");
+  });
+
+  it("reports its own progress and changes only its own speed", async () => {
+    const heard: object[] = [];
+    const speech = await playSpeechUrl(A, { speed: 1.4, onProgress: progress => heard.push(progress) });
+    expect(bridge.loadAudio).toHaveBeenCalledWith(A, true, { standalone: true, playbackRate: 1.4 });
+    EventBus.emit("audio:offscreen:progress", { source: B, currentTime: 30 });
+    EventBus.emit("audio:offscreen:progress", { source: A, currentTime: 2, duration: 9 });
+    expect(heard).toEqual([{ seconds: 2, duration: 9 }]);
+    await speech.setSpeed(0.8);
+    expect(bridge.setPlaybackRate).toHaveBeenCalledWith(0.8);
+
+    await speech.stop();
+    await speech.setSpeed(2);
+    expect(bridge.setPlaybackRate).toHaveBeenCalledOnce();
   });
 
   it("gives way to a newer load in the same page", async () => {

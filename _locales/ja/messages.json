@@ -399,15 +399,6 @@
   "journeyPurpose": {
     "message": "最長 30 日間、Say, Pi は設定手順、アプリ、バージョン、試行と結果の情報を受け取ります。ログイン中の場合、レポートはアカウントに関連付けられます。ログインしていない場合は別のまま扱われ、2 時間後に共有が停止します。ログイン、ブラウザの再起動、Say, Pi の更新時にも共有は停止し、もう一度選択するまで再開しません。テキスト、音声、URL は含まれません。データを削除するには、ここか「設定」の「プライバシー」でオフにします。 ログアウトやアカウントの切り替えでも削除されます。管理者はこのレポートを閲覧し、別途共有に同意したウェブサイトでの手順と関連付けられます。削除対象は今回インストールした拡張機能のデータのみです。"
   },
-  "journeyStopped": {
-    "message": "共有は停止しました。以前のレポートは、削除しない限り最長 30 日間保存されます。共有をもう一度オンにすると、以前のレポートは削除され、新しいレポートが始まります。"
-  },
-  "journeyDeleting": {
-    "message": "共有はオフですが、レポートはまだ削除されていません。接続を確認して、もう一度お試しください。"
-  },
-  "journeyDelete": {
-    "message": "レポートを削除"
-  },
   "analyticsPurpose": {
     "message": "このバージョンでは Google Analytics を一時停止しています。選択した設定は保存されます。"
   },
@@ -2484,6 +2475,87 @@
   "voiceEditFailed": {
     "message": "うまくいきませんでした。テキストは変わっていません。もう一度お試しください。",
     "description": "Edit panel: the server or the connection failed."
+  },
+  "commandListen": {
+    "message": "選択したテキストまたはページを聞く",
+    "description": "Name of a keyboard shortcut in the browser's list and in Settings. With nothing selected, it offers to read the page."
+  },
+  "listenTitle": {
+    "message": "Say, Piで聞く",
+    "description": "Context menu item on selected text, and the title of the player it opens. Say, Pi is the product name."
+  },
+  "listenOffer": {
+    "message": "このページを聞きますか？約$minutes$分かかります。",
+    "description": "Listen player: asks before reading the main text of a page. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenCapped": {
+    "message": "長い文章のため、Say, Piは約$minutes$分で終了します。",
+    "description": "Listen player: the text is longer than one listen can be. min is short for minutes.",
+    "placeholders": {
+      "minutes": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "listenPlay": {
+    "message": "再生",
+    "description": "Listen player button: start or carry on."
+  },
+  "listenPause": {
+    "message": "一時停止",
+    "description": "Listen player button: pause the voice."
+  },
+  "listenProgress": {
+    "message": "進行状況",
+    "description": "Listen player: name of the progress bar, for screen readers."
+  },
+  "listenLoading": {
+    "message": "音声を準備しています…",
+    "description": "Listen player: the audio is on its way."
+  },
+  "listenWaiting": {
+    "message": "通話や音声入力の間、Say, Piは話しません。終わったら「再生」を押してください。",
+    "description": "Listen player: paused because a call or dictation is using the microphone. Play is the button listenPlay."
+  },
+  "listenFinished": {
+    "message": "以上です。",
+    "description": "Listen player: everything has been read."
+  },
+  "listenNothing": {
+    "message": "ここには読み上げるものがありません。テキストを選択して、もう一度お試しください。",
+    "description": "Listen player: nothing is selected and the page has no article to read."
+  },
+  "listenFailed": {
+    "message": "うまくいきませんでした。もう一度お試しください。",
+    "description": "Listen player: the server or the connection failed."
+  },
+  "listenNoVoice": {
+    "message": "現在、日常音声を利用できません。設定で HD 音声を選べます。",
+    "description": "Listen player: only the costlier HD voices can speak just now, and the user hasn't chosen one. Settings has the choice listenVoiceLabel."
+  },
+  "listenVoiceLabel": {
+    "message": "ページを読み上げる声",
+    "description": "Settings: which voice reads web pages aloud."
+  },
+  "listenVoiceAuto": {
+    "message": "おすすめの日常音声",
+    "description": "Settings: the default choice in the list of voices. It isn't an HD voice."
+  },
+  "journeyStopped": {
+    "message": "共有は停止しました。以前のレポートは、削除しない限り最長 30 日間保存されます。共有をもう一度オンにすると、以前のレポートは削除され、新しいレポートが始まります。"
+  },
+  "journeyDeleting": {
+    "message": "共有はオフですが、レポートはまだ削除されていません。接続を確認して、もう一度お試しください。"
+  },
+  "journeyDelete": {
+    "message": "レポートを削除"
   },
   "dictionaryTitle": {
     "message": "マイ単語",
